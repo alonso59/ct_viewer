@@ -63,7 +63,7 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | **E** | **Session authentication and credential protection** | | |
 | M9 | Unauthenticated request, wrong code, right code, second browser | Refused, refused, accepted, asks again | UNVERIFIED — MARVIN |
 | M10 | Inspect the job log, `scontrol show job` and `squeue` output; modes of the two HOME files | The code appears nowhere but its 0600 file; the folder is 0700 | UNVERIFIED — MARVIN |
-| M11 | After `stop` and after a time-limit end | The old code no longer signs in; a new job has a new one | UNVERIFIED — MARVIN |
+| M11 | After `stop`, a time-limit end and `init --new-code` (ADR-0057) | After `stop` or the limit nothing answers on the old port; the next job accepts the code of `rw.env`; after `init --new-code` and a restart the old code is refused | UNVERIFIED — MARVIN |
 | **F** | **HOME file locking and SQLite WAL** | | |
 | M12 | `rw-native.py run` start check on HOME; HOME filesystem type | The check passes, or names what fails; recorded | UNVERIFIED — MARVIN |
 | M13 | `flock` on a Lustre workspace (project locks, OPS-24) | Two processes on two nodes exclude each other | UNVERIFIED — MARVIN |

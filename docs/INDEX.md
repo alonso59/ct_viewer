@@ -40,7 +40,7 @@ For domain, product and ops facts. Code tasks start at the area map (`backend/AG
 | Deployment options (native, HPC), test image, env vars | `ops/DEPLOYMENT.md` |
 | Storage places and setup, standalone and cluster (today and planned) | `ops/STORAGE_SETUP.md`; ADR-0056 |
 | HPC installation, app job, connecting, recovery | `ops/HPC_INSTALL.md`; ADR-0055 |
-| HPC site facts and acceptance plan (evidence levels) | `ops/HPC_ACCEPTANCE.md`; ADR-0055, ADR-0056 |
+| HPC site facts and acceptance plan (evidence levels) | `ops/HPC_ACCEPTANCE.md`; ADR-0055, ADR-0056, ADR-0057 |
 | Local and remote dev loop | `ops/DEV_ENV.md` |
 | Test layers, fixtures, gates | `ops/TESTING.md` |
 | Why a decision was made | `adr/README.md` → one ADR |

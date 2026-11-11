@@ -19,7 +19,7 @@ The registry records where each project is; it never holds images, masks or outp
 
 ## The operator's folders
 
-The allowed folders are settings in `config/runtime.env` of the state folder (DEPLOYMENT.md §Config). They are the outer bound: the app never goes beyond them.
+The allowed folders are settings: in `rw.env` for the app as a scheduler job (HPC_INSTALL.md §The settings file), in `config/runtime.env` of the state folder for a server (DEPLOYMENT.md §Config). They are the outer bound: the app never goes beyond them.
 
 | Step | How |
 |---|---|
