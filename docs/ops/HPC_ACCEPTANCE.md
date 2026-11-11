@@ -38,6 +38,10 @@ These are site facts, not application defaults; none is built into the code.
 | Lustre | Set striping before writing; moving files does not restripe them | DOCUMENTED |
 | Job-local `/tmp` | Local SSD, about 2 TB per node, private to the job, removed at job end | DOCUMENTED |
 | Software | `Miniforge3` module and conda-forge; Anaconda default channels not allowed; Lmod, EasyBuild, Apptainer | DOCUMENTED |
+| Scheduler (2026-11-11) | `sinfo` GRES `gpu:a40:8` (`mlgpu_*`), `gpu:a100:4` (`sgpu_*`); `jupyter_default` (2 h, CPU) also exists; all partitions `AllowAccounts=ALL`; owner association QOS `normal`, MaxJobs 300, MaxSubmit 300 | USER-TESTED |
+| Compute-node network (2026-11-11) | conda-forge, PyPI, npm registry and GitHub answer 200 from `intelsr_devel` | USER-TESTED |
+| Python on login nodes (2026-11-11) | `/usr/bin/python3` 3.9; `Miniforge3/24.1.2-0` base 3.10 | USER-TESTED |
+| Compute-node SSH from outside (2026-11-11) | `ssh -J <login alias> <node>` from the owner's computer asked for a password (the node did not accept the default key offered); not retried with the registered key | USER-TESTED |
 | App as a job | `dev_viewer.sh` on `intelsr_long` (7 days, 4 CPUs, 16 GB): development backend and Vite inside the job; `start`, `stop`, `status`, `log` from the login node | USER-TESTED |
 | Connection | VS Code "Forward a Port" to `node:port` reaches the app in the job; the app listens on the node's interface. Works, but whether the login-to-compute segment is encrypted is not established (M7) | USER-TESTED |
 
@@ -49,32 +53,32 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | # | Check on Marvin | Pass when | Level |
 |---|---|---|---|
 | **A** | **Application job startup and shutdown** | | |
-| M1 | `rw-native.py prepare` inside an interactive allocation | A release is built; compute nodes reach conda-forge, PyPI and npm | UNVERIFIED — MARVIN |
-| M2 | `rw-app.sbatch start`, `status`, `log`, `stop` with the owner's account and a CPU partition | The job runs, the app answers, `status` shows node and port, `stop` ends it and removes both files in HOME | UNVERIFIED — MARVIN |
-| M3 | The site formally permits an HTTP application server inside a compute allocation | A written answer from the site; the tested run alone is not approval | UNVERIFIED — MARVIN |
+| M1 | `rw-native.py prepare` inside an interactive allocation | A release is built; compute nodes reach conda-forge, PyPI and npm | USER-TESTED 2026-11-11: job 28808939 (`intelsr_devel`, node159), release `native-20261111-3d845b7`, both smokes pass, every package from conda-forge; `prepare` needs Python ≥ 3.11 before `a3d6b5f` |
+| M2 | `rw-app.sbatch start`, `status`, `log`, `stop` with the owner's account and a CPU partition | The job runs, the app answers, `status` shows node and port, `stop` ends it and removes both files in HOME | USER-TESTED 2026-11-11: job 28809200 (node159): health 200, `status` node and port, `stop` → SIGTERM, clean shutdown, both HOME files removed |
+| M3 | The site formally permits an HTTP application server inside a compute allocation | A written answer from the site; the tested run alone is not approval | UNVERIFIED — MARVIN: no site answer available (2026-11-11) |
 | **B** | **VS Code forwarding with `BIND=loopback`** | | |
-| M4 | Open the job's node in VS Code Remote-SSH and forward the port | The sign-in page loads through the forward; record whether the site allows a VS Code server on a compute node | UNVERIFIED — MARVIN |
+| M4 | Open the job's node in VS Code Remote-SSH and forward the port | The sign-in page loads through the forward; record whether the site allows a VS Code server on a compute node | UNVERIFIED — MARVIN: not reached 2026-11-11 (job 28812666, node075); VS Code on the node not available to the owner; direct SSH asked for a password |
 | **C** | **Existing forwarding with `BIND=node`** | | |
-| M5 | From VS Code on the login node, "Forward a Port" to `<node>:<port>` | The sign-in page loads, as with `dev_viewer.sh` | UNVERIFIED — MARVIN |
+| M5 | From VS Code on the login node, "Forward a Port" to `<node>:<port>` | The sign-in page loads, as with `dev_viewer.sh` | USER-TESTED 2026-11-11: job 28812980 (node073) and 28813625 (node083), `BIND=node`; SSH forward through the login node to `<node>:<port>`, sign-in page and sign-in work |
 | **D** | **Network exposure and transport security** | | |
-| M6 | From a second account or node, connect to the job's port in both bind modes | Recorded: who can reach the interface and who can reach loopback | UNVERIFIED — MARVIN |
-| M7 | Establish which segments of each forward are encrypted (site documentation or support) | Recorded per bind mode; until then no deployment here is called secure | UNVERIFIED — MARVIN |
-| M8 | Open OnDemand, JupyterHub or another site-approved forward is offered | Recorded; optional launcher only | UNVERIFIED — MARVIN |
+| M6 | From a second account or node, connect to the job's port in both bind modes | Recorded: who can reach the interface and who can reach loopback | UNVERIFIED — MARVIN: partial 2026-11-11: with `BIND=node` the port answers from the login node; no second account available; loopback not probed |
+| M7 | Establish which segments of each forward are encrypted (site documentation or support) | Recorded per bind mode; until then no deployment here is called secure | UNVERIFIED — MARVIN: no site answer available (2026-11-11) |
+| M8 | Open OnDemand, JupyterHub or another site-approved forward is offered | Recorded; optional launcher only | UNVERIFIED — MARVIN: no site answer available; a `jupyter_default` partition exists (2026-11-11) |
 | **E** | **Session authentication and credential protection** | | |
-| M9 | Unauthenticated request, wrong code, right code, second browser | Refused, refused, accepted, asks again | UNVERIFIED — MARVIN |
-| M10 | Inspect the job log, `scontrol show job` and `squeue` output; modes of the two HOME files | The code appears nowhere but its 0600 file; the folder is 0700 | UNVERIFIED — MARVIN |
-| M11 | After `stop`, a time-limit end and `init --new-code` (ADR-0057) | After `stop` or the limit nothing answers on the old port; the next job accepts the code of `rw.env`; after `init --new-code` and a restart the old code is refused | UNVERIFIED — MARVIN |
+| M9 | Unauthenticated request, wrong code, right code, second browser | Refused, refused, accepted, asks again | USER-TESTED 2026-11-11 (job 28813625): unauthenticated API 401, wrong code 401, right code 303 and the owner's browser signs in; second browser not tried |
+| M10 | Inspect the job log, `scontrol show job` and `squeue` output; modes of the two HOME files | The code appears nowhere but its 0600 file; the folder is 0700 | USER-TESTED 2026-11-11 (jobs 28809200, 28813619): code found 0 times in the job log, `scontrol show job`, `squeue -o %all`, `app-job.json`; files 0600, folder 0700 |
+| M11 | After `stop`, a time-limit end and `init --new-code` (ADR-0057) | After `stop` or the limit nothing answers on the old port; the next job accepts the code of `rw.env`; after `init --new-code` and a restart the old code is refused | UNVERIFIED — MARVIN: partial 2026-11-11: after `stop` both HOME files are removed; `init --new-code` with restart accepted the new code; refusal of the old code not probed |
 | **F** | **HOME file locking and SQLite WAL** | | |
-| M12 | `rw-native.py run` start check on HOME; HOME filesystem type | The check passes, or names what fails; recorded | UNVERIFIED — MARVIN |
+| M12 | `rw-native.py run` start check on HOME; HOME filesystem type | The check passes, or names what fails; recorded | UNVERIFIED — MARVIN: partial 2026-11-11: every `run` passed its start check on HOME; filesystem type not recorded yet |
 | M13 | `flock` on a Lustre workspace (project locks, OPS-24) | Two processes on two nodes exclude each other | UNVERIFIED — MARVIN |
 | **G** | **Nested `sbatch` from the app job** | | |
 | M14 | `sbatch --test-only`, then a trivial `sbatch`, from inside the app job; also `squeue`, `sacct`, `scancel`, `seff` | Accepted; a refusal sets job submission to BLOCKED — MARVIN | UNVERIFIED — MARVIN |
 | M15 | Only if M14 fails: a site-supported submission service (scheduler REST API with a user token) | Identified and documented by the site, or submission stays blocked | UNVERIFIED — MARVIN |
 | **H** | **Scheduler permissions and account associations** | | |
-| M16 | `sshare -U`, `sacctmgr show assoc`, `scontrol show partitions`, `sinfo` for the owner | Accounts, partitions, limits, GPU types and concurrent-job limits recorded | UNVERIFIED — MARVIN |
-| M17 | `--gres=gpu:N` and `--gpus=N` with `--test-only` | The site's GPU request form recorded | UNVERIFIED — MARVIN |
+| M16 | `sshare -U`, `sacctmgr show assoc`, `scontrol show partitions`, `sinfo` for the owner | Accounts, partitions, limits, GPU types and concurrent-job limits recorded | USER-TESTED 2026-11-11: account `<account>` (single association, QOS `normal`, MaxJobs/MaxSubmit 300); partitions and limits in the site facts |
+| M17 | `--gres=gpu:N` and `--gpus=N` with `--test-only` | The site's GPU request form recorded | UNVERIFIED — MARVIN: GPU types recorded 2026-11-11 (`a40`, `a100`); `--test-only` not run yet |
 | **I** | **Workspace discovery, expiration and renewal** | | |
-| M18 | `ws_list` output; `ws_allocate` and `ws_extend` on a login node and inside a job | Format recorded; where the commands work recorded | UNVERIFIED — MARVIN |
+| M18 | `ws_list` output; `ws_allocate` and `ws_extend` on a login node and inside a job | Format recorded; where the commands work recorded | UNVERIFIED — MARVIN: partial 2026-11-11: `ws_list` fields `id`, `workspace directory`, `remaining time`, `creation time`, `expiration date`, `filesystem name`, `available extensions` (parsed by the runner); `ws_allocate` works on a login node; inside a job not tried |
 | M19 | A dataset in a workspace listed in `ALLOWED_DATA_ROOTS`: create and reopen a project | Works; paths are identical on login and compute nodes | UNVERIFIED — MARVIN |
 | **J** | **Independent lifecycle of application and compute jobs** | | |
 | M20 | Stop the app job while a compute job it submitted runs (needs M14) | The compute job continues and writes its outputs | UNVERIFIED — MARVIN |
@@ -90,8 +94,8 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 |---|---|
 | App as a job with the development servers (`dev_viewer.sh`, `intelsr_long`) | USER-TESTED |
 | Forward to `<node>:<port>` from the login node | USER-TESTED for reachability; its encryption is UNVERIFIED — MARVIN (M7) |
-| `rw-native.py run`, `rw-app.sbatch`, session sign-in | Implemented, tested locally only: UNVERIFIED — MARVIN (A, B, C, E) |
+| `rw-native.py run`, `rw-app.sbatch`, `rw.env`, session sign-in | USER-TESTED 2026-11-11 for A (M1, M2), C (M5) and E (M9, M10); B (M4) not reached; M3 UNVERIFIED — MARVIN |
 | Secure transport | UNVERIFIED — MARVIN (D); `BIND=node` is not a verified secure deployment |
 | Compute-job submission from the app | UNVERIFIED — MARVIN (G); BLOCKED — MARVIN if M14 fails and M15 finds nothing |
 | Compute profiles, scheduler status, storage registry, workspace status, backups | Implemented, tested locally and against fake scheduler tools only: UNVERIFIED — MARVIN (G, H, I, J, K) |
-| BLOCKED — MARVIN items | None recorded |
+| BLOCKED — MARVIN items | None recorded (2026-11-11) |
