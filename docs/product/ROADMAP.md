@@ -168,6 +168,8 @@ P7 was closed by the owner on 2026-11-11. These items were not run or decided by
 - [ ] (P7j) Decide the transport for `BIND=node` (ADR-0055 §Open)
 - [ ] (P7j) CPU-heavy tasks (DICOM conversion, radiomics, analyzers) as their own scheduler jobs with a CPU compute profile, so they survive an app-job restart; needs an ADR amending ADR-0055 §9 (today only GPU tasks reach SLURM, `scripts/rw-runner.py` dispatch and the GPU check in `plugins/runner/slurm.py`)
 - [ ] (P7j) Storage: show a managed workspace's expiry for a location registered below it (with separate data and output subfolders the workspace itself is not registrable; ADR-0056 §11)
+- [ ] (P7j) Scheduler discovery: the `sacctmgr` fallback passes the numeric uid (`user=<uid>` returns nothing; needs the user name), and ADR-0055 §8 names `scontrol show partitions` while `plugins/runner/scheduler.py` reads only `sinfo`: align code or ADR
+- [ ] (P7j) Small fixes from the Marvin run: "choose a account" wording of the profile check; `status` prints the job end in UTC (show local time)
 - [ ] (managed datasets) (2) An operator script registers a dataset (checks `.workbench/projects/`, writes the three lists, keeps a backup, validates)
 - [ ] (P7i) Release gates and the open S1 lanes (B06 non-ext4 file systems, temporary disk, repeated large runs) in `ops/DICOM_STANDALONE_TEST_PLAN.md`
 - [ ] (VOI) Owner review and release of the VOI extractor (v3.2.0, §Pending plugin after P7g)
