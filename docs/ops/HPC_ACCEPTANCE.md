@@ -42,6 +42,8 @@ These are site facts, not application defaults; none is built into the code.
 | Compute-node network (2026-11-11) | conda-forge, PyPI, npm registry and GitHub answer 200 from `intelsr_devel` | USER-TESTED |
 | Python on login nodes (2026-11-11) | `/usr/bin/python3` 3.9; `Miniforge3/24.1.2-0` base 3.10 | USER-TESTED |
 | Compute-node SSH from outside (2026-11-11) | `ssh -J <login alias> <node>` from the owner's computer asked for a password (the node did not accept the default key offered); not retried with the registered key | USER-TESTED |
+| Storage (2026-11-11) | HOME `nfs4`; Lustre `/lustre` mounted with `flock` (cluster-wide locks) | USER-TESTED |
+| Nested submission (2026-11-11) | `sbatch`, `squeue`, `scancel`, `sacct`, `seff` work from inside a job | USER-TESTED |
 | App as a job | `dev_viewer.sh` on `intelsr_long` (7 days, 4 CPUs, 16 GB): development backend and Vite inside the job; `start`, `stop`, `status`, `log` from the login node | USER-TESTED |
 | Connection | VS Code "Forward a Port" to `node:port` reaches the app in the job; the app listens on the node's interface. Works, but whether the login-to-compute segment is encrypted is not established (M7) | USER-TESTED |
 
@@ -69,14 +71,14 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | M10 | Inspect the job log, `scontrol show job` and `squeue` output; modes of the two HOME files | The code appears nowhere but its 0600 file; the folder is 0700 | USER-TESTED 2026-11-11 (jobs 28809200, 28813619): code found 0 times in the job log, `scontrol show job`, `squeue -o %all`, `app-job.json`; files 0600, folder 0700 |
 | M11 | After `stop`, a time-limit end and `init --new-code` (ADR-0057) | After `stop` or the limit nothing answers on the old port; the next job accepts the code of `rw.env`; after `init --new-code` and a restart the old code is refused | UNVERIFIED — MARVIN: partial 2026-11-11: after `stop` both HOME files are removed; `init --new-code` with restart accepted the new code; refusal of the old code not probed |
 | **F** | **HOME file locking and SQLite WAL** | | |
-| M12 | `rw-native.py run` start check on HOME; HOME filesystem type | The check passes, or names what fails; recorded | UNVERIFIED — MARVIN: partial 2026-11-11: every `run` passed its start check on HOME; filesystem type not recorded yet |
-| M13 | `flock` on a Lustre workspace (project locks, OPS-24) | Two processes on two nodes exclude each other | UNVERIFIED — MARVIN |
+| M12 | `rw-native.py run` start check on HOME; HOME filesystem type | The check passes, or names what fails; recorded | USER-TESTED 2026-11-11: HOME is `nfs4`; every `run` passed its lock and SQLite WAL check on HOME (jobs 28809200 to 28813625) |
+| M13 | `flock` on a Lustre workspace (project locks, OPS-24) | Two processes on two nodes exclude each other | USER-TESTED 2026-11-11: job 28814804 (node073, node075): Lustre mounted with `flock`; the second node was refused while the first held the lock and got it when released; the app's lock and WAL probe also passes on Lustre |
 | **G** | **Nested `sbatch` from the app job** | | |
-| M14 | `sbatch --test-only`, then a trivial `sbatch`, from inside the app job; also `squeue`, `sacct`, `scancel`, `seff` | Accepted; a refusal sets job submission to BLOCKED — MARVIN | UNVERIFIED — MARVIN |
-| M15 | Only if M14 fails: a site-supported submission service (scheduler REST API with a user token) | Identified and documented by the site, or submission stays blocked | UNVERIFIED — MARVIN |
+| M14 | `sbatch --test-only`, then a trivial `sbatch`, from inside the app job; also `squeue`, `sacct`, `scancel`, `seff` | Accepted; a refusal sets job submission to BLOCKED — MARVIN | USER-TESTED 2026-11-11: steps in app job 28813625 (node083), scheduler variables removed: `--test-only` accepted, `sbatch --wrap=true` 28814806 COMPLETED, `squeue`, `scancel` (28814807), `sacct`, `seff` work |
+| M15 | Only if M14 fails: a site-supported submission service (scheduler REST API with a user token) | Identified and documented by the site, or submission stays blocked | Not needed: M14 passed (2026-11-11) |
 | **H** | **Scheduler permissions and account associations** | | |
 | M16 | `sshare -U`, `sacctmgr show assoc`, `scontrol show partitions`, `sinfo` for the owner | Accounts, partitions, limits, GPU types and concurrent-job limits recorded | USER-TESTED 2026-11-11: account `<account>` (single association, QOS `normal`, MaxJobs/MaxSubmit 300); partitions and limits in the site facts |
-| M17 | `--gres=gpu:N` and `--gpus=N` with `--test-only` | The site's GPU request form recorded | UNVERIFIED — MARVIN: GPU types recorded 2026-11-11 (`a40`, `a100`); `--test-only` not run yet |
+| M17 | `--gres=gpu:N` and `--gpus=N` with `--test-only` | The site's GPU request form recorded | USER-TESTED 2026-11-11 (`--test-only` from app job 28813625): `--gres=gpu:1`, `--gpus=1` (`mlgpu_devel`), `--gres=gpu:a100:1`, `--gpus=a100:1` (`sgpu_devel`) all accepted |
 | **I** | **Workspace discovery, expiration and renewal** | | |
 | M18 | `ws_list` output; `ws_allocate` and `ws_extend` on a login node and inside a job | Format recorded; where the commands work recorded | UNVERIFIED — MARVIN: partial 2026-11-11: `ws_list` fields `id`, `workspace directory`, `remaining time`, `creation time`, `expiration date`, `filesystem name`, `available extensions` (parsed by the runner); `ws_allocate` works on a login node; inside a job not tried |
 | M19 | A dataset in a workspace listed in `ALLOWED_DATA_ROOTS`: create and reopen a project | Works; paths are identical on login and compute nodes | UNVERIFIED — MARVIN |
@@ -85,7 +87,7 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | **K** | **Recovery after restarting the application** | | |
 | M21 | `start` again after M20 | The app finds the compute job again and shows its real state; projects and settings are intact | UNVERIFIED — MARVIN |
 | **L** | **Graceful termination before the wall-time limit** | | |
-| M22 | An app job with a short `TIME` | SIGTERM arrives before the limit, the app shuts down cleanly, both HOME files are removed | UNVERIFIED — MARVIN |
+| M22 | An app job with a short `TIME` | SIGTERM arrives before the limit, the app shuts down cleanly, both HOME files are removed | USER-TESTED 2026-11-11: app job 28813625 (`TIME` 50 min) got SIGTERM at 47:56, clean shutdown, COMPLETED 0:0, both HOME files removed |
 | M23 | One GPU segmentation run end to end (needs M14, M16) | OPS-20 for this site | UNVERIFIED — MARVIN |
 
 ### Status
@@ -96,6 +98,6 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | Forward to `<node>:<port>` from the login node | USER-TESTED for reachability; its encryption is UNVERIFIED — MARVIN (M7) |
 | `rw-native.py run`, `rw-app.sbatch`, `rw.env`, session sign-in | USER-TESTED 2026-11-11 for A (M1, M2), C (M5) and E (M9, M10); B (M4) not reached; M3 UNVERIFIED — MARVIN |
 | Secure transport | UNVERIFIED — MARVIN (D); `BIND=node` is not a verified secure deployment |
-| Compute-job submission from the app | UNVERIFIED — MARVIN (G); BLOCKED — MARVIN if M14 fails and M15 finds nothing |
+| Compute-job submission from the app | `sbatch` from inside the app job works (M14, 2026-11-11); submission by the app itself UNVERIFIED — MARVIN (J, K, M23) |
 | Compute profiles, scheduler status, storage registry, workspace status, backups | Implemented, tested locally and against fake scheduler tools only: UNVERIFIED — MARVIN (G, H, I, J, K) |
 | BLOCKED — MARVIN items | None recorded (2026-11-11) |
