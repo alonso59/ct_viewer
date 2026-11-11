@@ -1,5 +1,5 @@
-"""ADR-0055 §1-§4: `rw-native.py run` in the foreground and the app-job commands, against a stub
-release and a fake scheduler. Nothing here certifies a cluster (OPS-20)."""
+"""ADR-0055 §1-§4 and ADR-0057: `rw-native.py init`, `run` in the foreground and the app-job
+commands, against a stub release and a fake scheduler. Nothing here certifies a cluster (OPS-20)."""
 
 from __future__ import annotations
 
@@ -57,11 +57,7 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (prefix / "bin/python").symlink_to(sys.executable)
     meta = {"tag": "native-test", "python_env": str(prefix)}
     (release / "release.json").write_text(json.dumps(meta))
-    (state / "config").mkdir()
-    (state / "config/runtime.env").write_text(f"WORKSPACE_ROOT={state / 'workspace'}\nPORT=18431\n")
-    (state / "config/app-job.env").write_text(
-        "TAG=native-test\nTIME=1:00:00\nACCOUNT=lab\nPARTITION=cpu_long\n"
-    )
+    settings(tmp_path, "TAG=native-test\nTIME=1:00:00\nACCOUNT=lab\nPARTITION=cpu_long\n")
     (fake / "bin").mkdir(parents=True)
     (fake / "job").mkdir(mode=0o700)
     for name, text in SCHEDULER.items():
@@ -74,6 +70,13 @@ def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
+def settings(site: Path, text: str) -> Path:
+    path = site / "rw.env"
+    path.write_text(f"WORKSPACE_ROOT={site / 'state/workspace'}\nPORT=18431\n{text}")
+    path.chmod(0o600)
+    return path
+
+
 def command(site: Path, *args: str) -> list[str]:
     base = [
         "--state",
@@ -82,6 +85,8 @@ def command(site: Path, *args: str) -> list[str]:
         str(site / "fake/job"),
         "--allocation",
         str(site / "pool"),
+        "--settings",
+        str(site / "rw.env"),
     ]
     return [sys.executable, str(TOOL), *base, "--poll", "0.05", "--wait", "1", *args]
 
@@ -174,7 +179,8 @@ def test_start_submits_a_clean_cpu_job_from_the_settings(site: Path) -> None:
         "--mem=16G",
     } <= set(submitted)
     assert not any(flag.startswith(("--gres", "--gpus")) for flag in submitted)
-    assert submitted[-6:-4] == [str(TEMPLATE), "_run"] and submitted[-4].endswith("env/bin/python")
+    assert submitted[-7:-5] == [str(TEMPLATE), "_run"] and submitted[-5].endswith("env/bin/python")
+    assert submitted[-1] == str(site / "rw.env")
     assert "node07" in done.stdout and "forward port 18431" in done.stdout
     assert "credential" in done.stdout
 
@@ -185,10 +191,21 @@ def test_start_refuses_a_second_job_and_bad_settings(site: Path) -> None:
     assert tool(site, "start").returncode == 1
     assert not (fake / "submitted").exists()
     (fake / "queue").unlink()
-    (site / "state/config/app-job.env").write_text("TIME=1:00:00\nPARTITION=cpu --wrap=id\n")
+    for text, reason in [
+        ("TIME=1:00:00\nPARTITION=cpu --wrap=id\n", "invalid PARTITION"),
+        ("TIME=<wall time>\nPARTITION=cpu\n", "replace the <...> value of TIME"),
+        ("TIME=1:00:00\nSESSION_CODE=short\n", "invalid SESSION_CODE"),
+    ]:
+        settings(site, text)
+        refused = tool(site, "start")
+        assert refused.returncode != 0 and reason in refused.stderr
+    path = settings(site, f"TAG=native-test\nTIME=1:00:00\nSESSION_CODE={'c' * 43}\n")
+    path.chmod(0o644)
     refused = tool(site, "start")
-    assert refused.returncode != 0 and "invalid PARTITION" in refused.stderr
+    assert refused.returncode != 0 and "chmod 600" in refused.stderr
     assert not (fake / "submitted").exists()
+    path.unlink()
+    assert "rw-native.py init" in tool(site, "start").stderr
 
 
 def test_status_trusts_the_scheduler_over_a_stale_connection_file(site: Path) -> None:
@@ -218,9 +235,64 @@ def test_the_job_script_starts_run_with_the_arguments_it_was_given(site: Path) -
     echo.chmod(0o755)
     env = {**os.environ, "SLURM_JOB_ID": "41", "SLURM_EXPORT_ENV": "NONE"}
     done = subprocess.run(
-        [str(TEMPLATE), "_run", str(echo), "tool.py", "/state", "/job"],
+        [str(TEMPLATE), "_run", str(echo), "tool.py", "/state", "/job", "/rw.env"],
         capture_output=True,
         text=True,
         env=env,
     )
-    assert done.stdout.split() == ["tool.py", "--state", "/state", "--job-dir", "/job", "run"]
+    assert done.stdout.split() == [
+        "tool.py",
+        "--state",
+        "/state",
+        "--job-dir",
+        "/job",
+        "--settings",
+        "/rw.env",
+        "run",
+    ]
+
+
+def test_run_in_a_job_signs_in_with_the_code_of_the_settings_file(site: Path) -> None:
+    job, code = site / "fake/job", "k" * 43
+    settings(site, f"TAG=native-test\nTIME=1:00:00\nSESSION_CODE={code}\n")
+    env = {**os.environ, "SLURM_JOB_ID": "41"}
+    process = subprocess.Popen(command(site, "run"), env=env)
+    try:
+        wait_for(job / "app-job.json")
+        assert (job / "app-job.credential").read_text().strip() == code
+        seen = json.loads((site / "seen.json").read_text())
+        assert code not in json.dumps(seen) and "TIME" not in seen
+        process.send_signal(signal.SIGTERM)
+        assert process.wait(timeout=30) == 0
+    finally:
+        process.kill()
+    assert not (job / "app-job.credential").exists()
+
+
+def test_init_writes_a_private_settings_file_from_what_the_site_reports(site: Path) -> None:
+    fake, path = site / "fake/bin", site / "rw.env"
+    replies = {
+        "sshare": "lab\n",
+        "sinfo": "cpu_short 8:00:00\ngpu_long 7-00:00:00\n",
+        "ws_list": "id: scans\n     workspace directory  : /scratch/u-scans\n",
+    }
+    for name, reply in replies.items():
+        (fake / name).write_text(f"#!/bin/sh\nprintf '{reply}'\n")
+        (fake / name).chmod(0o755)
+    path.unlink()
+    done = tool(site, "init")
+    assert done.returncode == 0, done.stderr
+    text = path.read_text()
+    values = dict(line.split("=", 1) for line in text.splitlines() if line[:1] not in ("", "#"))
+    assert mode(path) == 0o600 and len(values["SESSION_CODE"]) >= 43
+    assert values["ACCOUNT"] == "lab" and values["TAG"] == "native-test"
+    assert values["WORKSPACE_ROOT"] == str(site / "state/workspace")
+    assert values["ALLOWED_DATA_ROOTS"].startswith("<") and "/scratch/u-scans" in text
+    assert "cpu_short (8:00:00), gpu_long (7-00:00:00)" in text
+    assert "rw-native.py init" not in tool(site, "start").stderr
+    assert tool(site, "init").returncode != 0 and path.read_text() == text
+    assert tool(site, "init", "--new-code").returncode == 0
+    renewed = path.read_text()
+    assert renewed.count("SESSION_CODE=") == 1 and values["SESSION_CODE"] not in renewed
+    others = [line for line in text.splitlines() if not line.startswith("SESSION_CODE=")]
+    assert [line for line in renewed.splitlines() if not line.startswith("SESSION_CODE=")] == others

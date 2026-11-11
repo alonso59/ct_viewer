@@ -10,6 +10,7 @@ __pycache__/
 
 # Env files
 .env
+rw.env
 *.sif
 *.out
 run_viewer.sh

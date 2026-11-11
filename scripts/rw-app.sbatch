@@ -9,14 +9,14 @@
 #
 # Run these on a login node: they only talk to the scheduler. The app itself runs inside the
 # job, never on the login node. Account, partition, wall time, CPUs and memory are settings in
-# config/app-job.env of the state folder (scripts/rw-native.py), not in this file.
+# rw.env at the repository root (`scripts/rw-native.py init` writes it), not in this file.
 
 set -euo pipefail
 
 if [[ -n ${SLURM_JOB_ID:-} && ${1:-} == _run ]]; then
   # Submitted with --export=NONE; without this, steps started later would inherit nothing.
   unset SLURM_EXPORT_ENV
-  exec "$2" "$3" --state "$4" --job-dir "$5" run
+  exec "$2" "$3" --state "$4" --job-dir "$5" --settings "$6" run
 fi
 
 exec "${RW_PYTHON:-python3}" "$(dirname "$(readlink -f "$0")")/rw-native.py" "$@"
