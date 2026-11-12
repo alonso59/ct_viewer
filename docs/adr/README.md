@@ -63,3 +63,4 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0055 | Running Radiology Workbench as a SLURM job with validated compute profiles | Accepted (amends 0004 for the app job, 0034, 0043, 0051; transport of §5 open) |
 | 0056 | Storage locations: one registry for local directories and managed HPC workspaces | Accepted (extends 0005, 0014, 0030) |
 | 0057 | One settings file and a per-installation session code for the app job | Accepted (supersedes 0055 §2 settings and §4 code lifetime; amends R2) |
+| 0058 | CPU-heavy builtin tasks as their own scheduler jobs | Proposed (amends 0055 §7, §9) |
