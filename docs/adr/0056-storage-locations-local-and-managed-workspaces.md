@@ -1,10 +1,10 @@
 # ADR-0056 Storage locations: one registry for local directories and managed HPC workspaces
-Status: Proposed (owner approved the decisions below 2026-11-11) · Date: 2026-11-11
+Status: Accepted 2026-11-12 (owner) · Date: 2026-11-11
 Extends: ADR-0005, ADR-0014, ADR-0030. Does not change R1, the operator's root policy (OPS-04, OPS-11, OPS-18), the project format, path aliases or ADR-0002 (no database).
 
 **Context.** Allowed folders are operator settings: `ALLOWED_DATA_ROOTS`, `ALLOWED_DERIVED_ROOTS` and, separately, the runner's `source_roots`, `derived_roots` and `managed_datasets`. The two lists drift: a run on a dataset the runner does not list is accepted and then fails in the queue (ROADMAP, found 2026-11-10). A cluster adds storage that expires: managed workspaces (for example Lustre allocations made with `ws_allocate`) last a limited time and are deleted after expiry, while HOME is small and persistent. "Workspace" already means the app's project registry (`WORKSPACE_ROOT`), so the cluster kind is always a **managed HPC workspace** and the two are never merged.
 
-**Decision (proposed).**
+**Decision.**
 1. **Three places, configured separately.** *Application state* (central project registry, settings, storage registry, essential metadata; in HOME by the existing convention), *project storage* (storage locations, below) and *temporary storage* (scratch; job-local under SLURM). Standalone needs no SLURM, Lustre or `ws_*` tool: ordinary user-owned folders, with defaults under HOME.
 2. **Storage location.** One model for both modes: a stable `id`, `kind` (`local_directory` or `managed_hpc_workspace`), canonical `path`, `access` (`read_only` or `read_write`) and a label. A managed workspace also keeps what the site last reported (filesystem, allocation name, expiry, extensions left, owner and group), each with the time it was observed. Availability, effective permissions and dependent projects are computed when asked, never stored as truth; a cached expiry or path is read again from the site before it gates anything.
 3. **Registration stays inside the operator's roots.** The operator's allowed roots (environment variables and the runner's operator file) remain the policy. Settings → Storage registers a location only at or below one of them, and the registry can only narrow that policy: the browser never widens it. A discovered or group-shared workspace outside the allowed roots is shown with that reason and is not registrable until the operator adds its root.

@@ -120,7 +120,8 @@ class Storage:
     ) -> StorageLocation:
         path = Path(row["path"])
         meta = row.get("workspace")
-        live = reported.get(str(path))
+        around = [p for p in reported if p != "at" and is_within(path, Path(p))]
+        live = reported[max(around, key=len)] if around else None
         if live is not None:
             meta = {**live, "observed_at": reported.get("at")}
         expires = (meta or {}).get("expires")
@@ -206,13 +207,16 @@ class Storage:
             raise ValidationProblem("That folder is already a storage location")
         if len(data["locations"]) >= MAX_LOCATIONS:
             raise ValidationProblem(f"At most {MAX_LOCATIONS} storage locations")
-        managed = next(
+        managed = max(
             (
                 item
                 for item in (workspaces or {}).get("items") or []
-                if isinstance(item, dict) and item.get("path") and realpath(item["path"]) == real
+                if isinstance(item, dict)
+                and item.get("path")
+                and is_within(real, realpath(item["path"]))
             ),
-            None,
+            key=lambda item: len(str(realpath(item["path"]))),
+            default=None,
         )
         row: dict[str, Any] = {
             "id": new_ulid(),

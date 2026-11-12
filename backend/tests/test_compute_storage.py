@@ -255,6 +255,30 @@ def test_managed_workspaces_come_from_the_runner_and_show_their_expiry(
     assert [w["name"] for w in state["discovered"]] == ["far"]
 
 
+def test_a_location_below_a_managed_workspace_shows_that_workspace_s_expiry(
+    site: tuple[TestClient, Path],
+) -> None:
+    client, root = site
+    (root / "data/scans/fixtures").mkdir()
+    expires = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    item = {
+        "name": "scans",
+        "path": str(root / "data/scans"),
+        "filesystem": "scratch",
+        "expires": expires,
+        "extensions": 2,
+    }
+    beat(
+        root / "workspace",
+        {"workspaces": {"at": "2026-11-11T10:00:00Z", "error": None, "items": [item]}},
+    )
+    body = {"path": str(root / "data/scans/fixtures")}
+    (location,) = client.post(f"{API}/storage/locations", json=body).json()["locations"]
+    assert location["kind"] == "managed_hpc_workspace"
+    assert location["workspace"]["name"] == "scans"
+    assert 2 * 86400 < location["remaining_seconds"] <= 3 * 86400
+
+
 def test_the_application_state_folder_is_never_browsable(tmp_path: Path) -> None:
     settings = make_settings(tmp_path, [tmp_path])
     with TestClient(create_app(settings, inline_jobs=True)) as client:

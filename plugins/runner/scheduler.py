@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import pwd
 import re
 import shutil
 import subprocess
@@ -84,8 +85,9 @@ def discover() -> dict[str, Any]:
         found["partitions"] = sorted(partitions.values(), key=lambda entry: entry["name"])
     associations = answer(["sshare", "-U", "--noheader", "--parsable2", "--format=Account"])
     if associations is None:
+        user = pwd.getpwuid(os.getuid()).pw_name
         associations = answer(
-            ["sacctmgr", "--noheader", "--parsable2", "show", "assoc", f"user={os.getuid()}", "format=account"]
+            ["sacctmgr", "--noheader", "--parsable2", "show", "assoc", f"user={user}", "format=account"]
         )
     if associations is not None:
         found["accounts"] = sorted(
@@ -172,7 +174,7 @@ def static_problem(profile: dict[str, Any], config: dict[str, Any]) -> str:
         allowed = site.get(name + "s") or ([site[name]] if name in site else None)
         if value is None:
             if allowed is not None:
-                return f"choose a {name}: the operator allows {', '.join(allowed)}"
+                return f"choose {'an' if name == 'account' else 'a'} {name}: the operator allows {', '.join(allowed)}"
             continue
         if not isinstance(value, str) or not re.fullmatch(NAME, value):
             return f"invalid {name}"

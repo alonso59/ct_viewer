@@ -83,12 +83,12 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | M18 | `ws_list` output; `ws_allocate` and `ws_extend` on a login node and inside a job | Format recorded; where the commands work recorded | USER-TESTED 2026-11-11 for discovery: `ws_list` fields recorded (parsed by the runner); `ws_allocate` works on a login node; the runner inside app job 28815483 lists both workspaces with filesystem, expiry and extensions. Open: `ws_allocate`/`ws_extend` inside a job; a location registered below a workspace shows no expiry (ROADMAP) |
 | M19 | A dataset in a workspace listed in `ALLOWED_DATA_ROOTS`: create and reopen a project | Works; paths are identical on login and compute nodes | USER-TESTED 2026-11-11: app job 28815417 (node147): `<ws>/fixtures/synthetic` registered read-only; project created, imported, reopened (`storage_available`); radiomics run (1520 feature rows) and `dicom.convert` into `<ws>/derived`; fixtures unchanged; paths identical on login and compute nodes. Data and output roots must not overlap (start refused, job 28815161) |
 | **J** | **Independent lifecycle of application and compute jobs** | | |
-| M20 | Stop the app job while a compute job it submitted runs (needs M14) | The compute job continues and writes its outputs | UNVERIFIED — MARVIN |
+| M20 | Stop the app job while a compute job it submitted runs (needs M14) | The compute job continues and writes its outputs | USER-TESTED 2026-11-12: app job 28845090 stopped 11 s after its compute job 28845114 (`mlgpu_devel`, 1 A40) started; the compute job ran on and ended COMPLETED 0:0 (56 s), mask written. The job was short: the stop came about 45 s before its end |
 | **K** | **Recovery after restarting the application** | | |
-| M21 | `start` again after M20 | The app finds the compute job again and shows its real state; projects and settings are intact | UNVERIFIED — MARVIN |
+| M21 | `start` again after M20 | The app finds the compute job again and shows its real state; projects and settings are intact | USER-TESTED 2026-11-12: app job 28845393 showed the run `completed` with scheduler job 28845114 (state, accounting, efficiency) and its registered mask; project and settings intact; no run errors |
 | **L** | **Graceful termination before the wall-time limit** | | |
 | M22 | An app job with a short `TIME` | SIGTERM arrives before the limit, the app shuts down cleanly, both HOME files are removed | USER-TESTED 2026-11-11: app job 28813625 (`TIME` 50 min) got SIGTERM at 47:56, clean shutdown, COMPLETED 0:0, both HOME files removed |
-| M23 | One GPU segmentation run end to end (needs M14, M16) | OPS-20 for this site | UNVERIFIED — MARVIN |
+| M23 | One GPU segmentation run end to end (needs M14, M16) | OPS-20 for this site | USER-TESTED 2026-11-12: `segment.nnunet`, profile `kits2023-dataset220` (13/13 artifacts match, job 28845063), compute profile `a40-devel`, one synthetic 64×64×48 case: submitted by the app, mask registered as a segmentation set. The mask is empty (synthetic volume), so this shows the path, not segmentation quality. The app needed `PLUGINS_ROOT` to list the task (fixed in `rw-native.py` afterwards) |
 
 ### Status
 
@@ -98,6 +98,6 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | Forward to `<node>:<port>` from the login node | USER-TESTED for reachability; its encryption is UNVERIFIED — MARVIN (M7) |
 | `rw-native.py run`, `rw-app.sbatch`, `rw.env`, session sign-in | USER-TESTED 2026-11-11 for A (M1, M2), C (M5) and E (M9, M10); B (M4) not reached; M3 UNVERIFIED — MARVIN |
 | Secure transport | UNVERIFIED — MARVIN (D); `BIND=node` is not a verified secure deployment |
-| Compute-job submission from the app | `sbatch` from inside the app job works (M14, 2026-11-11); submission by the app itself UNVERIFIED — MARVIN (J, K, M23) |
-| Compute profiles, scheduler status, storage registry, workspace status, backups | Runner discovery, profile checks and workspace discovery USER-TESTED 2026-11-11 (job 28815483); backups and the scheduler status of a real run: UNVERIFIED — MARVIN (G, H, I, J, K) |
+| Compute-job submission from the app | `sbatch` from inside the app job works (M14, 2026-11-11); submission by the app itself, stop and restart around a running compute job USER-TESTED 2026-11-12 (J, K, M23; one short run on one A40) |
+| Compute profiles, scheduler status, storage registry, workspace status, backups | Runner discovery, profile checks and workspace discovery USER-TESTED 2026-11-11 (job 28815483); the scheduler status of a real run USER-TESTED 2026-11-12 (M21); backups: UNVERIFIED — MARVIN |
 | BLOCKED — MARVIN items | None recorded (2026-11-11) |

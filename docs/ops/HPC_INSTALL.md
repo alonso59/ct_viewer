@@ -121,7 +121,7 @@ Choose `BIND=node` explicitly, and only knowing what it exposes; no TLS is provi
 
 | Item | State |
 |---|---|
-| Compute jobs submitted by the app (GPU segmentation) | The v1 SLURM adapter exists (../domain/SEGMENTATION_RUNTIMES.md §SLURM backend) but is untested from inside an app job; whether a site allows `sbatch` from a compute node is unverified, and blocked where it does not (ADR-0055 §9) |
+| Compute jobs submitted by the app (GPU segmentation) | The v1 SLURM adapter (../domain/SEGMENTATION_RUNTIMES.md §SLURM backend) ran one GPU segmentation from an app job on the reference site (HPC_ACCEPTANCE.md M20, M21, M23); the steps are not in this guide yet. Whether another site allows `sbatch` from a compute node is unverified, and blocked where it does not (ADR-0055 §9) |
 | Compute profiles and Check queue | Implemented (Setup › Compute, the task form, ../domain/SEGMENTATION_RUNTIMES.md §SLURM backend); tested against fake scheduler tools only |
 | Storage locations, workspace expiry, project-state backup | Implemented (STORAGE_SETUP.md); `ws_list` output read from its usual format, unverified on a site |
 | An encrypted path for `BIND=node` | Open (ADR-0055 §5) |

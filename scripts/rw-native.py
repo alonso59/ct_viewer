@@ -603,7 +603,9 @@ def print_status(job_dir: Path, job: tuple[str, ...]) -> None:
             print("  App       : not answering yet (see `log`)")
         return
     target = f"{record['node']}:{record['port']}"
-    print(f"  Release   : {record['tag']}\n  Ends      : {record['ends'] or limit}")
+    ends = record["ends"] and datetime.datetime.fromisoformat(record["ends"]).astimezone()
+    ends = ends and ends.strftime("%Y-%m-%d %H:%M %Z")
+    print(f"  Release   : {record['tag']}\n  Ends      : {ends or limit}")
     if record["bind"] == "loopback":
         print(f"  Listening : 127.0.0.1:{record['port']} on {node}, reachable only from that node")
         print(f"  Open it   : connect VS Code Remote to {node}, forward port {record['port']} in the Ports")

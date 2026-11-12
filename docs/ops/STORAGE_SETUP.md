@@ -53,7 +53,7 @@ Open it from the home screen (Setup › Storage), the Settings view or the palet
 | Read only | No project is created or opened there and no run writes its outputs there; a read-write location inside it is the closer one and wins |
 | Remove | Forgets the location; its files and projects stay |
 | Unavailable | The location and its projects are shown unavailable; other locations and projects keep working |
-| Cluster workspaces | Where the site has `ws_list`, the runner reads it: expiry, remaining time, extensions left, a warning from 14 days before expiry, and copyable `ws_extend` and `ws_allocate` lines. You run them; the app never does |
+| Cluster workspaces | Where the site has `ws_list`, the runner reads it: expiry, remaining time, extensions left, a warning from 14 days before expiry, and copyable `ws_extend` and `ws_allocate` lines. A location registered below a workspace shows that workspace's values. You run them; the app never does |
 
 The registry is `storage.json` in `WORKSPACE_ROOT`. Existing projects keep their paths and are not migrated.
 
