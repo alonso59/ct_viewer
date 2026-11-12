@@ -511,6 +511,9 @@ def run_release(args: argparse.Namespace) -> int:
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, lambda received, _frame: stopping.append(received))
     python = str(prefix / "bin/python")
+    if "DEPLOYMENT" in config:
+        # The app lists external tasks from the same manifests the runner serves.
+        env["PLUGINS_ROOT"] = str(release / "plugins")
     children = [subprocess.Popen([python, str(release / "scripts/container_app.py")], cwd=release / "backend", env=env)]
     if "DEPLOYMENT" in config:
         children.append(

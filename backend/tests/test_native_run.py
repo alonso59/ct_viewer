@@ -149,6 +149,18 @@ def test_run_outside_a_job_has_no_credential_and_ends_with_the_app(
     assert not list((site / "fake/job").iterdir())
 
 
+def test_run_gives_the_app_the_release_plugins_only_with_a_task_runner(
+    site: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXIT_WITH", "7")
+    tool(site, "run", "native-test")
+    assert "PLUGINS_ROOT" not in json.loads((site / "seen.json").read_text())
+    settings(site, "TAG=native-test\nDEPLOYMENT=/nowhere/deployment.json\nPLUGINS_ROOT=/elsewhere\n")
+    tool(site, "run", "native-test")
+    seen = json.loads((site / "seen.json").read_text())
+    assert seen["PLUGINS_ROOT"] == str(site / "state/releases/native-test/plugins")
+
+
 def test_run_refuses_a_state_folder_without_working_locks(site: Path) -> None:
     (site / "state/workspace").write_text("not a folder")
     done = tool(site, "run")
