@@ -63,7 +63,8 @@ class RuntimeSpec(BaseModel):
 
 def scheduled(runtime: RuntimeSpec) -> RuntimeSpec:
     """A builtin entry sent to the scheduler through the runner; the runner builds the command."""
-    return RuntimeSpec(type="external", entry=runtime.entry, command=["builtin", str(runtime.entry)])
+    entry = str(runtime.entry)
+    return RuntimeSpec(type="external", entry=entry, command=["builtin", entry])
 
 
 class Resources(BaseModel):

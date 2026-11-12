@@ -145,7 +145,7 @@ test('a new profile uses the discovered lists and never asks for more than two G
   expect(screen.getByLabelText('Account')).toHaveValue('lab')
   expect(screen.getByLabelText('Partition')).toHaveValue('gpu_short')
   expect(screen.getByText(/longest time/)).toHaveTextContent('GPU types a100')
-  expect(screen.getByText('GPUs (up to 2)')).toBeInTheDocument()
+  expect(screen.getByText('GPUs (up to 2; 0 for CPU tasks)')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
   const [id, body] = put.mock.calls[0]!

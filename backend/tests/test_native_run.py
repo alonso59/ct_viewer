@@ -155,7 +155,7 @@ def test_run_gives_the_app_the_release_plugins_only_with_a_task_runner(
     monkeypatch.setenv("EXIT_WITH", "7")
     tool(site, "run", "native-test")
     assert "PLUGINS_ROOT" not in json.loads((site / "seen.json").read_text())
-    settings(site, "TAG=native-test\nDEPLOYMENT=/nowhere/deployment.json\nPLUGINS_ROOT=/elsewhere\n")
+    settings(site, "TAG=native-test\nDEPLOYMENT=/nowhere/d.json\nPLUGINS_ROOT=/elsewhere\n")
     tool(site, "run", "native-test")
     seen = json.loads((site / "seen.json").read_text())
     assert seen["PLUGINS_ROOT"] == str(site / "state/releases/native-test/plugins")

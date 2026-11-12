@@ -46,7 +46,9 @@ def _scheduler_choice(info: TaskInfo, queue: Path) -> TaskInfo:
         (
             r
             for r in runners(queue)
-            if r.fresh and info.manifest.id in r.tasks and (r.execution or {}).get("backend") == "slurm"
+            if r.fresh
+            and info.manifest.id in r.tasks
+            and (r.execution or {}).get("backend") == "slurm"
         ),
         None,
     )
