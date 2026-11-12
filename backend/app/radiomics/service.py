@@ -16,7 +16,7 @@ import math
 import os
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -659,7 +659,12 @@ class RadiomicsService:
         return self.workspace.project_dir(pid) / RADIOMICS / RUNS
 
     async def start(
-        self, pid: str, req: RunRequest, reviewer: str | None, origin: Origin | None = None
+        self,
+        pid: str,
+        req: RunRequest,
+        reviewer: str | None,
+        origin: Origin | None = None,
+        compute_profile: str | None = None,
     ) -> RunDetail:
         """Validate, select, snapshot, then one `radiomics` job."""
         who = reviewer_stamp.require(reviewer)
@@ -708,6 +713,7 @@ class RadiomicsService:
                 for i in items
             ],
             counts=RunCounts(items=len(items), skipped=len(skips)),
+            compute_profile=compute_profile,
         )
         async with self.locks(pid):
             (run_dir / worker.PARTS).mkdir(parents=True, exist_ok=True)
@@ -721,37 +727,46 @@ class RadiomicsService:
         run_id = run_dir.name
 
         async def on_result(res: dict[str, Any]) -> None:
-            if res.get("ok"):
-                return
-            raw = str(res.get("error") or "extraction failed")
-            row = _row(res["item_id"], int(res["label"]), "failed", causes.explain(raw), raw)
-            async with self.locks(pid):
-                append_jsonl(run_dir / ERRORS, [row.model_dump()])
-
-        async def on_finish(info: JobInfo) -> str | None:
-            async with self.locks(pid):
-                rec = self.runs.read(run_dir)
-                try:
-                    await self._finish(run_dir, rec, info)
-                except Exception as exc:
-                    log.exception("radiomics finish failed", extra={"run_id": run_id})
-                    rec.status, rec.error = "failed", f"{type(exc).__name__}: {exc}"
-                rec.started_at = rec.started_at or info.started_at
-                rec.finished_at = utc_now()
-                self.runs.write(run_dir, rec)
-            return run_id
+            if not res.get("ok"):
+                await self._record_failures(pid, run_dir, [res])
 
         spec = JobSpec(
             project_id=pid,
             kind="radiomics",
             units=[WorkUnit(worker.extract_unit, (t,)) for t in tasks],
             on_result=on_result,
-            on_finish=on_finish,
+            on_finish=self._on_finish(pid, run_dir),
             ref=run_id,
             job_id=new_ulid(),
         )
         await self.runs.submit(pid, run_dir, spec)
         await self.runs.set_status(pid, run_dir, "running")
+
+    async def _record_failures(
+        self, pid: str, run_dir: Path, results: Sequence[dict[str, Any]]
+    ) -> None:
+        rows = []
+        for res in results:
+            raw = str(res.get("error") or "extraction failed")
+            rows.append(_row(res["item_id"], int(res["label"]), "failed", causes.explain(raw), raw))
+        async with self.locks(pid):
+            append_jsonl(run_dir / ERRORS, [row.model_dump() for row in rows])
+
+    def _on_finish(self, pid: str, run_dir: Path) -> Callable[[JobInfo], Awaitable[str | None]]:
+        async def on_finish(info: JobInfo) -> str | None:
+            async with self.locks(pid):
+                rec = self.runs.read(run_dir)
+                try:
+                    await self._finish(run_dir, rec, info)
+                except Exception as exc:
+                    log.exception("radiomics finish failed", extra={"run_id": run_dir.name})
+                    rec.status, rec.error = "failed", f"{type(exc).__name__}: {exc}"
+                rec.started_at = rec.started_at or info.started_at
+                rec.finished_at = utc_now()
+                self.runs.write(run_dir, rec)
+            return run_dir.name
+
+        return on_finish
 
     async def _finish(self, run_dir: Path, rec: RunRecord, info: JobInfo) -> None:
         errors = [RunError.model_validate(r) for r in read_jsonl(run_dir / ERRORS)]

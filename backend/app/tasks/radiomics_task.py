@@ -7,13 +7,20 @@ itself (`radiomics` field) so the UI reads the radiomics shapes through the task
 
 from __future__ import annotations
 
+import asyncio
+from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
 from app.core.errors import ValidationProblem
+from app.core.fsio import read_jsonl, write_jsonl_atomic
+from app.core.ids import new_ulid
 from app.core.reviewer import Origin
+from app.jobs.types import JobHandle, JobSpec
+from app.radiomics import worker
 from app.radiomics.models import (
+    TERMINAL_RUN,
     EstimateRequest,
     RadiomicsSettings,
     RunDetail,
@@ -23,7 +30,8 @@ from app.radiomics.models import (
     SelectionFilter,
     ValidateRequest,
 )
-from app.radiomics.service import RadiomicsService
+from app.radiomics.service import ERRORS, RadiomicsService
+from app.tasks import protocol
 from app.tasks.models import (
     PreflightRequest,
     SettingsIssue,
@@ -44,12 +52,13 @@ from app.tasks.models import (
 from app.tasks.registry import RADIOMICS_TASK
 
 VERSION = "1.0.0"  # app/radiomics/task.json
+POLL_S = 0.5
 
 
 def _settings(raw: dict[str, Any]) -> tuple[RadiomicsSettings | None, str | None]:
     """Task settings = RadiomicsSettings, or `{profile_hash}`."""
     phash = raw.get("profile_hash")
-    body = {k: v for k, v in raw.items() if k != "profile_hash"}
+    body = {k: v for k, v in raw.items() if k not in ("profile_hash", "compute_profile")}
     try:
         settings = RadiomicsSettings.model_validate(body) if body or phash is None else None
     except ValidationError as exc:
@@ -96,6 +105,103 @@ def _summary(r: RunSummary | RunDetail) -> TaskRunListItem:
 
 
 class RadiomicsTask(RadiomicsService):
+    queue_dir: Path  # set by the task service: where the host runner finds scheduler jobs
+
+    async def _submit(self, pid: str, run_dir: Path, tasks: list[dict[str, Any]]) -> None:
+        """A run with a compute profile is one scheduler job, published to the runner's queue."""
+        rec = self.runs.read(run_dir)
+        if not rec.compute_profile:
+            await super()._submit(pid, run_dir, tasks)
+            return
+        job_id = new_ulid()
+        job_dir = self.queue_dir / job_id
+        job_dir.mkdir(parents=True)
+        write_jsonl_atomic(job_dir / worker.JOB_UNITS, tasks)
+        spec = {
+            "job_id": job_id,
+            "run_id": run_dir.name,
+            "mode": "run",
+            "task": {"id": RADIOMICS_TASK, "version": VERSION},
+            "settings": {"compute_profile": rec.compute_profile},
+            "items": [],
+        }
+        await self.runs.submit(pid, run_dir, self._follower(pid, run_dir, job_id, spec))
+
+    def _follower(
+        self, pid: str, run_dir: Path, job_id: str, spec: dict[str, Any] | None
+    ) -> JobSpec:
+        """Follow the scheduler job of a run; `spec` is published first, None when it already is."""
+        job_dir = self.queue_dir / job_id
+
+        async def driver(h: JobHandle) -> None:
+            if spec is not None:
+                async with self.locks(pid):
+                    if h.stopped or self.runs.read(run_dir).job_id != job_id:
+                        return
+                    protocol.write_job(job_dir, spec)
+            h.set_total(len(read_jsonl(job_dir / worker.JOB_UNITS)))
+            tail = protocol.Tail(job_dir / protocol.PROGRESS)
+            lines: list[dict[str, Any]] = []
+            cancel_sent = False
+            while True:
+                lines += tail.read()
+                h.set_done(len(lines))
+                if protocol.external_finished(job_dir):
+                    break
+                claimed = protocol.read_claim(job_dir) is not None
+                if claimed:
+                    await self.runs.set_status(pid, run_dir, "running")
+                if h.stopped:
+                    if not cancel_sent:
+                        protocol.request_cancel(job_dir)
+                        cancel_sent = True
+                    if not claimed:
+                        break  # never claimed: the runner skips cancelled jobs
+                await asyncio.sleep(POLL_S)
+            lines += tail.read()
+            h.set_done(len(lines))
+            known = {
+                (row["item_id"], row["label"])
+                for row in read_jsonl(run_dir / ERRORS)
+                if row.get("kind") == "failed"
+            }
+            failed = [
+                {**line, "error": line.get("message")}
+                for line in lines
+                if line.get("status") == "failed"
+                and (line.get("item_id"), line.get("label")) not in known
+            ]
+            if failed:
+                await self._record_failures(pid, run_dir, failed)
+            outcome = protocol.read_exit(job_dir) or {}
+            if not h.stopped and (outcome.get("code") or protocol.read_result(job_dir) is None):
+                detail = protocol.log_tail(job_dir)[-500:].strip()
+                raise RuntimeError(detail or "the scheduler job ended without a result")
+
+        return JobSpec(
+            project_id=pid,
+            kind="radiomics",
+            units=[],
+            driver=driver,
+            on_finish=self._on_finish(pid, run_dir),
+            ref=run_dir.name,
+            job_id=job_id,
+            detach_on_shutdown=True,
+        )
+
+    async def recover(self, pid: str) -> None:
+        """After a restart: follow again the scheduler jobs of runs that were still going."""
+        for run_dir in self.runs.run_dirs(pid):
+            rec = self.runs.read(run_dir)
+            if (
+                rec.compute_profile
+                and rec.job_id
+                and rec.status not in TERMINAL_RUN
+                and self.runs.job(rec.job_id) is None
+                and (self.queue_dir / rec.job_id / protocol.JOB).is_file()
+            ):
+                self.jobs.submit(self._follower(pid, run_dir, rec.job_id, None))
+
     def validate_task(
         self, raw: dict[str, Any], labels: list[int] | None = None, n_items: int | None = None
     ) -> TaskValidateResult:
@@ -145,7 +251,8 @@ class RadiomicsTask(RadiomicsService):
             profile_hash=phash,
             selection=_selection(req.selection),
         )
-        d = await self.start(pid, body, reviewer, origin)
+        profile = req.settings.get("compute_profile")
+        d = await self.start(pid, body, reviewer, origin, profile if profile else None)
         return TaskRunStarted(run_id=d.run_id, job_id=d.job_id, status=d.status)
 
     def has_run(self, pid: str, rid: str) -> bool:

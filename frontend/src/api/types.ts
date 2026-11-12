@@ -168,6 +168,8 @@ export interface StartRunBody {
   name: string
   settings: RadiomicsSettings
   selection: Selection
+  /** A compute profile id: the run is one scheduler job. Absent: it runs in the app */
+  compute_profile?: string
 }
 export type RunExportFormat = 'csv' | 'parquet'
 export type RunExportShape = 'long' | 'wide'

@@ -445,6 +445,8 @@
     "estimateStale": "Settings or selection changed since the last estimate.",
     "run": "Run",
     "runName": "Run name",
+    "whereToRun": "Where to run",
+    "runInApp": "In the app",
     "defaultRunName": "Run · {{profile}}",
     "runButton": "Run extraction",
     "fixErrors_one": "Fix {{count}} error to run",

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ReviewerCancelled, useEstimate, useProfiles, useProject, useRadiomicsSchema, useStartRun, useVariables } from '../../api'
+import { ReviewerCancelled, useEstimate, useProfiles, useProject, useRadiomicsSchema, useStartRun, useTasks, useVariables } from '../../api'
 import { fmtDuration, problemMessage } from '../../lib'
 import { toast, useWorkbench, toastProblem } from '../../shell'
 import { Icon, codicon } from '../../theme'
@@ -44,6 +44,10 @@ export function SettingsEditor() {
   const draft = useDraft()
   const estimate = useEstimate(pid)
   const startRun = useStartRun(pid)
+  // Offered by the backend only where a scheduler runner has a valid CPU profile
+  const radiomicsTask = useTasks().data?.tasks.find((task) => task.manifest.id === 'radiomics.pyradiomics')
+  const where = (radiomicsTask?.manifest.settings_schema as { properties?: { compute_profile?: { enum?: string[]; 'x-enumNames'?: string[] } } } | undefined)?.properties?.compute_profile
+  const [computeProfile, setComputeProfile] = useState('')
   const [group, setGroup] = useState<string>(SELECTION)
   const [est, setEst] = useState<{ key: string; result: EstimateResult } | null>(null)
 
@@ -111,7 +115,7 @@ export function SettingsEditor() {
   const run = async () => {
     if (!wire) return
     try {
-      const r = await startRun.mutateAsync({ name: runName, settings: wire, selection })
+      const r = await startRun.mutateAsync({ name: runName, settings: wire, selection, ...(computeProfile ? { compute_profile: computeProfile } : {}) })
       toast({ message: t('rad.started', { name: r.name }), tone: 'info' })
       draft.setRunName('')
     } catch (e) {
@@ -229,6 +233,16 @@ export function SettingsEditor() {
             <span className="field-label">{t('rad.runName')}</span>
             <input className="input input-sm" value={draft.runName} placeholder={runName} onChange={(e) => draft.setRunName(e.target.value)} />
           </label>
+          {where?.enum && where.enum.length > 1 ? (
+            <label className="field">
+              <span className="field-label">{t('rad.whereToRun')}</span>
+              <select className="input input-sm" value={computeProfile} onChange={(e) => setComputeProfile(e.target.value)}>
+                {where.enum.map((id, n) => (
+                  <option key={id} value={id}>{id ? (where['x-enumNames']?.[n] ?? id) : t('rad.runInApp')}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <button type="button" className="btn btn-primary" disabled={blocked || startRun.isPending} onClick={() => void run()}>
             <Icon spec={codicon('play')} />
             {t('rad.runButton')}

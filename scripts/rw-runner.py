@@ -82,10 +82,10 @@ ENTRY_PROCESS = (
 
 
 def scheduled_manifests(plugins: Path, only: set[str], python: Path) -> dict[str, tuple[dict[str, Any], Path]]:
-    """Builtin item and row tasks under PLUGINS_ROOT, as scheduler jobs run by the app's interpreter."""
+    """Builtin item and row tasks of the plugins and the app, as scheduler jobs run by the app's interpreter."""
     out: dict[str, tuple[dict[str, Any], Path]] = {}
     root = plugins.parent
-    for path in sorted(plugins.glob("*/task*.json")):
+    for path in sorted([*plugins.glob("*/task*.json"), *root.glob("backend/app/*/task.json")]):
         try:
             m = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -97,7 +97,7 @@ def scheduled_manifests(plugins: Path, only: set[str], python: Path) -> dict[str
         if not isinstance(tid, str) or m.get("input") not in ("items", "rows") or (only and tid not in only):
             continue
         command = [str(python), "-c", ENTRY_PROCESS, runtime["entry"], "{job_dir}"]
-        environment = {"PYTHONPATH": f"{root}:{root / 'plugins/dicom/src'}"}
+        environment = {"PYTHONPATH": f"{root}:{root / 'backend'}:{root / 'plugins/dicom/src'}"}
         out[tid] = ({**m, "runtime": {"type": "external", "command": command, "environment": environment}}, path.parent)
     return out
 

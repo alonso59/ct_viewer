@@ -210,4 +210,6 @@ class TaskBase:
         return norm, settings_hash(m.id, m.version, hashed(norm))
 
     def _radiomics(self) -> RadiomicsTask:
-        return RadiomicsTask(self.workspace, self.store, self.jobs, self.bus, self.locks)
+        radiomics = RadiomicsTask(self.workspace, self.store, self.jobs, self.bus, self.locks)
+        radiomics.queue_dir = self.queue_dir
+        return radiomics

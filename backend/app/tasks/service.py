@@ -66,6 +66,7 @@ class TaskService(DriverBase):
                 for run_dir in self.runs.run_dirs(project.project_id):
                     await self._recover_dicom(project.project_id, run_dir)
                     await self._recover_external(project.project_id, run_dir)
+                await self._radiomics().recover(project.project_id)
             except (Problem, OSError, ValueError):
                 log.warning(
                     "External recovery needs review", extra={"project_id": project.project_id}

@@ -7364,6 +7364,8 @@ export interface components {
             job_id?: string | null;
             /** Error */
             error?: string | null;
+            /** Compute Profile */
+            compute_profile?: string | null;
             progress?: components["schemas"]["RunProgress"] | null;
         };
         /** RunEngine */

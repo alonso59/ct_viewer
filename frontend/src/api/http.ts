@@ -624,7 +624,7 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
       const r = await unwrap(
         client.POST('/api/v1/projects/{pid}/task-runs', {
           params: { path: { pid }, header: { 'X-Reviewer': reviewer } },
-          body: { task_id: RADIOMICS_TASK, name: body.name, settings: body.settings, selection: body.selection },
+          body: { task_id: RADIOMICS_TASK, name: body.name, settings: body.compute_profile ? { ...body.settings, compute_profile: body.compute_profile } : body.settings, selection: body.selection },
         }),
       )
       return radiomicsRun(pid, r.run_id)

@@ -245,6 +245,8 @@ class RunRecord(BaseModel):
     counts: RunCounts
     job_id: str | None = None
     error: str | None = None
+    # Set when the run is one scheduler job instead of job workers of the app.
+    compute_profile: str | None = None
 
 
 class RunProgress(BaseModel):

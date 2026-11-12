@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -370,6 +371,37 @@ def test_invalid_settings_rejected_at_run_start(client: TestClient, proj: str) -
     body = {"settings": {"settings": {}}, "profile_hash": "sha256:" + "0" * 64, "selection": sel()}
     r = post_run(client, proj, body)
     assert_problem(r, "validation")
+
+
+def test_a_run_with_a_compute_profile_is_one_queue_job_with_the_same_features(
+    client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.radiomics import worker
+
+    here = start(client, proj, {"selection": sel()})
+    body = {"settings": {"compute_profile": "cpu"}, "selection": sel()}
+    run = start(client, proj, body, finish=False)
+    assert run["compute_profile"] == "cpu" and run["status"] == "queued"
+    job = ctx_of(client).settings.workspace_root / "queue" / run["job_id"]
+    deadline = time.monotonic() + 20
+    while not (job / "job.json").is_file():
+        assert time.monotonic() < deadline, "the job was never published"
+        time.sleep(0.05)
+    spec = json.loads((job / "job.json").read_text())
+    assert spec["settings"] == {"compute_profile": "cpu"} and spec["run_id"] == run["run_id"]
+    # What the compute node does: the task's entry on the job folder, then the runner's exit record.
+    monkeypatch.setenv("RW_CPU_WORKERS", "2")
+    assert worker.run(str(job)) == 0
+    (job / "exit.json").write_text(json.dumps({"code": 0}))
+    wait(client, run["job_id"])
+    done = get_run(client, proj, run["run_id"])
+    assert done["status"] == "completed" and done["counts"] == here["counts"]
+
+    def values(rid: str) -> list[tuple[Any, ...]]:
+        table = pq.read_table(run_dir(client, proj, rid) / "features.parquet").drop(["run_id"])
+        return sorted(tuple(row.values()) for row in table.to_pylist())
+
+    assert values(run["run_id"]) == values(here["run_id"])
 
 
 def _gate(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
