@@ -151,6 +151,32 @@ def test_the_task_form_offers_only_valid_profiles(tmp_path: Path) -> None:
     assert "compute_profile" not in local.manifest.settings_schema["properties"]
 
 
+def test_a_builtin_task_offers_the_app_or_a_cpu_profile_where_a_runner_schedules_it(
+    site: tuple[TestClient, Path],
+) -> None:
+    client, root = site
+    task = f"{API}/tasks/analyzer.phase"
+    assert "compute_profile" not in client.get(task).json()["manifest"]["settings_schema"].get(
+        "properties", {}
+    )
+    profiles = [
+        {"id": "gpu", **PROFILE, "status": "valid"},
+        {"id": "cpu", **PROFILE, "gpus": 0, "status": "valid"},
+        {"id": "bad", **PROFILE, "gpus": 0, "status": "rejected"},
+    ]
+    beat(root / "workspace", {"profiles": profiles})
+    assert "compute_profile" not in client.get(task).json()["manifest"]["settings_schema"].get(
+        "properties", {}
+    )
+    heartbeat = root / "workspace/queue/runners/node-1.json"
+    body = json.loads(heartbeat.read_text())
+    heartbeat.write_text(json.dumps({**body, "tasks": ["segment.nnunet", "analyzer.phase"]}))
+    schema = client.get(task).json()["manifest"]["settings_schema"]
+    choice = schema["properties"]["compute_profile"]
+    assert choice["enum"] == ["", "cpu"] and choice["default"] == ""
+    assert choice["x-enumNames"][0] == "In the app" and "1 GPU" not in choice["x-enumNames"][1]
+
+
 def test_locations_are_registered_only_inside_the_operator_s_roots(
     site: tuple[TestClient, Path],
 ) -> None:

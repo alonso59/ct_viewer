@@ -118,7 +118,10 @@ def test_a_valid_profile_is_tested_by_the_scheduler_in_a_clean_environment(
         ({"partition": "cpu_long", "seconds": 86400 * 8}, "seconds must be"),
         ({"seconds": 86400}, "exceeds the partition's limit"),
         ({"account": "other"}, "not one of yours"),
-        ({"gpus": 3}, "gpus must be 1..2"),
+        ({"gpus": 3}, "gpus must be 0..2"),
+        ({"cpus": 0}, "cpus must be 1..8"),
+        ({"gpus": 0}, "is a GPU partition"),
+        ({"partition": "cpu_long"}, "has no GPUs"),
         ({"partition": "gpu --wrap=id"}, "invalid partition"),
         ({"id": "../x"}, "invalid profile id"),
     ],
@@ -129,6 +132,14 @@ def test_a_profile_outside_the_limits_or_the_site_is_rejected_without_asking(
     verdict = scheduler.check_profile({**PROFILE, **change}, CONFIG, scheduler.discover())
     assert verdict["status"] == "rejected" and reason in verdict["reason"]
     assert not (tools / "seen.argv").exists()
+
+
+def test_a_profile_without_gpus_is_a_cpu_request_on_a_cpu_partition(tools: Path) -> None:
+    cpu = {**PROFILE, "gpus": 0, "partition": "cpu_long"}
+    assert scheduler.check_profile(cpu, CONFIG, scheduler.discover())["status"] == "valid"
+    argv = (tools / "seen.argv").read_text().split()
+    assert "--partition=cpu_long" in argv
+    assert not [a for a in argv if a.startswith(("--gpus", "--gres"))]
 
 
 def test_the_scheduler_s_refusal_is_reported(tools: Path) -> None:

@@ -2467,7 +2467,7 @@
      },
      "gpus": {
       "maximum": 2.0,
-      "minimum": 1.0,
+      "minimum": 0.0,
       "title": "Gpus",
       "type": "integer"
      },
@@ -2562,7 +2562,7 @@
      },
      "gpus": {
       "maximum": 2.0,
-      "minimum": 1.0,
+      "minimum": 0.0,
       "title": "Gpus",
       "type": "integer"
      },

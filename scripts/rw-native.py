@@ -527,6 +527,8 @@ def run_release(args: argparse.Namespace) -> int:
                     str(release / "plugins"),
                     "--deployment",
                     config["DEPLOYMENT"],
+                    "--app-python",
+                    python,
                 ],
                 env=env,
             )

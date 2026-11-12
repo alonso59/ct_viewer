@@ -61,6 +61,11 @@ class RuntimeSpec(BaseModel):
         return self
 
 
+def scheduled(runtime: RuntimeSpec) -> RuntimeSpec:
+    """A builtin entry sent to the scheduler through the runner; the runner builds the command."""
+    return RuntimeSpec(type="external", entry=runtime.entry, command=["builtin", str(runtime.entry)])
+
+
 class Resources(BaseModel):
     gpu: Literal["none", "optional", "required"] = "none"
     max_batch: int | None = Field(default=None, ge=1)

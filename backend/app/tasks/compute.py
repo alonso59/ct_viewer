@@ -26,7 +26,7 @@ class ComputeProfileBody(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     account: str | None = Field(default=None, pattern=NAME, max_length=64)
     partition: str | None = Field(default=None, pattern=NAME, max_length=64)
-    gpus: int = Field(ge=1, le=MAX_GPUS)
+    gpus: int = Field(ge=0, le=MAX_GPUS)  # 0: a CPU profile, for builtin tasks
     cpus: int = Field(ge=1, le=1024)
     memory_mb: int = Field(ge=1, le=1048576)
     seconds: int = Field(ge=60, le=604800)

@@ -213,15 +213,24 @@ class SlurmSupervisor(Supervisor):
             raise ValueError("the scheduler assigns GPUs; leave the GPU selection empty")
         self.shown = {}
         profile = self.profile_for(spec.get("settings") or {})
+        if profile is not None and bool(profile["gpus"]) != (
+            (manifest.get("resources") or {}).get("gpu") in {"required", "optional"}
+        ):
+            raise ValueError(
+                "this task needs a compute profile with a GPU"
+                if not profile["gpus"]
+                else "this task runs on a compute profile without GPUs"
+            )
         if profile is None:
             self.last_error = "waiting: the scheduler did not answer the profile check"
             return False
         skip = (spec.get("resume") or {}).get("skip", [])
         pending = sum(item.get("item_id") not in skip for item in spec.get("items", []))
         record = self.prepare(job, manifest, plugin, spec, [])
-        expiring = scheduler.expiry_problem(Path(spec["output_dir"]).resolve(), profile["seconds"])
-        if expiring:
-            raise ValueError(expiring)
+        if spec.get("output_dir"):
+            expiring = scheduler.expiry_problem(Path(spec["output_dir"]).resolve(), profile["seconds"])
+            if expiring:
+                raise ValueError(expiring)
         del record["environment"]["CUDA_VISIBLE_DEVICES"]
         record["environment"]["RW_CPU_WORKERS"] = str(profile["cpus"])
         record["limits"] = {**record["limits"], **{name: profile[name] for name in ("cpus", "memory_mb", "seconds")}}
@@ -230,9 +239,9 @@ class SlurmSupervisor(Supervisor):
             scheduler_job="",
             submitted=time.time(),
             profile=profile,
-            gpu_count=min(max(1, pending), profile["gpus"]),
+            gpu_count=min(max(1, pending), profile["gpus"]),  # 0 for a CPU profile
             scratch=self.config.get("slurm", {}).get("scratch", ""),
-            write_roots=[str(job), record["write_roots"][1]],
+            write_roots=[root for root in record["write_roots"] if root != "/dev/shm"],
             devices=[],
             native_commands=[],
         )
@@ -378,7 +387,7 @@ def run(job: Path, attempt: str) -> int:
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
     visible = os.environ.get("CUDA_VISIBLE_DEVICES", "")
-    if not visible:
+    if spec["gpu_count"] and not visible:
         with (job / "task.log").open("a") as handle:
             handle.write("Launch blocked: the allocation exposes no GPU\n")
         write_json_atomic(job / "worker-exit.json", {"attempt": attempt, "code": 125})

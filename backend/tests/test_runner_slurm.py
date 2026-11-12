@@ -73,7 +73,10 @@ class Cluster:
         self.supervisor, self.job, _dataset, self.spec = setup(
             tmp_path, backend="slurm", slurm={"scratch": str(self.scratch), **scheduler}
         )
-        self.manifest = {"runtime": {"command": ["{python}", "-c", TASK, self.spec["output_dir"]]}}
+        self.manifest = {
+            "runtime": {"command": ["{python}", "-c", TASK, self.spec["output_dir"]]},
+            "resources": {"gpu": "required"},
+        }
         (self.job / "job.json").write_text(json.dumps(self.spec))
 
     def start(self) -> bool:
@@ -374,6 +377,36 @@ def test_a_run_uses_the_resources_of_its_compute_profile(
     cluster.execute()
     cluster.supervisor.poll()
     assert json.loads((cluster.job / "scheduler.json").read_text())["state"] == "COMPLETED"
+
+
+def test_a_cpu_profile_runs_a_task_without_a_gpu_or_an_output_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cluster = Cluster(tmp_path, monkeypatch)
+    cpu = {**PROFILES[0], "id": "cpu", "partition": "cpu", "gpus": 0}
+    (cluster.supervisor.workspace / scheduler.PROFILES_FILE).write_text(
+        json.dumps({"profiles": [*PROFILES, cpu]})
+    )
+    spec = {k: v for k, v in cluster.spec.items() if k != "output_dir"}
+    spec["settings"] = {"compute_profile": "cpu"}
+    (cluster.job / "job.json").write_text(json.dumps(spec))
+    with pytest.raises(ValueError, match="needs a compute profile with a GPU"):
+        cluster.start()
+    cluster.manifest = {"runtime": {"command": ["{python}", "-c", TASK, str(cluster.job)]}}
+    assert cluster.start()
+    job = cluster.scheduled()
+    assert "--partition=cpu" in job["argv"]
+    assert not [a for a in job["argv"] if a.startswith(("--gres", "--gpus"))]
+    environment = {"PATH": os.environ["PATH"], "SLURM_JOB_NAME": job["name"]}
+    subprocess.run([job["argv"][-1]], env=environment, check=False, timeout=60)
+    cluster.change(state="COMPLETED")
+    cluster.supervisor.poll()
+    assert cluster.exit()["code"] == 0
+    assert json.loads((cluster.job / "seen.json").read_text())["CUDA_VISIBLE_DEVICES"] == ""
+    spec["settings"] = {"compute_profile": "small"}
+    (cluster.job / "job.json").write_text(json.dumps(spec))
+    with pytest.raises(ValueError, match="without GPUs"):
+        cluster.start()
 
 
 def test_a_run_must_name_one_of_several_profiles_and_a_refused_profile_never_queues(

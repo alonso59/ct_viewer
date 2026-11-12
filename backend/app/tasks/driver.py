@@ -57,6 +57,13 @@ SCHEDULER_COPY_S: Final = 60.0  # how often a running job's elapsed time reaches
 RUNNER_LOST_S: Final = 60.0  # a claimed job whose runner has no fresh heartbeat for this long
 
 
+def _outlives_the_app(m: TaskManifest) -> bool:
+    """A supervised GPU attempt or a scheduler job: owned outside the API, found again later."""
+    return m.runtime.type == "external" and (
+        m.resources.gpu in {"required", "optional"} or m.runtime.entry is not None
+    )
+
+
 class DriverBase(RegistrationBase):
     """One attempt of a run: builtin worker or external runner, then `_finish`."""
 
@@ -212,8 +219,7 @@ class DriverBase(RegistrationBase):
             ref=rid,
             job_id=job_id,
             key=m.id,
-            detach_on_shutdown=m.runtime.type == "external"
-            and m.resources.gpu in {"required", "optional"},
+            detach_on_shutdown=_outlives_the_app(m),
         )
 
         def prepare(rec: TaskRunRecord) -> None:
@@ -277,7 +283,7 @@ class DriverBase(RegistrationBase):
                     "Installed task manifest changed; external recovery requires review"
                 )
             manifest = info.manifest
-        if manifest.resources.gpu not in {"required", "optional"}:
+        if not _outlives_the_app(manifest):
             return
         spec = json.loads((job / "job.json").read_text())
         if spec.get("run_id") != rec.run_id or spec.get("job_id") != rec.job_id:

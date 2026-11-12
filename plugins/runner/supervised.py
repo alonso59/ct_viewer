@@ -184,8 +184,9 @@ class Supervisor:
         spec: dict[str, Any],
         selected: list[str],
     ) -> dict[str, Any]:
-        output = Path(spec["output_dir"]).resolve()
-        if not within(output, self.config["derived_roots"]):
+        # A task without volume outputs writes only its job folder.
+        output = Path(spec["output_dir"]).resolve() if spec.get("output_dir") else job
+        if output != job and not within(output, self.config["derived_roots"]):
             raise ValueError("output is outside approved derived roots")
         sources = [Path(item["image"]["path"]).resolve() for item in spec.get("items", []) if item.get("image")]
         if any(not within(path, self.config["source_roots"]) or not path.is_file() for path in sources):
@@ -229,7 +230,7 @@ class Supervisor:
             ]
             if path.exists()
         ]
-        writes = [str(job), str(output)]
+        writes = list(dict.fromkeys([str(job), str(output)]))
         if Path("/dev/shm").is_dir():
             writes.append("/dev/shm")
         attempt = uuid.uuid4().hex

@@ -89,7 +89,7 @@ function ProfileForm({ state, profile, onDone }: { state: ComputeState; profile:
       <div className="setup-grid">
         <label className="field">
           <span className="field-label">{t('compute.gpus', { max: maxGpus })}</span>
-          <NumberInput className="input input-sm" value={body.gpus} min={1} max={maxGpus} onChange={(v) => set({ gpus: v ?? 1 })} />
+          <NumberInput className="input input-sm" value={body.gpus} min={0} max={maxGpus} onChange={(v) => set({ gpus: v ?? 0 })} />
         </label>
         <label className="field">
           <span className="field-label">{t('compute.cpus', { max: limits?.cpus ?? '?' })}</span>

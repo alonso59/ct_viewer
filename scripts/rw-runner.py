@@ -74,6 +74,34 @@ def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, A
     return out
 
 
+# A builtin entry `module:function` as its own process, for a scheduler job.
+ENTRY_PROCESS = (
+    "import importlib, sys; module, _, name = sys.argv[1].partition(':'); "
+    "raise SystemExit(int(getattr(importlib.import_module(module), name)(sys.argv[2]) or 0))"
+)
+
+
+def scheduled_manifests(plugins: Path, only: set[str], python: Path) -> dict[str, tuple[dict[str, Any], Path]]:
+    """Builtin item and row tasks under PLUGINS_ROOT, as scheduler jobs run by the app's interpreter."""
+    out: dict[str, tuple[dict[str, Any], Path]] = {}
+    root = plugins.parent
+    for path in sorted(plugins.glob("*/task*.json")):
+        try:
+            m = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        runtime = m.get("runtime") if isinstance(m, dict) else None
+        if not isinstance(runtime, dict) or runtime.get("type") != "builtin" or ":" not in str(runtime.get("entry")):
+            continue
+        tid = m.get("id")
+        if not isinstance(tid, str) or m.get("input") not in ("items", "rows") or (only and tid not in only):
+            continue
+        command = [str(python), "-c", ENTRY_PROCESS, runtime["entry"], "{job_dir}"]
+        environment = {"PYTHONPATH": f"{root}:{root / 'plugins/dicom/src'}"}
+        out[tid] = ({**m, "runtime": {"type": "external", "command": command, "environment": environment}}, path.parent)
+    return out
+
+
 def checked_manifests(
     manifests: dict[str, tuple[dict[str, Any], Path]],
     supervisor: Supervisor | None = None,
@@ -147,6 +175,7 @@ class Runner:
         tasks: set[str],
         concurrency: int,
         deployment: Path | None = None,
+        app_python: Path | None = None,
     ) -> None:
         self.queue = workspace / "queue"
         self.plugins = plugins
@@ -160,6 +189,12 @@ class Runner:
             self.supervisor.verify()
         self.reports: dict[str, Any] = {}
         self.manifests = checked_manifests(load_manifests(plugins, tasks), self.supervisor, self.reports)
+        self.scheduled = (
+            scheduled_manifests(plugins, tasks, app_python)
+            if app_python and self.supervisor and self.supervisor.config["backend"] == "slurm"
+            else {}
+        )
+        self.manifests = {**self.scheduled, **self.manifests}
 
     def heartbeat(self, force: bool = False) -> None:
         now = time.monotonic()
@@ -242,7 +277,7 @@ class Runner:
         tid = job_task_id(job_dir)
         if tid in self.manifests and self.supervisor is not None:
             manifest, plugin_dir = self.manifests[tid]
-            if (manifest.get("resources") or {}).get("gpu") in {"required", "optional"}:
+            if (manifest.get("resources") or {}).get("gpu") in {"required", "optional"} or tid in self.scheduled:
                 try:
                     self.supervisor.start(job_dir, manifest, plugin_dir, self.claim)
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
@@ -364,6 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workspace", type=Path, help="WORKSPACE_ROOT as seen on the host")
     ap.add_argument("--plugins", type=Path, help="PLUGINS_ROOT (external manifests)")
     ap.add_argument("--deployment", type=Path, help="Private operator-owned deployment JSON")
+    ap.add_argument("--app-python", type=Path, help="The app's interpreter: builtin tasks may run as scheduler jobs")
     ap.add_argument(
         "--verify-host",
         action="store_true",
@@ -396,7 +432,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--workspace and --plugins are required unless --preflight is used")
     only = {t.strip() for t in a.tasks.split(",") if t.strip()}
     try:
-        runner = Runner(a.workspace.resolve(), a.plugins.resolve(), only, a.concurrency, a.deployment)
+        runner = Runner(a.workspace.resolve(), a.plugins.resolve(), only, a.concurrency, a.deployment, a.app_python)
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"[rw-runner] deployment unavailable: {exc}", file=sys.stderr)
         return 2

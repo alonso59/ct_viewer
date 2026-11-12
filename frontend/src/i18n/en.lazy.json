@@ -2023,7 +2023,7 @@
     "deleteQuestion": "Delete this profile? Runs already queued keep their resources.",
     "name": "Name",
     "nameRequired": "Enter a name",
-    "gpus": "GPUs (up to {{max}})",
+    "gpus": "GPUs (up to {{max}}; 0 for CPU tasks)",
     "cpus": "CPUs (up to {{max}})",
     "memory": "Memory, GiB (up to {{max}})",
     "hours": "Time, hours (up to {{max}})",

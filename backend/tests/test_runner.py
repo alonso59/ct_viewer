@@ -39,6 +39,17 @@ def load_runner() -> ModuleType:
     return mod
 
 
+def test_builtin_item_and_row_tasks_become_scheduler_commands(tmp_path: Path) -> None:
+    found = load_runner().scheduled_manifests(REPO / "plugins", set(), tmp_path / "python")
+    assert {"analyzer.phase", "voi.extract"} <= set(found) and "dicom.convert" not in found
+    manifest, folder = found["analyzer.phase"]
+    assert folder == REPO / "plugins/analyzers" and manifest["runtime"]["type"] == "external"
+    command = manifest["runtime"]["command"]
+    assert command[0] == str(tmp_path / "python")
+    assert command[-2:] == ["plugins.analyzers.task:run_phase", "{job_dir}"]
+    assert manifest["runtime"]["environment"]["PYTHONPATH"].startswith(f"{REPO}:")
+
+
 @pytest.fixture
 def plugins(tmp_path: Path) -> Path:
     root = tmp_path / "plugins"

@@ -187,9 +187,9 @@ def static_problem(profile: dict[str, Any], config: dict[str, Any]) -> str:
         "seconds": limits["seconds"],
     }
     for name, maximum in bounds.items():
-        value = profile.get(name)
-        if type(value) is not int or not 1 <= value <= maximum:
-            return f"{name} must be 1..{maximum}"
+        value, minimum = profile.get(name), int(name != "gpus")  # no GPU: a CPU profile
+        if type(value) is not int or not minimum <= value <= maximum:
+            return f"{name} must be {minimum}..{maximum}"
     return ""
 
 
@@ -203,7 +203,7 @@ def resources(profile: dict[str, Any], config: dict[str, Any], gpus: int) -> lis
         f"--cpus-per-task={profile['cpus']}",
         f"--mem={profile['memory_mb']}M",
         f"--time={-(-profile['seconds'] // 60)}",
-        request,
+        *([request] if gpus else []),
         *[
             f"--{name}={profile.get(name) or site[name]}"
             for name in ("partition", "account")
@@ -225,6 +225,13 @@ def check_profile(profile: dict[str, Any], config: dict[str, Any], found: dict[s
         entry = partitions.get(partition)
         if entry is None or not entry["up"]:
             verdict["reason"] = f"partition {partition} is not available"
+            return verdict
+        if entry["gpus"] != bool(profile["gpus"]):
+            verdict["reason"] = (
+                f"partition {partition} has no GPUs"
+                if profile["gpus"]
+                else f"partition {partition} is a GPU partition; a profile without GPUs needs a CPU one"
+            )
             return verdict
         if entry["max_seconds"] is not None and profile["seconds"] > entry["max_seconds"]:
             verdict["reason"] = "the requested time exceeds the partition's limit"

@@ -48,6 +48,7 @@ from app.tasks.models import (
     TaskRunRecord,
     TaskRunRequest,
     TaskRunStarted,
+    scheduled,
     TaskValidateResult,
 )
 from app.tasks.records import CANCEL_GRACE_S, ITEMS, Live, dicom_history, hashed, item_outcomes
@@ -294,6 +295,11 @@ class TaskService(DriverBase):
             raise ValidationProblem(f"Task {m.id} is unavailable: {info.unavailable_reason}")
         who = reviewer_stamp.optional(reviewer)
         settings, shash = self._settings(m, req.settings)
+        if m.runtime.type == "builtin":
+            if settings.get("compute_profile"):
+                m = m.model_copy(update={"runtime": scheduled(m.runtime)})
+            else:
+                settings.pop("compute_profile", None)
         cfg = self.workspace.get(pid)
         source = self._source(req.selection) if m.input == "source" else None
         if source is not None and source_inventory is None:
