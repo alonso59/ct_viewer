@@ -1,5 +1,5 @@
 # ADR-0058 CPU-heavy builtin tasks as their own scheduler jobs
-Status: Proposed (draft for the owner; nothing is implemented) · Date: 2026-11-12
+Status: Proposed (owner asked for the draft's defaults 2026-11-12; step (a) of decision 7 is implemented, steps (b) and (c) are not) · Date: 2026-11-12
 Amends: ADR-0055 §7 (a compute profile may ask for no GPU) and §9 (which tasks reach the scheduler). Does not change: R1, ADR-0034 (the API process runs no scheduler command), the task protocol (TASKS.md §Protocol), deployments without a scheduler.
 
 **Context.** Under ADR-0055 only external GPU tasks (`segment.nnunet`) become scheduler jobs. Builtin tasks (`dicom.convert`, `radiomics.pyradiomics`, the analyzers, `voi.extract`) run in the job workers of the app process (BE-06), so on a cluster they run inside the app job: they share its CPUs and memory (`CPUS`, `MEMORY` in `rw.env`), they end when the app job reaches its wall time or is stopped, and a long conversion or radiomics run cannot outlive it (ROADMAP §Open after P7). The reference site showed that a compute job submitted by the app survives an app-job restart and is found again (HPC_ACCEPTANCE.md M20, M21), but only for the GPU task.

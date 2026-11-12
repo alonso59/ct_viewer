@@ -121,6 +121,9 @@ Full native/API crash barriers, torn-journal repair and registration/index progr
 | `dicom.convert` | source | images, metadata | DICOM_CONVERTER.md |
 | `analyzer.phase`, `analyzer.target`, `analyzer.readiness` | rows | annotations | ANALYZERS.md |
 | `voi.extract` | items | images (image crops; mask crops as sidecars) | VOI.md |
+
+On a scheduler deployment the analyzers and `voi.extract` may run as their own scheduler job instead of a job worker (the run's `settings.compute_profile`; SEGMENTATION_RUNTIMES.md §SLURM backend). The job folder is then `queue/{job_id}/` and the protocol is unchanged.
+
 | `segment.threshold` (test only, CI; runs under both runtimes, TST-14) | items | masks | TESTING.md |
 
 External: `segment.nnunet` in `plugins/nnunet/`. The manifest above is its generic task shape; model profiles, official nnU-Net stages and multi-GPU partitioning are owned by SEG-*.
