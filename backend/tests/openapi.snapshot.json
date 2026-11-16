@@ -9027,6 +9027,7 @@
       "enum": [
        "manual",
        "analyzer_accept",
+       "guess_accept",
        "v2_import",
        "converter_import"
       ],
@@ -9114,9 +9115,11 @@
      },
      "source": {
       "default": "manual",
+      "description": "`guess_accept`: keep the scan's metadata `phase_guess` (its effective phase)",
       "enum": [
        "manual",
-       "analyzer_accept"
+       "analyzer_accept",
+       "guess_accept"
       ],
       "title": "Source",
       "type": "string"
@@ -9236,6 +9239,7 @@
       "enum": [
        "manual",
        "analyzer_accept",
+       "guess_accept",
        "v2_import",
        "converter_import"
       ],
@@ -18621,7 +18625,7 @@
  },
  "info": {
   "title": "Radiology Workbench",
-  "version": "3.4.0"
+  "version": "3.4.1"
  },
  "openapi": "3.1.0",
  "paths": {

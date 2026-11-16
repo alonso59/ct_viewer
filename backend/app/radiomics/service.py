@@ -748,7 +748,9 @@ class RadiomicsService:
         rows = []
         for res in results:
             raw = str(res.get("error") or "extraction failed")
-            rows.append(_row(res["item_id"], int(res["label"]), "failed", causes.explain(raw), raw))
+            code = causes.explain(raw)
+            kind: Literal["failed", "skipped"] = "skipped" if code == "label_absent" else "failed"
+            rows.append(_row(res["item_id"], int(res["label"]), kind, code, raw))
         async with self.locks(pid):
             append_jsonl(run_dir / ERRORS, [row.model_dump() for row in rows])
 
@@ -834,11 +836,17 @@ class RadiomicsService:
             raise JobConflict(f"A radiomics run is already active: {cur.job_id}")
         units = read_jsonl(run_dir / UNITS)
         remaining = [u for u in units if not worker.part_path(run_dir, u["key"]).is_file()]
+        retried = {u["key"] for u in remaining}
         tasks, pre = await self.tasks(
             pid, run_dir, rid, remaining, rec.settings, eng.name, check_fp=True
         )
         async with self.locks(pid):
-            kept = [r for r in read_jsonl(run_dir / ERRORS) if r.get("kind") == "skipped"]
+            kept = [
+                r
+                for r in read_jsonl(run_dir / ERRORS)
+                if r.get("kind") == "skipped"
+                and worker.unit_key(r["item_id"], r["label"]) not in retried
+            ]
             write_jsonl_atomic(run_dir / ERRORS, [*kept, *(e.model_dump() for e in pre)])
             (run_dir / FEATURES).unlink(missing_ok=True)
             (run_dir / DIAGNOSTICS).unlink(missing_ok=True)

@@ -64,3 +64,5 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0056 | Storage locations: one registry for local directories and managed HPC workspaces | Accepted (extends 0005, 0014, 0030) |
 | 0057 | One settings file and a per-installation session code for the app job | Accepted (supersedes 0055 §2 settings and §4 code lifetime; amends R2) |
 | 0058 | CPU-heavy builtin tasks as their own scheduler jobs | Proposed (amends 0055 §7, §9) |
+| 0059 | Phase selection is one drop-down, not one button per phase | Accepted (partially supersedes 0026) |
+| 0060 | "Accept guess" also accepts the imported phase_guess | Accepted (extends 0026) |

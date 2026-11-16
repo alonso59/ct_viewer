@@ -226,15 +226,21 @@
   },
   "phase": {
     "NC": "Non-contrast",
+    "EA": "Early arterial",
+    "ART": "Arterial",
+    "LA": "Late arterial",
     "CMP": "Corticomedullary",
     "NP": "Nephrographic",
+    "PV": "Portal venous",
     "EP": "Excretory",
+    "DEL": "Delayed",
+    "DELAYED": "Delayed",
     "UNK": "Unknown phase"
   },
   "phaseSel": {
     "group": "Phase of {{scan}}",
     "accept": "Accept guess",
-    "acceptHelp": "Keep the analyzer's guess ({{phase}}) as the selected phase",
+    "acceptHelp": "Keep the proposed phase ({{phase}}) as the selected phase",
     "was": "was {{phase}}",
     "wasHelp": "Selected by a reviewer; the value from the imported metadata or analyzer is kept underneath",
     "history": "Phase history",
@@ -244,6 +250,7 @@
     "source": {
       "manual": "Selected",
       "analyzer_accept": "Analyzer guess accepted",
+      "guess_accept": "Metadata guess accepted",
       "v2_import": "Imported from v2",
       "converter_import": "Imported from the converter"
     },

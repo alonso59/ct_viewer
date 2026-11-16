@@ -447,6 +447,63 @@ def test_a_run_with_a_compute_profile_is_one_queue_job_with_the_same_features(
     assert values(run["run_id"]) == values(here["run_id"])
 
 
+@pytest.mark.parametrize("scheduled", [False, True], ids=["in_app", "scheduler"])
+def test_label_missing_at_extraction_is_skipped_without_failing_the_run(
+    client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch, scheduled: bool
+) -> None:
+    """RAD-07/08: missing labels remain skipped across attempts in either execution mode."""
+    from app.radiomics import worker
+    from app.tasks.radiomics_task import RadiomicsTask
+
+    plan = RadiomicsTask.plan
+
+    def plan_with_missing_label(*args: Any) -> Any:
+        units, skipped = plan(*args)
+        units[0]["mask_label"] = 999
+        return units, skipped
+
+    monkeypatch.setattr(RadiomicsTask, "plan", staticmethod(plan_with_missing_label))
+    if scheduled:
+        publish_cpu_runner(client)
+    settings = {"compute_profile": "cpu"} if scheduled else {}
+
+    def finish(run: dict[str, Any]) -> dict[str, Any]:
+        if scheduled:
+            job = ctx_of(client).settings.workspace_root / "queue" / run["job_id"]
+            deadline = time.monotonic() + 20
+            while not (job / "job.json").is_file():
+                assert time.monotonic() < deadline, "the job was never published"
+                time.sleep(0.05)
+            monkeypatch.setenv("RW_CPU_WORKERS", "2")
+            assert worker.run(str(job)) == 0
+            (job / "exit.json").write_text(json.dumps({"code": 0}))
+        wait(client, run["job_id"])
+        return get_run(client, proj, run["run_id"])
+
+    run = finish(start(client, proj, {"settings": settings, "selection": sel()}, finish=False))
+    for attempt in range(3):
+        assert run["status"] == "completed", run
+        assert run["counts"] == {"items": 3, "ok": 2, "failed": 0, "features": 107, "skipped": 1}
+        errors = run_errors(client, proj, run["run_id"])
+        assert [(e["item_id"], e["label"], e["kind"], e["code"]) for e in errors] == [
+            (ITEMS[0], 2, "skipped", "label_absent")
+        ]
+        features = client.get(features_url(proj, run["run_id"])).json()
+        assert features["total"] == 214
+        assert {row["item_id"] for row in features["rows"]} == set(ITEMS[1:])
+        if attempt == 2:
+            break
+        record_path = run_dir(client, proj, run["run_id"]) / "run.json"
+        record = json.loads(record_path.read_text())
+        record.update(status="interrupted", finished_at=None)
+        record_path.write_text(json.dumps(record))
+        if scheduled:
+            publish_cpu_runner(client)
+        response = client.post(f"{runs_url(proj, run['run_id'])}/resume")
+        assert response.status_code == 202, response.text
+        run = finish(get_run(client, proj, run["run_id"]))
+
+
 def test_cancelled_compute_profile_is_retained_on_resume(
     client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

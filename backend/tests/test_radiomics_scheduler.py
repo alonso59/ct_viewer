@@ -190,6 +190,45 @@ def test_superseded_follower_never_promotes_its_staged_part(
     assert not worker.part_path(run_dir, worker.unit_key(item_id, 2)).exists()
 
 
+def test_recovery_does_not_duplicate_an_engine_skip(tmp_path: Path) -> None:
+    """RAD-07/08: replaying terminal progress retains a skipped unit exactly once."""
+    run_id, job_id, item_id = "run-1", "job-1", "case_00030.01.complete.-"
+    run_dir, job = tmp_path / "runs" / run_id, tmp_path / "queue" / job_id
+    run_dir.mkdir(parents=True)
+    job.mkdir(parents=True)
+    (job / worker.JOB_UNITS).write_text(json.dumps(_unit(run_id, item_id)) + "\n")
+    skip = {"item_id": item_id, "label": 2, "kind": "skipped", "code": "label_absent"}
+    (run_dir / "errors.jsonl").write_text(json.dumps(skip) + "\n")
+    (job / "progress.jsonl").write_text(
+        json.dumps(
+            {
+                "item_id": item_id,
+                "label": 2,
+                "status": "failed",
+                "message": "ValueError: Label (999) not present in mask. Choose from [2]",
+            }
+        )
+        + "\n"
+    )
+    (job / "exit.json").write_text(json.dumps({"code": 0}))
+    (job / "result.json").write_text(json.dumps({"status": "completed_with_errors"}))
+
+    @asynccontextmanager
+    async def lock(_pid: str):
+        yield
+
+    task = object.__new__(RadiomicsTask)
+    task.queue_dir = job.parent
+    task.runs = SimpleNamespace(read=lambda _: SimpleNamespace(job_id=job_id))
+    task.locks = lock
+    follower = task._follower("project-1", run_dir, job_id, None)
+    handle = SimpleNamespace(stopped=False, set_total=lambda _: None, set_done=lambda _: None)
+    asyncio.run(follower.driver(handle))
+    assert [json.loads(row) for row in (run_dir / "errors.jsonl").read_text().splitlines()] == [
+        skip
+    ]
+
+
 def test_unavailable_cpu_profile_is_refused_before_a_run_is_created(
     client: TestClient, proj: str
 ) -> None:

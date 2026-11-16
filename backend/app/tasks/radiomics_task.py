@@ -247,7 +247,7 @@ class RadiomicsTask(RadiomicsService):
             known = {
                 (row["item_id"], row["label"])
                 for row in read_jsonl(run_dir / ERRORS)
-                if row.get("kind") == "failed"
+                if row.get("kind") in ("failed", "skipped")
             }
             failed = [
                 {**line, "error": line.get("message")}

@@ -1,0 +1,67 @@
+{
+  "pack": 1,
+  "id": "ct-phases",
+  "title": "CT phases by time",
+  "description": "NC \u00b7 EA \u00b7 LA \u00b7 PV \u00b7 DEL phases by time after injection, for any organ; organ-specific names (corticomedullary, pancreatic, nephrographic, excretory) are aliases.",
+  "label_map": [],
+  "phase_vocabulary": [
+    "NC",
+    "EA",
+    "LA",
+    "PV",
+    "DEL",
+    "UNK"
+  ],
+  "phase_aliases": {
+    "NC": [
+      "NC",
+      "NONCONTRAST",
+      "NON-CONTRAST",
+      "NATIVE"
+    ],
+    "EA": [
+      "EA",
+      "EARLY ARTERIAL",
+      "ARTERIAL_EARLY"
+    ],
+    "LA": [
+      "LA",
+      "LATE ARTERIAL",
+      "ARTERIAL_LATE",
+      "ART",
+      "ARTERIAL",
+      "CMP",
+      "CORTICOMEDULLARY",
+      "PAN",
+      "PANCREATIC"
+    ],
+    "PV": [
+      "PV",
+      "PORTAL",
+      "PORTAL VENOUS",
+      "PORTAL_VENOUS",
+      "VEN",
+      "VENOUS",
+      "NP",
+      "NEPHROGRAPHIC"
+    ],
+    "DEL": [
+      "DEL",
+      "DELAYED",
+      "DELAY",
+      "EP",
+      "EXC",
+      "EXCRETORY"
+    ]
+  },
+  "phase_priority": [
+    "PV",
+    "LA",
+    "EA",
+    "NC",
+    "DEL",
+    "UNK"
+  ],
+  "target_profile": "generic",
+  "radiomics_profile": null
+}
