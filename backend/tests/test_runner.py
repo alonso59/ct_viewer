@@ -41,8 +41,8 @@ def load_runner() -> ModuleType:
 
 def test_builtin_item_and_row_tasks_become_scheduler_commands(tmp_path: Path) -> None:
     found = load_runner().scheduled_manifests(REPO / "plugins", set(), tmp_path / "python")
-    assert {"analyzer.phase", "voi.extract", "radiomics.pyradiomics"} <= set(found)
-    assert "dicom.convert" not in found
+    assert {"analyzer.phase", "voi.extract", "radiomics.pyradiomics", "dicom.convert"} <= set(found)
+    assert found["dicom.convert"][0]["runtime"]["command"][-2] == "app.tasks.scheduled_dicom:run"
     assert found["radiomics.pyradiomics"][0]["runtime"]["command"][-2] == "app.radiomics.worker:run"
     manifest, folder = found["analyzer.phase"]
     assert folder == REPO / "plugins/analyzers" and manifest["runtime"]["type"] == "external"

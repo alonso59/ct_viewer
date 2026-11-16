@@ -33,6 +33,8 @@ const GROUP_ICON: Record<string, string> = {
   output: 'output',
 }
 
+type ComputeProfileField = { enum?: string[]; 'x-enumNames'?: string[] }
+
 export function SettingsEditor() {
   const { t } = useTranslation()
   const msg = useIssueMessage()
@@ -46,7 +48,8 @@ export function SettingsEditor() {
   const startRun = useStartRun(pid)
   // Offered by the backend only where a scheduler runner has a valid CPU profile
   const radiomicsTask = useTasks().data?.tasks.find((task) => task.manifest.id === 'radiomics.pyradiomics')
-  const where = (radiomicsTask?.manifest.settings_schema as { properties?: { compute_profile?: { enum?: string[]; 'x-enumNames'?: string[] } } } | undefined)?.properties?.compute_profile
+  const properties = radiomicsTask?.manifest.settings_schema?.properties as Record<string, unknown> | undefined
+  const where = properties?.compute_profile as ComputeProfileField | undefined
   const [computeProfile, setComputeProfile] = useState('')
   const [group, setGroup] = useState<string>(SELECTION)
   const [est, setEst] = useState<{ key: string; result: EstimateResult } | null>(null)
@@ -76,6 +79,7 @@ export function SettingsEditor() {
   const issues: Issue[] = serverNow ? serverNow.issues.map(fromServer) : clientIssues
   const blocked = serverNow ? !serverNow.ok : hasErrors(clientIssues)
   const matching = serverNow ? profiles.data?.find((p) => p.profile_hash === serverNow.profile_hash) : undefined
+  const selectedProfileUnavailable = Boolean(computeProfile && !where?.enum?.includes(computeProfile))
 
   if (schema.isLoading || (s && !form && !project.error)) return <div className="empty">{t('common.loading')}</div>
   if (!s || !form)
@@ -113,7 +117,7 @@ export function SettingsEditor() {
     }
   }
   const run = async () => {
-    if (!wire) return
+    if (!wire || selectedProfileUnavailable) return
     try {
       const r = await startRun.mutateAsync({ name: runName, settings: wire, selection, ...(computeProfile ? { compute_profile: computeProfile } : {}) })
       toast({ message: t('rad.started', { name: r.name }), tone: 'info' })
@@ -243,7 +247,8 @@ export function SettingsEditor() {
               </select>
             </label>
           ) : null}
-          <button type="button" className="btn btn-primary" disabled={blocked || startRun.isPending} onClick={() => void run()}>
+          {selectedProfileUnavailable ? <span className="field-error" role="alert">{t('rad.computeProfileUnavailable')}</span> : null}
+          <button type="button" className="btn btn-primary" disabled={blocked || selectedProfileUnavailable || startRun.isPending} onClick={() => void run()}>
             <Icon spec={codicon('play')} />
             {t('rad.runButton')}
           </button>

@@ -1,5 +1,5 @@
 # ADR-0058 CPU-heavy builtin tasks as their own scheduler jobs
-Status: Proposed (owner asked for the draft's defaults 2026-11-12; step (a) of decision 7 is implemented, steps (b) and (c) are not) · Date: 2026-11-12
+Status: Proposed (steps (a), (b) and (c) implemented; automated source verification passed; native-release and owner/site acceptance pending) · Date: 2026-11-12
 Amends: ADR-0055 §7 (a compute profile may ask for no GPU) and §9 (which tasks reach the scheduler). Does not change: R1, ADR-0034 (the API process runs no scheduler command), the task protocol (TASKS.md §Protocol), deployments without a scheduler.
 
 **Context.** Under ADR-0055 only external GPU tasks (`segment.nnunet`) become scheduler jobs. Builtin tasks (`dicom.convert`, `radiomics.pyradiomics`, the analyzers, `voi.extract`) run in the job workers of the app process (BE-06), so on a cluster they run inside the app job: they share its CPUs and memory (`CPUS`, `MEMORY` in `rw.env`), they end when the app job reaches its wall time or is stopped, and a long conversion or radiomics run cannot outlive it (ROADMAP §Open after P7). The reference site showed that a compute job submitted by the app survives an app-job restart and is found again (HPC_ACCEPTANCE.md M20, M21), but only for the GPU task.
@@ -22,7 +22,11 @@ Amends: ADR-0055 §7 (a compute profile may ask for no GPU) and §9 (which tasks
 
 **Alternatives rejected.** A larger and longer app job: still ends with the app and holds resources while idle. Steps (`srun`) inside the app job: die with it. Turning each builtin task into an external plugin with its own environment: duplicates manifests and environments for code that ships with the app. Submitting from the API process: against ADR-0034 §1.
 
-**Open (owner).**
-- Is "Run in the app" the right default, or should runs above a size (items, estimated time) default to a CPU profile?
-- May one run use several jobs (an array over batches), or exactly one job per run for now? This draft assumes one.
-- Which task goes first in step (a), and is step (c) wanted at all before P8?
+**Owner review.** The implementation follows the proposed defaults and order in decisions 1,
+4 and 7, including step (c), as requested in the implementation plan. Formal acceptance of
+this proposed ADR remains with the owner. Evidence and remaining site checks live in
+HPC_ACCEPTANCE.md.
+
+**Storage clarification for review.** In decision 5, job-local DICOM inventory means the
+conversion's working copy. The recoverable inventory remains persistent; its lifecycle is
+specified in DICOM_CONVERTER.md. This does not move authoritative recovery state into scratch.

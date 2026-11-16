@@ -247,6 +247,7 @@ class RunRecord(BaseModel):
     error: str | None = None
     # Set when the run is one scheduler job instead of job workers of the app.
     compute_profile: str | None = None
+    execution: dict[str, Any] | None = None
 
 
 class RunProgress(BaseModel):
@@ -272,6 +273,7 @@ class RunSummary(BaseModel):
     selection: RunSelection
     counts: RunCounts
     job_id: str | None = None
+    execution: dict[str, Any] | None = None
 
 
 class RunError(BaseModel):

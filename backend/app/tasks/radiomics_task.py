@@ -11,10 +11,17 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+import pyarrow.parquet as pq
 from pydantic import ValidationError
 
 from app.core.errors import ValidationProblem
-from app.core.fsio import read_jsonl, write_jsonl_atomic
+from app.core.fsio import (
+    atomic_write_bytes,
+    atomic_write_json,
+    read_json,
+    read_jsonl,
+    write_jsonl_atomic,
+)
 from app.core.ids import new_ulid
 from app.core.reviewer import Origin
 from app.jobs.types import JobHandle, JobSpec
@@ -32,6 +39,7 @@ from app.radiomics.models import (
 )
 from app.radiomics.service import ERRORS, RadiomicsService
 from app.tasks import protocol
+from app.tasks.compute import require_cpu_profile
 from app.tasks.models import (
     PreflightRequest,
     SettingsIssue,
@@ -98,6 +106,7 @@ def _summary(r: RunSummary | RunDetail) -> TaskRunListItem:
         reviewer=r.reviewer,
         origin=r.origin,
         job_id=r.job_id,
+        execution=r.execution,
         counts=TaskRunCounts(
             items=r.counts.items, ok=r.counts.ok, failed=r.counts.failed, skipped=r.counts.skipped
         ),
@@ -107,25 +116,84 @@ def _summary(r: RunSummary | RunDetail) -> TaskRunListItem:
 class RadiomicsTask(RadiomicsService):
     queue_dir: Path  # set by the task service: where the host runner finds scheduler jobs
 
+    async def resume(self, pid: str, rid: str) -> RunDetail:
+        rec = self.runs.read(self.runs.run_dir(pid, rid))
+        if rec.compute_profile:
+            require_cpu_profile(self.workspace.root, self.queue_dir, rec.compute_profile)
+        return await super().resume(pid, rid)
+
     async def _submit(self, pid: str, run_dir: Path, tasks: list[dict[str, Any]]) -> None:
         """A run with a compute profile is one scheduler job, published to the runner's queue."""
         rec = self.runs.read(run_dir)
         if not rec.compute_profile:
             await super()._submit(pid, run_dir, tasks)
             return
+        require_cpu_profile(self.workspace.root, self.queue_dir, rec.compute_profile)
         job_id = new_ulid()
         job_dir = self.queue_dir / job_id
         job_dir.mkdir(parents=True)
-        write_jsonl_atomic(job_dir / worker.JOB_UNITS, tasks)
+        staged = [{**task, "run_dir": str(job_dir / "radiomics")} for task in tasks]
+        write_jsonl_atomic(job_dir / worker.JOB_UNITS, staged)
         spec = {
             "job_id": job_id,
             "run_id": run_dir.name,
             "mode": "run",
             "task": {"id": RADIOMICS_TASK, "version": VERSION},
             "settings": {"compute_profile": rec.compute_profile},
-            "items": [],
+            "project_id": pid,
+            "output_dir": str(job_dir),
+            "storage_paths": [str(run_dir)],
+            "items": [
+                {
+                    "item_id": task["item"]["item_id"],
+                    "image": {"path": str(task["image_path"])},
+                    "masks": {"selected": {"path": str(task["mask_path"])}},
+                }
+                for task in staged
+            ],
         }
+        atomic_write_json(job_dir / "pending-job.json", spec)
         await self.runs.submit(pid, run_dir, self._follower(pid, run_dir, job_id, spec))
+
+    @staticmethod
+    def _collect_parts(run_dir: Path, job_dir: Path) -> None:
+        if not (job_dir / "radiomics").resolve().is_relative_to(job_dir.resolve()):
+            raise ValueError("Invalid radiomics staging folder")
+        for unit in read_jsonl(job_dir / worker.JOB_UNITS):
+            key = str(unit["key"])
+            if Path(key).name != key or key != worker.unit_key(
+                unit["item"]["item_id"], unit["label"]
+            ):
+                raise ValueError("Invalid radiomics unit identity")
+            part = worker.part_path(job_dir / "radiomics", key)
+            if not part.exists():
+                continue
+            if (
+                part.is_symlink()
+                or not part.resolve().is_relative_to(job_dir.resolve())
+                or part.resolve().parent != (job_dir / "radiomics" / worker.PARTS).resolve()
+            ):
+                raise ValueError("Invalid radiomics part path")
+            table = pq.read_table(part)
+            if not table.num_rows:
+                raise ValueError("Radiomics part is empty")
+            if not table.schema.equals(worker.FEATURE_SCHEMA, check_metadata=False):
+                raise ValueError("Invalid radiomics part schema")
+            identity = {
+                "run_id": run_dir.name,
+                "item_id": unit["item"]["item_id"],
+                "label": unit["label"],
+            }
+            if any(row != identity for row in table.select(list(identity)).to_pylist()):
+                raise ValueError("Radiomics part belongs to another unit")
+            worker.read_diagnostics(part)
+            target = worker.part_path(run_dir, key)
+            data = part.read_bytes()
+            if target.exists():
+                if target.read_bytes() != data:
+                    raise ValueError("A committed radiomics part changed")
+            else:
+                atomic_write_bytes(target, data)
 
     def _follower(
         self, pid: str, run_dir: Path, job_id: str, spec: dict[str, Any] | None
@@ -146,10 +214,22 @@ class RadiomicsTask(RadiomicsService):
             while True:
                 lines += tail.read()
                 h.set_done(len(lines))
-                if protocol.external_finished(job_dir):
+                if protocol.read_exit(job_dir) is not None and protocol.external_finished(job_dir):
                     break
+                if self.runs.read(run_dir).job_id != job_id:
+                    raise RuntimeError("Radiomics attempt was superseded")
+                try:
+                    status = read_json(job_dir / "scheduler.json")
+                except (OSError, ValueError):
+                    status = None
+                if isinstance(status, dict):
+                    async with self.locks(pid):
+                        rec = self.runs.read(run_dir)
+                        if rec.job_id == job_id and rec.execution != {"scheduler": status}:
+                            rec.execution = {"scheduler": status}
+                            self.runs.write(run_dir, rec)
                 claimed = protocol.read_claim(job_dir) is not None
-                if claimed:
+                if claimed and isinstance(status, dict) and status.get("state") == "RUNNING":
                     await self.runs.set_status(pid, run_dir, "running")
                 if h.stopped:
                     if not cancel_sent:
@@ -160,6 +240,10 @@ class RadiomicsTask(RadiomicsService):
                 await asyncio.sleep(POLL_S)
             lines += tail.read()
             h.set_done(len(lines))
+            async with self.locks(pid):
+                if self.runs.read(run_dir).job_id != job_id:
+                    raise RuntimeError("Radiomics attempt was superseded")
+                await asyncio.to_thread(self._collect_parts, run_dir, job_dir)
             known = {
                 (row["item_id"], row["label"])
                 for row in read_jsonl(run_dir / ERRORS)
@@ -173,10 +257,24 @@ class RadiomicsTask(RadiomicsService):
             ]
             if failed:
                 await self._record_failures(pid, run_dir, failed)
+            try:
+                final_status = read_json(job_dir / "scheduler.json")
+            except (OSError, ValueError):
+                final_status = None
+            if isinstance(final_status, dict):
+                async with self.locks(pid):
+                    rec = self.runs.read(run_dir)
+                    if rec.job_id == job_id:
+                        rec.execution = {"scheduler": final_status}
+                        self.runs.write(run_dir, rec)
             outcome = protocol.read_exit(job_dir) or {}
             if not h.stopped and (outcome.get("code") or protocol.read_result(job_dir) is None):
                 detail = protocol.log_tail(job_dir)[-500:].strip()
-                raise RuntimeError(detail or "the scheduler job ended without a result")
+                raise RuntimeError(
+                    detail
+                    or "The scheduler job ended without a result: "
+                    + str(outcome.get("scheduler_state", "unknown"))
+                )
 
         return JobSpec(
             project_id=pid,
@@ -198,9 +296,15 @@ class RadiomicsTask(RadiomicsService):
                 and rec.job_id
                 and rec.status not in TERMINAL_RUN
                 and self.runs.job(rec.job_id) is None
-                and (self.queue_dir / rec.job_id / protocol.JOB).is_file()
             ):
-                self.jobs.submit(self._follower(pid, run_dir, rec.job_id, None))
+                job = self.queue_dir / rec.job_id
+                if (job / protocol.JOB).is_file():
+                    self.jobs.submit(self._follower(pid, run_dir, rec.job_id, None))
+                elif (job / "pending-job.json").is_file():
+                    spec = read_json(job / "pending-job.json")
+                    if spec.get("run_id") != run_dir.name or spec.get("job_id") != rec.job_id:
+                        raise ValueError("Invalid pending radiomics job identity")
+                    self.jobs.submit(self._follower(pid, run_dir, rec.job_id, spec))
 
     def validate_task(
         self, raw: dict[str, Any], labels: list[int] | None = None, n_items: int | None = None
@@ -252,6 +356,10 @@ class RadiomicsTask(RadiomicsService):
             selection=_selection(req.selection),
         )
         profile = req.settings.get("compute_profile")
+        if profile:
+            if not isinstance(profile, str):
+                raise ValidationProblem("Invalid CPU compute profile")
+            require_cpu_profile(self.workspace.root, self.queue_dir, profile)
         d = await self.start(pid, body, reviewer, origin, profile if profile else None)
         return TaskRunStarted(run_id=d.run_id, job_id=d.job_id, status=d.status)
 

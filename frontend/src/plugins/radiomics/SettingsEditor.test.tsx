@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ComponentType } from 'react'
 
 import '../../i18n'
-import { keys, type Project, type Variable } from '../../api'
+import { keys, type Project, type TaskList, type Variable } from '../../api'
 import { useWorkbench } from '../../shell'
 import { useReviewer } from '../../state'
 import schemaJson from './model/fixtures/schema.json'
@@ -25,6 +25,7 @@ const PID = 'p1'
 type Call = { method: string; path: string; body: unknown; headers: Headers }
 const calls: Call[] = []
 let validateReply: (body: { settings: { settings?: Record<string, unknown> } }) => unknown = () => ({ ok: true, issues: [], profile_hash: 'sha256:aa' })
+let computeProfiles: string[] | null = null
 const profiles = [
   {
     profile_hash: 'sha256:bbbbbbbbbbbb',
@@ -47,6 +48,10 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   const body: unknown = text ? JSON.parse(text) : null
   calls.push({ method: req.method, path: url.pathname, body, headers: req.headers })
   const p = url.pathname.replace('/api/v1', '')
+  if (p === '/tasks')
+    return reply(200, {
+      tasks: computeProfiles === null ? [] : [{ manifest: { id: 'radiomics.pyradiomics', settings_schema: { properties: { compute_profile: { enum: computeProfiles, 'x-enumNames': computeProfiles.map((id) => id || 'In the app') } } } } }],
+    })
   if (p === '/radiomics/schema') return reply(200, schema)
   const TASK = 'radiomics.pyradiomics'
   if (p === `/tasks/${TASK}/validate`) return reply(200, { radiomics: validateReply(body as never) })
@@ -87,11 +92,12 @@ const variables = [
   { name: 'age', type: 'continuous', profile: { missing_pct: 0, n_distinct: 12, examples: [] } },
 ] as unknown as Variable[]
 
-async function setup() {
+async function setup(profileValues: string[] | null = null) {
   const { useDraft } = await import('./store')
   useDraft.setState({ pid: null, form: null })
   calls.length = 0
   validateReply = () => ({ ok: true, issues: [], profile_hash: 'sha256:aa' })
+  computeProfiles = profileValues
   useWorkbench.setState({ pid: PID })
   useReviewer.setState({ name: 'Tester' })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -105,6 +111,7 @@ async function setup() {
     </QueryClientProvider>,
   )
   await screen.findByRole('navigation', { name: 'Setting groups' })
+  return qc
 }
 
 const nav = (name: string) => within(screen.getByRole('navigation', { name: 'Setting groups' })).getByRole('button', { name: new RegExp(`^${name}`) })
@@ -203,6 +210,39 @@ test('selection by variable feeds the estimate and the run request', async () =>
   expect(Object.keys(body.settings.image_types ?? {})).toEqual(['Original'])
   expect(body.settings.features).toEqual(schema.defaults.features)
   expect(body.settings.settings).toMatchObject({ binWidth: 25, binCount: null })
+  expect(body).not.toHaveProperty('compute_profile')
+})
+
+test('the compute profile picker is hidden when no scheduler profile is available', async () => {
+  await setup()
+  expect(screen.queryByLabelText('Where to run')).not.toBeInTheDocument()
+})
+
+test('a selected CPU profile is sent with the run while estimate stays in-app', async () => {
+  await setup(['', 'cpu'])
+  const picker = await screen.findByLabelText('Where to run')
+  expect(picker).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Estimate time' }))
+  await screen.findByTestId('estimate')
+  const estCall = calls.find((c) => c.path.endsWith('/tasks/radiomics.pyradiomics/estimate'))
+  expect(estCall?.body).not.toHaveProperty('compute_profile')
+  fireEvent.change(picker, { target: { value: 'cpu' } })
+  await settle()
+  fireEvent.click(runButton())
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/task-runs'))).toBe(true))
+  expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/task-runs'))?.body).toMatchObject({
+    settings: { compute_profile: 'cpu' },
+  })
+})
+
+test('a compute profile removed while selected blocks starting the run', async () => {
+  const qc = await setup(['', 'cpu'])
+  fireEvent.change(await screen.findByLabelText('Where to run'), { target: { value: 'cpu' } })
+  qc.setQueryData(keys.tasks(), { tasks: [] } as unknown as TaskList)
+  expect(await screen.findByRole('alert')).toHaveTextContent('selected compute profile is no longer available')
+  expect(runButton()).toBeDisabled()
+  fireEvent.click(runButton())
+  expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/task-runs'))).toBe(false)
 })
 
 test('an empty explicit list is "Nothing to extract"', async () => {

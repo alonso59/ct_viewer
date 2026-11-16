@@ -447,6 +447,7 @@
     "runName": "Run name",
     "whereToRun": "Where to run",
     "runInApp": "In the app",
+    "computeProfileUnavailable": "The selected compute profile is no longer available. Choose another option before running.",
     "defaultRunName": "Run · {{profile}}",
     "runButton": "Run extraction",
     "fixErrors_one": "Fix {{count}} error to run",
@@ -1156,6 +1157,9 @@
     "destinationHelp": "A folder you can browse, outside the source being converted. The dataset can later become a project in place.",
     "profile": "Organ focus",
     "profileHelp": "Ranks the series: those that do not match the organ are not converted.",
+    "computeProfile": "Where to run",
+    "runInApp": "In the app",
+    "computeProfileUnavailable": "The selected scheduler profile is no longer available. Choose another option before continuing.",
     "profiles": {
       "generic": "Generic",
       "kidneys": "Kidneys",

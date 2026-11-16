@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             await TaskService(
                 s, ctx.registry, ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks
             ).recover_all()
+            ctx.source_operations.workspace_tasks.recover_all()
             await source_recovery.recover_all(ctx.source_operations)
             # script runs execute through the console
             Console(ctx.source_operations, ctx.ctflow_runs, ctx.source_batches)

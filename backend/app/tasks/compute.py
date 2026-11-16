@@ -116,6 +116,17 @@ def state(workspace: Path, queue: Path) -> ComputeState:
     )
 
 
+def require_cpu_profile(workspace: Path, queue: Path, profile_id: str) -> ComputeProfile:
+    current = state(workspace, queue)
+    profile = next((p for p in current.profiles if p.id == profile_id), None)
+    if current.backend != "slurm" or profile is None or profile.gpus or profile.status != "valid":
+        raise ValidationProblem(
+            "Choose a currently valid CPU compute profile",
+            errors=[{"loc": ["body", "settings", "compute_profile"], "msg": "unavailable"}],
+        )
+    return profile
+
+
 def _write(workspace: Path, profiles: list[dict[str, Any]]) -> None:
     atomic_write_json(workspace / PROFILES_FILE, {"format_version": 1, "profiles": profiles})
 

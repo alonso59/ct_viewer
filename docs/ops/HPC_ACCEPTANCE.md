@@ -101,3 +101,77 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | Compute-job submission from the app | `sbatch` from inside the app job works (M14, 2026-11-11); submission by the app itself, stop and restart around a running compute job USER-TESTED 2026-11-12 (J, K, M23; one short run on one A40) |
 | Compute profiles, scheduler status, storage registry, workspace status, backups | Runner discovery, profile checks and workspace discovery USER-TESTED 2026-11-11 (job 28815483); the scheduler status of a real run USER-TESTED 2026-11-12 (M21); backups: UNVERIFIED — MARVIN |
 | BLOCKED — MARVIN items | None recorded (2026-11-11) |
+
+### CPU implementation evidence awaiting owner acceptance
+
+Automated checks below ran on Marvin against the working source without Git. They do not
+change any Level above. The owner still records acceptance; the candidate has not been
+prepared or deployed as a new native release.
+
+- 2026-11-14, parent job `28924408`, `intelsr_devel`, account `ag_irumls_effland`:
+  a real CPU profile validated, estimates stayed in the app, and radiomics produced the same
+  36,160 feature rows through both execution paths. The API and runner were closed while
+  scheduler job `28924416` was RUNNING; recovery retained its job identity and results.
+- The same parent produced a nonempty `voi.extract` image/mask crop, and compared one
+  DICOM series in-app and through scheduler job `28924669`: voxel hashes, shape and affine
+  matched. The scheduled workspace conversion used an explicitly chosen new dataset folder.
+  All synthetic source-file hashes were unchanged.
+- Evidence: `~/rw-acceptance/no-git-cpu-28924408/evidence.json`, its parent log and the
+  private queue's scheduler/attempt records. API calls used `TestClient`; this is source
+  integration evidence, with browser and native-release verification recorded separately.
+- Additional parent `28924710`: exact DICOM metadata rows and sidecar hashes matched
+  (no fields ignored). Project conversion job `28924740` completed while the API and runner
+  were absent, including its optional phase checkpoint. Two recoveries retained the same
+  operation/run/job, one case/item/import and unchanged committed output hashes. A
+  dataset-local project backup/import round trip preserved state and image hashes.
+  Evidence: `evidence-extra-28924710.json` in the same evidence folder.
+- Parent `28925140` strengthened backup acceptance on a separate disposable dataset/workspace:
+  one indexed case/item/import survived backup and bundle import, preserving project metadata,
+  image voxel hashes and geometry. Evidence:
+  `~/rw-acceptance/no-git-backup-28925140/evidence-backup-28925140.json`.
+
+Infrastructure: Git metadata on login02 is blocked by NFS. No Git commands, push, lock
+removal, mount changes or replacement of `dev_viewer.sh` form part of this continuation.
+The initial recovery copy remains `~/rw-acceptance/recovery-20261113-28880413/`.
+Subsequent changes need a source snapshot and hashes until the site restores reliable Git
+access; native `prepare` uses Git and stays pending.
+
+Site acceptance remains open for M9's second fresh browser, M18 inside an allocation,
+M6's second-account scope, and the site's M3/M4/M7/M8 permission and encrypted-access
+answers. Software-rendered browser tests do not establish an approved or encrypted route.
+
+Final browser verification: job `28927417` passed all 144 Chromium/Firefox cases in one
+complete run. Both WebGL2 probes passed with software rendering. Earlier failures led to
+the interpreter override in the runner test, viewport scrolling for menus, removal of a
+redundant Cohort toggle in the test, and explicit waits for asynchronous Open operations.
+The original failures and follow-up logs remain in `~/rw-acceptance/`.
+
+Source gates `28926199` passed `make check FULL_TESTS=1` and the serial
+`make test-runner FULL_TESTS=1`: 1,593 backend, 662 frontend and 155 runner tests,
+plus lint, types, API types, dead code, bundle size and requirement tables. Ruff used the
+temporary `--no-respect-gitignore` adaptation documented in the continuation handoff;
+the repository Makefile was unchanged. The final browser run and the latest Open-wait
+lint/types/requirement checks (`28927408`) also completed with exit code zero.
+
+### Native snapshot manual test — 2026-11-15
+
+At the owner's request, build job `28984460` prepared
+`native-20261115-snapshot-a279f16` from the verified source archive (SHA256
+`a279f16a7417eca8b9f688f80d97bd3d4ed492c22a901a9cfbed89d9aac8508e`).
+It reused the native installer build/smoke functions and the matching pinned conda environment,
+without Git; the release metadata explicitly identifies snapshot provenance. Both native
+IBSI and DICOM smokes passed. This is a test candidate, with the committed release still pending.
+
+App job `28984594` uses `intelsr_short`, account `ag_irumls_effland`, four CPUs and
+16 GiB for a four-hour allocation. It has separate state/settings/credentials and a new
+synthetic-data workspace; the existing `rw.env` and production workspace were unchanged.
+Six CT cases/twelve scans were indexed. Scheduler radiomics job `28984660` completed through
+the candidate's real API/runner. An authenticated Chromium check rendered its CT/mask views
+with WebGL2, no page errors, and confirmed that a fresh browser context asks for sign-in.
+Evidence: `~/.local/share/radiology-workbench-manual-test-20261115/` contains
+`build-report.json`, `deployment-ready.json` and `browser-smoke.json`.
+
+The manual-session helper is `~/rw-acceptance/manual-test-20261115.sh`
+(`status`, `credential`, `log`, `stop`). It prints the current forwarding target without
+exposing the code in the app log. This uses the owner's existing `BIND=node` route; M3/M4/M7/M8
+and owner acceptance remain open. These automated results do not change USER-TESTED levels.

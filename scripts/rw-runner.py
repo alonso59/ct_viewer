@@ -94,8 +94,15 @@ def scheduled_manifests(plugins: Path, only: set[str], python: Path) -> dict[str
         if not isinstance(runtime, dict) or runtime.get("type") != "builtin" or ":" not in str(runtime.get("entry")):
             continue
         tid = m.get("id")
-        if not isinstance(tid, str) or m.get("input") not in ("items", "rows") or (only and tid not in only):
+        source_dicom = tid == "dicom.convert" and m.get("input") == "source"
+        if (
+            not isinstance(tid, str)
+            or (m.get("input") not in ("items", "rows") and not source_dicom)
+            or (only and tid not in only)
+        ):
             continue
+        if source_dicom:
+            runtime = {"entry": "app.tasks.scheduled_dicom:run"}
         command = [str(python), "-c", ENTRY_PROCESS, runtime["entry"], "{job_dir}"]
         environment = {"PYTHONPATH": f"{root}:{root / 'backend'}:{root / 'plugins/dicom/src'}"}
         out[tid] = ({**m, "runtime": {"type": "external", "command": command, "environment": environment}}, path.parent)

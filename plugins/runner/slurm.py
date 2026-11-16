@@ -227,8 +227,28 @@ class SlurmSupervisor(Supervisor):
         skip = (spec.get("resume") or {}).get("skip", [])
         pending = sum(item.get("item_id") not in skip for item in spec.get("items", []))
         record = self.prepare(job, manifest, plugin, spec, [])
-        if spec.get("output_dir"):
-            expiring = scheduler.expiry_problem(Path(spec["output_dir"]).resolve(), profile["seconds"])
+        storage_paths = spec.get("storage_paths", [])
+        if not isinstance(storage_paths, list) or any(
+            not isinstance(path, str) or not Path(path).is_absolute() for path in storage_paths
+        ):
+            raise ValueError("invalid job storage paths")
+        inputs = [
+            entry["path"]
+            for item in spec.get("items", [])
+            for entry in [item.get("image"), *item.get("masks", {}).values()]
+            if entry and entry.get("path")
+        ]
+        for path in [
+            spec.get("output_dir"),
+            spec.get("dataset_dir"),
+            *storage_paths,
+            *inputs,
+            (spec.get("source") or {}).get("path"),
+            (spec.get("source_inventory") or {}).get("path"),
+        ]:
+            if not path:
+                continue
+            expiring = scheduler.expiry_problem(Path(path).resolve(), profile["seconds"])
             if expiring:
                 raise ValueError(expiring)
         del record["environment"]["CUDA_VISIBLE_DEVICES"]

@@ -40,6 +40,7 @@ import './converter.css'
 /** The dry run's stages in order (`pipeline.Stage`); `check` = the source is searched for DICOM */
 const SCAN_STAGES = ['check', 'listing', 'reading', 'planning'] as const
 const SOURCE_SCAN = ['counting', 'scanning', 'verifying']
+type EnumField = { enum?: string[]; 'x-enumNames'?: string[] }
 
 /** Names a dry run (`progress_id`); `crypto.randomUUID` needs a secure context, a LAN http URL isn't */
 const scanId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -227,7 +228,13 @@ export default function ConverterOverlay() {
   const operations = useSourceOperations().data ?? []
   const project = useProject(pid ?? '').data
   const manifest = useTasks().data?.tasks.find((x) => x.manifest.id === 'dicom.convert')?.manifest
-  const profiles = (manifest?.settings_schema?.properties as Record<string, { enum?: string[] }> | undefined)?.target_profile?.enum ?? ['generic']
+  const properties = manifest?.settings_schema?.properties as Record<string, EnumField> | undefined
+  const profiles = properties?.target_profile?.enum ?? ['generic']
+  const computeProfileField = properties?.compute_profile
+  const computeProfiles = computeProfileField?.enum ?? []
+  const selectedComputeProfileUnavailable = Boolean(
+    settings.compute_profile && !computeProfiles.includes(settings.compute_profile),
+  )
   const [creating, setCreating] = useState(false)
   const [importDraft, setImportDraft] = useState<WizardPrefill | null>(null)
   const [derivedPrompt, setDerivedPrompt] = useState(false)
@@ -253,7 +260,12 @@ export default function ConverterOverlay() {
   const conversionTime = run || linked ? ws?.conversion_time ?? prun?.conversion_time : step === 'estimate' ? estimate?.conversion_time : null
   const intoProject = target === 'project' && !!pid
   const needsDerived = intoProject && !!project && !project.path_roots.some((r) => r.role === 'derived')
-  const taskSettings = { target_profile: settings.target_profile, phase_analyzer: settings.phase_analyzer, anonymize: settings.anonymize }
+  const taskSettings = {
+    target_profile: settings.target_profile,
+    phase_analyzer: settings.phase_analyzer,
+    anonymize: settings.anonymize,
+    ...(settings.compute_profile ? { compute_profile: settings.compute_profile } : {}),
+  }
   const datasetDestination = intoProject ? {} : { destination: destination || null }
   const setSettings = (s: Partial<Draft['settings']>) => patch({ requestKey: null, settings: { ...settings, ...s } })
   const scanProgress = useEstimateProgress(scan?.id ?? null).data
@@ -274,6 +286,7 @@ export default function ConverterOverlay() {
         ...current.settings,
         target_profile: typeof snapshot.target_profile === 'string' ? snapshot.target_profile : 'generic',
         anonymize: snapshot.anonymize === 'basic' ? 'basic' : 'none', phase_analyzer: snapshot.phase_analyzer !== false,
+        compute_profile: typeof snapshot.compute_profile === 'string' ? snapshot.compute_profile : '',
         name: native && 'dataset_dir' in native ? native.name : operation.dataset_name ?? current.settings.name,
         destination: operation.dataset_destination ?? (current.settings.destination || defaultDestination(operation.source)),
       },
@@ -417,7 +430,7 @@ export default function ConverterOverlay() {
     if (operation.project_id) void qc.invalidateQueries({ queryKey: keys.taskRuns(operation.project_id) })
   })
   const dryRun = () => guard(async () => {
-    if (!source) return
+    if (!source || selectedComputeProfileUnavailable) return
     if (operation?.stage === 'ready' && !operation.conversion_run_id && operation.source === source && operation.project_id === (intoProject ? pid : null)) {
       saveOperation(await api.estimateSourceOperation(operation.operation_id, { expected_revision: operation.revision, expected_attempt: operation.attempt, settings: taskSettings, name: settings.name.trim(), ...datasetDestination }))
       patch({ step: 'settings' })
@@ -457,11 +470,16 @@ export default function ConverterOverlay() {
   /** The plan the batch settings would run, created on the server so its folders and files can be counted */
   const createPreview = () => guard(async () => {
     const s = useConverter.getState()
-    if (!s.source) return
+    if (!s.source || selectedComputeProfileUnavailable) return
     const previous = s.batchPreview
     const created = await api.createSourceBatchPlan({
       path: s.source, batch_size: s.batchSize, auto: false, name: s.settings.name.trim() || defaultDatasetName(), destination: s.settings.destination.trim() || null,
-      settings: { target_profile: s.settings.target_profile, phase_analyzer: s.settings.phase_analyzer, anonymize: s.settings.anonymize },
+      settings: {
+        target_profile: s.settings.target_profile,
+        phase_analyzer: s.settings.phase_analyzer,
+        anonymize: s.settings.anonymize,
+        ...(s.settings.compute_profile ? { compute_profile: s.settings.compute_profile } : {}),
+      },
     })
     qc.setQueryData(keys.batchPlan(created.plan_id), created)
     patch({ batchPreview: { planId: created.plan_id, key: batchKeyOf(s) } })
@@ -487,7 +505,7 @@ export default function ConverterOverlay() {
   })
   const start = () =>
     guard(async () => {
-      if (!source) return
+      if (!source || selectedComputeProfileUnavailable) return
       if (!intoProject && destination) rememberDestination(destination)
       if (operation) {
         const generation = operation.summary?.generation
@@ -647,6 +665,13 @@ export default function ConverterOverlay() {
                   </select>
                   <span className="muted conv-help">{t('conv.profileHelp')}</span>
                 </label>
+                {computeProfiles.length > 1 ? <label className="field">
+                  <span className="field-label">{t('conv.computeProfile')}</span>
+                  <select className="input" value={settings.compute_profile ?? ''} onChange={(e) => setSettings({ compute_profile: e.target.value })}>
+                    {computeProfiles.map((id, index) => <option key={id} value={id}>{id ? (computeProfileField?.['x-enumNames']?.[index] ?? id) : t('conv.runInApp')}</option>)}
+                  </select>
+                </label> : null}
+                {selectedComputeProfileUnavailable ? <div className="error-card" role="alert">{t('conv.computeProfileUnavailable')}</div> : null}
                 {target === 'dataset' && !operationId ? <>
                   <label className="conv-check">
                     <input type="checkbox" checked={batchMode} onChange={(e) => toggleBatches(e.target.checked)} />
@@ -682,12 +707,12 @@ export default function ConverterOverlay() {
               ) : batchMode && target === 'dataset' ? <>
                 {previewPlan ? <BatchPreview plan={previewPlan} /> : <p role="status">{t('common.loading')}</p>}
                 <div className="conv-row conv-actions">
-                  {batchPreview && batchPreview.key !== batchKeyOf({ source, batchSize, settings }) ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void createPreview()}>{t('conv.batches.update')}</button>
-                    : <button type="button" className="btn btn-primary" disabled={busy || !previewPlan} onClick={openBoard}>{t('conv.batches.review')}</button>}
+                  {batchPreview && batchPreview.key !== batchKeyOf({ source, batchSize, settings }) ? <button type="button" className="btn btn-primary" disabled={busy || selectedComputeProfileUnavailable} onClick={() => void createPreview()}>{t('conv.batches.update')}</button>
+                    : <button type="button" className="btn btn-primary" disabled={busy || !previewPlan || selectedComputeProfileUnavailable} onClick={openBoard}>{t('conv.batches.review')}</button>}
                 </div>
               </> : (
                 <div className="conv-row conv-actions">
-                  <button type="button" className="btn btn-primary" disabled={needsDerived || busy} onClick={() => void dryRun()}>{t('conv.dryRun')}</button>
+                  <button type="button" className="btn btn-primary" disabled={needsDerived || busy || selectedComputeProfileUnavailable} onClick={() => void dryRun()}>{t('conv.dryRun')}</button>
                   <span className="muted conv-help">{t('conv.dryRunHelp')}</span>
                 </div>
               )}
@@ -704,9 +729,10 @@ export default function ConverterOverlay() {
               <ConversionTime value={conversionTime} />
               <SeriesPlanTable key={`${operationId ?? 'legacy'}.${operation?.plan_attempt ?? ''}`} estimate={estimate} operation={operation} />
               {estimate.sample_errors?.length ? <div className="error-card">{estimate.sample_errors.join('; ')}</div> : null}
+              {selectedComputeProfileUnavailable ? <div className="error-card" role="alert">{t('conv.computeProfileUnavailable')}</div> : null}
               <div className="conv-row conv-actions">
                 <button type="button" className="btn" onClick={() => patch({ step: 'settings' })}>{t('conv.back')}</button>
-                <button type="button" className="btn btn-primary" disabled={busy || estimate.n_units === 0} onClick={() => void start()}>{t('conv.run', { n: estimate.n_units })}</button>
+                <button type="button" className="btn btn-primary" disabled={busy || estimate.n_units === 0 || selectedComputeProfileUnavailable} onClick={() => void start()}>{t('conv.run', { n: estimate.n_units })}</button>
               </div>
             </div>
           ) : null}

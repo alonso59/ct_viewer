@@ -8,10 +8,33 @@ import { describe, vi } from 'vitest'
 
 import '../../i18n'
 import '../../i18n/lazy'
-import { api, ProblemError, type SourceBatchPlan, type SourceOperation } from '../../api'
+import { api, keys, ProblemError, type SourceBatchPlan, type SourceOperation, type TaskList } from '../../api'
 import { fmtBytes } from '../../lib'
 import ConverterOverlay from './ConverterOverlay'
 import { defaultDatasetName, useConverter } from './store'
+
+const taskCatalog = (computeProfiles: string[] | null): TaskList => ({
+  tasks: computeProfiles === null ? [] : [{
+    manifest: {
+      id: 'dicom.convert',
+      settings_schema: {
+        properties: {
+          compute_profile: {
+            enum: computeProfiles,
+            'x-enumNames': computeProfiles.map((id) => id || 'In the app'),
+          },
+        },
+      },
+    },
+  }],
+} as unknown as TaskList)
+
+function renderOverlay(taskList?: TaskList) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (taskList) qc.setQueryData(keys.tasks(), taskList)
+  render(<QueryClientProvider client={qc}><MemoryRouter><ConverterOverlay /></MemoryRouter></QueryClientProvider>)
+  return qc
+}
 
 async function recordedOperation(): Promise<SourceOperation> {
   const [operation] = await api.listSourceOperations()
@@ -20,6 +43,78 @@ async function recordedOperation(): Promise<SourceOperation> {
 }
 
 afterEach(() => { useConverter.getState().close(); vi.restoreAllMocks() })
+
+test('scheduler profile defaults to in-app and is omitted from the default source plan', async () => {
+  const recorded = await recordedOperation()
+  const scan: SourceOperation = {
+    ...recorded,
+    source: '/data/dicom/P900',
+    project_id: null,
+    purpose: 'convert',
+    status: 'queued',
+    stage: 'planning',
+    work_kind: 'estimate',
+    estimate: null,
+    conversion_run: null,
+    conversion_run_id: null,
+  }
+  const start = vi.spyOn(api, 'startSourceOperation').mockResolvedValue(scan)
+  const convert = vi.spyOn(api, 'convertSourceOperation')
+  useConverter.getState().show({ source: scan.source, pid: null })
+  renderOverlay(taskCatalog(['', 'cpu']))
+  expect(await screen.findByLabelText('Where to run')).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  await waitFor(() => expect(start).toHaveBeenCalledWith(expect.objectContaining({
+    settings: { target_profile: 'generic', phase_analyzer: true, anonymize: 'none' },
+  })))
+  expect(convert).not.toHaveBeenCalled()
+})
+
+test('a selected CPU profile is included in source-operation plan settings', async () => {
+  const recorded = await recordedOperation()
+  const scan: SourceOperation = {
+    ...recorded,
+    source: '/data/dicom/P900',
+    project_id: null,
+    purpose: 'convert',
+    status: 'queued',
+    stage: 'planning',
+    work_kind: 'estimate',
+    estimate: null,
+    conversion_run: null,
+    conversion_run_id: null,
+  }
+  const start = vi.spyOn(api, 'startSourceOperation').mockResolvedValue(scan)
+  const convert = vi.spyOn(api, 'convertSourceOperation')
+  useConverter.getState().show({ source: scan.source, pid: null })
+  renderOverlay(taskCatalog(['', 'cpu']))
+  fireEvent.change(await screen.findByLabelText('Where to run'), { target: { value: 'cpu' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  await waitFor(() => expect(start).toHaveBeenCalledWith(expect.objectContaining({
+    settings: { target_profile: 'generic', phase_analyzer: true, anonymize: 'none', compute_profile: 'cpu' },
+  })))
+  expect(convert).not.toHaveBeenCalled()
+})
+
+test('a selected profile that disappears blocks analysis and conversion', async () => {
+  const start = vi.spyOn(api, 'startSourceOperation')
+  const convert = vi.spyOn(api, 'convertSourceOperation')
+  useConverter.getState().show({ source: '/data/dicom/P900', pid: null })
+  const qc = renderOverlay(taskCatalog(['', 'cpu']))
+  fireEvent.change(await screen.findByLabelText('Where to run'), { target: { value: 'cpu' } })
+  qc.setQueryData(keys.tasks(), taskCatalog(null))
+  expect(await screen.findByRole('alert')).toHaveTextContent('selected scheduler profile is no longer available')
+  expect(screen.getByRole('button', { name: 'Analysis' })).toBeDisabled()
+  expect(start).not.toHaveBeenCalled()
+  expect(convert).not.toHaveBeenCalled()
+})
+
+test('the scheduler profile picker is absent when the task schema has no profile choices', async () => {
+  useConverter.getState().show({ source: '/data/dicom/P900', pid: null })
+  renderOverlay(taskCatalog(null))
+  expect(await screen.findByRole('button', { name: 'Analysis' })).toBeEnabled()
+  expect(screen.queryByLabelText('Where to run')).not.toBeInTheDocument()
+})
 
 test('U08 restores a completed background Open result through the shared window', async () => {
   const id = '01JSYNTHOPENBACKGROUND00000'
@@ -656,10 +751,22 @@ describe('UI-25 batch conversion (DCM-23)', () => {
     ],
     ...patch,
   })
-  const renderOverlay = () => {
+  const renderOverlay = (taskList?: TaskList) => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    if (taskList) qc.setQueryData(keys.tasks(), taskList)
     return render(<QueryClientProvider client={qc}><MemoryRouter><ConverterOverlay /></MemoryRouter></QueryClientProvider>)
   }
+
+  test('batch previews retain the selected compute profile', async () => {
+    const create = vi.spyOn(api, 'createSourceBatchPlan').mockResolvedValue(batchPlan())
+    useConverter.getState().show({ source: '/data/source' })
+    renderOverlay(taskCatalog(['', 'cpu']))
+    fireEvent.change(await screen.findByLabelText('Where to run'), { target: { value: 'cpu' } })
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Convert in batches' }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      settings: { target_profile: 'generic', phase_analyzer: true, anonymize: 'none', compute_profile: 'cpu' },
+    })))
+  })
 
   test('the batch toggle creates a plan and previews batches while files are counted', async () => {
     const create = vi.spyOn(api, 'createSourceBatchPlan').mockResolvedValue(batchPlan())

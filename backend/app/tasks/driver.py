@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from app.core.errors import JobConflict
-from app.core.fsio import append_jsonl, iter_jsonl, read_json
+from app.core.fsio import append_jsonl, atomic_write_json, iter_jsonl, read_json
 from app.core.ids import new_ulid, utc_now
 from app.ingest.models import Item
 from app.ingest.segsets import record_masks
@@ -24,7 +24,12 @@ from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import control, protocol, registry
 from app.tasks.builtin import run_entry
 from app.tasks.dicom_bytes import progress_fields
-from app.tasks.dicom_execution import attempt_cleaned, run_dicom_job
+from app.tasks.dicom_execution import (
+    attempt_cleaned,
+    attempt_job_dir,
+    map_scheduler_attempt,
+    run_dicom_job,
+)
 from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.identity import committed_outputs
 from app.tasks.jobspec import inventory_spec
@@ -39,6 +44,7 @@ from app.tasks.models import (
     TaskRunRecord,
     TaskRunStarted,
     TaskRunStatus,
+    scheduled,
 )
 from app.tasks.records import (
     CANCEL_GRACE_S,
@@ -87,6 +93,13 @@ class DriverBase(RegistrationBase):
     ) -> TaskRunStarted:
         rid = run_dir.name
         rec = self.runs.read(run_dir)
+        if not recover and m.id == DICOM_CONVERT and rec.settings.get("compute_profile"):
+            from app.tasks.compute import require_cpu_profile
+
+            require_cpu_profile(
+                self.settings.workspace_root, self.queue_dir, rec.settings["compute_profile"]
+            )
+            m = m.model_copy(update={"runtime": scheduled(m.runtime)})
         if not recover and rec.attempts and rec.status not in RESUMABLE_TASK_RUN:
             raise JobConflict("Task run is already active; reload before resuming")
         phase_run_id = rec.phase_run_id
@@ -98,7 +111,13 @@ class DriverBase(RegistrationBase):
             raise JobConflict("External recovery has no recorded job identity")
         job_dir = self.job_dir(m, job_id)
         if m.id == DICOM_CONVERT:
-            job_dir = run_dir / "attempts" / job_id
+            attempt_dir = run_dir / "attempts" / job_id
+            if recover:
+                job_dir = attempt_job_dir(attempt_dir)
+            elif m.runtime.type == "external":
+                map_scheduler_attempt(attempt_dir, job_dir)
+            else:
+                job_dir = attempt_dir
         spec = (
             json.loads((job_dir / "job.json").read_text())
             if recover
@@ -158,6 +177,8 @@ class DriverBase(RegistrationBase):
             }
             if not publish_in_driver:
                 protocol.write_job(job_dir, payload)
+            elif m.id == DICOM_CONVERT:
+                atomic_write_json(job_dir / "pending-job.json", payload)
         live = Live(pid, rid, run_dir, job_dir, m, rec.selection.seg_id)
         events = [*iter_jsonl(run_dir / ITEMS), *iter_jsonl(run_dir / LOGS)]
         live.seen_events = {str(row["event_id"]) for row in events if row.get("event_id")}
@@ -273,7 +294,13 @@ class DriverBase(RegistrationBase):
             return
         job = self.queue_dir / rec.job_id
         if not (job / "job.json").is_file():
-            return
+            pending = job / "pending-job.json"
+            if rec.task.id != DICOM_CONVERT or not pending.is_file():
+                return
+            payload = read_json(pending)
+            if payload.get("run_id") != rec.run_id or payload.get("job_id") != rec.job_id:
+                raise JobConflict("Pending conversion identity changed")
+            protocol.write_job(job, payload)
         if rec.manifest_snapshot is not None:
             manifest = rec.manifest_snapshot
         else:
@@ -442,6 +469,15 @@ class DriverBase(RegistrationBase):
         await self._on_lines(live, tail.read(), cursor=tail.offset)
         h.set_done(live.done)
         await self._show_scheduler(live, shown, final=True)
+        if not h.stopped and self.runs.read(live.run_dir).settings.get("compute_profile"):
+            outcome = protocol.read_exit(live.job_dir) or {}
+            if outcome.get("code"):
+                raise RuntimeError(
+                    "Scheduler task failed: "
+                    + str(outcome.get("scheduler_state", "unknown"))
+                    + ": "
+                    + protocol.log_tail(live.job_dir)[-500:]
+                )
 
     async def _on_lines(
         self, live: Live, lines: Sequence[dict[str, Any]], *, cursor: int | None = None

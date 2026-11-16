@@ -4,6 +4,7 @@ No cluster is involved; the real tools' output formats stay unverified (OPS-20).
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -40,15 +41,21 @@ def tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder = tmp_path / "tools"
     folder.mkdir()
     for name, text in TOOLS.items():
-        (folder / name).write_text(f"#!/bin/sh\ncat <<'EOF'\n{text}EOF\n")
+        (folder / name).write_text(f"#!{sys.executable}\nimport sys\nsys.stdout.write({text!r})\n")
     (folder / "sbatch").write_text(
-        '#!/bin/sh\nenv > "$SEEN"\necho "$@" > "$SEEN.argv"\n[ -e "$SEEN.refuse" ] && '
-        '{ echo "sbatch: error: Invalid account" >&2; exit 1; }\n'
-        'echo "sbatch: Job 77 to start at 2026-11-12T10:00:00 using 8 processors on nodes n1" >&2\n'
+        f"#!{sys.executable}\n"
+        "import os, sys\nfrom pathlib import Path\n"
+        "seen = Path(os.environ['SEEN'])\n"
+        "seen.write_text('\\n'.join(f'{k}={v}' for k, v in os.environ.items()))\n"
+        "seen.with_suffix('.argv').write_text(' '.join(sys.argv[1:]))\n"
+        "if seen.with_suffix('.refuse').exists():\n"
+        "    print('sbatch: error: Invalid account', file=sys.stderr); sys.exit(1)\n"
+        "print('sbatch: Job 77 to start at 2026-11-12T10:00:00 '"
+        "'using 8 processors on nodes n1', file=sys.stderr)\n"
     )
     for tool in folder.iterdir():
         tool.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", str(folder))
     monkeypatch.setenv("SEEN", str(tmp_path / "seen"))
     return tmp_path
 
@@ -92,6 +99,7 @@ def test_a_valid_profile_is_tested_by_the_scheduler_in_a_clean_environment(
 ) -> None:
     monkeypatch.setenv("SLURM_JOB_ID", "41")
     monkeypatch.setenv("SBATCH_PARTITION", "inherited")
+    monkeypatch.setenv("SLURM_CONF", "/site/slurm.conf")
     verdict = scheduler.check_profile(PROFILE, CONFIG, scheduler.discover())
     assert (verdict["status"], verdict["estimated_start"]) == ("valid", "2026-11-12T10:00:00")
     argv = (tools / "seen.argv").read_text().split()
@@ -103,12 +111,11 @@ def test_a_valid_profile_is_tested_by_the_scheduler_in_a_clean_environment(
         "--account=lab",
     } <= set(argv)
     assert "--time=480" in argv and "--mem=16384M" in argv
-    inherited = [
-        line
-        for line in (tools / "seen").read_text().splitlines()
-        if line.startswith(("SLURM_", "SBATCH_"))
-    ]
-    assert inherited == []
+    environment = dict(
+        line.split("=", 1) for line in (tools / "seen").read_text().splitlines() if "=" in line
+    )
+    assert {key for key in environment if key.startswith(("SLURM_", "SBATCH_"))} == {"SLURM_CONF"}
+    assert environment["SLURM_CONF"] == "/site/slurm.conf"
 
 
 @pytest.mark.parametrize(

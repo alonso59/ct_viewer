@@ -26,7 +26,7 @@ from app.core.reviewer import Origin
 from app.jobs.types import TERMINAL, JobHandle, JobSpec
 from app.projects.models import SEG_ID_RE
 from app.tasks import control, dry_run, protocol, registry
-from app.tasks.dicom_execution import attempt_cleaned
+from app.tasks.dicom_execution import attempt_cleaned, attempt_job_dir
 from app.tasks.dicom_resources import require_pixel_budget
 from app.tasks.driver import DriverBase
 from app.tasks.dry_run import DICOM_CONVERT
@@ -90,11 +90,14 @@ class TaskService(DriverBase):
                 pid, run_dir, rec, native_job_id, retry_registration=retry_registration
             )
             return
+        if rec.runtime == "external":
+            await self._recover_external(pid, run_dir)
+            return
         if rec.status in TERMINAL_TASK_RUN or (
             self.runs.job(rec.job_id) is not None and rec.status != "cleanup_pending"
         ):
             return
-        job = run_dir / "attempts" / native_job_id
+        job = attempt_job_dir(run_dir / "attempts" / native_job_id)
         cleaned = attempt_cleaned(job, rec.attempts)
         outcomes, total = await asyncio.to_thread(dicom_history, run_dir, rec.attempts)
         n = Counter(event["status"] for event in outcomes.values())
@@ -158,7 +161,7 @@ class TaskService(DriverBase):
             )
         ):
             return
-        job = run_dir / "attempts" / native_job_id
+        job = attempt_job_dir(run_dir / "attempts" / native_job_id)
         result = protocol.read_result(job)
         if result is None or not attempt_cleaned(job, rec.attempts):
             return
@@ -298,6 +301,12 @@ class TaskService(DriverBase):
         settings, shash = self._settings(m, req.settings)
         if m.runtime.type == "builtin":
             if settings.get("compute_profile"):
+                if m.id == DICOM_CONVERT:
+                    from app.tasks.compute import require_cpu_profile
+
+                    require_cpu_profile(
+                        self.settings.workspace_root, self.queue_dir, settings["compute_profile"]
+                    )
                 m = m.model_copy(update={"runtime": scheduled(m.runtime)})
             else:
                 settings.pop("compute_profile", None)
@@ -338,7 +347,7 @@ class TaskService(DriverBase):
             )
         if out_dir is not None and m.runtime.type == "external":
             _check_output(out_dir, (info.execution or {}).get("roots"))
-        if m.id == DICOM_CONVERT:
+        if m.id == DICOM_CONVERT and not settings.get("compute_profile"):
             require_pixel_budget(self.settings)
         now = utc_now()
         selected_seg = cfg.segmentation(seg_id) if seg_id else None
@@ -514,7 +523,7 @@ class TaskService(DriverBase):
             return await self.get_run(pid, rid)
         if rec.task.id == DICOM_CONVERT and rec.status not in TERMINAL_TASK_RUN:
             if rec.job_id and self.runs.job(rec.job_id) is not None:
-                protocol.request_cancel(run_dir / "attempts" / rec.job_id)
+                protocol.request_cancel(attempt_job_dir(run_dir / "attempts" / rec.job_id))
 
                 def cancelling(current: TaskRunRecord) -> bool:
                     if current.attempts != rec.attempts:
@@ -608,13 +617,22 @@ class TaskService(DriverBase):
             raise JobConflict("Archived runs are read-only")
         if previous.runtime == "external" and previous.job_id:
             job = self.queue_dir / previous.job_id
-            if (job / "attempt.json").exists() and not protocol.external_finished(job):
+            if (job / protocol.JOB).exists() and not control.cleanup_confirmed(job):
                 raise JobConflict("Prior external attempt cleanup is pending; resume is blocked")
         rec = await self.runs.resumable(pid, run_dir)
         if expected_attempt is not None and rec.attempts != expected_attempt:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
         if rec.task.id == DICOM_CONVERT:
-            require_pixel_budget(self.settings)
+            if rec.settings.get("compute_profile"):
+                from app.tasks.compute import require_cpu_profile
+
+                require_cpu_profile(
+                    self.settings.workspace_root,
+                    self.queue_dir,
+                    rec.settings["compute_profile"],
+                )
+            else:
+                require_pixel_budget(self.settings)
         if (
             rec.task.id == DICOM_CONVERT
             and rec.job_id
@@ -623,6 +641,8 @@ class TaskService(DriverBase):
             raise JobConflict("Prior DICOM execution cleanup is unconfirmed; resume is blocked")
         info = self.get(rec.task.id)
         m = info.manifest
+        if rec.task.id == DICOM_CONVERT and rec.settings.get("compute_profile"):
+            m = m.model_copy(update={"runtime": scheduled(m.runtime)})
         if m.version != rec.task.version:
             raise JobConflict(
                 f"Run used {m.id} {rec.task.version}; installed is {m.version}. Start a new run."

@@ -18,7 +18,7 @@ from plugins.runner.supervised import Supervisor
 from tests.test_runner_deployment import config
 from tests.test_runner_paths import setup
 
-FAKE = r"""#!/usr/bin/env python3
+FAKE = r"""#!PYTHON
 import json, os, sys
 from pathlib import Path
 
@@ -65,9 +65,9 @@ class Cluster:
         for folder in (self.root, tools, self.scratch):
             folder.mkdir()
         for name in ("sbatch", "squeue", "scancel", "sacct"):
-            (tools / name).write_text(FAKE)
+            (tools / name).write_text(FAKE.replace("#!PYTHON", f"#!{sys.executable}"))
             (tools / name).chmod(0o700)
-        monkeypatch.setenv("PATH", f"{tools}:{os.environ['PATH']}")
+        monkeypatch.setenv("PATH", str(tools))
         monkeypatch.setenv("FAKE_SLURM", str(self.root))
         monkeypatch.setattr(slurm, "POLL_S", 0.0)
         self.supervisor, self.job, _dataset, self.spec = setup(
@@ -377,6 +377,63 @@ def test_a_run_uses_the_resources_of_its_compute_profile(
     cluster.execute()
     cluster.supervisor.poll()
     assert json.loads((cluster.job / "scheduler.json").read_text())["state"] == "COMPLETED"
+
+
+@pytest.mark.parametrize("location", ["project", "image", "mask", "source", "inventory"])
+def test_used_storage_expiry_refuses_before_submission(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, location: str
+) -> None:
+    cluster = Cluster(tmp_path, monkeypatch)
+    with_profiles(cluster, "small")
+    spec = json.loads((cluster.job / "job.json").read_text())
+    if location == "project":
+        expiring = cluster.supervisor.workspace / "projects" / "project"
+        spec["storage_paths"] = [str(expiring)]
+    else:
+        expiring = Path(spec["items"][0]["image"]["path"])
+        if location == "mask":
+            spec["items"][0]["image"] = None
+            spec["items"][0]["masks"] = {"selected": {"path": str(expiring)}}
+        elif location in {"source", "inventory"}:
+            spec["items"] = []
+            spec["source" if location == "source" else "source_inventory"] = {"path": str(expiring)}
+    (cluster.job / "job.json").write_text(json.dumps(spec))
+    monkeypatch.setattr(
+        scheduler,
+        "expiry_problem",
+        lambda path, seconds: (
+            "workspace expires before the requested time ends" if path == expiring else ""
+        ),
+    )
+    with pytest.raises(ValueError, match="workspace expires"):
+        cluster.start()
+    assert not list(cluster.root.glob("*.json"))
+
+
+def test_radiomics_cannot_execute_units_with_undeclared_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cluster = Cluster(tmp_path, monkeypatch)
+    image = cluster.spec["items"][0]["image"]["path"]
+    spec = {
+        "run_id": "run",
+        "project_id": "01AAAAAAAAAAAAAAAAAAAAAAAA",
+        "items": [{"image": {"path": image}, "masks": {"selected": {"path": image}}}],
+    }
+    (cluster.job / "units.jsonl").write_text(
+        json.dumps(
+            {
+                "run_id": "run",
+                "run_dir": str(cluster.job / "radiomics"),
+                "image_path": image,
+                "mask_path": str(tmp_path / "private.nii.gz"),
+            }
+        )
+        + "\n"
+    )
+    manifest = {"id": "radiomics.pyradiomics", "runtime": {"command": ["{python}"]}}
+    with pytest.raises(ValueError, match="do not match"):
+        cluster.supervisor.prepare(cluster.job, manifest, cluster.job.parent, spec, [])
 
 
 def test_a_cpu_profile_runs_a_task_without_a_gpu_or_an_output_folder(

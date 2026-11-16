@@ -756,6 +756,8 @@ class RadiomicsService:
         async def on_finish(info: JobInfo) -> str | None:
             async with self.locks(pid):
                 rec = self.runs.read(run_dir)
+                if rec.job_id != info.job_id:
+                    return run_dir.name
                 try:
                     await self._finish(run_dir, rec, info)
                 except Exception as exc:

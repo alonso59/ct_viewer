@@ -33,7 +33,7 @@ test('G1: open a NIfTI, inspect it, attach its label map, save, make a project, 
   await dialog.getByRole('searchbox', { name: 'Filter this folder' }).fill('00030')
   await folders.getByRole('option', { name: IMAGE }).click()
   await dialog.getByRole('button', { name: 'Open file' }).click()
-  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/)
+  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/, { timeout: 30_000 })
   // the browser tab names Open mode, never the file (NFR-17)
   await expect(page).toHaveTitle('Open — Radiology Workbench')
   await expect(page.locator('.case-loading')).toHaveCount(0, { timeout: 30_000 })

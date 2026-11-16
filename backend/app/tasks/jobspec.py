@@ -17,6 +17,7 @@ from app.ingest.models import Item
 from app.jobs.types import JobHandle
 from app.projects.presets import target_profile
 from app.sources import identity as identity_store
+from app.tasks.catalog import task_info
 from app.tasks.models import VOLUME_OUTPUTS, TaskManifest
 from app.tasks.selection import SelectionBase
 
@@ -67,7 +68,7 @@ class JobSpecBase(SelectionBase):
         settings: dict[str, Any],
         scratch: Path,
     ) -> dict[str, Any]:
-        manifest = self.registry.get(task_id).manifest
+        manifest = task_info(self.registry.get(task_id), self.queue_dir).manifest
         normalized, _ = self._settings(manifest, settings)
         return self._job_spec(
             pid,
@@ -232,6 +233,11 @@ class JobSpecBase(SelectionBase):
         if m.id == "dicom.convert":
             timing_root = cfg.derived_root()
             spec["timing_destination"] = timing_root.path if timing_root else None
+            spec["dicom_runtime"] = {
+                **self.settings.dicom_limits,
+                "inventory_total_mb": self.settings.dicom_inventory_total_mb,
+                "job_workers": self.settings.job_workers,
+            }
         if "metadata" in m.outputs:
             reg = identity_store.load(self.workspace.project_dir(pid) / "sources")
             if not reg.cases:

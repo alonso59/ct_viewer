@@ -83,7 +83,15 @@ The exact list and defaults come from `schema()` at runtime; this table is the d
 `queued → running → completed | completed_with_errors | failed | cancelled | interrupted`
 (`interrupted` is set on server restart; resumable per RAD-08).
 
-Worker output: `parts/{item_id}__{label}.parquet`, compacted into `features.parquet` when the run finishes.
+In-app workers write `parts/{item_id}__{label}.parquet`, compacted into `features.parquet` when the run finishes. Scheduler workers stage those parts in the queue job until the API imports them after cleanup.
+
+When a valid CPU compute profile is selected on SLURM, estimate still runs in the app; only Run is
+submitted as one scheduler job. The worker writes parts under `queue/{job_id}/radiomics/parts/`.
+After the scheduler reports terminal cleanup, the API validates each part's unit identity and
+schema, then imports it into the run's canonical `parts/` folder before normal finalization. A
+pending job spec is recorded with the run's job ID before publication; restart recovery publishes
+or follows that same queue job. The run records the profile and the scheduler's latest execution
+status; the compute profile is not part of the radiomics settings/profile hash.
 
 ## Run record (`run.json`)
 

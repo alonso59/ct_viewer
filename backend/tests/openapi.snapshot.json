@@ -11183,6 +11183,18 @@
       ],
       "title": "Error"
      },
+     "execution": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Execution"
+     },
      "finished_at": {
       "anyOf": [
        {
@@ -11588,6 +11600,18 @@
      "created_at": {
       "title": "Created At",
       "type": "string"
+     },
+     "execution": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Execution"
      },
      "finished_at": {
       "anyOf": [
@@ -18111,6 +18135,18 @@
        }
       ],
       "title": "Error"
+     },
+     "execution": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Execution"
      },
      "finished_at": {
       "anyOf": [

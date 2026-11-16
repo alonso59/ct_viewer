@@ -16,6 +16,33 @@ from app.core.locks import FileLock, LockHeldError
 from app.tasks import protocol
 from app.tasks.dicom_process import group_running, process_identity, run_dicom_worker
 
+SCHEDULER_JOB = "scheduler-job.json"
+
+
+def attempt_job_dir(attempt_dir: Path) -> Path:
+    """Resolve a scheduler attempt's queue directory from its run-owned mapping."""
+    marker = attempt_dir / SCHEDULER_JOB
+    if marker.exists():
+        try:
+            mapping = read_json(marker)
+            target = Path(mapping["path"])
+            if (
+                target.is_absolute()
+                and target.name == attempt_dir.name
+                and target.parent.name == "queue"
+            ):
+                return target
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        raise ValueError("invalid scheduler attempt mapping")
+    return attempt_dir
+
+
+def map_scheduler_attempt(attempt_dir: Path, queue_dir: Path) -> None:
+    if queue_dir.name != attempt_dir.name or queue_dir.parent.name != "queue":
+        raise ValueError("invalid scheduler attempt mapping")
+    atomic_write_json(attempt_dir / SCHEDULER_JOB, {"path": str(queue_dir)})
+
 
 def _valid_identity(value: Any) -> bool:
     if not isinstance(value, dict):
@@ -35,6 +62,40 @@ def _valid_identity(value: Any) -> bool:
 
 def attempt_cleaned(job: Path, attempt: int) -> bool:
     """Reconcile durable evidence, including a crash before the dispatch handshake."""
+    try:
+        mapped = attempt_job_dir(job)
+    except ValueError:
+        return False
+    try:
+        spec = read_json(mapped / protocol.JOB)
+    except (OSError, ValueError):
+        spec = {}
+    scheduled = bool(
+        job.parent.name == "queue"
+        and spec.get("task", {}).get("id") == "dicom.convert"
+        and (spec.get("settings") or {}).get("compute_profile")
+    )
+    if mapped != job or scheduled:
+        if (
+            spec.get("task", {}).get("id") != "dicom.convert"
+            or spec.get("attempt") != attempt
+            or spec.get("job_id") != mapped.name
+            or (mapped != job and spec.get("run_id") != job.parent.parent.name)
+        ):
+            return False
+        supervised = protocol.read_attempt(mapped)
+        if supervised is None:
+            return bool(
+                (mapped / protocol.CANCEL).exists()
+                and protocol.read_claim(mapped) is None
+                and not (mapped / "attempt.json").exists()
+            )
+        outcome = protocol.read_exit(mapped)
+        return bool(
+            outcome
+            and outcome.get("cleanup_verified") is True
+            and outcome.get("attempt") == supervised.get("attempt")
+        )
     try:
         outcome = protocol.read_exit(job)
         if (

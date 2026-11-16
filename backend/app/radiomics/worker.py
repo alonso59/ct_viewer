@@ -125,7 +125,9 @@ def run(job_dir: str) -> int:
         (job / "progress.jsonl").open("a", encoding="utf-8") as progress,
         ProcessPoolExecutor(max_workers=workers, mp_context=spawn) as pool,
     ):
-        pending = [pool.submit(extract_unit, task) for task in tasks]
+        pending = (
+            [] if (job / "cancel").exists() else [pool.submit(extract_unit, task) for task in tasks]
+        )
         for done in as_completed(pending):
             if (job / "cancel").exists():
                 for future in pending:
@@ -143,7 +145,14 @@ def run(job_dir: str) -> int:
             progress.write(json.dumps(line) + "\n")
             progress.flush()
     result = job / "result.json"
-    result.with_suffix(".tmp").write_text(json.dumps({"status": "completed", "counts": counts}))
+    status = (
+        "cancelled"
+        if (job / "cancel").exists()
+        else "completed_with_errors"
+        if counts["failed"]
+        else "completed"
+    )
+    result.with_suffix(".tmp").write_text(json.dumps({"status": status, "counts": counts}))
     os.replace(result.with_suffix(".tmp"), result)
     return 0
 

@@ -23,6 +23,7 @@ from app.ingest.store import IndexStore
 from app.jobs.manager import JobManager
 from app.jobs.runs import RunStore
 from app.projects.service import Workspace
+from app.tasks.dicom_execution import attempt_job_dir
 from app.tasks.models import (
     RESUMABLE_TASK_RUN,
     TERMINAL_TASK_RUN,
@@ -72,6 +73,7 @@ def dicom_history(run_dir: Path, attempt: int) -> tuple[dict[str, dict[str, Any]
     try:
         jobs: dict[int, Path] = {}
         for job in (run_dir / "attempts").iterdir():
+            job = attempt_job_dir(job)
             path = job / "job.json"
             if not path.exists() and not (job / "progress.jsonl").exists():
                 continue  # A reserved attempt may never have reached dispatch.

@@ -7366,6 +7366,10 @@ export interface components {
             error?: string | null;
             /** Compute Profile */
             compute_profile?: string | null;
+            /** Execution */
+            execution?: {
+                [key: string]: unknown;
+            } | null;
             progress?: components["schemas"]["RunProgress"] | null;
         };
         /** RunEngine */
@@ -7491,6 +7495,10 @@ export interface components {
             counts: components["schemas"]["RunCounts"];
             /** Job Id */
             job_id?: string | null;
+            /** Execution */
+            execution?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** RunnerInfo */
         RunnerInfo: {
@@ -9790,6 +9798,10 @@ export interface components {
             phase_run_id?: string | null;
             resource_wait?: components["schemas"]["TaskResourceWait"] | null;
             conversion_time?: components["schemas"]["ConversionTimeEstimate"] | null;
+            /** Execution */
+            execution?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** WorkspaceRunRequest */
         WorkspaceRunRequest: {
