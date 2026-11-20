@@ -15,7 +15,7 @@ from collections import OrderedDict
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from pydantic import ValidationError
 
@@ -160,22 +160,28 @@ def case_reviews(project_dir: Path, active: Mapping[str, Collection[str]]) -> di
 
     A case is reviewed when every active item has a decision (a latest status other than
     `not_reviewed`); with decisions but an undecided active item it is partial. The status is
-    the worst decision, except that a partial case whose worst status is not in the queue set
-    shows `partially_reviewed` (a problem stays visible). Cases without decisions are omitted.
+    the worst decision on the case, its active items and the scans they belong to, so decisions
+    on recycled items stay in the history without deciding the case. A partial case whose worst
+    status is not in the queue set shows `partially_reviewed` (a problem stays visible). Cases
+    without decisions are omitted.
     """
     statuses = item_statuses(project_dir, [iid for ids in active.values() for iid in ids])
     out: dict[str, CaseReview] = {}
     for case_id, cs in case_states(project_dir).items():
         ids = active.get(case_id, ())
-        n_rev = sum(statuses.get(i, NOT_REVIEWED) != NOT_REVIEWED for i in ids)
+        scans = {parts[1] for i in ids if (parts := parse_item_id(i))}
+        decided = [statuses.get(i, NOT_REVIEWED) for i in ids]
+        decided += [t.status for t in cs.targets if t.scan_idx is None or t.scan_idx in scans]
+        worst = max(decided, key=SEVERITY.__getitem__, default=NOT_REVIEWED)
+        n_rev = sum(s != NOT_REVIEWED for s in decided[: len(ids)])
         state: ReviewState
-        if cs.status == NOT_REVIEWED:
+        if worst == NOT_REVIEWED:
             state = "not_reviewed"
         elif n_rev < len(ids):
             state = "partial"
         else:
             state = "reviewed"
-        status: RollupStatus = cs.status
+        status = cast(RollupStatus, worst)  # every value comes from a Status
         if state == "partial" and status not in QUEUE_STATUSES:
             status = PARTIALLY_REVIEWED
         out[case_id] = CaseReview(status, state, n_rev, len(ids), cs.last_reviewed_at)

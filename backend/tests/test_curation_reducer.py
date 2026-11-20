@@ -213,3 +213,30 @@ def test_case_review_partial_until_every_active_item_decided(tmp_path: Path) -> 
     r2 = st.case_reviews(pdir, {**active, C2: [f"{C2}.01.complete.-"]})[C2]
     assert (r2.status, r2.state) == ("partially_reviewed", "partial")
     assert st.case_reviews(pdir, active)[C2].state == "reviewed"
+
+
+def test_case_review_ignores_decisions_on_recycled_items(tmp_path: Path) -> None:
+    """CUR-08, CUR-16: decisions on items and scans no longer active stay in the history but
+    no longer decide the case."""
+    pdir = tmp_path / "p"
+    gone, kept = f"{C1}.01.voi.R", f"{C1}.02.voi.R"
+    append_jsonl(
+        pdir / st.EVENTS,
+        [
+            e.model_dump(mode="json")
+            for e in (
+                ev(gone, "voi_mask", "rejected", seg_id="imported"),
+                ev(None, "scan", "needs_major_correction", case_id=C1, scan_idx="01"),
+                ev(kept, "voi_mask", "accepted", seg_id="imported"),
+            )
+        ],
+    )
+    before = st.case_reviews(pdir, {C1: [gone, I1, kept]})[C1]
+    assert (before.status, before.state) == ("rejected", "reviewed")
+    # scan 01 still has an active item: its scan decision counts, the recycled VOI does not
+    partial = st.case_reviews(pdir, {C1: [I1, kept]})[C1]
+    assert (partial.status, partial.state) == ("needs_major_correction", "reviewed")
+    after = st.case_reviews(pdir, {C1: [kept]})[C1]
+    assert (after.status, after.state, after.n_reviewed) == ("accepted", "reviewed", 1)
+    only_gone = st.case_reviews(pdir, {C1: []})[C1]
+    assert only_gone.state == "not_reviewed"
