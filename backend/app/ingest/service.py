@@ -462,7 +462,7 @@ class IngestService:
         specs: list[sidecars.Spec] = []
         for rec in self.latest_sources(project_id):
             ds = build_drafts(self._snapshot(pdir, rec, resolver), resolver, rec.alias, rules, anns)
-            ds = [d for d in ds if d.item_id not in excluded]
+            ds = [d for d in ds if rec.import_id > excluded.get(d.item_id, "")]
             for d in ds:
                 d.import_id = rec.import_id
             specs += self._plan_sidecars(project_id, rec, ds)
