@@ -77,7 +77,34 @@ summary .t { font-weight: 600; min-width: 0; }
 .note { background: var(--accent-soft); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
 .note p { max-width: none; }
 footer { color: var(--muted); font-size: 12.5px; }
+.dec-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; color: var(--muted); }
+.dec-bar button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+.dec-bar button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.decide { display: grid; gap: 10px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; }
+.card.done { border-color: color-mix(in srgb, var(--pass) 45%, var(--line)); }
+.card-h { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: baseline; }
+.card-h .id { font-family: var(--f-mono); font-size: 13px; color: var(--accent); }
+.card-h .t { font-weight: 600; min-width: 0; }
+.card .why { color: var(--muted); font-size: 13.5px; padding-left: 68px; max-width: none; }
+.opts { display: grid; gap: 6px; padding-left: 68px; margin: 0; border: 0; min-width: 0; }
+.opts legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.opt { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.opt input { margin: 3px 0 0; accent-color: var(--accent); }
+.opt b { font-weight: 500; }
+.opt .rec { font-family: var(--f-mono); font-size: 10.5px; color: var(--accent); margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+.opt small { display: block; color: var(--muted); font-size: 12.5px; }
+.card-f { padding-left: 68px; display: grid; gap: 8px; }
+.card-f textarea { font: inherit; font-size: 13.5px; width: 100%; box-sizing: border-box; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
+.card-f .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.card-f button { font: inherit; font-size: 13.5px; font-weight: 500; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--panel); cursor: pointer; }
+.card-f button:disabled { opacity: 0.5; cursor: default; }
+.card-f .state { font-size: 12.5px; color: var(--muted); }
 @media (max-width: 560px) {
+  .card-h { grid-template-columns: 44px 1fr; } .card-h .pill { grid-column: 2; justify-self: start; }
+  .card .why, .opts, .card-f { padding-left: 0; }
   summary { grid-template-columns: 44px 1fr; } summary .pill { grid-column: 2; justify-self: start; }
   .wp-body { padding-left: 14px; } .wp-body li { grid-template-columns: 1fr; gap: 2px; }
 }
@@ -92,6 +119,18 @@ footer { color: var(--muted); font-size: 12.5px; }
   </header>
 
   <div class="strip" id="strip"></div>
+
+  <section aria-labelledby="decide-h">
+    <h2 id="decide-h">Decide <small>open owner decisions; pick an option and save. The recommended option is first. Your choices are kept with this page and Claude reads them back.</small></h2>
+    <div class="dec-bar">
+      <span id="dec-status">Loading saved choices…</span>
+      <span role="group" aria-label="Show">
+        <button type="button" data-show="open" aria-pressed="true">Undecided</button>
+        <button type="button" data-show="all" aria-pressed="false">All</button>
+      </span>
+    </div>
+    <div class="decide" id="decide"></div>
+  </section>
 
   <section>
     <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
@@ -114,7 +153,7 @@ footer { color: var(--muted); font-size: 12.5px; }
   </section>
 
   <section>
-    <h2>Owner decisions <small>only high-impact choices; already-approved direction is marked resolved</small></h2>
+    <h2>Resolved decisions <small>approved direction; open decisions are under Decide</small></h2>
     <div class="tbl"><table><thead><tr><th>Id</th><th>Decision</th><th>Recommended default</th><th>Status</th></tr></thead><tbody id="dec"></tbody></table></div>
   </section>
 
@@ -299,6 +338,56 @@ const DATA = {
     ["W2-R", "Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09", "Accept as implemented", "OPEN", "ADR-0067 status line says owner review pending"],
     ["W1-P", "Large anonymized project for the image-hashing budget", "Provide one, or approve a PanTS-scale synthetic run", "OPEN", "Blocks default-on full hashing (step 2)"],
   ],
+  // Open owner decisions; the first option is the recommendation.
+  choices: [
+    { id: "W1-R", t: "Wave 1 record formats: decision binding (CUR-18), binding report (CUR-19), provenance record (TSK-18)",
+      why: "Implemented and green in CI; ADR-0068 says owner review pending. Accepting closes Wave 1's review.",
+      opts: [["accept", "Accept as implemented"], ["changes", "Accept with changes", "Write the changes in the note"], ["reject", "Reject; rework in a later wave"]] },
+    { id: "W2-D", t: "rw_dicom: the core runs without it, imports it only when needed, and keeps its own copy of the task settings code",
+      why: "Your classification asked for a DICOM-absent mode; the assessment called rw_dicom a core library. Both hold now, at the cost of one duplicated module pinned by a parity test.",
+      opts: [["accept", "Accept as implemented"], ["required", "Make rw_dicom a required library", "Drop the settings copy; the core no longer runs without it"]] },
+    { id: "W2-G", t: "Which features count as core and which as extensions",
+      why: "Curation and labeling stay core (never switched off); radiomics, dashboards and VOI pages answer 'not found' when their plugin is absent. Labeling is not named in the classification table.",
+      opts: [["accept", "Accept as implemented"], ["labeling-ext", "Labeling becomes an extension too"], ["both-ext", "Curation and labeling both become extensions"]] },
+    { id: "W2-R", t: "Wave 2 requirements PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09",
+      why: "Plugin boundary, pack loading, extension routes, settings parity, unpaired VOI side, pairing counts, phase options.",
+      opts: [["accept", "Accept as implemented"], ["changes", "Accept with changes", "Write the changes in the note"]] },
+    { id: "O-6", t: "Branch protection on main and merging Waves 0 to 2",
+      why: "All three branches are pushed and green in CI. Protection needs the repository admin; merging and the deploy are yours.",
+      opts: [["protect-merge", "Protect main (require CI), then merge Wave 0, 1, 2 in order", "Then deploy with rw-native.py on idle work and re-run the real-project check"],
+             ["merge", "Merge in order without branch protection for now"], ["hold", "Hold the merge"]] },
+    { id: "O-2", t: "HPC branch (hpc-slurm-app): merge order",
+      why: "30 commits ahead of main and 13 behind at Wave 0; 13 conflicting files. Wave 3 touches the same execution files.",
+      opts: [["rebase", "Rebase it on main after Waves 0 to 2 merge, before Wave 3", "Its ADRs become 0063 to 0066"],
+             ["after3", "Rebase after Wave 3"], ["freeze", "Freeze it; port features later"]] },
+    { id: "D9", t: "Review decisions made on content that has changed since",
+      why: "None exist yet in production: all 422 latest mask decisions in the kidney project predate binding (legacy-unverified). The rule decides what happens from now on.",
+      opts: [["annotate", "Annotate only: show a badge, counts unchanged"], ["exclude", "Exclude them from reviewed counts"], ["requeue", "Send them back to the review queue"]] },
+    { id: "D18", t: "Were the kidney project's feature tables or masks used outside the app (papers, collaborators)?",
+      why: "Decides whether earlier exports need correction notices (Wave 4 I8): VOI row order, silently dropped pairs and decisions without binding affected earlier results.",
+      opts: [["no", "No"], ["yes", "Yes: plan correction notices"], ["unsure", "Not sure: list the exports first"]] },
+    { id: "W1-P", t: "Budget for full image hashing (needed before it is on by default)",
+      why: "Needs a measurement on a large project. PanTS (8,901 scans) exists in production; only timings would leave the machine.",
+      opts: [["pants", "Measure on PanTS, read-only, timings only"], ["synthetic", "Measure on a PanTS-scale synthetic project"], ["provide", "I will provide an anonymized project"], ["optin", "Keep hashing opt-in"]] },
+    { id: "O-3", t: "Production data roots instead of $HOME",
+      why: "Unblocks the last root-guard rules (a root containing the workspace, dot folders).",
+      opts: [["precheck", "Run a read-only pre-check, then I list the roots"], ["keep", "Keep $HOME; leave those rules off"]] },
+    { id: "O-7", t: "Uncommitted MCP visual tools on the main checkout (they send CT montages to an agent)",
+      why: "Conflicts with the no-patient-data-to-AI rule until an ADR exists.",
+      opts: [["keep-out", "Keep them uncommitted until an ADR and a patient-data rule exist"], ["adr", "Write that ADR in Wave 3"], ["delete", "Delete them"]] },
+    { id: "D16", t: "Framing policy (frame-ancestors) vs the VS Code Simple Browser",
+      why: "A strict policy may break opening the app inside VS Code.",
+      opts: [["test", "Test first; fall back to 'self'"], ["none", "Forbid framing ('none')"], ["off", "No framing policy"]] },
+    { id: "O-5", t: "Collaborative laboratory server as a supported M2 mode",
+      why: "No accounts (R2): anyone who reaches the port can write.",
+      opts: [["no", "Not supported in M2: local single user and HPC only"], ["limits", "Supported with documented limits"], ["later", "Decide before Wave 5"]] },
+    { id: "O-4", t: "The assessment folder in git",
+      why: "It names case ids and paths; every finding used is restated in PLATFORM.md.",
+      opts: [["out", "Keep it out of git"], ["scan", "Commit after a hygiene scan"]] },
+    { id: "O-1", t: "Licence (and the dependency and model-weight licence audit)",
+      why: "Blocks only a public preview. Claude does not choose a licence.",
+      opts: [["audit", "Run the audit first, then I choose"], ["defer", "Defer: no publication planned"]] },
+  ],
   findings: [
     ["F-W0-01", "origin/hpc-slurm-app (78d15bc) is 30 ahead / 13 behind main; the assessment measured the stale local ref. It renames main's accepted ADR-0055/0056 to 0059/0060, numbers main has since reused.", "HPC ADRs become 0063–0066 at rebase; main's numbers stay."],
     ["F-W0-02", "Local main d091ebd is 2 commits ahead of origin/main and has no CI run.", "CI evidence must come from a pushed branch."],
@@ -341,7 +430,7 @@ $("strip").innerHTML = [
   [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 2 acceptance passed"],
   [count(DATA.exit, (e) => e[1] === "PASS") + " / " + DATA.exit.length, "Wave 0 exit criteria passed"],
   [count(items, (i) => i[0] === "DONE") + " / " + items.length, "work items done"],
-  [count(DATA.decisions, (d) => d[3] === "OPEN"), "owner decisions open"],
+  [DATA.choices.length, "owner decisions to make"],
   [DATA.findings.length, "findings recorded"],
 ].map(([n, l]) => `<div><span class="n">${n}</span><span class="l">${l}</span></div>`).join("");
 
@@ -355,7 +444,7 @@ $("wps").innerHTML = DATA.wps.map((w) =>
   `<details${w.s === "IN-PROGRESS" ? " open" : ""}><summary><span class="id">${w.id}</span><span class="t">${esc(w.t)}</span>${pill(w.s)}</summary>
    <div class="wp-body"><ul>${w.items.map(([s, t]) => `<li>${pill(s)}<span>${esc(t)}</span></li>`).join("")}</ul></div></details>`).join("");
 
-$("dec").innerHTML = DATA.decisions.map(([id, d, def, s, n]) =>
+$("dec").innerHTML = DATA.decisions.filter((d) => d[3] !== "OPEN").map(([id, d, def, s, n]) =>
   `<tr><td class="num">${id}</td><td>${esc(d)}${n ? `<div class="ev">${esc(n)}</div>` : ""}</td><td>${esc(def)}</td><td>${pill(s)}</td></tr>`).join("");
 
 $("find").innerHTML = DATA.findings.map(([id, f, c]) =>
@@ -365,4 +454,100 @@ $("waves").innerHTML = DATA.waves.map(([k, t, now]) =>
   `<div class="wave${now ? " now" : ""}"><span class="k">${k}${now ? " · current" : ""}</span><p>${esc(t)}</p></div>`).join("");
 
 $("foot").textContent = "Status values: PASS, FAIL, BLOCKED, NOT RUN for exit criteria; DONE, IN PROGRESS, TODO for work items. Research use only; no clinical claim.";
+
+// Decide: one document per decision in the artifact's store (`decisions/{id}`), written only by
+// the owner; the page renders from the saved choices and works read-only without the store.
+const saved = {};      // id -> {choice, note, decided_at}
+const draft = {};      // id -> {choice, note} the viewer has not saved yet
+let show = "open";
+let store = null;      // the decisions collection, once available
+let canWrite = false;
+const docId = (id) => id.replace(/[^A-Za-z0-9_-]/g, "_");
+const label = (c, k) => (c.opts.find((o) => o[0] === k) || [k, k])[1];
+
+function renderDecide() {
+  const list = DATA.choices.filter((c) => show === "all" || !saved[c.id]);
+  const nDone = DATA.choices.filter((c) => saved[c.id]).length;
+  const where = store ? (canWrite ? "" : " · read-only: only the owner saves") : " · saving is not available in this view";
+  $("dec-status").textContent = `${nDone} of ${DATA.choices.length} decided${where}`;
+  if (!list.length) { $("decide").innerHTML = `<div class="note"><p>Every decision has a saved choice. Show “All” to review or change them.</p></div>`; return; }
+  $("decide").innerHTML = list.map((c) => {
+    const s = saved[c.id], d = draft[c.id] || {};
+    const pick = d.choice ?? s?.choice ?? "";
+    const note = d.note ?? s?.note ?? "";
+    const dirty = !!draft[c.id] && (pick !== (s?.choice ?? "") || note !== (s?.note ?? ""));
+    const opts = c.opts.map(([k, l, detail], i) =>
+      `<label class="opt"><input type="radio" name="opt-${c.id}" value="${esc(k)}"${pick === k ? " checked" : ""}${store && canWrite ? "" : " disabled"}>
+       <span><b>${esc(l)}</b>${i === 0 ? '<span class="rec">recommended</span>' : ""}${detail ? `<small>${esc(detail)}</small>` : ""}</span></label>`).join("");
+    const state = s ? `Saved: ${esc(label(c, s.choice))} · ${esc(String(s.decided_at || "").slice(0, 16).replace("T", " "))}` : "Not decided";
+    return `<article class="card${s ? " done" : ""}" data-id="${esc(c.id)}">
+      <div class="card-h"><span class="id">${esc(c.id)}</span><span class="t">${esc(c.t)}</span><span class="pill ${s ? "DONE" : "OPEN"}">${s ? "DECIDED" : "OPEN"}</span></div>
+      <p class="why">${esc(c.why)}</p>
+      <fieldset class="opts"><legend>${esc(c.t)}</legend>${opts}</fieldset>
+      <div class="card-f">
+        <textarea aria-label="Note for ${esc(c.id)}" placeholder="Note (optional)"${store && canWrite ? "" : " disabled"}>${esc(note)}</textarea>
+        <div class="row"><button type="button" data-save="${esc(c.id)}"${store && canWrite && pick && dirty ? "" : " disabled"}>Save</button><span class="state">${state}</span></div>
+      </div></article>`;
+  }).join("");
+}
+
+$("decide").addEventListener("change", (e) => {
+  const card = e.target.closest(".card");
+  if (!card || e.target.type !== "radio") return;
+  const id = card.dataset.id;
+  draft[id] = { ...(draft[id] || {}), choice: e.target.value };
+  renderDecide();
+});
+$("decide").addEventListener("input", (e) => {
+  const card = e.target.closest(".card");
+  if (!card || e.target.tagName !== "TEXTAREA") return;
+  const id = card.dataset.id;
+  draft[id] = { ...(draft[id] || {}), note: e.target.value };
+  const btn = card.querySelector("button[data-save]");
+  const s = saved[id], d = draft[id], pick = d.choice ?? s?.choice;
+  btn.disabled = !(store && canWrite && pick && (pick !== (s?.choice ?? "") || (d.note ?? "") !== (s?.note ?? "")));
+});
+$("decide").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-save]");
+  if (!btn || !store) return;
+  const id = btn.dataset.save, s = saved[id], d = draft[id] || {};
+  const body = { choice: d.choice ?? s?.choice, note: (d.note ?? s?.note ?? "").slice(0, 2000), decided_at: new Date().toISOString() };
+  btn.disabled = true;
+  const st = btn.nextElementSibling;
+  st.textContent = "Saving…";
+  try {
+    await store.doc(docId(id)).set(body);
+    delete draft[id];
+  } catch (err) {
+    st.textContent = "Not saved: " + ((err && err.message) || "refused");
+    btn.disabled = false;
+  }
+});
+document.querySelectorAll(".dec-bar [data-show]").forEach((b) => b.addEventListener("click", () => {
+  show = b.dataset.show;
+  document.querySelectorAll(".dec-bar [data-show]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  renderDecide();
+}));
+renderDecide();
+
+(async () => {
+  const db = await window.claude?.use?.("db");
+  if (!db) { renderDecide(); return; }
+  const user = await window.claude.use("user");
+  canWrite = (await user?.isOwner()) ?? false;
+  store = db.collection("decisions");
+  const giveUp = setTimeout(() => { $("dec-status").textContent = "Saved choices did not load; try reopening the page."; }, 10000);
+  store.onSnapshot((snap) => {
+    clearTimeout(giveUp);
+    for (const k of Object.keys(saved)) delete saved[k];
+    for (const d of snap.docs) {
+      const c = DATA.choices.find((x) => docId(x.id) === d.id);
+      const v = d.data();
+      if (c && v && typeof v.choice === "string" && c.opts.some((o) => o[0] === v.choice)) {
+        saved[c.id] = { choice: v.choice, note: typeof v.note === "string" ? v.note : "", decided_at: typeof v.decided_at === "string" ? v.decided_at : "" };
+      }
+    }
+    renderDecide();
+  }, () => { clearTimeout(giveUp); $("dec-status").textContent = "Saved choices could not be read."; });
+})();
 </script>
