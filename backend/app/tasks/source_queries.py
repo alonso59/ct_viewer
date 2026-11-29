@@ -12,7 +12,6 @@ from app.sources import detect as source_detect
 from app.sources import formats
 from app.sources.open_service import RETRY as OPEN_ACTIONS
 from app.sources.open_service import guarded_source
-from app.tasks.source_inventory import SourceInventory
 from app.tasks.source_models import SourceOperation
 from app.tasks.source_plans import SourcePlanPage, read_plan_page
 
@@ -48,6 +47,8 @@ def detection(
     try:
         if not database.is_file():
             raise JobConflict("Prepared source inventory is missing")
+        from app.tasks.source_inventory import SourceInventory
+
         with SourceInventory(database, source) as inventory:
             summary = inventory.summary()
             if not summary["complete"] or summary["generation"] != record.summary.get("generation"):
@@ -114,6 +115,8 @@ def patient_ids(operations: SourceOperations, operation: str) -> set[str]:
     database = operations._dir(operation) / "inventory.sqlite"
     if not database.exists():
         return set()
+    from app.tasks.source_inventory import SourceInventory
+
     with SourceInventory(database, Path(record.source)) as inventory:
         return inventory.patient_ids()
 
@@ -126,5 +129,7 @@ def series_page(
     database = operations._dir(operation) / "inventory.sqlite"
     if not database.exists():
         return {"items": [], "total": 0, "next_cursor": None, "generation": None}
+    from app.tasks.source_inventory import SourceInventory
+
     with SourceInventory(database, Path(record.source)) as inventory:
         return inventory.page(limit=limit, cursor=cursor)

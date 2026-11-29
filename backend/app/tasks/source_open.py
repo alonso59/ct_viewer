@@ -7,14 +7,14 @@ import json
 from collections.abc import Callable, Iterator
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
-
-from rw_dicom.inventory import stat_identity
+from typing import TYPE_CHECKING, Any
 
 from app.core.errors import JobConflict
 from app.sources import dicom_stage, formats
 from app.sources import open as open_mode
-from app.tasks.source_inventory import SourceInventory
+
+if TYPE_CHECKING:
+    from app.tasks.source_inventory import SourceInventory
 
 
 def reader_identity() -> str:
@@ -86,6 +86,8 @@ def signature(inventory: SourceInventory, rels: list[str]) -> str:
             raise JobConflict("Open source changed after discovery; resume discovery again")
         saved = [inventory.scanner, *row[2:]]
         st = path.stat(follow_symlinks=False)
+        from rw_dicom.inventory import stat_identity
+
         if tuple(saved[1:]) != stat_identity(st):
             raise JobConflict("Open source changed after discovery; resume discovery again")
         digest.update(json.dumps([rel, saved], separators=(",", ":")).encode())

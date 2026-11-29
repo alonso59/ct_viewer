@@ -34,7 +34,8 @@ class PathBody(BaseModel):
 async def detect_source(ctx: Ctx, body: PathBody) -> DetectResult:
     """Candidate adapters with reasons, counts and confidence."""
     real = svc(ctx).guarded(body.path)
-    available = "dicom.convert" in ctx.registry.tasks
+    task = ctx.registry.tasks.get("dicom.convert")
+    available = task is not None and task.available
     return await asyncio.to_thread(detect, real, dicom_available=available)
 
 

@@ -13,7 +13,6 @@ from app.core.errors import (
 from app.core.fsio import atomic_write_json
 from app.core.ids import is_ulid, utc_now
 from app.core.locks import FileLock, LockHeldError
-from app.tasks.source_inventory import SourceInventory
 
 if TYPE_CHECKING:
     pass
@@ -116,6 +115,8 @@ async def _expire_inventory(
 
 def _checkpointed(database: Path, source: str) -> bool:
     try:
+        from app.tasks.source_inventory import SourceInventory
+
         with SourceInventory(database, Path(source)) as inventory:
             inventory.db.execute("PRAGMA busy_timeout=0")
             return not inventory.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]

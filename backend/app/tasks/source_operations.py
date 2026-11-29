@@ -44,7 +44,6 @@ from app.tasks.models import (
     TaskRunRequest,
     TaskSelection,
 )
-from app.tasks.source_inventory import checked_folders
 from app.tasks.source_models import (
     PendingSourceControl,
     SourceImportContext,
@@ -396,6 +395,8 @@ class SourceOperations:
         if request.folders is not None:
             if request.purpose != "convert" or request.import_context is not None:
                 raise ValidationProblem("Patient folders limit conversion operations only")
+            from app.tasks.source_inventory import checked_folders
+
             folders = checked_folders(source, request.folders)
             if settings.get("patient_folders") not in (None, folders):
                 raise ValidationProblem("Choose patient folders either by scope or in settings")

@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.v1 import (
     annotations,
@@ -33,6 +33,10 @@ from app.api.v1 import (
     voi,
     volumes,
 )
+from app.api.v1.deps import plugin_owned
+
+# Routers owned by an extension plugin; every other router is core.
+OWNERS = {radiomics: "radiomics", dashboard: "dashboard", voi: "voi"}
 
 router = APIRouter()
 for _module in (
@@ -41,4 +45,6 @@ for _module in (
     radiomics, tasks, plugins, labeling, dashboard, tables, jobs, logs, ctflow, events, view, mesh,
     voi,
 ):  # fmt: skip
-    router.include_router(_module.router)
+    owner = OWNERS.get(_module)
+    guard = [Depends(plugin_owned(owner))] if owner else []
+    router.include_router(_module.router, dependencies=guard)
