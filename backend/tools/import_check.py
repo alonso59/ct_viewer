@@ -66,7 +66,7 @@ def run(args: argparse.Namespace) -> int:
     )
     ok = True
     t0 = time.monotonic()
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings), base_url="http://localhost") as c:
         pid = c.post(f"{API}/projects", json={"name": args.name or root.name}).json()["project_id"]
         body = {"root": str(root), "detect": True}
         r = c.post(f"{API}/projects/{pid}/imports/preview", json=body)

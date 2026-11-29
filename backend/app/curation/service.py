@@ -18,7 +18,7 @@ from app.core.fsio import append_jsonl, atomic_write_bytes, atomic_write_json
 from app.core.ids import new_ulid, parse_item_id, utc_now
 from app.core.locks import ProjectLocks
 from app.core.reviewer import require as require_reviewer
-from app.curation import converter_csv, v2
+from app.curation import binding, converter_csv, v2
 from app.curation import state as st
 from app.curation.models import (
     CASE_TARGET,
@@ -140,14 +140,20 @@ class CurationService:
         *,
         reviewer: str | None,
         session_id: str | None = None,
+        actor: binding.ActorKind = "system",
     ) -> CurationEvent:
         name = require_reviewer(reviewer)
         pdir = self.workspace.project_dir(project_id)
         case_id, item = self._validate(project_id, body)
-        context = dict(body.context)
+        context = {k: v for k, v in body.context.items() if k not in binding.SERVER_KEYS}
+        context["actor"] = actor
+        mask_target = body.target in ("seg", "voi_mask") or body.target.startswith("label:")
+        cfg = self.workspace.get(project_id)
+        seg_id = (body.seg_id or cfg.default_seg) if mask_target else None
         if item is not None:
-            for k, v in v2.item_context(item).items():
-                context.setdefault(k, v)
+            seg = cfg.segmentation(seg_id) if seg_id else None
+            resolver = self.workspace.resolver(project_id)
+            context |= await binding.stamps(item, seg_id, seg, resolver, actor)
         scan_idx = item.scan_idx if item is not None and body.target == SCAN_TARGET else None
         ev = CurationEvent(
             event_id=new_ulid(),
@@ -158,9 +164,7 @@ class CurationService:
             scan_idx=scan_idx,
             case_id=case_id,
             target=body.target,
-            seg_id=(body.seg_id or self.workspace.get(project_id).default_seg)
-            if body.target in ("seg", "voi_mask") or body.target.startswith("label:")
-            else None,
+            seg_id=seg_id,
             status=body.status,
             priority=body.priority,
             comment=body.comment,

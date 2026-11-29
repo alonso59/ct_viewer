@@ -9,6 +9,7 @@ must keep. None of them asserts the defective value as correct.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import shutil
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.tasks.registry import parse_manifest
-from tests.test_api_ingest import do_import, wait
+from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_format_v2 import ITEM, dclient, derived_dir, new_project  # noqa: F401
 
 API = "/api/v1"
@@ -74,39 +75,29 @@ def test_decision_records_the_decided_set_id(two_sets: tuple[TestClient, str]) -
     assert decide(client, pid, "reviewed")["seg_id"] == "reviewed"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known defect (RB6): the audit stamp names the item's imported mask, not the set "
-    "the reviewer judged",
-)
 def test_decision_fingerprints_the_content_of_the_decided_set(
     two_sets: tuple[TestClient, str],
 ) -> None:
     client, pid = two_sets
     event = decide(client, pid, "reviewed")
     assert event["context"]["mask_fp"] == mask_fp(client, pid, "reviewed")
+    ref = client.get(f"{API}/projects/{pid}/items/{ITEM}").json()["masks"]["reviewed"]["ref"]
+    path = ctx_of(client).workspace.resolver(pid).resolve(ref)
+    expected = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert event["context"]["bind"]["mask_sha256"] == expected
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known defect (RB6, S8): client-supplied context replaces the server's audit stamp",
-)
 def test_server_audit_stamps_cannot_be_replaced_by_the_client(
     two_sets: tuple[TestClient, str],
 ) -> None:
     client, pid = two_sets
-    event = decide(client, pid, "imported", mask_fp="forged", image_fp="forged")
-    assert "forged" not in (event["context"]["mask_fp"], event["context"]["image_fp"])
+    forged = {k: "forged" for k in ("mask_fp", "image_fp", "import_id", "phase", "actor")}
+    event = decide(client, pid, "imported", bind={"mask_sha256": "forged"}, **forged)
+    assert "forged" not in {event["context"][k] for k in forged}
+    assert event["context"]["bind"]["mask_sha256"] != "forged"
+    assert event["context"]["actor"] == "system"  # no browser fetch metadata, no declaration
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known defect (RB6): a set re-imported under a removed seg_id keeps the logical id, so "
-    "earlier decisions on that id silently apply to different content",
-)
 def test_reimport_under_a_removed_seg_id_is_distinguishable_from_the_judged_content(
     dclient: TestClient,  # noqa: F811
     data_root: Path,
@@ -118,11 +109,45 @@ def test_reimport_under_a_removed_seg_id_is_distinguishable_from_the_judged_cont
     assert dclient.delete(f"{API}/projects/{pid}/segmentations/reviewed").status_code == 204
     second = import_set(dclient, pid, changed_copy(data_root, "reissued"), "reviewed")
     assert second["import_id"] != first["import_id"]
-    # Corrected behaviour: the earlier decision is bound to content that can be told apart from
-    # the current set; today the event carries only the reused logical id.
     current = {s["seg_id"]: s for s in dclient.get(f"{API}/projects/{pid}/segmentations").json()}
-    bound = judged["context"].get("seg_artifact_id") or judged["context"].get("mask_sha256")
-    assert bound is not None and bound != current["reviewed"]["artifact_id"]
+    bound = judged["context"]["bind"]
+    assert bound["seg_artifact_id"] is not None
+    assert bound["seg_artifact_id"] != current["reviewed"]["artifact_id"]
+    assert bound["mask_sha256"] is not None
+
+
+@pytest.mark.parametrize(
+    ("headers", "actor"),
+    [
+        ({"Sec-Fetch-Site": "same-origin"}, "human"),
+        ({"Sec-Fetch-Site": "same-origin", "X-Client": "agent"}, "agent"),
+        ({"X-Client": "agent"}, "agent"),
+        ({"X-Client": "script"}, "system"),
+        ({}, "system"),
+    ],
+)
+def test_the_server_records_the_actor_kind(
+    two_sets: tuple[TestClient, str], headers: dict[str, str], actor: str
+) -> None:
+    """AP-08: only a browser request that declares no automation is recorded as human."""
+    client, pid = two_sets
+    body = {"item_id": ITEM, "target": "seg", "seg_id": "reviewed", "status": "accepted"}
+    response = client.post(
+        f"{API}/projects/{pid}/curation/events", json=body, headers={**HDR, **headers}
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["context"]["actor"] == actor
+
+
+def test_a_case_decision_carries_the_actor_but_no_content_binding(
+    two_sets: tuple[TestClient, str],
+) -> None:
+    client, pid = two_sets
+    case_id = client.get(f"{API}/projects/{pid}/items/{ITEM}").json()["case_id"]
+    body = {"case_id": case_id, "target": "case", "status": "accepted"}
+    response = client.post(f"{API}/projects/{pid}/curation/events", json=body, headers=HDR)
+    assert response.status_code == 201, response.text
+    assert response.json()["context"] == {"actor": "system"}
 
 
 @pytest.mark.xfail(

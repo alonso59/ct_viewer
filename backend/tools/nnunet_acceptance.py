@@ -279,7 +279,9 @@ def run(args: argparse.Namespace) -> int:
     ok = False
     summary: dict[str, Any] = {"workspace": str(workspace), "root": str(root)}
     try:
-        with TestClient(create_app(settings, inline_jobs=True)) as client:
+        with TestClient(
+            create_app(settings, inline_jobs=True), base_url="http://localhost"
+        ) as client:
             created = client.post(f"{API}/projects", json={"name": "nnU-Net", "packs": ["ccrcc"]})
             created.raise_for_status()
             project_id = str(created.json()["project_id"])

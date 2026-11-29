@@ -6,6 +6,7 @@ from fastapi import APIRouter, File, Header, Query, Response, UploadFile
 
 from app.api.v1.deps import Ctx
 from app.api.v1.paging import Page, Paging, paginate
+from app.curation.binding import actor_kind
 from app.curation.models import (
     CurationEvent,
     CurationState,
@@ -57,13 +58,23 @@ async def append_event(
     ctx: Ctx,
     x_reviewer: Reviewer = None,
     x_session_id: Annotated[str | None, Header(description="Per-tab id for audit")] = None,
+    x_client: Annotated[
+        Literal["agent", "script"] | None,
+        Header(description="Set by automated clients; their decisions never count as human"),
+    ] = None,
+    sec_fetch_site: Annotated[str | None, Header(include_in_schema=False)] = None,
 ) -> CurationEvent:
     """Append one decision; pushes `curation.appended`.
 
-    428 `reviewer-required` without `X-Reviewer`.
+    The server stamps the decided set's revision and content digests and the actor kind; client
+    values for those context keys are dropped. 428 `reviewer-required` without `X-Reviewer`.
     """
     return await curation_service(ctx).append(
-        pid, body, reviewer=x_reviewer, session_id=x_session_id
+        pid,
+        body,
+        reviewer=x_reviewer,
+        session_id=x_session_id,
+        actor=actor_kind(sec_fetch_site, x_client),
     )
 
 

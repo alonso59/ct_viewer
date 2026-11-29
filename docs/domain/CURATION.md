@@ -27,6 +27,7 @@ Live sync: a `curation.appended` event updates the cached state row of its `(ite
 | CUR-13 | Import v2 `curation_review.csv` as events (`source: "v2_import"`). | S |
 | CUR-14 | History panel per item and per case, newest first. The Curation panel shows comments from all reviewers for the current case and its items, including earlier decisions and agent reviews, with the reviewer, target and status. | M |
 | CUR-15 | Import the standalone converter's `curation.csv` once as events (`source: "converter_import"`): `curated_keep`, `curated_quality`, `notes` map to status and comment (DCM-08); target `seg`: keep false → `rejected`, quality poor/bad/low → major, fair/medium → minor correction, keep true or quality good → `accepted`. `curated_phase` maps to a native phase event instead (PHS-08), not a curation decision. One import per `case_id\|scan_idx`. | S |
+| CUR-18 | Each new decision on an item is bound to what was judged (ADR-0068 §4, §5): the server writes `context.mask_fp` of the decided set (not the item's default mask), `context.bind` (`seg_artifact_id`: the import or run that produced the decided set's content; `mask_sha256`: full digest of its mask file, computed when the hash index has none, null for a folder set; `image_sha256`: from the hash index only, null until hashed) and `context.actor` (`human` only for a browser request that sends no `X-Client`; `agent` for `X-Client: agent`; otherwise `system`). Client values for `image_fp`, `mask_fp`, `phase`, `import_id`, `bind` and `actor` are dropped. The actor kind is advisory, like the reviewer name (R2): it keeps automated decisions out of human-review counts and does not authenticate. Events without `bind` are read as `legacy-unverified`. | M |
 
 ## Scan recycle bin (native action)
 
@@ -72,8 +73,10 @@ Mask targets (`seg`, `label:*`, `voi_mask`) also carry `seg_id` (ADR-0015); a mi
   "comment": "Tumor boundary leaks into renal sinus on slices 110–118",
   "proposed_side": null,
   "add_to_queue": false,
-  "context": {                            // snapshot for audit; not used for logic
+  "context": {                            // server stamps (CUR-18) and the client's viewer snapshot
     "image_fp": "…", "mask_fp": "…", "phase": "NP", "import_id": "01J…",
+    "actor": "human",
+    "bind": { "seg_artifact_id": "01J…", "mask_sha256": "…", "image_sha256": null },
     "viewer": { "axis": "axial", "slice": 114, "ww": 400, "wl": 50 }
   },
   "source": "ui"                          // ui | v2_import | converter_import | analyzer | api

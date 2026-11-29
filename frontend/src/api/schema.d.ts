@@ -1439,7 +1439,8 @@ export interface paths {
          * Append Event
          * @description Append one decision; pushes `curation.appended`.
          *
-         *     428 `reviewer-required` without `X-Reviewer`.
+         *     The server stamps the decided set's revision and content digests and the actor kind; client
+         *     values for those context keys are dropped. 428 `reviewer-required` without `X-Reviewer`.
          */
         post: operations["append_event_api_v1_projects__pid__curation_events_post"];
         delete?: never;
@@ -12983,6 +12984,8 @@ export interface operations {
                 "x-reviewer"?: string | null;
                 /** @description Per-tab id for audit */
                 "x-session-id"?: string | null;
+                /** @description Set by automated clients; their decisions never count as human */
+                "x-client"?: ("agent" | "script") | null;
             };
             path: {
                 pid: string;

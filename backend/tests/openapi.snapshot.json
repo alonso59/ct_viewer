@@ -22892,7 +22892,7 @@
     ]
    },
    "post": {
-    "description": "Append one decision; pushes `curation.appended`.\n\n428 `reviewer-required` without `X-Reviewer`.",
+    "description": "Append one decision; pushes `curation.appended`.\n\nThe server stamps the decided set's revision and content digests and the actor kind; client\nvalues for those context keys are dropped. 428 `reviewer-required` without `X-Reviewer`.",
     "operationId": "append_event_api_v1_projects__pid__curation_events_post",
     "parameters": [
      {
@@ -22938,6 +22938,28 @@
        ],
        "description": "Per-tab id for audit",
        "title": "X-Session-Id"
+      }
+     },
+     {
+      "description": "Set by automated clients; their decisions never count as human",
+      "in": "header",
+      "name": "x-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "agent",
+          "script"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Set by automated clients; their decisions never count as human",
+       "title": "X-Client"
       }
      }
     ],
