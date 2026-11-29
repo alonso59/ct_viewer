@@ -48,10 +48,11 @@ The OCI image is for CI and for local development under Docker (§Docker), not a
 | Var | Default | Meaning |
 |---|---|---|
 | `WORKSPACE_ROOT` | `/workspace` | Projects directory (rw) |
-| `ALLOWED_DATA_ROOTS` | *(required in container)* | `:`-separated absolute dirs that data may come from |
+| `ALLOWED_DATA_ROOTS` | *(required in the image and the native release)* | `:`-separated absolute dirs that data may come from; empty means unrestricted and is accepted only by the development server (`make dev-backend`) |
 | `HOST` | `0.0.0.0` in the image | Bind address; a native deployment binds `127.0.0.1` |
 | `PORT` | `8000` | Must be ≥ 1024 |
 | `PUBLIC_BASE_URL` | `http://localhost:{PORT}` | Used in share links (PRJ-03) |
+| `ALLOWED_HOSTS` | *(empty)* | Comma-separated extra host names the browser may use (NFR-19); loopback names, a non-wildcard `HOST` and the `PUBLIC_BASE_URL` host are always accepted. A server reached by a LAN name lists it here or in `PUBLIC_BASE_URL` |
 | `JOB_WORKERS` | `2` | Worker processes (BE-06) |
 | `PROJECT_CACHE_MAX` | `4` | Projects kept in memory (BE-07) |
 | `ARROW_DEFAULT_MEMORY_POOL` | `system` in the image | Arrow uses the system allocator to keep metadata-query idle RSS within NFR-08. Native launches must export this library setting before starting Python. |
