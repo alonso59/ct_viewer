@@ -189,7 +189,7 @@ def _extract(
                 "patient_id": meta.get("patient_id"),
                 "scan_idx": meta.get("scan_idx"),
                 "phase": meta.get("phase"),
-                "side": side,
+                "side": side or "-",
                 "candidate": c.cid,
                 "side_swapped": bool(ov.get("swap")) and c.side in SWAP,
                 "region": region,

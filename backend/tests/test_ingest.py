@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import pickle
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import nibabel as nib
@@ -21,6 +22,7 @@ from app.ingest.cases import build_cases
 from app.ingest.models import Item, QcWarning
 from app.ingest.normalize import Draft, build_drafts
 from app.ingest.parsers import ParsedInputs, parse_inputs
+from app.ingest.service import IngestService
 from app.ingest.validator import finalize, probes_for
 from tests.packs import CCRCC_RULES
 
@@ -257,6 +259,44 @@ def test_path_rules_and_ambiguity(tmp_path: Path) -> None:
     assert ("case_00001.01.voi.R", "missing_voi_mask", "mask") in by
     orphan = items["case_00002.01.voi.L"]
     assert (orphan.phase.canonical, orphan.phase.source) == ("EP", "catalog")
+
+
+def test_an_unpaired_voi_imports_as_side_dash(tmp_path: Path) -> None:
+    """VOI-17: `-` is the side of an unpaired organ (what `voi.extract` writes), not ambiguous."""
+    root = tmp_path / "root"
+    vol = np.zeros((8, 8, 8), dtype=np.int16)
+    _write(root / "nifti/01_case_00001_0000.nii.gz", vol)
+    _write(root / "voi/liver.nii.gz", vol)
+    meta = _rows(
+        {"case_id": "case_00001", "scan_idx": "01", "filename": "01_case_00001_0000.nii.gz"}
+    )
+    voi = {
+        "case_id": "case_00001",
+        "image_path": "voi/liver.nii.gz",
+        "mask_path": "voi/liver.nii.gz",
+    }
+    cat = _rows({**voi, "scan_idx": "01", "side": "-"}, {**voi, "scan_idx": "02", "side": "mid"})
+    parsed = parse_inputs({"metadata": meta, "voi_catalog": cat})
+    items_l, warnings = run_index(build_drafts(parsed, resolver_for(root), "DATA", CCRCC_RULES))
+    by = {(w.item_id, w.code) for w in warnings}
+    assert "case_00001.01.voi.-" in {i.item_id for i in items_l}
+    assert ("case_00001.01.voi.-", "ambiguous_side") not in by
+    assert ("case_00001.02.voi.-", "ambiguous_side") in by  # any other value still warns
+    # the case filter counts a VOI of either kind
+    idx = SimpleNamespace(
+        items=items_l, cases=build_cases(items_l, warnings, CCRCC_RULES), warnings=warnings
+    )
+    project = SimpleNamespace(phase_vocabulary=[])
+    svc = IngestService(
+        SimpleNamespace(get=lambda _: project, project_dir=lambda _: tmp_path),  # type: ignore[arg-type]
+        SimpleNamespace(load=lambda _: idx),  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        variables=SimpleNamespace(case_values=lambda _: {}),  # type: ignore[arg-type]
+    )
+    assert [c.case_id for c in svc.cases("p", has_voi=True)] == ["case_00001"]
+    assert svc.cases("p", has_voi=False) == []
 
 
 def test_metadata_only_mode(tmp_path: Path) -> None:

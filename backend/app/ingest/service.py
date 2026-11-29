@@ -25,7 +25,7 @@ from app.core.fsio import (
     read_json,
     read_jsonl,
 )
-from app.core.ids import is_ulid, new_ulid, utc_now
+from app.core.ids import is_ulid, new_ulid, scan_order, utc_now
 from app.core.locks import ProjectLocks
 from app.core.paths import PathResolver, validate_alias
 from app.events.bus import EventBus
@@ -688,6 +688,7 @@ class IngestService:
                 if w.case_id:
                     warned.setdefault(w.case_id, set()).add(w.code)
         needle = (q or "").strip().lower()
+        with_voi = {i.case_id for i in idx.items if i.scope == "voi" and i.status == "active"}
 
         def keep(c: CaseSummary) -> bool:
             st = statuses.get(c.case_id, set())
@@ -704,7 +705,7 @@ class IngestService:
                 return False
             if warning is not None and warning not in warned.get(c.case_id, set()):
                 return False
-            return has_voi is None or (c.has_voi_L or c.has_voi_R) == has_voi
+            return has_voi is None or (c.case_id in with_voi) == has_voi
 
         active = _active_by_case(idx.items)
         rollup = case_reviews(self.workspace.project_dir(project_id), active)
@@ -735,7 +736,7 @@ class IngestService:
             if it.case_id == case_id:
                 scans.setdefault(it.scan_idx, []).append(it)
         groups = []
-        for scan_idx in sorted(scans):
+        for scan_idx in sorted(scans, key=scan_order):
             its = sorted(scans[scan_idx], key=lambda i: (i.scope != "complete", i.side))
             groups.append(ScanGroup(scan_idx=scan_idx, phase=its[0].phase, items=its))
         warnings = [w for w in idx.warnings if w.case_id == case_id]

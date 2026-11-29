@@ -345,7 +345,8 @@ def _sidecar_ref(d: Draft, resolver: PathResolver, alias: str) -> None:
 def _voi_draft(
     row: Row, parent: Draft | None, resolver: PathResolver, alias: str, rules: PhaseRules
 ) -> Draft:
-    side = parse_side(row.text("side"))
+    raw_side = row.text("side")
+    side = parse_side(raw_side)
     if parent is not None:
         phase = parent.phase
         ambiguous = False
@@ -373,8 +374,8 @@ def _voi_draft(
         d.extra.setdefault("mri_image_component", parent.extra["mri_image_component"])
     if excluded:
         return d
-    if side is None:
-        d.warn(QcCode.AMBIGUOUS_SIDE, "side", f"side {row.text('side')!r} is not L or R")
+    if side is None and (raw_side or "").strip() != "-":  # `-`: an unpaired organ
+        d.warn(QcCode.AMBIGUOUS_SIDE, "side", f"side {raw_side!r} is not L, R or -")
     _check_axis_order(d, row)
     if ambiguous:
         d.warn(QcCode.AMBIGUOUS_PHASE, "phase", f"catalog phase {phase.raw!r} is unknown")
