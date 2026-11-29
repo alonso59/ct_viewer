@@ -831,6 +831,123 @@
     "title": "BinDef",
     "type": "object"
    },
+   "BindingReport": {
+    "description": "Read-only: the latest mask decisions classified against today's content; counts and\nstate are unchanged by it.",
+    "properties": {
+     "by_actor": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "By Actor",
+      "type": "object"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "enum": [
+        "current",
+        "earlier-content",
+        "legacy-unverified"
+       ]
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "earlier_content": {
+      "items": {
+       "$ref": "#/components/schemas/BindingRow"
+      },
+      "title": "Earlier Content",
+      "type": "array"
+     },
+     "n_decisions": {
+      "title": "N Decisions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n_decisions",
+     "counts",
+     "by_actor",
+     "earlier_content"
+    ],
+    "title": "BindingReport",
+    "type": "object"
+   },
+   "BindingRow": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "case_id": {
+      "title": "Case Id",
+      "type": "string"
+     },
+     "event_id": {
+      "title": "Event Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "status": {
+      "enum": [
+       "rejected",
+       "needs_major_correction",
+       "wrong_side_suspected",
+       "needs_minor_correction",
+       "missing",
+       "cannot_assess",
+       "accepted",
+       "not_reviewed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "case_id",
+     "item_id",
+     "target",
+     "seg_id",
+     "status",
+     "reviewer",
+     "at",
+     "event_id"
+    ],
+    "title": "BindingRow",
+    "type": "object"
+   },
    "Body_import_bundle_api_v1_projects_import_bundle_post": {
     "properties": {
      "bundle": {
@@ -22784,6 +22901,49 @@
     "summary": "Cohort Timeline",
     "tags": [
      "cohort"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/binding": {
+   "get": {
+    "description": "Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`\n(the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before\ndecisions were bound), with counts by recorded actor kind. Nothing is written.",
+    "operationId": "binding_report_api_v1_projects__pid__curation_binding_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BindingReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Binding Report",
+    "tags": [
+     "curation"
     ]
    }
   },

@@ -219,3 +219,25 @@ class V2ImportReport(BaseModel):
     imported: int  # curation events
     phase_events: int = 0  # native phase events
     skipped: list[V2Skipped]
+
+
+class BindingRow(BaseModel):
+    case_id: str
+    item_id: str | None
+    target: str
+    seg_id: str | None
+    status: Status
+    reviewer: str
+    at: str
+    event_id: str
+
+
+class BindingReport(BaseModel):
+    """Read-only: the latest mask decisions classified against today's content; counts and
+    state are unchanged by it."""
+
+    n_decisions: int
+    counts: dict[Literal["current", "earlier-content", "legacy-unverified"], int]
+    # `human`, `agent`, `system`; `unrecorded` for decisions made before the actor was recorded
+    by_actor: dict[str, int]
+    earlier_content: list[BindingRow]

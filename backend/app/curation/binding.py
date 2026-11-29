@@ -99,3 +99,23 @@ async def stamps(
         bind["mask_sha256"] = await _mask_sha256(mask, resolver) if mask else None
     out["bind"] = bind
     return out
+
+
+Binding = Literal["current", "earlier-content", "legacy-unverified"]
+
+
+def classify(
+    context: dict[str, Any], seg_key: str, item: Item | None, seg: SegmentationSet | None
+) -> Binding:
+    """A read rule, never a rewrite: whether a mask decision still refers to today's content.
+
+    `legacy-unverified`: written before decisions were bound, so what was judged cannot be
+    proven. `earlier-content`: the set was re-imported or re-run since, or its mask changed.
+    """
+    bind = context.get("bind")
+    if not isinstance(bind, dict) or "seg_artifact_id" not in bind:
+        return "legacy-unverified"
+    mask = item.masks.get(seg_key) if item is not None else None
+    if item is None or mask is None or bind["seg_artifact_id"] != revision(seg, item):
+        return "earlier-content"
+    return "current" if context.get("mask_fp") == mask.fp else "earlier-content"

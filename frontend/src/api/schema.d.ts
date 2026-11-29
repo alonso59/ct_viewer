@@ -1449,6 +1449,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{pid}/curation/binding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Binding Report
+         * @description Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`
+         *     (the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before
+         *     decisions were bound), with counts by recorded actor kind. Nothing is written.
+         */
+        get: operations["binding_report_api_v1_projects__pid__curation_binding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{pid}/curation/state": {
         parameters: {
             query?: never;
@@ -3610,6 +3632,47 @@ export interface components {
             quantiles?: number[] | null;
             /** Labels */
             labels?: string[] | null;
+        };
+        /**
+         * BindingReport
+         * @description Read-only: the latest mask decisions classified against today's content; counts and
+         *     state are unchanged by it.
+         */
+        BindingReport: {
+            /** N Decisions */
+            n_decisions: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** By Actor */
+            by_actor: {
+                [key: string]: number;
+            };
+            /** Earlier Content */
+            earlier_content: components["schemas"]["BindingRow"][];
+        };
+        /** BindingRow */
+        BindingRow: {
+            /** Case Id */
+            case_id: string;
+            /** Item Id */
+            item_id: string | null;
+            /** Target */
+            target: string;
+            /** Seg Id */
+            seg_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "rejected" | "needs_major_correction" | "wrong_side_suspected" | "needs_minor_correction" | "missing" | "cannot_assess" | "accepted" | "not_reviewed";
+            /** Reviewer */
+            reviewer: string;
+            /** At */
+            at: string;
+            /** Event Id */
+            event_id: string;
         };
         /** Body_import_bundle_api_v1_projects_import_bundle_post */
         Body_import_bundle_api_v1_projects_import_bundle_post: {
@@ -13005,6 +13068,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurationEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    binding_report_api_v1_projects__pid__curation_binding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BindingReport"];
                 };
             };
             /** @description Validation Error */

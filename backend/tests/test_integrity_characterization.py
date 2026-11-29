@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -164,3 +165,47 @@ def test_task_identity_changes_when_task_code_changes(tmp_path: Path) -> None:
         code.write("\n# a behavioural change would go here\n")
     _, after = parse_manifest(plugin / "task.json")
     assert after != before
+
+
+def binding_report(client: TestClient, pid: str) -> dict[str, Any]:
+    response = client.get(f"{API}/projects/{pid}/curation/binding")
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
+def test_a_decision_on_a_reimported_set_reads_as_earlier_content(
+    dclient: TestClient,  # noqa: F811
+    data_root: Path,
+) -> None:
+    """ADR-0068 §4 read rule: annotate, never rewrite; the decision still counts in the state."""
+    pid = new_project(dclient)
+    do_import(dclient, pid, data_root)
+    import_set(dclient, pid, data_root, "reviewed")
+    judged = decide(dclient, pid, "reviewed")
+    report = binding_report(dclient, pid)
+    assert report["counts"] == {"current": 1, "earlier-content": 0, "legacy-unverified": 0}
+    assert report["by_actor"] == {"system": 1}
+
+    assert dclient.delete(f"{API}/projects/{pid}/segmentations/reviewed").status_code == 204
+    import_set(dclient, pid, changed_copy(data_root, "reissued"), "reviewed")
+    state_before = dclient.get(f"{API}/projects/{pid}/curation/state").json()["items"]
+    report = binding_report(dclient, pid)
+    assert report["counts"] == {"current": 0, "earlier-content": 1, "legacy-unverified": 0}
+    assert [r["event_id"] for r in report["earlier_content"]] == [judged["event_id"]]
+    assert dclient.get(f"{API}/projects/{pid}/curation/state").json()["items"] == state_before
+
+
+def test_an_unbound_historical_decision_reads_as_legacy_unverified(
+    two_sets: tuple[TestClient, str],
+) -> None:
+    """History is never given a binding it did not record."""
+    client, pid = two_sets
+    event = decide(client, pid, "imported")
+    legacy = {**event, "event_id": "01M8LEGACY0000000000000000", "seg_id": "reviewed"}
+    legacy["context"] = {k: v for k, v in event["context"].items() if k not in {"bind", "actor"}}
+    events = ctx_of(client).workspace.project_dir(pid) / "curation" / "events.jsonl"
+    with events.open("a") as fh:
+        fh.write(json.dumps(legacy) + "\n")
+    report = binding_report(client, pid)
+    assert report["counts"] == {"current": 1, "earlier-content": 0, "legacy-unverified": 1}
+    assert report["by_actor"] == {"system": 1, "unrecorded": 1}

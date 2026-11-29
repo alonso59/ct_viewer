@@ -8,6 +8,7 @@ from app.api.v1.deps import Ctx
 from app.api.v1.paging import Page, Paging, paginate
 from app.curation.binding import actor_kind
 from app.curation.models import (
+    BindingReport,
     CurationEvent,
     CurationState,
     EventIn,
@@ -76,6 +77,14 @@ async def append_event(
         session_id=x_session_id,
         actor=actor_kind(sec_fetch_site, x_client),
     )
+
+
+@router.get("/projects/{pid}/curation/binding", response_model=BindingReport)
+def binding_report(pid: str, ctx: Ctx) -> BindingReport:
+    """Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`
+    (the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before
+    decisions were bound), with counts by recorded actor kind. Nothing is written."""
+    return curation_service(ctx).binding_report(pid)
 
 
 @router.get("/projects/{pid}/curation/state", response_model=CurationState)

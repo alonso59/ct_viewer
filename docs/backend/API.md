@@ -69,6 +69,7 @@ Depends: domain/DATA_MODEL.md, backend/ARCHITECTURE.md.
 | API-49 | `GET /plugins` · `GET /plugins/{id}` | Plugin Library: installed first-party plugins, contributions, status (`ready`, `needs runner`, `needs derived root`, `needs segmentation`, `pending`) with the reason | PLG-05/06 |
 | API-50 | `GET·POST /projects/{pid}/curation/events` | History (filter by `item_id`/`case_id`) / append (`X-Reviewer`, optional `X-Session-Id`; automated clients send `X-Client: agent` or `script`). The server writes the CUR-18 stamps and drops client values for them. For `target=scan`, send any member `item_id`. The event stores `case_id` and `scan_idx` with a null `item_id`. Item history includes the parent scan’s decisions. | CUR-02/03/14/18 |
 | API-51 | `GET /projects/{pid}/curation/state` | Derived latest state; scan targets appear in the case’s targets with `scan_idx` | CUR-08 |
+| API-86 | `GET /projects/{pid}/curation/binding` | Read-only binding report (CUR-19): counts of the latest mask decisions per class and per recorded actor kind, and the rows read as `earlier-content`. Writes nothing. | CUR-19 |
 | API-52 | `GET /projects/{pid}/curation/queue?format=json\|csv&status=` | Correction queue; `status` keeps only the rows with that status | CUR-09 |
 | API-53 | `POST /projects/{pid}/curation/exports` | Write CUR-10 files to `exports/` | CUR-10 |
 | API-54 | `POST /projects/{pid}/curation/import-v2` | Import `curation_review.csv` → `201 {n_rows, imported, phase_events, skipped[]}`; `phase_issue` rows become phase events (PHS-08) | CUR-13 |
