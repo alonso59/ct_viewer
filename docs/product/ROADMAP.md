@@ -164,11 +164,11 @@ Steps as TABLES_PLAN.md; owner confirmation between steps.
 ### PX — Platform programme (ADR-0067..0070)
 Owner-approved direction and sequencing 2026-11-29; waves, milestones, principles and the decision register: PLATFORM.md. One wave at a time; stop for owner confirmation between waves. Cross-cutting in every wave: security, HPC verification, docs and tests.
 - [x] Wave 0 work packages W0.1–W0.7 on branch `wave0/platform-hardening` (report: Wave 0 report, `docs/product/wave-tracker.html` for status)
-- [ ] Wave 0 exit: owner review of the report; CI green on the branch (O-6); merge
+- [ ] Wave 0 exit: owner review done and CI green (2026-11-29); merge into a protected `main` pending
 - [x] Wave 1: artifact identity, review validity, provenance, recoverable execution on branch `wave1/integrity-recoverability` (PLATFORM.md §Wave 1 status lists what is carried forward)
-- [ ] Wave 1 exit: owner review of the Wave 1 report and of the CUR-18, CUR-19, TSK-18 record formats; CI green (O-6); merge after Wave 0
+- [ ] Wave 1 exit: record formats accepted and CI green (2026-11-29); merge after Wave 0 pending
 - [x] Wave 2: domain-independent core and generic data model on branch `wave2/core-data-model` (PLATFORM.md §Wave 2 status lists what is carried forward)
-- [ ] Wave 2 exit: owner review of the Wave 2 report and its decisions (PLG-11..13, TSK-19, the `rw_dicom` reading); CI green (O-6); merge after Wave 1
+- [ ] Wave 2 exit: decisions accepted and CI green (2026-11-29); merge after Wave 1 pending, then the HPC rebase (O-2) before Wave 3
 - [ ] Waves 3–5 (PLATFORM.md §Waves)
 **Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
