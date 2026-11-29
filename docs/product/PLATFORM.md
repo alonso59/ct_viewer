@@ -138,7 +138,8 @@ Verification on 2026-11-29, locally with the CI lock: runner gate `make test-run
 |---|---|
 | Accepted strategic | §Direction 1-6; ADR-0067 (modular monolith, classification, packs declarative, first-party until M3); ADR-0068 direction; ADR-0069 direction; ADR-0070 direction |
 | Accepted implementation (Wave 0) | NFR-19 browser guard; production entry point requires data roots; runner requires a `plugin.json` contribution; source-operation list and prune tolerate a missing project (API-69) |
-| Proposed (need their wave) | Wave 1 record formats (§Wave 1 plan); SEC2 side-effect-free GET; SEC3 imported view tokens; SEC4(b)(c) root containing its workspace and dot-directory rule; CSP and `frame-ancestors`; unified attempt record (only with evidence) |
+| Implemented in Wave 1, owner review pending | Decision binding and actor kind (CUR-18); binding read rule and report (CUR-19, API-86); provenance sidecar and resume refusal with recorded exception (TSK-18); revision of a set = its producing import or run (Alternative B of §Wave 1 plan step 1); pool renewal, builtin exclusivity until return, task process groups; patient folders out of responses; format corpus (TST-27) |
+| Proposed (need their wave) | SEC2 side-effect-free GET; SEC3 imported view tokens; SEC4(b)(c) root containing its workspace and dot-directory rule; CSP and `frame-ancestors`; unified attempt record (only with evidence) |
 | Deferred | Public SDK and `api: 1`; packaged or third-party extensions; marketplace; write-once runs; sealed formats; new id spine; peer-UID check or instance secret; Electron (R6) |
 | Superseded or amended | ADR-0004 amended by 0070 (threat model; R2 unchanged); ADR-0018 extended by 0067 |
 | Assessment defaults overridden by the owner | D3/D14 (radiomics as core) rejected; D11 (resume across drift: record, never refuse) replaced by refuse-by-default; D2, D4 settled by §Direction and §Waves |
@@ -147,26 +148,29 @@ Owner decisions still open: O-1 licence and dependency and model-weight licence 
 
 ## Traceability
 
-Finding → requirement or decision → work → test. Status as of the Wave 0 branch.
+Finding → requirement or decision → work → test. Status as of the Wave 1 branch.
 
 | Finding | Summary | Requirement / ADR | Work | Test | Status |
 |---|---|---|---|---|---|
 | RB4, R07-F01/F02 | `GET /source-operations` 404 and prune-on-start 404 when a record's project is archived or unregistered | API-69, AP-10 | W0.4 | `test_source_operations_stale_project.py` | fixed |
 | RB2, R09-F01..F03, M01 | No Host allowlist; cross-origin bundle import reproduced | NFR-19, ADR-0070 | W0.5 | `test_same_origin.py` | fixed (framing, CSP open: D16) |
 | RB3, R01-F05, R12-M01 | Native release starts with unrestricted roots | OPS-03, ADR-0070 §3 | W0.5 | `test_container_app.py` | fixed for empty roots; root-contains-workspace and dot rule open (O-3) |
-| S6, R08-F02, F19 | Runner advertises folders without `plugin.json`; full environment to CPU tasks | PLG-01, TSK-11, ADR-0069 §5 | W0.5; Wave 5 | `test_runner_safety.py` (1 new) | discovery fixed; environment open (allowlist withdrawn: breaks operator-configured tasks); process-group kill open (Wave 1) |
+| S6, R08-F02, F19 | Runner advertises folders without `plugin.json`; full environment to CPU tasks; grandchildren survive cancel | PLG-01, TSK-11, ADR-0069 §5 | W0.5; Wave 1 H3; Wave 5 | `test_runner_safety.py` (discovery, grandchild) | discovery and process-group kill fixed; environment open (allowlist withdrawn: breaks operator-configured tasks) |
 | RB9, R09-F10 | GPU sandbox escape via user D-Bus; docs understated it | ADR-0070 §5 | W0.5 docs | none (host effect) | disclosed; not contained |
 | RB8, R11-M01 | CI red on 3.7.0 and 3.7.1: two browser specs | D5 / O-6 | W0.2 | `g4-radiomics.spec.ts`, `a11y.spec.ts` | fixed locally; CI not run on the branch |
-| RB6, R06-M01, R10-F17 | Decisions not bound to judged content; client can replace stamps; reissued `seg_id` | AP-05, AP-07, ADR-0068 | Wave 1 E1, B4 | `test_integrity_characterization.py` (3 strict xfail) | evidenced |
-| S19, R08-M01 | Task identity ignores task code | AP-06, ADR-0068 §6 | Wave 1 B2 | strict xfail | evidenced |
-| S8, R10-M02 | No server-recorded actor kind; `source` client-chosen | AP-08, ADR-0068 §5 | Wave 1 E1 | not yet | open |
+| RB6, R06-M01, R10-F17 | Decisions not bound to judged content; client can replace stamps; reissued `seg_id` | AP-05, AP-07, ADR-0068, CUR-18, CUR-19 | Wave 1 E1, B3, B4 | `test_integrity_characterization.py` (former xfails pass; read rule, legacy) | fixed for new decisions; history classified, never rewritten; acting on `earlier-content` waits for D9 |
+| S19, R08-M01 | Task identity ignores task code | AP-06, ADR-0068 §6, §7, TSK-18 | Wave 1 B2 | `test_tasks.py` (sidecar, refused and accepted resume); former xfail passes | fixed: code digest in the provenance sidecar; resume across a change refused unless accepted |
+| S8, R10-M02 | No server-recorded actor kind; `source` client-chosen | AP-08, ADR-0068 §5, CUR-18 | Wave 1 E1 | `test_integrity_characterization.py` (actor kinds) | fixed (advisory, R2): `human` only for browser requests without `X-Client`; `source` unchanged |
 | RP1, R04-F01/F02 | Core cannot be imported without `rw_dicom`; ccRCC pack at import | AP-03, ADR-0067 | Wave 2 X1, X2 | strict xfail (import), characterization (empty plugin folder boots) | evidenced |
 | RP2, R05-F01, R06-M04 | Paired-organ identifiers, hard-coded phases, non-lateral VOIs dropped | AP-02 | Wave 2 E2, X4 | not yet | open |
 | P4, R04-M06 | Plugin boundary untested | AP-03 | Wave 3 | not yet | open |
-| RB5, R07-M01 | Crashed pool worker disables later jobs | AP-10 | Wave 1 H2 | not yet | open |
-| RB7, R06-F07, R11-F01 | No old-format corpus; `workspace.json` not migratable; rollback limits | AP-13 | Waves 1 (S4 corpus), 5 (X6, I6) | not yet | open |
+| RB5, R07-M01 | Crashed pool worker disables later jobs | AP-10 | Wave 1 H2 | `test_jobs_spawn.py` (killed worker) | fixed; analyzer entries polling cancel still open |
+| S9, R07-F03/F07 | Builtin cancel releases exclusivity before the worker stops | AP-10, BE-06 | Wave 1 B1 | `test_tasks.py` (exclusive until return) | fixed (cancel HTTP still waits up to its grace) |
+| S20, R10-F04 | Imported dataset runs have empty identity | AP-06, TSK-10 | Wave 1 | `test_integrity_characterization.py` | fixed: settings hash and conversion run id copied; no manifest hash invented |
+| R08-M05 | VOI outputs depend on worker completion order | AP-06 | Wave 1 I3 | `test_voi_profile.py` | fixed; finish-time table digests already recorded at registration |
+| RB7, R06-F07, R11-F01 | No old-format corpus; `workspace.json` not migratable; rollback limits | AP-13, TST-27 | Waves 1 (S4 corpus), 5 (X6, I6) | `test_format_corpus.py` (v3.1.4, v3.5.2, v3.6.1, v3.7.1); v3.7.1 opened a HEAD workspace | corpus and both directions checked; `workspace.json` migration and rollback of `.bak` open (Wave 5) |
 | RB1 | No licence, security policy or history scan | O-1 | publication | none | open (owner) |
-| S3, R07-F13 | Patient folder names in source-operation payloads | NFR-17 | Wave 1 (API change) | not yet | open |
+| S3, R07-F13 | Patient folder names in source-operation payloads | NFR-17, ADR-0040 §8 | Wave 1 (API change) | `test_source_batches.py` | fixed: removed from source-operation and task-run responses |
 | S2, S4, S5 | Sensitive view-link exports; imported view tokens; GET writes state | ADR-0070 | Wave 5 | not yet | open |
 | S21 | IBSI reference values written from memory | AP-15 | owner spot-check | `test_radiomics.py` | open (owner) |
 | S24, R12-F02 | HPC ADR collisions and divergence | ADR numbering | W0.6 | trial merge | reconciled at planning level |
@@ -188,3 +192,9 @@ Implements ADR-0068 and the M1 recoverability items. Every step is additive, has
 11. **Performance.** Measure full hashing and the read rule on the largest available synthetic and owner-provided anonymized projects; no default-on hashing until measured.
 
 Acceptance: the four integrity strict xfails pass; a decision on a re-imported set reports `earlier-content`; a resume after a code change is refused unless excepted; the previous release opens every new file; the H2 crash experiment leaves later jobs working; full gate green in CI.
+
+### Wave 1 status (2026-11-29, branch `wave1/integrity-recoverability`)
+
+Done, each with a test that fails on the previous code: steps 1 (Alternative B, read-time revision from the producing import or run; no persisted change), 3, 4 (report only; D9 open), 5, 6, 7, 8 (pool renewal, builtin exclusivity, process groups), 9 (corpus; reverse check by hand), 10, S3, S20, I3 (row order). Measured (step 11, synthetic only): a decision with mask hashing 4.4 ms median (31 ms worst, cold cache), the binding report over 9,040 decisions 119-188 ms; no owner-provided anonymized project was available, and full image hashing stays off by default.
+
+Not done in Wave 1, carried forward: step 2's default-on full image hashing (needs the PanTS-scale budget); I1 amendments journal for recycle and restore; I4 read-only verifier; H3 remainder (refuse `limits.gpus > MAX_GPUS`, one `start()` per poll, pause deadline); analyzer builtin entries polling cancel; cancel HTTP returning before the worker stops; a UI action for resuming with accepted changes (the API and CTFlow have it); the provenance sidecar for radiomics runs and workspace-scope runs. The acceptance line "full gate green in CI" stays BLOCKED until the branch is pushed (O-6).
