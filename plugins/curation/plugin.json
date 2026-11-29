@@ -17,7 +17,13 @@
       "history"
     ],
     "commands": [
+      "curation.accept",
+      "curation.clearDraft",
+      "curation.major",
+      "curation.minor",
       "curation.openQueue",
+      "curation.queue",
+      "curation.reject",
       "curation.writeExports"
     ]
   },

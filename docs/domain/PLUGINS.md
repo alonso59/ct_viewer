@@ -24,6 +24,7 @@ Not every core-adjacent feature is a plugin: phase selection (PHASE.md, ADR-0026
 | PLG-12 | Study packs are read only through the plugin registry from `BUILTIN_PLUGINS_ROOT`; the core reads no pack at import time and names none (the format 2 migration's ccRCC meaning excepted). An invalid `pack.json` is listed as an invalid plugin entry. A pack applied to a project but not loaded is reported, never replaced by a default: a task whose settings schema has `target_profile` and whose run sets none is refused, and a format 2 file that needs the pack is not migrated. Project data copied from the pack (labels, phase rules) keeps working. | M |
 | PLG-13 | Routers owned by an extension plugin (radiomics, dashboards, VOI: `OWNERS` in `backend/app/api/v1/__init__.py`) answer every route with a 404 problem while that plugin is not loaded; their paths stay as PLG-08 states. Core routers (curation and labeling included) are never gated. | M |
 | PLG-14 | The event store writes only namespaces the event stream announces (`{namespace}.appended`: `curation`, `labeling`, `phase`); any other namespace is refused before a file is created. | M |
+| PLG-15 | A plugin's `contributes` is the truth about it: each first-party frontend plugin registers exactly the views, editors, panels, commands and overlays its `plugin.json` lists (`frontend/src/plugins/manifest.test.ts`), every loaded task has an owning loaded plugin, and every task a plugin lists is loaded (`backend/tests/test_plugin_boundary.py`). | M |
 
 ## Contribution points
 
