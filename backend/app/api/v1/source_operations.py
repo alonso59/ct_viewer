@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query
 
 from app.api.v1.deps import Ctx, Reviewer
 from app.api.v1.paging import Page, Paging, paginate
+from app.core.errors import NotFound
 from app.sources import open as open_mode
 from app.sources.detect import DetectResult
 from app.tasks import source_import, source_open_session, source_queries
@@ -53,17 +54,18 @@ async def start(
     return await ctx.source_operations.start(body, x_reviewer)
 
 
+async def _list_row(ctx: Ctx, row: SourceOperation) -> SourceOperation:
+    """One row whose live state cannot be read never hides the others: it is listed as stored."""
+    try:
+        return await ctx.source_operations.view(row.operation_id, include_run=False)
+    except NotFound as exc:
+        return row.model_copy(update={"error": f"Live state unavailable: {exc.detail}"})
+
+
 @router.get("/source-operations", response_model=Page[SourceOperation])
 async def list_operations(ctx: Ctx, pg: Paging) -> Page[SourceOperation]:
     page = paginate(ctx.source_operations.list(), pg)
-    return page.model_copy(
-        update={
-            "items": [
-                await ctx.source_operations.view(row.operation_id, include_run=False)
-                for row in page.items
-            ]
-        }
-    )
+    return page.model_copy(update={"items": [await _list_row(ctx, row) for row in page.items]})
 
 
 @router.get("/source-operations/{oid}", response_model=SourceOperation)

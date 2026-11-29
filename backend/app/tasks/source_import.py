@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from app.tasks.source_operations import SourceOperations
 
 ACTIVE = {"queued", "running", "cancelling"}
+PROJECT_GONE = "The destination project is archived or no longer registered"
 
 
 async def commit_with_annotations(
@@ -136,7 +137,13 @@ async def import_view(operations: SourceOperations, record: SourceOperation) -> 
             except TimeoutError:
                 record.status = "cancelling"
         return record
-    status = await operations.ingest.index_status(record.project_id)
+    try:
+        status = await operations.ingest.index_status(record.project_id)
+    except NotFound:
+        # Keep the stored record visible; unverified cleanup also keeps prune from expiring it.
+        record.error = PROJECT_GONE
+        record.cleanup_verified = False
+        return record
     if context.step == "index" and context.import_id and status.import_id == context.import_id:
         record.status = {
             "ready": "completed",
