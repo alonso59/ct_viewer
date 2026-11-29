@@ -234,6 +234,8 @@ Errors: `validation` (not a zip, unsafe entry, no/invalid `project.json`), `form
 | `server-busy` | 503 |
 | `unsupported-format` | 415 |
 | `ambiguous-axis-order` | 422 |
+| `host-not-allowed` | 400 (any route, before routing; NFR-19) |
+| `cross-origin-request` | 403 (non-GET/HEAD/OPTIONS from another origin; NFR-19) |
 | `geometry-mismatch` | 422 |
 | `derived-root-required` | 409 |
 | `roots-overlap` | 409 |

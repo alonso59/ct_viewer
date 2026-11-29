@@ -22,6 +22,7 @@ from app.config import Settings, get_settings
 from app.context import build_context
 from app.core.errors import install_handlers
 from app.core.logs import configure
+from app.core.same_origin import SameOriginGuard, allowed_hosts
 from app.ctflow.service import Console
 from app.imaging import thumbnails
 from app.ingest.recycle import RecycleService
@@ -75,9 +76,14 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             ctx.server_lock.release()
 
     app = FastAPI(title="Radiology Workbench", version=__version__, lifespan=lifespan)
+    cfg = settings or get_settings()
+    app.add_middleware(
+        SameOriginGuard,
+        hosts=allowed_hosts(cfg.host, cfg.public_base_url, cfg.allowed_hosts.split(",")),
+    )
     install_handlers(app)
     app.include_router(v1_router, prefix="/api/v1")
-    mount_spa(app, (settings or get_settings()).static_root)  # after every API router
+    mount_spa(app, cfg.static_root)  # after every API router
     return app
 
 

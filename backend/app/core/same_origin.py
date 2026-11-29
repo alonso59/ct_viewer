@@ -1,0 +1,102 @@
+"""Browser request guard: refuse a forged Host and writes sent by another origin.
+
+A page on another site, or on another port of this host, can send simple cross-origin POSTs
+without the browser asking first; loopback binding does not stop it. A Host outside the allowlist
+is how DNS rebinding reaches a loopback server. Clients that are not browsers send neither
+`Sec-Fetch-Site` nor `Origin`, so local scripts keep working.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable
+from urllib.parse import urlsplit
+
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.core.errors import PROBLEM_MEDIA_TYPE, SLUGS
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+WILDCARD_BINDS = {"", "0.0.0.0", "::"}
+
+
+def hostname(netloc: str) -> str:
+    """`[::1]:5180` → `::1`; port-agnostic so forwarded ports keep working."""
+    try:
+        return (urlsplit(f"//{netloc}").hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def allowed_hosts(bind: str, public_base_url: str, extra: Iterable[str]) -> frozenset[str]:
+    names = set(LOOPBACK_HOSTS)
+    if bind not in WILDCARD_BINDS:
+        names.add(hostname(bind))
+    if public_base_url:
+        names.add(hostname(urlsplit(public_base_url).netloc))
+    names.update(name.strip().lower() for name in extra if name.strip())
+    names.discard("")
+    return frozenset(names)
+
+
+def _cross_origin(headers: Headers) -> bool:
+    site = headers.get("sec-fetch-site")
+    if site is not None:
+        return site not in {"same-origin", "none"}
+    origin = headers.get("origin")
+    return origin is not None and urlsplit(origin).netloc != headers.get("host", "")
+
+
+async def _problem(send: Send, slug: str, detail: str) -> None:
+    status, title = SLUGS[slug]
+    body = json.dumps(
+        {"type": f"/problems/{slug}", "title": title, "status": status, "detail": detail}
+    ).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", PROBLEM_MEDIA_TYPE.encode()),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
+
+
+class SameOriginGuard:
+    def __init__(self, app: ASGIApp, hosts: frozenset[str]) -> None:
+        self.app = app
+        self.hosts = hosts
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        if hostname(headers.get("host", "")) not in self.hosts:
+            await _problem(
+                send,
+                "host-not-allowed",
+                "Open the app through a configured address (PUBLIC_BASE_URL or ALLOWED_HOSTS)",
+            )
+            return
+        if scope["method"] not in SAFE_METHODS and _cross_origin(headers):
+            await _problem(
+                send,
+                "cross-origin-request",
+                "Changes are accepted only from pages served by this app",
+            )
+            return
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                response = MutableHeaders(scope=message)
+                response.setdefault("X-Content-Type-Options", "nosniff")
+                response.setdefault("Referrer-Policy", "same-origin")
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
