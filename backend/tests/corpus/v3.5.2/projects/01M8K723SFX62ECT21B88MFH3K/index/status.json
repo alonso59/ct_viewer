@@ -1,0 +1,11 @@
+{
+  "state": "ready",
+  "import_id": "01M8K723V079TV4XPAXDWNVVWE",
+  "job_id": "01M8K723W8FKVGVZ9EEY38S68J",
+  "started_at": "2026-11-29T08:34:33Z",
+  "finished_at": "2026-11-29T08:34:33Z",
+  "n_items": 98,
+  "n_excluded_upstream": 3,
+  "n_warnings": 20,
+  "error": null
+}

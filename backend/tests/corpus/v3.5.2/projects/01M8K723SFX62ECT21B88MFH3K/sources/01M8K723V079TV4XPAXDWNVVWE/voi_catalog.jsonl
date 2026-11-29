@@ -1,0 +1,11 @@
+{"case_id": "case_00001", "image_path": "voi/images/A/NP/03_case_00001_L.nii.gz", "mask_path": "voi/mask/A/NP/03_case_00001_L.nii.gz", "phase": "NP", "scan_idx": "03", "side": "L"}
+{"case_id": "case_00001", "image_path": "voi/images/A/NP/03_case_00001_R.nii.gz", "mask_path": "voi/mask/A/NP/03_case_00001_R.nii.gz", "phase": "NP", "scan_idx": "03", "side": "R"}
+{"case_id": "case_00002", "image_path": "voi/images/A/EP/04_case_00002_L.nii.gz", "mask_path": "voi/mask/A/EP/04_case_00002_L.nii.gz", "phase": "EP", "scan_idx": "04", "side": "L"}
+{"case_id": "case_00002", "image_path": "voi/images/A/EP/04_case_00002_R.nii.gz", "mask_path": "voi/mask/A/EP/04_case_00002_R.nii.gz", "phase": "EP", "scan_idx": "04", "side": "R"}
+{"case_id": "case_00003", "image_path": "voi/images/A/EP/02_case_00003_L.nii.gz", "mask_path": "voi/mask/A/EP/02_case_00003_L.nii.gz", "phase": "EP", "scan_idx": "02", "side": "L"}
+{"case_id": "case_00003", "image_path": "voi/images/A/EP/02_case_00003_R.nii.gz", "mask_path": "voi/mask/A/EP/02_case_00003_R.nii.gz", "phase": "EP", "scan_idx": "02", "side": "R"}
+{"case_id": "case_00014", "image_path": "voi/images/A/NP/01_case_00014_L.nii.gz", "mask_path": "voi/mask/A/NP/01_case_00014_L.nii.gz", "phase": "NP", "scan_idx": "01", "side": "L"}
+{"case_id": "case_00014", "image_path": "voi/images/A/NP/01_case_00014_R.nii.gz", "mask_path": "voi/mask/A/NP/01_case_00014_R.nii.gz", "phase": "NP", "scan_idx": "01", "side": "R"}
+{"case_id": "case_00019", "image_path": "voi/images/A/NP/01_case_00019_L.nii.gz", "mask_path": "voi/mask/A/NP/01_case_00019_L.nii.gz", "phase": "NP", "scan_idx": "01", "side": "X"}
+{"case_id": "case_00023", "image_path": "voi/images/A/NP/01_case_00023_L.npy", "mask_path": "voi/mask/A/NP/01_case_00023_L.npy", "phase": "NP", "scan_idx": "01", "side": "L", "spacing": [0.8, 0.8, 1.5]}
+{"axis_order": "yxz", "case_id": "case_00023", "image_path": "voi/images/A/NP/01_case_00023_R.npy", "mask_path": "voi/mask/A/NP/01_case_00023_R.npy", "phase": "NP", "scan_idx": "01", "side": "R", "spacing": [0.8, 0.8, 1.5]}

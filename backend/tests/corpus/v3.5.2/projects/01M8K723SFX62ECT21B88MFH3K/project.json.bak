@@ -1,0 +1,124 @@
+{
+  "format": "radiology-workbench-project",
+  "format_version": 3,
+  "project_id": "01M8K723SFX62ECT21B88MFH3K",
+  "name": "corpus",
+  "dataset_root": null,
+  "description": "",
+  "created_at": "2026-11-29T08:34:33Z",
+  "updated_at": "2026-11-29T08:34:34Z",
+  "path_roots": [
+    {
+      "alias": "DATA",
+      "path": "@DATA_ROOT@",
+      "role": "source"
+    },
+    {
+      "alias": "DERIVED",
+      "path": "@DERIVED_ROOT@",
+      "role": "derived"
+    }
+  ],
+  "label_map": [
+    {
+      "value": 1,
+      "name": "kidney",
+      "color": "#00FFFF",
+      "opacity": 0.15,
+      "visible": true
+    },
+    {
+      "value": 2,
+      "name": "tumor",
+      "color": "#FFFF00",
+      "opacity": 0.2,
+      "visible": true
+    },
+    {
+      "value": 3,
+      "name": "cyst",
+      "color": "#FF00FF",
+      "opacity": 0.15,
+      "visible": false
+    },
+    {
+      "value": 4,
+      "name": "foreground",
+      "color": "#00FF00",
+      "opacity": 0.2,
+      "visible": true
+    }
+  ],
+  "default_modality": "CT",
+  "packs": [
+    "ccrcc"
+  ],
+  "view_token": null,
+  "phase_vocabulary": [
+    "NC",
+    "CMP",
+    "NP",
+    "EP",
+    "UNK"
+  ],
+  "phase_mapping": {
+    "NC": "NC",
+    "NONCONTRAST": "NC",
+    "NON-CONTRAST": "NC",
+    "ART": "CMP",
+    "ARTERIAL": "CMP",
+    "CMP": "CMP",
+    "CORTICOMEDULLARY": "CMP",
+    "VEN": "NP",
+    "VENOUS": "NP",
+    "NP": "NP",
+    "NEPHROGRAPHIC": "NP",
+    "PORTAL": "NP",
+    "EP": "EP",
+    "DELAY": "EP",
+    "DELAYED": "EP",
+    "EXC": "EP",
+    "EXCRETORY": "EP"
+  },
+  "phase_priority": [
+    "NP",
+    "CMP",
+    "NC",
+    "EP",
+    "UNK"
+  ],
+  "display": {
+    "layout": "four-up",
+    "wl": {
+      "CT": {
+        "ww": 400.0,
+        "wl": 50.0
+      },
+      "MR": "percentile"
+    },
+    "use_dicom_window": false,
+    "wl_presets": null,
+    "interpolation": "linear",
+    "convention": "radiological"
+  },
+  "segmentations": [
+    {
+      "seg_id": "imported",
+      "name": "",
+      "kind": "imported",
+      "producer": null,
+      "label_mapping": {
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "unmatched": [],
+      "removed_labels": [],
+      "created_at": "2026-11-29T08:34:33Z",
+      "active": true,
+      "artifact_id": null
+    }
+  ],
+  "default_seg": "imported",
+  "annotation_sources": {}
+}
