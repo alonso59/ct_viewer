@@ -13,6 +13,6 @@ Amends: ADR-0004 (its accepted risk did not cover browser attacks; R2 unchanged)
 5. The GPU sandbox is a guard against mistakes in trusted code, not containment of hostile code; first-party extensions only until M3 (ADR-0067 §5).
 6. No patient-level images, metadata or identifiable records go to external AI services; agent payloads follow ADR-0048 §2.
 
-**Consequences.** A server reached by a LAN name must list it in `PUBLIC_BASE_URL` or `ALLOWED_HOSTS`. Remaining items (root containing its own workspace, dot-directory rule, D-Bus reachability, view-link sensitive exports, peer-UID checks) are tracked in PLATFORM.md §Risk register with their blocking status.
+**Consequences.** A server reached by a LAN name must list it in `PUBLIC_BASE_URL` or `ALLOWED_HOSTS`. Remaining items (root containing its own workspace, dot-directory rule, D-Bus reachability, the runner's environment passed to unsupervised tasks, view-link sensitive exports, peer-UID checks) are tracked in PLATFORM.md §Security profiles and §Traceability with their blocking status.
 
 **Rejected alternatives.** Per-route CSRF checks (38 routes, easy to miss one). Accounts or passwords (R2). A default-on root gate that refuses production's current configuration without the owner's root list (D6).

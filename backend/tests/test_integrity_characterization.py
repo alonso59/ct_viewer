@@ -76,6 +76,7 @@ def test_decision_records_the_decided_set_id(two_sets: tuple[TestClient, str]) -
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="Known defect (RB6): the audit stamp names the item's imported mask, not the set "
     "the reviewer judged",
 )
@@ -89,6 +90,7 @@ def test_decision_fingerprints_the_content_of_the_decided_set(
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="Known defect (RB6, S8): client-supplied context replaces the server's audit stamp",
 )
 def test_server_audit_stamps_cannot_be_replaced_by_the_client(
@@ -101,6 +103,7 @@ def test_server_audit_stamps_cannot_be_replaced_by_the_client(
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="Known defect (RB6): a set re-imported under a removed seg_id keeps the logical id, so "
     "earlier decisions on that id silently apply to different content",
 )
@@ -124,6 +127,7 @@ def test_reimport_under_a_removed_seg_id_is_distinguishable_from_the_judged_cont
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="Known defect (S19, AP-06): the run identity hashes task.json bytes only, so a change "
     "to the task's code is invisible to resume and provenance",
 )

@@ -68,7 +68,6 @@ def test_listing_keeps_operations_whose_project_is_gone(tmp_path: Path, gone: st
         # The stored record is shown as it was persisted, marked, not rewritten or removed.
         assert rows[stale]["error"] == STALE
         assert rows[stale]["import_context"]["import_id"]
-        assert rows[stale]["cleanup_verified"] is False
         detail = client.get(f"{API}/{stale}")
         assert detail.status_code == 200 and detail.json()["error"] == STALE
 

@@ -35,6 +35,13 @@ def test_allowlist_has_loopback_bind_and_public_url_but_never_a_wildcard() -> No
     hosts = allowed_hosts("0.0.0.0", "https://ws.example:8443/app", ["  extra.example ", ""])
     assert hosts == {"localhost", "127.0.0.1", "::1", "ws.example", "extra.example"}
     assert "node17" in allowed_hosts("node17", "", [])
+    # Entries with a scheme, port or path still name their host; a bare IPv6 bind stays whole.
+    assert allowed_hosts("2001:db8::5", "lab:8000", ["http://ws2:5180/x", "ws3:5180"]) >= {
+        "2001:db8::5",
+        "lab",
+        "ws2",
+        "ws3",
+    }
 
 
 @pytest.mark.parametrize(
@@ -79,6 +86,7 @@ def test_cross_origin_writes_are_refused(client: TestClient, headers: dict[str, 
     [
         {"sec-fetch-site": "same-origin", "origin": "http://testserver"},
         {"origin": "http://testserver"},
+        {"origin": "http://TestServer"},
         {},  # local scripts and the agent client send no browser headers
     ],
 )

@@ -30,13 +30,21 @@ def hostname(netloc: str) -> str:
         return ""
 
 
+def _configured_name(value: str) -> str:
+    """`http://lab:5180/x`, `lab:5180` and `lab` all name `lab`; a bare IPv6 bind stays whole."""
+    value = value.strip()
+    if "://" in value:
+        return hostname(urlsplit(value).netloc)
+    if value.count(":") > 1 and not value.startswith("["):
+        return value.lower()
+    return hostname(value)
+
+
 def allowed_hosts(bind: str, public_base_url: str, extra: Iterable[str]) -> frozenset[str]:
     names = set(LOOPBACK_HOSTS)
     if bind not in WILDCARD_BINDS:
-        names.add(hostname(bind))
-    if public_base_url:
-        names.add(hostname(urlsplit(public_base_url).netloc))
-    names.update(name.strip().lower() for name in extra if name.strip())
+        names.add(_configured_name(bind))
+    names.update(_configured_name(value) for value in [public_base_url, *extra])
     names.discard("")
     return frozenset(names)
 
@@ -46,7 +54,7 @@ def _cross_origin(headers: Headers) -> bool:
     if site is not None:
         return site not in {"same-origin", "none"}
     origin = headers.get("origin")
-    return origin is not None and urlsplit(origin).netloc != headers.get("host", "")
+    return origin is not None and urlsplit(origin).netloc.lower() != headers.get("host", "").lower()
 
 
 async def _problem(send: Send, slug: str, detail: str) -> None:

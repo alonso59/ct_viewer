@@ -57,6 +57,7 @@ def test_core_boots_with_an_empty_builtin_plugin_folder(tmp_path: Path) -> None:
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="Known defect (RP1): app.tasks.schema imports the DICOM converter library at module "
     "level, so the core cannot even be imported without that extension",
 )
@@ -69,4 +70,6 @@ def test_core_imports_without_the_dicom_extension_library() -> None:
         text=True,
         timeout=120,
     )
-    assert done.returncode == 0, done.stderr.strip().splitlines()[-1]
+    if done.returncode != 0 and "rw_dicom" not in done.stderr:
+        pytest.fail(f"import failed for another reason: {done.stderr[-500:]}")
+    assert done.returncode == 0, "the core imports rw_dicom at module level"

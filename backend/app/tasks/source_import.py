@@ -140,9 +140,8 @@ async def import_view(operations: SourceOperations, record: SourceOperation) -> 
     try:
         status = await operations.ingest.index_status(record.project_id)
     except NotFound:
-        # Keep the stored record visible; unverified cleanup also keeps prune from expiring it.
+        # Listed as stored; the error also keeps the retention sweep from expiring it.
         record.error = PROJECT_GONE
-        record.cleanup_verified = False
         return record
     if context.step == "index" and context.import_id and status.import_id == context.import_id:
         record.status = {

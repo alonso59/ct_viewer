@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 SYNTHETIC = REPO / ".fixtures" / "synthetic"
 pytest_plugins = ["tools.pytest_gate"]
 # TestClient sends `Host: testserver`; production accepts only configured names.
-os.environ.setdefault("ALLOWED_HOSTS", "testserver")
+os.environ["ALLOWED_HOSTS"] = ",".join(filter(None, [os.getenv("ALLOWED_HOSTS"), "testserver"]))
 
 
 @pytest.fixture(scope="session")

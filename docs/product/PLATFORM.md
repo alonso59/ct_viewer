@@ -92,7 +92,7 @@ What is enforced, per deployment. "Advisory" means documented behaviour that doe
 | Collaborative laboratory server | As local; additional names via `PUBLIC_BASE_URL` or `ALLOWED_HOSTS` | No accounts (R2): anyone who reaches the port can write; view tokens are links, not authorization; peer-UID check not built | M2 if offered as a supported mode (O-5) |
 | HPC (app as a scheduler job, `hpc-slurm-app`) | Not on main; branch adds a per-job session code | Real cluster behaviour unverified; SessionGate is an R2 exception until decided | M2 |
 | Imported project bundle | Bundle entry validation | Imported bundles keep their view token; project-local CTFlow scripts can shadow shipped names (S4) | M2 |
-| Extension code (first-party) | Runner runs only tasks a `plugin.json` contributes; unsupervised tasks get an allowlisted environment; GPU attempts in cgroups with Landlock writes and seccomp IP-socket rules | Reads and Unix sockets open: user D-Bus reachable, so `systemd-run --user` escapes the GPU sandbox (verified); CPU tasks unsandboxed | M3 (third-party), disclosed for M2 |
+| Extension code (first-party) | Runner runs only tasks a `plugin.json` contributes; GPU attempts in cgroups with Landlock writes and seccomp IP-socket rules | Reads and Unix sockets open: user D-Bus reachable, so `systemd-run --user` escapes the GPU sandbox (verified); CPU tasks unsandboxed and receive the runner's whole environment | M3 (third-party), disclosed for M2 |
 | Third-party extensions | none | not offered | M3 precondition |
 
 ## Milestones
@@ -113,12 +113,12 @@ Owner sequencing (2026-11-29). The assessment's own wave numbers differ; its ste
 
 | Wave | Goal | Assessment steps | Effort (inferred) |
 |---|---|---|---|
-| 0 | Governance, CI, safety nets, characterization, critical containment | H1, S1..S7, SEC1, SEC4(a), runner part of SEC5, docs part of PUB | 18-40 |
+| 0 | Governance, CI, safety nets, characterization, critical containment | H1, S1..S7, SEC1, SEC4(a), runner discovery part of SEC5, docs part of PUB | 18-40 |
 | 1 | Artifact identity, review validity, provenance; recoverable execution for M1 | E1, B2, B3, B4, I1, I3, I4, H2, H3, builtin exclusivity (B1), S20 | 45-75 |
 | 2 | Domain-independent core and generic data model | X1, X2, X4, X5, E2, E3, E4, P1..P3, P6 | 30-50 |
 | 3 | Internal extension architecture, optional capability registration | C3 Option 0 gates, P4, P5, X3 | 15-30 |
 | 4 | Research workbench UX, collaboration, onboarding | UX audit 2026-11-27 §4, S13..S15 | not estimated |
-| 5 | Deployment portability, security completion, HPC validation | X6, I6, I7, SEC2, SEC3, SEC3b, SEC4(b)(c), HPC rebase and real SLURM acceptance | 25-45 |
+| 5 | Deployment portability, security completion, HPC validation | X6, I6, I7, SEC2, SEC3, SEC3b, SEC4(b)(c), runner environment pass-through list (SEC5), HPC rebase and real SLURM acceptance | 25-45 |
 
 Cross-cutting in every wave: security, HPC verification, documentation and tests.
 
@@ -130,14 +130,14 @@ Independent packages that can run in parallel without touching the same files: W
 
 ADR numbering: the branch adds 0055 to 0058 (app as SLURM job, storage locations, one settings file, CPU tasks as scheduler jobs) and renames main's accepted 0055 and 0056 to 0059 and 0060, numbers main has since used. Resolution: at rebase the branch's ADRs become 0063 to 0066 and main's numbers stay (`adr/README.md`).
 
-Verification: the branch's runner gate passes locally (`make test-runner`, 155 tests, CI lock, 2026-11-29); its full unit suite: see the Wave 0 report. These use fake schedulers only; they are not SLURM validation. Real validation needs a cluster account with `sbatch`, `squeue`, `scancel` and `sacct`, a GPU partition, a shared filesystem visible to the login and compute nodes, and the owner's site policy for long-running jobs. The branch never ran in CI: the workflow runs on pushes to `main` and on pull requests only.
+Verification on 2026-11-29, locally with the CI lock: runner gate `make test-runner` 155 passed; backend unit suite 1600 passed; the branch's frontend unit tests were not run (its 3.4.1 lockfile was not installed). These use fake schedulers only; they are not SLURM validation. Real validation needs a cluster account with `sbatch`, `squeue`, `scancel` and `sacct`, a GPU partition, a shared filesystem visible to the login and compute nodes, and the owner's site policy for long-running jobs. The branch never ran in CI: the workflow runs on pushes to `main` and on pull requests only.
 
 ## Decision register
 
 | Kind | Items |
 |---|---|
 | Accepted strategic | §Direction 1-6; ADR-0067 (modular monolith, classification, packs declarative, first-party until M3); ADR-0068 direction; ADR-0069 direction; ADR-0070 direction |
-| Accepted implementation (Wave 0) | NFR-19 browser guard; production entry point requires data roots; runner requires `plugin.json` contribution and allowlists the environment; source-operation list and prune tolerate a missing project (API-69) |
+| Accepted implementation (Wave 0) | NFR-19 browser guard; production entry point requires data roots; runner requires a `plugin.json` contribution; source-operation list and prune tolerate a missing project (API-69) |
 | Proposed (need their wave) | Wave 1 record formats (§Wave 1 plan); SEC2 side-effect-free GET; SEC3 imported view tokens; SEC4(b)(c) root containing its workspace and dot-directory rule; CSP and `frame-ancestors`; unified attempt record (only with evidence) |
 | Deferred | Public SDK and `api: 1`; packaged or third-party extensions; marketplace; write-once runs; sealed formats; new id spine; peer-UID check or instance secret; Electron (R6) |
 | Superseded or amended | ADR-0004 amended by 0070 (threat model; R2 unchanged); ADR-0018 extended by 0067 |
@@ -154,7 +154,7 @@ Finding → requirement or decision → work → test. Status as of the Wave 0 b
 | RB4, R07-F01/F02 | `GET /source-operations` 404 and prune-on-start 404 when a record's project is archived or unregistered | API-69, AP-10 | W0.4 | `test_source_operations_stale_project.py` | fixed |
 | RB2, R09-F01..F03, M01 | No Host allowlist; cross-origin bundle import reproduced | NFR-19, ADR-0070 | W0.5 | `test_same_origin.py` | fixed (framing, CSP open: D16) |
 | RB3, R01-F05, R12-M01 | Native release starts with unrestricted roots | OPS-03, ADR-0070 §3 | W0.5 | `test_container_app.py` | fixed for empty roots; root-contains-workspace and dot rule open (O-3) |
-| S6, R08-F02, F19 | Runner advertises folders without `plugin.json`; full environment to CPU tasks | PLG-01, TSK-11, ADR-0069 §5 | W0.5 | `test_runner_safety.py` (2 new) | fixed; process-group kill open (Wave 1) |
+| S6, R08-F02, F19 | Runner advertises folders without `plugin.json`; full environment to CPU tasks | PLG-01, TSK-11, ADR-0069 §5 | W0.5; Wave 5 | `test_runner_safety.py` (1 new) | discovery fixed; environment open (allowlist withdrawn: breaks operator-configured tasks); process-group kill open (Wave 1) |
 | RB9, R09-F10 | GPU sandbox escape via user D-Bus; docs understated it | ADR-0070 §5 | W0.5 docs | none (host effect) | disclosed; not contained |
 | RB8, R11-M01 | CI red on 3.7.0 and 3.7.1: two browser specs | D5 / O-6 | W0.2 | `g4-radiomics.spec.ts`, `a11y.spec.ts` | fixed locally; CI not run on the branch |
 | RB6, R06-M01, R10-F17 | Decisions not bound to judged content; client can replace stamps; reissued `seg_id` | AP-05, AP-07, ADR-0068 | Wave 1 E1, B4 | `test_integrity_characterization.py` (3 strict xfail) | evidenced |

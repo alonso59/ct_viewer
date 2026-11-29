@@ -11,7 +11,7 @@ Depends: ADR-0014, ADR-0016, ADR-0043, ADR-0051, backend/ARCHITECTURE.md, domain
 | OPS-01 | One image, `radiology-workbench:{semver}`, built in multiple stages (`node:22-slim` → `python:3.12-slim`), serves API and SPA on one port. | M |
 | OPS-02 | The image runs under Docker with no init system, no capabilities, no privileged ports, and no dependence on a specific UID. | M |
 | OPS-03 | All configuration comes from env vars (§Config). The frontend receives its runtime config through API-01. | M |
-| OPS-04 | `ALLOWED_DATA_ROOTS` limits browsing and resolution (BE-02). An empty value refuses to start in container mode. | M |
+| OPS-04 | `ALLOWED_DATA_ROOTS` limits browsing and resolution (BE-02). The production entry point (`scripts/container_app.py`, image and native release) refuses an empty value; only the development server accepts it. | M |
 | OPS-05 | Mirror-mount convention: mount data at the **same path** inside the container as on the host, so aliases and exported absolute paths match. | S |
 | OPS-06 | `WORKSPACE_ROOT` must be writable and preferably on local disk (the lock caveat in BE-05). | M |
 | OPS-07 | Healthcheck: `GET /api/v1/health`. | M |
@@ -59,7 +59,7 @@ The OCI image is for CI and for local development under Docker (§Docker), not a
 | `CACHE_MAX_GB` | `20` | One LRU budget for all disposable caches together: Open-mode `.scratch/open/` and every active project's `cache/` meshes, thumbnails and npy→NIfTI files (`core/cache_budget.py`). Swept after cache writes and every 10 min; least recently used first; entries used in the last minute and anything outside those folders are never touched (R1, PRJ-10). An evicted file is rebuilt on the next use |
 | `VIEWER_MAX_LOADED` | `3` | Loaded viewer tabs (VW-14) |
 | `LOG_LEVEL` | `info` | |
-| `CONTAINER_MODE` | `1` in the image | With `1`, an empty `ALLOWED_DATA_ROOTS` refuses to start (OPS-04) |
+| `CONTAINER_MODE` | `1` in the image | Container-only checks (`HOST_ALLOCATION_ROOT`); the empty-`ALLOWED_DATA_ROOTS` refusal applies in every production mode (OPS-04) |
 | `STATIC_ROOT` | `/app/static` | SPA build |
 | `MANAGED_DERIVED_ROOT` | *(unset)* | OPS-15: persistent global fallback when datasets are browsable anywhere under HOME |
 | `ALLOWED_DERIVED_ROOTS` | *(empty = no derived root; tasks that write volumes are unavailable)* | `:`-separated absolute writable dirs for `derived` roots (OPS-11) |
