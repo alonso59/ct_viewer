@@ -18,10 +18,10 @@ from typing import Any, overload
 
 from app.core.errors import NotFound
 from app.core.fsio import atomic_write_json, iter_jsonl_lines, read_json, write_jsonl_atomic
+from app.ingest import phase_state
 from app.ingest.codes import QcCode
 from app.ingest.hashing import load_hashes
 from app.ingest.models import CaseSummary, IndexStatus, Item, QcWarning
-from app.phase import state as phase_state
 from app.projects.presets import UNKNOWN_PHASE
 
 ITEMS, CASES, WARNINGS, STATUS = "items.jsonl", "cases.jsonl", "qc_warnings.jsonl", "status.json"

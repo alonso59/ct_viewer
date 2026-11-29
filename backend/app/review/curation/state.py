@@ -20,7 +20,7 @@ from typing import Final, cast
 from pydantic import ValidationError
 
 from app.core.ids import parse_item_id
-from app.curation.models import (
+from app.review.curation.models import (
     LEGACY_PHASE_TARGET,
     NOT_REVIEWED,
     PARTIALLY_REVIEWED,
@@ -32,7 +32,7 @@ from app.curation.models import (
     ReviewState,
     RollupStatus,
 )
-from app.curation.reducer import Reduced
+from app.review.curation.reducer import Reduced
 
 log = logging.getLogger("app.curation")
 

@@ -13,7 +13,7 @@ from app.api.v1.deps import Ctx
 from app.api.v1.imports import ingest_service
 from app.context import AppContext
 from app.core.errors import JobConflict
-from app.labeling.models import TableCreate
+from app.ingest.relink import VerifyReport, verify_root
 from app.projects.models import (
     Modality,
     PathRoot,
@@ -24,7 +24,7 @@ from app.projects.models import (
     RootRole,
 )
 from app.projects.presets import load_packs
-from app.projects.relink import VerifyReport, verify_root
+from app.review.labeling.models import TableCreate
 
 router = APIRouter(tags=["projects"])
 

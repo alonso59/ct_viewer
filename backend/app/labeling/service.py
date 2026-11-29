@@ -25,8 +25,9 @@ from app.events.bus import EventBus
 from app.eventstore.store import EventStore, stamp
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
-from app.labeling import state
-from app.labeling.models import (
+from app.projects.service import Workspace
+from app.review.labeling import state
+from app.review.labeling.models import (
     CellEvent,
     CellIn,
     CellRow,
@@ -43,7 +44,6 @@ from app.labeling.models import (
     TablePatch,
     TablesFile,
 )
-from app.projects.service import Workspace
 from app.variables.models import Catalog
 from app.variables.service import VariableService
 

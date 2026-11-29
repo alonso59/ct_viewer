@@ -44,10 +44,10 @@ from app.core.errors import NotFound
 from app.core.fsio import atomic_write_bytes, atomic_write_json, iter_jsonl, read_json
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import ProjectLocks
-from app.curation import state as curation_state
 from app.events.bus import EventBus
 from app.ingest.store import IndexStore
 from app.projects.service import Workspace
+from app.review.curation import state as curation_state
 from app.tables.service import RUN_JSON, Source, source
 from app.tasks.records import item_outcomes
 from app.variables.service import VariableService

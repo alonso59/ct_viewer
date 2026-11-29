@@ -35,7 +35,7 @@ from app.cohort.models import (
 from app.core.errors import NotFound, ValidationProblem
 from app.ingest.models import CaseSummary, Item
 from app.ingest.store import IndexStore
-from app.labeling import state as labeling_state
+from app.review.labeling import state as labeling_state
 from app.variables import table as tbl
 from app.variables.models import NUMERIC_TYPES, Catalog
 from app.variables.profile import as_date

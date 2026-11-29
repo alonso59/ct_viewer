@@ -34,6 +34,7 @@ from app.tasks.models import (
 )
 from app.tasks.registry import Registry
 from app.tasks.schema import settings_hash
+from app.variables.service import VariableService
 
 if TYPE_CHECKING:
     from app.tasks.workspace_runs import WorkspaceRun
@@ -448,7 +449,14 @@ class PhaseRuns:
                                 pid, "phase", rid, only_if_unset=True
                             )
                             ingest = IngestService(
-                                self.workspace, self.index, self.jobs, self.bus, self.runs.locks
+                                self.workspace,
+                                self.index,
+                                self.jobs,
+                                self.bus,
+                                self.runs.locks,
+                                variables=VariableService(
+                                    self.workspace, self.index, self.runs.locks, self.bus
+                                ),
                             )
                             indexed = await ingest.reindex(pid)
                             if indexed is not None:

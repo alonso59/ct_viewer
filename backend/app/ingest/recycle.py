@@ -22,12 +22,12 @@ from app.core.paths import PathResolver, is_within, parse_ref, realpath
 from app.core.reviewer import require
 from app.events.bus import EventBus
 from app.ingest.cases import build_cases
-from app.ingest.counting import split_items
 from app.ingest.models import Item, QcWarning
 from app.ingest.normalize import PhaseRules, parse_side
 from app.ingest.store import IndexStore, item_rows
 from app.jobs.manager import JobManager
 from app.jobs.types import TERMINAL
+from app.projects.counting import split_items
 from app.projects.service import Workspace
 
 RECYCLE = "recycle_bin"

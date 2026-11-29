@@ -13,6 +13,7 @@ from app.sources import open as open_mode
 from app.sources.detect import DetectResult, detect
 from app.sources.open_service import OpenService, SaveBody, Saved
 from app.tasks import source_open_session
+from app.tasks.dicom_open import convert_volume
 
 router = APIRouter(tags=["sources"])
 
@@ -45,7 +46,9 @@ def svc(ctx: Ctx) -> OpenService:
         jobs=ctx.jobs,
         sessions=ctx.open_sessions,
         workspace_root=ctx.settings.workspace_root,
-        settings=ctx.settings,
+        convert_dicom=lambda root, files, dst, fp: convert_volume(
+            ctx.settings, root, files, dst, expected_fingerprint=fp
+        ),
         on_cache_write=ctx.cache_budget.request,
         restore_session=lambda sid: source_open_session.open_session(ctx.source_operations, sid),
         persist_session=lambda session: source_open_session.save_open_session(

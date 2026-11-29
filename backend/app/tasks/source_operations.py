@@ -63,6 +63,7 @@ from app.tasks.workspace_runs import (
     WorkspaceRunRequest,
     default_dataset_name,
 )
+from app.variables.service import VariableService
 
 if TYPE_CHECKING:
     from app.tasks.service import TaskService
@@ -111,7 +112,14 @@ class SourceOperations:
         self.settings, self.guard, self.jobs = settings, guard, jobs
         self.workspace, self.locks = workspace, locks
         self.tasks, self.workspace_tasks = tasks, workspace_tasks
-        self.ingest = IngestService(workspace, tasks.store, jobs, tasks.bus, locks)
+        self.ingest = IngestService(
+            workspace,
+            tasks.store,
+            jobs,
+            tasks.bus,
+            locks,
+            variables=VariableService(workspace, tasks.store, locks, tasks.bus),
+        )
         self.root = settings.workspace_root / "plugins" / "dicom" / "operations"
         self._slots = asyncio.Semaphore(min(settings.job_workers, 12))
         self._invalid_records: set[str] = set()

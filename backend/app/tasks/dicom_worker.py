@@ -106,7 +106,7 @@ def main(job_dir: Path) -> int:
         )
         return 0
     if spec.get("operation") == "open":
-        from app.tasks.dicom_stage import convert_series
+        from app.sources.dicom_stage import convert_series
 
         error = convert_series(
             spec["source"],

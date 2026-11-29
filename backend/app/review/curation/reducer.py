@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from app.curation.models import SEVERITY, CaseState, CurationEvent, ItemState, TargetState
+from app.review.curation.models import SEVERITY, CaseState, CurationEvent, ItemState, TargetState
 
 Key = tuple[str, str | None, str, str | None]  # case, item or scan, target, seg
 

@@ -12,7 +12,7 @@ import logging
 import os
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from pydantic import ValidationError as PydanticValidationError
 
@@ -28,11 +28,9 @@ from app.core.fsio import (
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.core.paths import PathResolver, validate_alias
-from app.curation.state import CaseReview, case_reviews
 from app.events.bus import EventBus
 from app.ingest import indexer, preview, sidecars
 from app.ingest.cases import build_cases
-from app.ingest.counting import split_items
 from app.ingest.indexer import ItemProbeResult
 from app.ingest.models import CaseSummary, IndexState, IndexStatus, Item, QcWarning
 from app.ingest.normalize import (
@@ -60,17 +58,28 @@ from app.ingest.store import IndexStore
 from app.ingest.validator import finalize, probes_for
 from app.jobs.manager import JobManager
 from app.jobs.types import JobInfo, JobSpec, WorkUnit
+from app.projects.counting import split_items
 from app.projects.models import LabelEntry, PathRoot, ProjectPatch
 from app.projects.presets import AUTO_LABEL_COLORS, auto_label_name
 from app.projects.service import Workspace
+from app.review.curation.state import CaseReview, case_reviews
 from app.sources import detect, formats, identity, nifti_files
 from app.sources.identity import IdentityRegistry
 from app.sources.nifti_files import NiftiOptions
-from app.variables.service import VariableService
 
 log = logging.getLogger("app.ingest")
 
 IndexHook = Callable[[str], Awaitable[None]]
+
+
+class Variables(Protocol):
+    """The variable catalog an index import profiles and case listings join."""
+
+    async def rebuild(self, project_id: str) -> object: ...
+
+    def case_values(self, project_id: str) -> dict[str, dict[str, float | str | None]]: ...
+
+
 PREVIEWS = Path("cache") / "previews"
 SOURCES = "sources"
 IMPORTS = "imports.jsonl"
@@ -88,6 +97,8 @@ class IngestService:
         bus: EventBus,
         locks: ProjectLocks,
         after_index: Sequence[IndexHook] = (),
+        *,
+        variables: Variables,
     ) -> None:
         self.workspace = workspace
         self.store = store
@@ -95,6 +106,7 @@ class IngestService:
         self.bus = bus
         self.locks = locks
         self.after_index = after_index
+        self.variables = variables
 
     async def preview(
         self,
@@ -577,10 +589,6 @@ class IngestService:
             "index.rebuilt",
             {"import_id": None, "n_items": len(items), "n_warnings": len(warnings)},
         )
-
-    @property
-    def variables(self) -> VariableService:
-        return VariableService(self.workspace, self.store, self.locks, self.bus)
 
     def phase_rules(self, project_id: str) -> PhaseRules:
         cfg = self.workspace.get(project_id)

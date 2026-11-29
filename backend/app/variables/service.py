@@ -23,9 +23,9 @@ from app.core.locks import ProjectLocks
 from app.events.bus import EventBus
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
-from app.labeling import state as labeling_state
-from app.labeling.models import LabelTable
 from app.projects.service import Workspace
+from app.review.labeling import state as labeling_state
+from app.review.labeling.models import LabelTable
 from app.variables import build as builder
 from app.variables import external as ext_mod
 from app.variables import table as tbl

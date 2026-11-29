@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from scipy import stats  # type: ignore[import-untyped]
 
-from app.curation import state as curation_state
+from app.review.curation import state as curation_state
 from tests.test_analytics_support import (  # noqa: F401  (fixtures)
     CONTRAST,
     ENERGY,

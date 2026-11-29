@@ -41,9 +41,8 @@ from app.core.fsio import (
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import FileLock, LockHeldError, ProjectLocks
 from app.core.paths import MANAGED_DIRS, PathGuard, PathResolver, is_within, realpath
-from app.curation.state import case_reviews
-from app.ingest.counting import split_cases
 from app.projects.bundle import extract_bundle, write_bundle
+from app.projects.counting import split_cases
 from app.projects.migrations import check_version, migrate
 from app.projects.models import (
     FORMAT_VERSION,
@@ -59,6 +58,7 @@ from app.projects.models import (
     WorkspaceEntry,
 )
 from app.projects.presets import get_pack, pack_fields
+from app.review.curation.state import case_reviews
 
 WORKSPACE_FORMAT: Final = "radiology-workbench-workspace"
 WORKSPACE_FORMAT_VERSION: Final = 1
