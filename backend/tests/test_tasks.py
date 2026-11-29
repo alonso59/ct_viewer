@@ -355,6 +355,50 @@ def test_cancel_then_resume_skips_ok_items(
     assert_problem(env.post(f"{API}/projects/{proj}/task-runs/{rid}/resume"), "job-conflict")
 
 
+def test_a_cancelled_builtin_run_stays_exclusive_until_its_worker_returns(
+    env: TestClient, proj: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S9: cancel used to release the run while the entry kept running in its pool slot."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from plugins.threshold import run as threshold
+
+    with_derived(env, proj, tmp_path)
+    entered, release = threading.Event(), threading.Event()
+    original = threshold._segment
+
+    def held_segment(job, item):
+        if item["item_id"] == ITEMS[1]:
+            entered.set()
+            assert release.wait(20), "test did not release its worker"
+        return original(job, item)
+
+    monkeypatch.setattr(threshold, "_segment", held_segment)
+    started = env.post(f"{API}/projects/{proj}/task-runs", json=run_body()).json()
+    rid = started["run_id"]
+    try:
+        assert entered.wait(10)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            cancelling = pool.submit(env.post, f"{API}/projects/{proj}/task-runs/{rid}/cancel")
+            deadline = time.monotonic() + 10
+            while env.get(f"{API}/projects/{proj}/task-runs/{rid}").json()["status"] != (
+                "cancelling"
+            ):
+                assert time.monotonic() < deadline, "the run never showed cancelling"
+                time.sleep(0.05)
+            assert_problem(
+                env.post(f"{API}/projects/{proj}/task-runs", json=run_body()), "job-conflict"
+            )
+            release.set()
+            assert cancelling.result(timeout=40).json()["status"] == "cancelled"
+    finally:
+        release.set()
+    again = env.post(f"{API}/projects/{proj}/task-runs", json=run_body())
+    assert again.status_code == 202, again.text
+    wait(env, again.json()["job_id"])
+
+
 def test_failed_items_do_not_stop_the_run(env: TestClient, proj: str, tmp_path: Path) -> None:
     with_derived(env, proj, tmp_path)
     idx = ctx_of(env).index.load(proj)

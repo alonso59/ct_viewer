@@ -75,7 +75,7 @@ Job dir: builtin = `WORKSPACE_ROOT/.scratch/jobs/{job_id}/`; external = `WORKSPA
 | `claim` | runner | Created with `O_EXCL`; `{runner_id, pid, at}` (external only) |
 | `progress.jsonl` | task | `{t: "item", item_id, status: ok\|failed\|skipped, outputs: [{kind, path, seg_id?, labels?, sha256?}], message}` · `{t: "total", n}` (a source task's unit count once known) · `{t: "log", level, message}` · `{t: "heartbeat"}` |
 | `result.json` | task | `{status, counts, outputs_manifest[], versions, started_at, finished_at, error?}`; written last, atomically |
-| `cancel` | backend | Presence = cancel. Builtin: checked between items. External: the runner sends SIGTERM, then SIGKILL after 30 s |
+| `cancel` | backend | Presence = cancel. Builtin: checked between items. External: the runner sends SIGTERM to the task's process group, then SIGKILL after 30 s; what is left of the group when the task exits is killed |
 | `pause` · `control.json` | backend | Supervised runs only (TSK-15). `control.json` = the latest request `{id, action: pause\|cancel, attempt, deadline_mono}`; `pause` stops dispatch between batches (in-flight work until the deadline). A job with `pause` or `cancel` is never claimed |
 | `attempt.json` · `exit.json` · `control-ack.json` | supervisor | Attempt generation; `exit.json {attempt, code, cleanup_verified}` after the owned boundary is empty and GPUs are released (TSK-14); `control-ack.json {id, attempt}` answers the `control.json` request it saw |
 

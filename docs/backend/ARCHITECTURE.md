@@ -86,6 +86,10 @@ browser C ─┘   (single writer)     └─ …  → writes only inside runs/{
 - Index jobs retain their exclusivity until stopped worker calls return. Cancellation/failure
   stops new unit dispatch and discards late results without terminating the shared pool.
   A shutdown timeout cannot announce an unfinished drain as a finished job.
+- Builtin task runs (except DICOM conversion) keep the same exclusivity: a cancelled run shows
+  `cancelling` until its entry returns, then `cancelled`; the entry is never abandoned in its slot.
+- A worker that dies (an OOM kill) breaks the whole process pool; the manager starts a new pool,
+  so only the jobs with units in flight on the broken pool fail.
 - Terminal job history retains public metadata; completed units and execution callbacks are released
   after finalization and worker drain, without changing the caller's reusable job specification.
 - The project index cache retains validated QC rows as compressed snapshots. Queries decode only

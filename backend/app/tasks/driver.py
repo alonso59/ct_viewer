@@ -205,7 +205,8 @@ class DriverBase(RegistrationBase):
             project_id=pid,
             kind="task",
             units=[],
-            drain_workers=preparing_masks,
+            drain_workers=preparing_masks
+            or (m.runtime.type == "builtin" and m.id != DICOM_CONVERT),
             driver=driver,
             on_finish=on_finish,
             ref=rid,
@@ -315,24 +316,19 @@ class DriverBase(RegistrationBase):
             if dicom
             else h.run_in_worker(run_entry, live.manifest.runtime.entry, str(live.job_dir))
         )
-        stop_at: float | None = None
         try:
+            # A cancelled entry is waited for, never abandoned: it holds a pool slot and its
+            # scratch folder until it returns, so the run stays exclusive until then.
             while True:
                 await self._on_lines(live, tail.read())
                 h.set_done(live.done)
                 if fut.done():
                     break
-                if h.stopped:
-                    if not live.cancel_sent:
-                        protocol.request_cancel(live.job_dir)
-                        live.cancel_sent = True
-                        stop_at = time.monotonic()
-                    elif (
-                        not dicom
-                        and stop_at is not None
-                        and time.monotonic() - stop_at > CANCEL_GRACE_S
-                    ):
-                        break
+                if h.stopped and not live.cancel_sent:
+                    protocol.request_cancel(live.job_dir)
+                    live.cancel_sent = True
+                    if not dicom:
+                        await self._set_status(live, "cancelling")
                 await asyncio.sleep(POLL_S)
         finally:
             if dicom and not fut.done():
