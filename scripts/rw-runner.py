@@ -40,6 +40,7 @@ from plugins.runner.supervised import Supervisor, isolated_argv, stopping
 
 HEARTBEAT_S = 10.0
 KILL_AFTER_S = 30.0
+PASSED_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "PYTHONPATH", "VIRTUAL_ENV", "CONDA_PREFIX")
 
 
 def job_task_id(job_dir: Path) -> str | None:
@@ -56,8 +57,29 @@ def job_task_id(job_dir: Path) -> str | None:
     return task_id if isinstance(task_id, str) else None
 
 
+def contributed_tasks(plugin_dir: Path) -> set[str]:
+    """Task ids the folder's `plugin.json` contributes; a folder without one runs nothing."""
+    try:
+        plugin = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
+        tasks = plugin["contributes"]["tasks"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+    return {t for t in tasks if isinstance(t, str)} if isinstance(tasks, list) else set()
+
+
+def task_environment(manifest: dict[str, Any]) -> dict[str, str]:
+    """Locale, paths and Python selection of the runner plus the manifest's own variables;
+    never the rest of the runner's environment (tokens, cloud or scheduler credentials)."""
+    declared = (manifest.get("runtime") or {}).get("environment") or {}
+    return {
+        **{name: os.environ[name] for name in PASSED_ENV if name in os.environ},
+        **{str(name): str(value) for name, value in declared.items()},
+    }
+
+
 def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, Any], Path]]:
-    """External manifests under PLUGINS_ROOT (`*/task.json`), by task id."""
+    """External manifests under PLUGINS_ROOT (`*/task.json`) that their folder's `plugin.json`
+    contributes, by task id."""
     out: dict[str, tuple[dict[str, Any], Path]] = {}
     for path in sorted(plugins.glob("*/task.json")):
         try:
@@ -67,6 +89,9 @@ def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, A
         runtime = m.get("runtime") or {}
         tid = m.get("id")
         if not isinstance(tid, str) or runtime.get("type") != "external" or not runtime.get("command"):
+            continue
+        if tid not in contributed_tasks(path.parent):
+            print(f"[rw-runner] {tid}: no plugin.json in {path.parent.name} contributes it", file=sys.stderr)
             continue
         if only and tid not in only:
             continue
@@ -105,7 +130,7 @@ def checked_manifests(
                     "CUDA_VISIBLE_DEVICES": ",".join(supervisor.check_devices()),
                 }
                 if supervisor
-                else os.environ,
+                else task_environment(manifest),
                 capture_output=True,
                 timeout=120,
                 check=False,
@@ -265,7 +290,7 @@ class Runner:
         try:
             fd = os.open(job_dir / "task.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
             log = os.fdopen(fd, "ab")
-            env = {**os.environ, "RW_JOB_DIR": str(job_dir)}
+            env = {**task_environment(manifest), "RW_JOB_DIR": str(job_dir)}
             proc = subprocess.Popen(argv, cwd=plugin_dir, stdout=log, stderr=subprocess.STDOUT, env=env)
         except OSError as exc:
             if log is not None:

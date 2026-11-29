@@ -56,6 +56,9 @@ def plugins(tmp_path: Path) -> Path:
         },
     )
     (crash / "task.json").write_text(json.dumps(manifest))
+    (crash / "plugin.json").write_text(
+        json.dumps({"plugin": 1, "id": "crash", "contributes": {"tasks": ["test.crash"]}})
+    )
     return root
 
 
