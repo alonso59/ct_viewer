@@ -21,6 +21,7 @@ Not every core-adjacent feature is a plugin: phase selection (PHASE.md, ADR-0026
 | PLG-09 | A plugin that is `pending` is listed in the Library with its description and requirements, but cannot be opened. | S |
 | PLG-10 | Per-project enable/disable, updates and plugin management. | C |
 | PLG-11 | Plugin code never imports the core (`app`), and `rw_dicom` imports neither the core nor other plugins. The core imports plugin code only from the core libraries `rw_dicom`, `plugins.protocol` and `plugins.runner`; its other imports of extension code are a listed set that may only shrink (`backend/tests/test_plugin_boundary.py`). | M |
+| PLG-12 | Study packs are read only through the plugin registry from `BUILTIN_PLUGINS_ROOT`; the core reads no pack at import time and names none (the format 2 migration's ccRCC meaning excepted). An invalid `pack.json` is listed as an invalid plugin entry. A pack applied to a project but not loaded is reported, never replaced by a default: a task whose settings schema has `target_profile` and whose run sets none is refused, and a format 2 file that needs the pack is not migrated. Project data copied from the pack (labels, phase rules) keeps working. | M |
 
 ## Contribution points
 

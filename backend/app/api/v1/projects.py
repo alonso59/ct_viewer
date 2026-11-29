@@ -23,7 +23,6 @@ from app.projects.models import (
     RootInfo,
     RootRole,
 )
-from app.projects.presets import load_packs
 from app.review.labeling.models import TableCreate
 
 router = APIRouter(tags=["projects"])
@@ -144,7 +143,7 @@ async def patch_project(
 
 
 @router.get("/packs", response_model=list[PackInfo])
-def list_packs() -> list[PackInfo]:
+def list_packs(ctx: Ctx) -> list[PackInfo]:
     return [
         PackInfo(
             pack_id=p.id,
@@ -156,7 +155,7 @@ def list_packs() -> list[PackInfo]:
             target_profile=p.target_profile,
             clinical_tables=[TableCreate.model_validate(t) for t in p.clinical_tables],
         )
-        for p in load_packs().values()
+        for p in ctx.plugins.packs.values()
     ]
 
 

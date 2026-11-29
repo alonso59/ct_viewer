@@ -22,6 +22,7 @@ from app.ingest.models import Item, QcWarning
 from app.ingest.normalize import Draft, build_drafts
 from app.ingest.parsers import ParsedInputs, parse_inputs
 from app.ingest.validator import finalize, probes_for
+from tests.packs import CCRCC_RULES
 
 IMPORT = "01JIMPORT0000000000000000A"
 
@@ -52,7 +53,7 @@ def run_index(
 
 @pytest.fixture
 def indexed(data_root: Path) -> tuple[dict[str, Item], list[QcWarning]]:
-    drafts = build_drafts(load_inputs(data_root), resolver_for(data_root), "DATA")
+    drafts = build_drafts(load_inputs(data_root), resolver_for(data_root), "DATA", CCRCC_RULES)
     items, warnings = run_index(drafts)
     return {i.item_id: i for i in items}, warnings
 
@@ -114,7 +115,9 @@ def test_modality_absent_is_null(tmp_path: Path) -> None:
     meta = _rows(
         {"case_id": "case_00001", "scan_idx": "01", "filename": "01_case_00001_0000.nii.gz"}
     )
-    items, _ = run_index(build_drafts(parse_inputs({"metadata": meta}), resolver_for(root), "DATA"))
+    items, _ = run_index(
+        build_drafts(parse_inputs({"metadata": meta}), resolver_for(root), "DATA", CCRCC_RULES)
+    )
     assert items[0].modality is None and "modality" not in items[0].extra
     legacy = items[0].model_dump(exclude={"modality"})  # index written before the field
     assert Item.model_validate(legacy).modality is None
@@ -144,7 +147,7 @@ def test_modality_codes_and_mr_image_component(tmp_path: Path) -> None:
         {"case_id": "case_00001", "scan_idx": "01", "side": "L", "image_path": "voi/a.nii.gz"}
     )
     parsed = parse_inputs({"metadata": meta, "voi_catalog": cat})
-    items_l, _ = run_index(build_drafts(parsed, resolver_for(root), "DATA"))
+    items_l, _ = run_index(build_drafts(parsed, resolver_for(root), "DATA", CCRCC_RULES))
     items = {i.item_id: i for i in items_l}
     for idx, _mod, _comp, expected in rows:
         it = items[f"case_00001.{idx}.complete.-"]
@@ -189,7 +192,7 @@ def test_excluded_upstream_and_npy(indexed: tuple[dict[str, Item], list[QcWarnin
 
 def test_cases_summary(indexed: tuple[dict[str, Item], list[QcWarning]]) -> None:
     items, warnings = indexed
-    cases = {c.case_id: c for c in build_cases(list(items.values()), warnings)}
+    cases = {c.case_id: c for c in build_cases(list(items.values()), warnings, CCRCC_RULES)}
     c1 = cases["case_00001"]
     assert c1.phases == ["NC", "CMP", "NP"] and c1.n_scans == 3 and c1.n_items == 5
     assert c1.has_seg and c1.has_voi_L and c1.has_voi_R and c1.n_warnings == 0
@@ -200,7 +203,7 @@ def test_cases_summary(indexed: tuple[dict[str, Item], list[QcWarning]]) -> None
 
 
 def test_probe_batch_is_picklable(data_root: Path) -> None:
-    drafts = build_drafts(load_inputs(data_root), resolver_for(data_root), "DATA")
+    drafts = build_drafts(load_inputs(data_root), resolver_for(data_root), "DATA", CCRCC_RULES)
     batch = indexer.batches(probes_for(drafts))[0]
     assert len(batch) == indexer.BATCH_SIZE
     out = pickle.loads(pickle.dumps(indexer.probe_batch(pickle.loads(pickle.dumps(batch)))))
@@ -237,7 +240,7 @@ def test_path_rules_and_ambiguity(tmp_path: Path) -> None:
          "phase": "delayed"},
     )  # fmt: skip
     parsed = parse_inputs({"metadata": meta, "voi_catalog": cat})
-    items_l, warnings = run_index(build_drafts(parsed, resolver_for(root), "DATA"))
+    items_l, warnings = run_index(build_drafts(parsed, resolver_for(root), "DATA", CCRCC_RULES))
     items = {i.item_id: i for i in items_l}
     by = {(w.item_id, w.code, w.field) for w in warnings}
     s1 = "case_00001.01.complete.-"
@@ -263,7 +266,7 @@ def test_metadata_only_mode(tmp_path: Path) -> None:
         {"case_id": "case_00001", "scan_idx": "01", "filename": "01_case_00001_0000.nii.gz"}
     )
     items, warnings = run_index(
-        build_drafts(parse_inputs({"metadata": meta}), resolver_for(root), "DATA")
+        build_drafts(parse_inputs({"metadata": meta}), resolver_for(root), "DATA", CCRCC_RULES)
     )
     assert [i.status for i in items] == ["active"]
     assert {w.code for w in warnings} == {"missing_seg", "ambiguous_phase"}
@@ -273,11 +276,13 @@ def test_fingerprint_changed(data_root: Path, fixtures_copy: Path) -> None:
     expected = json.loads((fixtures_copy / "expected.json").read_text())
     defect = next(d for d in expected["defects"] if d["code"] == "fingerprint_changed")
     parsed, res = load_inputs(data_root), resolver_for(data_root)
-    first, _ = run_index(build_drafts(parsed, res, "DATA"))
+    first, _ = run_index(build_drafts(parsed, res, "DATA", CCRCC_RULES))
     target = data_root / defect["mutate_after_index"]
     img: Any = nib.load(target)
     _write(target, np.asanyarray(img.dataobj) + 1, img.affine)
-    _, warnings = run_index(build_drafts(parsed, res, "DATA"), {i.item_id: i for i in first})
+    _, warnings = run_index(
+        build_drafts(parsed, res, "DATA", CCRCC_RULES), {i.item_id: i for i in first}
+    )
     fp = [w for w in warnings if w.code == "fingerprint_changed"]
     assert [(w.case_id, w.field) for w in fp] == [(defect["case_id"], "image")]
 
@@ -297,7 +302,7 @@ def test_workers_open_sources_read_only(data_root: Path, monkeypatch: pytest.Mon
         return real_open(file, mode, *a, **k)
 
     monkeypatch.setattr(builtins, "open", guarded)
-    run_index(build_drafts(load_inputs(data_root), resolver_for(data_root), "DATA"))
+    run_index(build_drafts(load_inputs(data_root), resolver_for(data_root), "DATA", CCRCC_RULES))
     assert bad == []
 
 

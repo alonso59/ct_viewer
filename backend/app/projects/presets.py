@@ -1,25 +1,21 @@
 """Study packs and the phase helpers they configure.
 
 A pack is a first-party plugin contribution (`plugins/<id>/pack.json`, listed in the plugin's
-`contributes.packs`): label map, phase vocabulary + aliases + priority and an organ profile for
-`analyzer.target`. Applying one to a project never deletes data. With no pack, phases stay raw
-(open vocabulary) and labels are auto-named `label_{value}`.
+`contributes.packs`, loaded by the plugin registry from the configured plugin folder): label
+map, phase vocabulary + aliases + priority and an organ profile for `analyzer.target`. Applying
+one to a project never deletes data. With no pack, phases stay raw (open vocabulary) and labels
+are auto-named `label_{value}`.
 """
 
 from __future__ import annotations
 
-import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 UNKNOWN_PHASE = "UNK"
 # Raw values that always mean "no phase".
 MISSING_PHASE_VALUES = frozenset({"", "UNDEFINED", "UNKNOWN", "N/A", "NONE"})
-# Shipped plugins (`plugins/` next to `backend/`, `/app/plugins` in the image), as config.py.
-BUILTIN_PLUGINS = Path(__file__).resolve().parents[3] / "plugins"
-CCRCC = "ccrcc"
 
 
 @dataclass(frozen=True)
@@ -65,28 +61,6 @@ def parse_pack(raw: dict[str, Any], plugin: str) -> Pack:
         raise ValueError(f"invalid pack: {exc}") from None
 
 
-@lru_cache(maxsize=1)
-def load_packs() -> dict[str, Pack]:
-    """Every pack contributed by a shipped `plugin.json` (file `pack.json` next to it)."""
-    out: dict[str, Pack] = {}
-    for manifest in sorted(BUILTIN_PLUGINS.glob("*/plugin.json")):
-        try:
-            m = json.loads(manifest.read_text(encoding="utf-8"))
-            ids = (m.get("contributes") or {}).get("packs") or []
-            if not ids:
-                continue
-            pack = parse_pack(json.loads((manifest.parent / "pack.json").read_text()), m["id"])
-        except (OSError, ValueError, KeyError, TypeError):
-            continue  # the plugin registry reports invalid manifests
-        if pack.id in ids:
-            out[pack.id] = pack
-    return out
-
-
-def get_pack(pack_id: str) -> Pack | None:
-    return load_packs().get(pack_id)
-
-
 def pack_fields(pack: Pack) -> dict[str, Any]:
     """`project.json` fields a pack sets; the caller merges the label map."""
     return {
@@ -101,10 +75,10 @@ def pack_fields(pack: Pack) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def target_profile(packs: list[str]) -> str:
+def target_profile(applied: Sequence[str], packs: Mapping[str, Pack]) -> str:
     """The first applied pack with an organ profile, else `generic`."""
-    for pid in packs:
-        p = get_pack(pid)
+    for pid in applied:
+        p = packs.get(pid)
         if p is not None and p.target_profile != "generic":
             return p.target_profile
     return "generic"

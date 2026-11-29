@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from app.ingest.models import CaseSummary, Item, Phase, QcWarning
-from app.ingest.normalize import CCRCC_RULES, PhaseRules
+from app.ingest.normalize import PhaseRules
 
 
 def _thumb_item(items: Sequence[Item], priority: Sequence[str]) -> str | None:
@@ -17,7 +17,7 @@ def _thumb_item(items: Sequence[Item], priority: Sequence[str]) -> str | None:
 def build_cases(
     items: Sequence[Item],
     warnings: Sequence[QcWarning],
-    rules: PhaseRules = CCRCC_RULES,
+    rules: PhaseRules,
     priority: Sequence[str] = (),
 ) -> list[CaseSummary]:
     n_warn = Counter(w.case_id for w in warnings if w.case_id)
