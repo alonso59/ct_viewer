@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.api.v1.deps import Ctx, Reviewer
+from app.api.v1.folder_redaction import FolderRedactingRoute
 from app.context import AppContext
 from app.tasks import dry_run
 from app.tasks.dry_run import EstimateProgress
@@ -36,7 +37,7 @@ from app.tasks.workspace_runs import (
     WorkspaceTasks,
 )
 
-router = APIRouter(tags=["tasks"])
+router = APIRouter(tags=["tasks"], route_class=FolderRedactingRoute)
 # names a dry run so `GET /task-estimates/{id}` can report its progress while it runs
 ProgressId = Annotated[str | None, Query(max_length=64)]
 
