@@ -1,6 +1,6 @@
 # ADR-0067 Medical imaging research platform as an incrementally modular monolith
 
-Status: Accepted (direction, owner 2026-11-29); implementation steps Proposed per wave · Date: 2026-11-29
+Status: Accepted (direction, owner 2026-11-29); implementation steps Proposed per wave; Wave 2 core-boot steps implemented (PLG-11..13, TSK-19), owner review pending · Date: 2026-11-29
 Extends: ADR-0018 (first-party plugin platform), ADR-0019 (neutral projects, study packs). Reconciles assessment candidates C1 and C3.
 
 **Context.** The 2026-11-27 architecture assessment found a coherent modular monolith with local coupling: the core cannot be imported without the DICOM library, a ccRCC pack is read at import time, and the plugin boundary is declared but not enforced (PLATFORM.md §Traceability, RP1, RP2, P4). The owner approved the product direction: a general-purpose medical imaging research platform for local workstations, laboratory servers and HPC, multimodal, longitudinal, multi-organ and multi-lesion, with an open extension ecosystem as a long-term objective (PLATFORM.md §Direction).
