@@ -86,7 +86,7 @@ footer { color: var(--muted); font-size: 12.5px; }
 <div class="wrap">
   <header>
     <div class="eyebrow">Radiology Workbench · platform programme</div>
-    <h1>Wave 1 · Integrity, provenance and recoverable execution</h1>
+    <h1>Wave 2 · Domain-independent core and generic data model</h1>
     <p>Tracks the waves, work packages, exit criteria and owner decisions of the platform programme, so nothing approved is forgotten between sessions. The owning documents are <code>docs/product/ROADMAP.md</code> (phase and exit gates) and <code>docs/adr/</code> (decisions); this page only shows their state.</p>
     <div class="meta" id="meta"></div>
   </header>
@@ -94,8 +94,13 @@ footer { color: var(--muted); font-size: 12.5px; }
   <div class="strip" id="strip"></div>
 
   <section>
-    <h2>Wave 1 acceptance <small>from PLATFORM.md §Wave 1 plan</small></h2>
+    <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
     <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Wave 1 acceptance <small>from PLATFORM.md §Wave 1 plan</small></h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc1"></tbody></table></div>
   </section>
 
   <section>
@@ -130,11 +135,20 @@ footer { color: var(--muted); font-size: 12.5px; }
 <script>
 const DATA = {
   updated: "2026-11-29",
-  branch: "wave1/integrity-recoverability (9 commits on top of wave0/platform-hardening; neither pushed)",
+  branch: "wave2/core-data-model (9 commits incl. this report, on top of wave1/integrity-recoverability, itself on wave0/platform-hardening; none pushed)",
   baseline: "d091ebd (local main; origin/main is 96b93da, 2 commits behind)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
   acceptance: [
+    ["Layering and plugin boundary tests pass", "PASS", "test_layering.py (one cycle left: ingest and sources), test_plugin_boundary.py (PLG-11)"],
+    ["OpenAPI unchanged by the structural steps", "PASS", "Snapshot diff empty after X1, P6, P1, P2, X2; the one API change is ConsistencyResponse.n_dropped (E4)"],
+    ["Every route of an absent extension answers 404 problem JSON", "PASS", "Radiomics, dashboard and VOI routers (PLG-13); VOI answered 500 before"],
+    ["Boots with an empty plugin folder and without rw_dicom", "PASS", "test_platform_characterization.py; the RP1 strict xfail is an ordinary test (TSK-19)"],
+    ["A project vocabulary such as NC, CM, NG, EX is offered in full", "PASS", "Filters.test.tsx; cohort, radiomics, dashboards and the palette use the same options (PHS-09)"],
+    ["Dashboard pairing reports the rows it leaves out", "PASS", "test_dashboard_pairs.py (DB-12)"],
+    ["Full gate green in CI", "BLOCKED", "Local make -k check FULL_TESTS=1 PASS (backend 1641, no xfail left; frontend 667; runner 144; reqs clean); e2e Chromium 72/72 with the CI-lock venv; no CI run until the branches are pushed (O-6)"],
+  ],
+  acceptance1: [
     ["The four integrity strict xfails pass", "PASS", "test_integrity_characterization.py; markers removed"],
     ["A decision on a re-imported set reports earlier-content", "PASS", "GET /curation/binding (CUR-19); curation state unchanged"],
     ["A resume after a code change is refused unless excepted", "PASS", "409 by default; accept_changes recorded in provenance.json (TSK-18)"],
@@ -158,6 +172,28 @@ const DATA = {
     ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
   ],
   wps: [
+    { id: "W2.1", t: "Backend boot hygiene (X1, P6, P3)", s: "DONE", items: [
+      ["DONE", "Package cycle of 12 cut to ingest and sources; review records in app/review; services never read the AppContext"],
+      ["DONE", "Plugin boundary: core libraries rw_dicom, plugins.protocol, plugins.runner; three listed extension imports may only shrink"],
+      ["DONE", "Run-protocol names pinned equal on both sides"],
+      ["TODO", "Single protocol definition: needs plugins/ on the production import path (Wave 5, HPC-contested files)"],
+    ]},
+    { id: "W2.2", t: "Packs and degraded modes (P1, P2, X2, X5)", s: "DONE", items: [
+      ["DONE", "No ccRCC default in the core; packs only through the plugin registry; missing pack reported (PLG-12)"],
+      ["DONE", "Core imports and runs without rw_dicom; conversion and analyzers report why they are unavailable (TSK-19)"],
+      ["DONE", "Extension-owned routers answer 404 problem JSON when their plugin is absent (PLG-13)"],
+      ["TODO", "Frontend zero-plugin build check and plugin isolation rule (Wave 3, with X3)"],
+    ]},
+    { id: "W2.3", t: "Generic data model fixes (E2, E3, E4)", s: "DONE", items: [
+      ["DONE", "Unpaired VOIs import as side - (VOI-17)"],
+      ["DONE", "Scans sort by number"],
+      ["DONE", "Pair keys with lesion instance, n_dropped reported, one effective-phase rule (DB-12)"],
+    ]},
+    { id: "W2.4", t: "Frontend vocabulary (X4)", s: "DONE", items: [
+      ["DONE", "Every phase picker, filter and palette command offers the whole project vocabulary (PHS-09)"],
+      ["TODO", "Other frontend domain constants: nephrographic-first scan, thumbnail priority, kidney window, labels text (Wave 3 or 4)"],
+      ["TODO", "Open-vocabulary suggestions until the index lists the phases in use"],
+    ]},
     { id: "W1.1", t: "Recoverable execution (H2, B1, H3 part)", s: "DONE", items: [
       ["DONE", "Killed worker: new pool, only its job fails (test fails on the old manager)"],
       ["DONE", "Cancelled builtin run shows cancelling and stays exclusive until its entry returns"],
@@ -258,6 +294,9 @@ const DATA = {
     ["D16", "frame-ancestors vs VS Code Simple Browser", "Test first; fall back to 'self'", "OPEN", ""],
     ["D9", "Earlier decisions on changed content", "Keep annotate-only; decide after reading the binding report", "OPEN", "The report exists (CUR-19); acting on it is yours"],
     ["W1-R", "Accept the Wave 1 record formats CUR-18, CUR-19, TSK-18", "Accept as implemented", "OPEN", "ADR-0068 status line says owner review pending"],
+    ["W2-D", "rw_dicom: the core runs without it, imports it lazily, and keeps its own copy of the task settings code", "Accept as implemented", "OPEN", "PLATFORM.md asked for a DICOM-absent mode; the assessment called rw_dicom a core library; both hold"],
+    ["W2-G", "Curation and labeling are core; radiomics, dashboards and VOI are extension-owned routers", "Accept as implemented", "OPEN", "Labeling is not named in PLATFORM.md §Classification"],
+    ["W2-R", "Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09", "Accept as implemented", "OPEN", "ADR-0067 status line says owner review pending"],
     ["W1-P", "Large anonymized project for the image-hashing budget", "Provide one, or approve a PanTS-scale synthetic run", "OPEN", "Blocks default-on full hashing (step 2)"],
   ],
   findings: [
@@ -269,12 +308,15 @@ const DATA = {
     ["F-W1-01", "The Wave 0 Host guard broke make record-mock and five other test-client tools (Host: testserver).", "Tools now use localhost; found when the mock had to be re-recorded."],
     ["F-W1-02", "Resume compared only the task version; a changed task.json or code under the same version resumed silently.", "Now refused unless accepted (TSK-18)."],
     ["F-W1-03", "Task tables already record a sha256 at registration; the I3 gap was row order, not missing digests.", "I3 reduced to sorting; radiomics tables unchanged."],
+    ["F-W2-01", "The task settings validator and settings hash lived only in rw_dicom, so the core could not run without the DICOM library.", "Core copy pinned equal to the converter's by a parity test (TSK-19)."],
+    ["F-W2-02", "The assessment's AST import oracle and zero-plugin tests (its S6, S7) were not among the Wave 0 packages; no cycle test existed.", "Built in Wave 2 as required tests, not xfails; the frontend part waits for X3."],
+    ["F-W2-03", "The recorded mock has no paired-comparison exchange, and re-recording only reshuffles ids.", "Not re-recorded for n_dropped; covered by a unit test instead."],
     ["F-W0-05", "Local Firefox and Chromium cannot render the WebGL viewer without xvfb, and Docker is not installed here.", "Viewer-dependent browser specs can only be verified in CI."],
   ],
   waves: [
     ["Wave 0", "Governance, CI, safety nets, characterization tests, critical containment", false],
-    ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", true],
-    ["Wave 2", "Domain-independent Scientific Core and generic data model", false],
+    ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", false],
+    ["Wave 2", "Domain-independent Scientific Core and generic data model", true],
     ["Wave 3", "Internal extension architecture and optional capability registration", false],
     ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
     ["Wave 5", "Deployment portability, security completion, HPC validation", false],
@@ -294,7 +336,7 @@ $("meta").innerHTML = [["Branch", DATA.branch], ["Baseline", DATA.baseline], ["D
 const count = (arr, f) => arr.filter(f).length;
 const items = DATA.wps.flatMap((w) => w.items);
 $("strip").innerHTML = [
-  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 1 acceptance passed"],
+  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 2 acceptance passed"],
   [count(DATA.exit, (e) => e[1] === "PASS") + " / " + DATA.exit.length, "Wave 0 exit criteria passed"],
   [count(items, (i) => i[0] === "DONE") + " / " + items.length, "work items done"],
   [count(DATA.decisions, (d) => d[3] === "OPEN"), "owner decisions open"],
@@ -304,6 +346,7 @@ $("strip").innerHTML = [
 const criteria = (rows) => rows.map(([c, s, ev], i) =>
   `<tr><td class="num">${i + 1}</td><td>${esc(c)}${ev ? `<div class="ev">${esc(ev)}</div>` : ""}</td><td>${pill(s)}</td></tr>`).join("");
 $("acc").innerHTML = criteria(DATA.acceptance);
+$("acc1").innerHTML = criteria(DATA.acceptance1);
 $("exit").innerHTML = criteria(DATA.exit);
 
 $("wps").innerHTML = DATA.wps.map((w) =>
