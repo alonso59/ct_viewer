@@ -25,18 +25,6 @@ vi.mock('@tanstack/react-virtual', () => ({
   }), [count]),
 }))
 
-// ECharts needs a canvas; the mock lists the bars as buttons so a click can be tested
-vi.mock('../../plugins/dashboard/Chart', () => ({
-  palette: () => [],
-  axisStyle: () => ({ axisLabel: {} }),
-  chartImage: () => '',
-  fontSize: () => 12,
-  SYMBOLS: ['circle', 'rect', 'triangle'],
-  Chart: ({ option, onClick }: { option: { xAxis: { data?: string[] } }; onClick: (p: { dataIndex: number }) => void }) => (
-    <div>{(option.xAxis.data ?? []).map((label, dataIndex) => <button key={label} type="button" onClick={() => onClick({ dataIndex })}>{`bar ${label}`}</button>)}</div>
-  ),
-}))
-
 const v = (name: string, tags: Variable['tags'] = []): Variable => ({
   name, source: 'metadata', type: 'categorical', inferred_type: 'categorical', level: 'scan', group: 'study', origin: 'metadata', category: 'equipment',
   tags, visible: true, confidence: 1, review: false, overridden: false, comparable: false,
@@ -71,15 +59,10 @@ beforeEach(() => {
   useCohort.getState().setGroup({ origin: 'metadata', category: 'equipment' })
 })
 
-test('a summary bar adds the filter and the table lists the same rows', async () => {
+test('without the dashboards plugin the column summary says its chart is unavailable', async () => {
   useCohort.getState().setSummary('manufacturer')
-  renderEditor((qc) => qc.setQueryData(keys.cohortSummary(DEMO_PID, { column: 'manufacturer', filters: {} }), { counts: { Siemens: 4, GE: 1 }, other: 0, missing: 2 }))
-  fireEvent.click(await screen.findByRole('button', { name: 'bar Siemens' }))
-  expect(useCohort.getState().filters.vars).toEqual({ manufacturer: ['Siemens'] })
-  fireEvent.click(screen.getByRole('button', { name: 'Show as table' }))
-  const table = within(screen.getByRole('region', { name: 'Chart values' }))
-  expect(table.getByText('Siemens')).toBeInTheDocument()
-  expect(table.getByText('Missing')).toBeInTheDocument()
+  renderEditor((qc) => qc.setQueryData(keys.cohortSummary(DEMO_PID, { column: 'manufacturer', filters: {} }), { counts: { Siemens: 4 }, other: 0, missing: 0 }))
+  expect(await screen.findByText(/Charts need the Dashboards plugin/)).toBeInTheDocument()
 })
 
 test('compare scans lists the scans as columns and can hide the rows that agree', async () => {
@@ -116,21 +99,6 @@ test('the CSV has one row per scan and leaves out sensitive variables unless cho
   expect(plain).toHaveLength(3)
   expect(plain[1]).toBe('case-1,s1,NC,CT,Siemens,Vida')
   expect(gridCsv(CATALOG, [ROW], true).split('\n')[0]).toBe('case_id,scan,phase,modality,manufacturer,manufacturer_model,patient_id')
-})
-
-test('the balance check shows the counts as a table and says which test compared them', async () => {
-  useCohort.getState().setBalance({ a: 'manufacturer', b: 'manufacturer_model' })
-  renderEditor((qc) =>
-    qc.setQueryData(keys.cohortBalance(DEMO_PID, { a: 'manufacturer', b: 'manufacturer_model', filters: {}, test: 'auto' }), {
-      unit: 'case', rows: ['GE', 'SIEMENS'], cols: ['A', 'B'], n: 20, missing: 0, excluded_rows: ['PHILIPS'], excluded_cols: [],
-      cells: [{ row: 'GE', col: 'A', n: 2, expected: 5 }, { row: 'GE', col: 'B', n: 8, expected: 5 }, { row: 'SIEMENS', col: 'A', n: 8, expected: 5 }, { row: 'SIEMENS', col: 'B', n: 2, expected: 5 }],
-      test: 'chi2', reason: 'all expected counts ≥ 5', statistic: 7.2, p: 0.007, cramers_v: 0.6,
-    }),
-  )
-  expect(await screen.findByRole('status')).toHaveTextContent(/χ² test: p = 0\.007.*Left out \(fewer than 5 rows\): PHILIPS/)
-  fireEvent.click(screen.getByRole('button', { name: 'Show as table' }))
-  const table = within(screen.getByRole('region', { name: 'Chart values' }))
-  expect(table.getByText('SIEMENS')).toBeInTheDocument()
 })
 
 const EVENTS = {

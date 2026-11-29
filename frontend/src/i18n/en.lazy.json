@@ -890,6 +890,7 @@
     "revoked": "View-only link revoked"
   },
   "cohort": {
+    "chartUnavailable": "Charts need the Dashboards plugin, which is not available on this server.",
     "nav": {
       "search": "Search fields",
       "noMatch": "No matching fields",

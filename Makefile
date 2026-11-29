@@ -86,6 +86,7 @@ lint: ## ruff + eslint
 typecheck: ## mypy (strict) + tsc (strict)
 	cd backend && $(BPY) -m mypy && $(BPY) -m mypy --strict ../scripts/*.py
 	$(NODE) npm run typecheck
+	$(NODE) node scripts/zero-plugin-check.mjs
 
 test-env: ## Fail early on missing test prerequisites (FULL_TESTS=1 requires radiomics)
 	cd backend && $(TEST_ENV) $(BPY) -m tools.verify_environment $(if $(filter 1,$(FULL_TESTS)),--full,)

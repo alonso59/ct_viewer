@@ -4,7 +4,6 @@ import { CASE_ROLLUPS } from '../api/types'
 import { phaseOptions } from '../lib/phases'
 import { JOB_KIND } from '../features/jobs/JobsPanel'
 import { RUN_STATES } from '../lib/badges'
-import { CONV_STATUS } from '../plugins/dicom/OperationProgress'
 import { MENUS, SUBMENUS } from '../shell/menus'
 import { WL_PRESETS } from '../state/viewerSync'
 import en from './en.json'
@@ -114,7 +113,7 @@ test('enum families are complete', () => {
 
 // FE-11: typed label maps (every job kind, every operation / conversion state) point at real keys
 test('typed label maps resolve', () => {
-  const keys = [...Object.values(JOB_KIND), ...Object.values(CONV_STATUS)]
+  const keys = Object.values(JOB_KIND)
   expect(keys.filter((k) => !has(k))).toEqual([])
 })
 

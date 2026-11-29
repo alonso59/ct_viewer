@@ -136,8 +136,8 @@ export function EditorArea({ pid }: { pid: string }) {
     try {
       const saved = loadTabs(pid)
       if (saved) e.api.fromJSON(saved as Parameters<typeof e.api.fromJSON>[0])
-      // a tab of an editor this build no longer has (a removed plugin surface) would stay blank
-      for (const p of e.api.panels) if (!registry.getEditor((p.params as EditorParams | undefined)?.type ?? '')) p.api.close()
+      // a tab of an editor this build does not have (its plugin is missing) stays: it says so,
+      // and the saved layout keeps it for when the plugin is back
     } catch {
       e.api.clear()
       toast({ message: t('shell.tabsLost'), tone: 'info' })

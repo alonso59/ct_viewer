@@ -115,7 +115,7 @@
     "shareLinkCopied": "Share link copied: {{url}}",
     "statusBar": "Status bar",
     "toolbar": "Tool bar",
-    "unknownEditor": "No editor for “{{type}}”",
+    "unknownEditor": "This tab needs “{{type}}”, whose plugin is not available on this server. The tab stays and works again once the plugin is back.",
     "shareLinkManual": "Copy this link: {{url}}",
     "share": "Share",
     "copyEditLink": "Copy edit link",
