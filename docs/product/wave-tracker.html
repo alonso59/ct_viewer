@@ -135,7 +135,7 @@ footer { color: var(--muted); font-size: 12.5px; }
 <script>
 const DATA = {
   updated: "2026-11-29",
-  branch: "wave2/core-data-model (10 commits incl. the report, on top of wave1/integrity-recoverability, itself on wave0/platform-hardening; none pushed)",
+  branch: "wave2/core-data-model (12 commits incl. the report and CI record, on top of wave1/integrity-recoverability, itself on wave0/platform-hardening; all three pushed to origin, CI green; not merged)",
   baseline: "d091ebd (local main; origin/main is 96b93da, 2 commits behind)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -146,7 +146,7 @@ const DATA = {
     ["Boots with an empty plugin folder and without rw_dicom", "PASS", "test_platform_characterization.py; the RP1 strict xfail is an ordinary test (TSK-19)"],
     ["A project vocabulary such as NC, CM, NG, EX is offered in full", "PASS", "Filters.test.tsx; cohort, radiomics, dashboards and the palette use the same options (PHS-09)"],
     ["Dashboard pairing reports the rows it leaves out", "PASS", "test_dashboard_pairs.py (DB-12)"],
-    ["Full gate green in CI", "BLOCKED", "Local make -k check FULL_TESTS=1 PASS (backend 1641, no xfail left; frontend 667; runner 144; reqs clean); e2e Chromium 72/72 with the CI-lock venv; no CI run until the branches are pushed (O-6)"],
+    ["Full gate green in CI", "PASS", "GitHub Actions on the pushed branch: verify, chromium, firefox, image green (https://github.com/alonso59/ct_viewer/actions/runs/46266268743); local gate also PASS"],
   ],
   acceptance1: [
     ["The four integrity strict xfails pass", "PASS", "test_integrity_characterization.py; markers removed"],
@@ -154,14 +154,14 @@ const DATA = {
     ["A resume after a code change is refused unless excepted", "PASS", "409 by default; accept_changes recorded in provenance.json (TSK-18)"],
     ["The previous release opens every new file", "PASS", "v3.7.1 format_corpus.py check on a HEAD workspace: bound decision, provenance.json, run.json"],
     ["The H2 crash experiment leaves later jobs working", "PASS", "test_a_killed_worker_fails_only_its_job (real spawn pool, SIGKILL)"],
-    ["Full gate green in CI", "BLOCKED", "Local make -k check FULL_TESTS=1 PASS (backend 1615 + 1 xfail, frontend 666, runner 144, reqs clean); e2e Chromium 72/72 (3 needed the CI-lock venv for radiomics); no CI run until the branches are pushed (O-6)"],
+    ["Full gate green in CI", "PASS", "GitHub Actions on the pushed branch, second attempt: one cohort spec timed out once on Chromium, then all jobs green (https://github.com/alonso59/ct_viewer/actions/runs/46266264429)"],
   ],
   exit: [
     ["Approved product direction is in the architecture documentation", "PASS", "PLATFORM.md §Direction, VISION.md pointer, ADR-0067 (commit 6bbedde)"],
     ["C1–C6 reconciled with existing ADRs", "PASS", "ADR-0067 (C1, C3), 0068 (C2, C6), 0069 (C4), 0070 (C5); 0004 amended, 0018 extended; owner overrides of assessment defaults recorded"],
     ["Consistent decision register and revised roadmap", "PASS", "PLATFORM.md §Decision register, §Waves; ROADMAP phase PX; make reqs: 0 errors"],
     ["Baseline verification report", "PASS", "Pristine d091ebd and branch head 73b2729: make -k check FULL_TESTS=1 PASS with the CI lock. Local only, not CI"],
-    ["Release-critical CI weaknesses addressed or named as blockers", "BLOCKED", "Two red browser specs fixed and verified locally; branch not pushed, so no CI run; main has no branch protection (admin, O-6)"],
+    ["Release-critical CI weaknesses addressed or named as blockers", "PASS", "Branch green in CI including both browsers (https://github.com/alonso59/ct_viewer/actions/runs/46266260031); main still has no branch protection (admin, O-6)"],
     ["Architecture-critical workflows have characterization tests", "FAIL", "Added: manifest hashes, zero-plugin import, 4 integrity xfails. Existing: DICOM golden, runner safety. Missing: CT-01..CT-14 id, URL, event, API, radiomics goldens"],
     ["Source-operations defect: regression test and verified fix", "PASS", "test_source_operations_stale_project.py failed (404) before, passes after; dev UI polling 200"],
     ["Critical security findings: fix, containment or explicit blocking status", "PASS", "RB2 fixed (NFR-19), RB3 empty roots fixed, S6 discovery fixed; RB9 and S6 environment disclosed as open with their milestone"],
@@ -312,6 +312,7 @@ const DATA = {
     ["F-W2-02", "The assessment's AST import oracle and zero-plugin tests (its S6, S7) were not among the Wave 0 packages; no cycle test existed.", "Built in Wave 2 as required tests, not xfails; the frontend part waits for X3."],
     ["F-W2-03", "The recorded mock has no paired-comparison exchange, and re-recording only reshuffles ids.", "Not re-recorded for n_dropped; covered by a unit test instead."],
     ["F-W2-04", "Real projects (isolated copies, aggregates only): in the kidney and ct-phases pancreas projects about 9 of 10 items had a phase the old filter could not select; the TCGA paired comparison silently left out 50 rows; all 422 production mask decisions predate binding.", "Phase vocabulary and n_dropped are the user-visible gains; D9 has no earlier-content cases to act on yet. Report section H."],
+    ["F-CI-01", "First CI runs: Wave 0 and Wave 2 green on the first attempt; Wave 1 green on the second after cohort.spec.ts (clinical editing) timed out once on Chromium.", "Intermittent spec to stabilise; Firefox and viewer specs now verified in CI."],
     ["F-W0-05", "Local Firefox and Chromium cannot render the WebGL viewer without xvfb, and Docker is not installed here.", "Viewer-dependent browser specs can only be verified in CI."],
   ],
   waves: [

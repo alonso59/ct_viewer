@@ -37,7 +37,7 @@ New requirements: PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09. API cha
 | Format corpus (v3.1.4, v3.5.2, v3.6.1, v3.7.1) | Opens at HEAD (in the gate); no persisted format changed except the `side` value `voi.extract` writes, which the previous importer accepts with a warning |
 | Dev environment (`:8020`, `:5190`, synthetic) | Health 200; packs from the registry; every builtin task available except radiomics (the dev venv lacks the extra, as before); VOI routes 200; `has_voi` filter 200; explorer loads, only console errors are the known broken fixture thumbnail |
 | Full local gate (`make -k check FULL_TESTS=1`, CI lock) | PASS (573 s) at `61ba94c`: backend 1641 passed, no xfail left (the RP1 strict xfail is an ordinary test now); frontend 157 files, 667 tests; dead code, API types, bundle 256.0 KiB of 400; requirements 0 errors, 0 warnings. Runner gate `make test-runner` 144 passed. E2E Chromium with `E2E_PYTHON` set to the CI-lock venv: 72 passed. Firefox not run (local WebGL limit, F-W0-05) |
-| CI | NOT RUN: no branch is pushed (O-6) |
+| CI | PASS | GitHub Actions `verify.yml` dispatched on the pushed branch, 2026-11-29: verify, browser (chromium), browser (firefox) and image all green (https://github.com/alonso59/ct_viewer/actions/runs/46266268743). Wave 0 green on the first attempt (https://github.com/alonso59/ct_viewer/actions/runs/46266260031); Wave 1 green on the second, after one timeout in the cohort clinical-editing spec on Chromium (https://github.com/alonso59/ct_viewer/actions/runs/46266264429) |
 
 ## D. Acceptance (PLATFORM.md §Wave 2 plan)
 
@@ -49,7 +49,7 @@ New requirements: PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09. API cha
 | Boots with an empty plugin folder and without `rw_dicom` | PASS | `test_platform_characterization.py` |
 | A project vocabulary such as NC, CM, NG, EX is offered in full | PASS | `Filters.test.tsx` (explorer); cohort, radiomics, dashboard and palette use the same function |
 | Dashboard pairing reports the rows it leaves out | PASS | `test_dashboard_pairs.py` |
-| Full gate green in CI | BLOCKED | local gate only; no push (O-6) |
+| Full gate green in CI | PASS | https://github.com/alonso59/ct_viewer/actions/runs/46266268743 |
 
 ## E. Not done, carried forward
 
@@ -75,7 +75,7 @@ New requirements: PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09. API cha
 1. Confirm the `rw_dicom` reading (core runs without it; core library imported lazily; settings code duplicated with a parity test).
 2. Confirm curation and labeling as core (not gated when their plugin entry is absent); radiomics, dashboards and VOI as extension-owned.
 3. Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09.
-4. O-6 (unchanged): push the three branches and open PRs so CI runs; protect `main`.
+4. O-6: the branches are pushed and green in CI; protecting `main` and merging still need you (repository admin).
 
 ## H. Check on real projects (2026-11-29, aggregates only)
 
@@ -94,3 +94,15 @@ Four production projects (a kidney project with a 5-code vocabulary and 1,576 re
 Timings did not change materially (boot 254 → 262 ms; case lists within 2 %; the 3,150-item listing 63 → 107 ms for the natural scan order). Every builtin task was available in both runs.
 
 What a user notices: in projects whose study pack or vocabulary is not ccRCC's, every phase can now be filtered, picked and set from the palette (before, about nine of ten items could not be selected by phase); the paired comparison now says how many rows it left out (50 of the TCGA project's rows); scan order changes only where the API order is shown directly (the task item picker, CTFlow), since the explorer and viewer already sorted numerically. Every review decision in production predates the Wave 1 binding, so the binding report can classify none as current or earlier content (input for D9). The rest of Waves 0 to 2 (worker recovery, cancel exclusivity, resume refusal, browser guard, boundaries) is invisible until the failure it prevents.
+
+## I. CI (added 2026-11-29)
+
+The three branches were pushed and `verify.yml` was dispatched on each (no pull request opened):
+
+| Branch | Result | Run |
+|---|---|---|
+| `wave0/platform-hardening` | all jobs green, first attempt | https://github.com/alonso59/ct_viewer/actions/runs/46266260031 |
+| `wave1/integrity-recoverability` | `browser (chromium)` failed once: `cohort.spec.ts` "cohort clinical editing, balance check and timeline events" timed out waiting for the "Clinical & labels" button (71 other specs passed); the re-run of that job passed | https://github.com/alonso59/ct_viewer/actions/runs/46266264429 |
+| `wave2/core-data-model` | all jobs green, first attempt | https://github.com/alonso59/ct_viewer/actions/runs/46266268743 |
+
+Firefox and the WebGL viewer specs ran for the first time in this programme (they cannot run on the local host, F-W0-05). The cohort spec passed on Wave 0, on Wave 2 (which contains Wave 1) and locally; it is recorded as intermittent, not fixed.
