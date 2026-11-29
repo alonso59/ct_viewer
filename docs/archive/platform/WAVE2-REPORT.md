@@ -76,3 +76,21 @@ New requirements: PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09. API cha
 2. Confirm curation and labeling as core (not gated when their plugin entry is absent); radiomics, dashboards and VOI as extension-owned.
 3. Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09.
 4. O-6 (unchanged): push the three branches and open PRs so CI runs; protect `main`.
+
+## H. Check on real projects (2026-11-29, aggregates only)
+
+Four production projects (a kidney project with a 5-code vocabulary and 1,576 review events, two pancreas projects, a TCGA-derived project) were copied without caches into an isolated workspace and served once by the production commit (`d091ebd`) and once by this branch, in-process, with no derived root. Production was only read; a file scan after the runs found 0 files modified under the production project folders and derived root. The probe printed counts and timings only; the copies were deleted afterwards.
+
+| Observation | Kidney (5 codes) | Pancreas, ct-phases (6 codes) | Pancreas, open vocabulary | TCGA, open vocabulary |
+|---|---|---|---|---|
+| Items, cases (identical old and new) | 600, 105 | 1,783, 198 | 3,150, 40 | 1,282, 199 |
+| Vocabulary codes the phase filter could not offer before | 3 of 5 | 4 of 6 | none (open) | none (open) |
+| Items whose phase the old filter could not select | 556 (93 %) | 1,591 (89 %) | 4 (values outside the suggestions; unchanged) | 0 |
+| Cases the item listing showed out of scan order before | 0 | 54 | 14 | 0 |
+| Paired comparison, phase: pairs, rows left out silently before | 1, 1 | no table | no table | 57, 50 |
+| Latest mask decisions: current, earlier content, legacy-unverified | 0, 0, 422 | none | none | none |
+| VOI rows with side `-` | none (all kidney VOIs L/R) | none | none | none |
+
+Timings did not change materially (boot 254 → 262 ms; case lists within 2 %; the 3,150-item listing 63 → 107 ms for the natural scan order). Every builtin task was available in both runs.
+
+What a user notices: in projects whose study pack or vocabulary is not ccRCC's, every phase can now be filtered, picked and set from the palette (before, about nine of ten items could not be selected by phase); the paired comparison now says how many rows it left out (50 of the TCGA project's rows); scan order changes only where the API order is shown directly (the task item picker, CTFlow), since the explorer and viewer already sorted numerically. Every review decision in production predates the Wave 1 binding, so the binding report can classify none as current or earlier content (input for D9). The rest of Waves 0 to 2 (worker recovery, cancel exclusivity, resume refusal, browser guard, boundaries) is invisible until the failure it prevents.
