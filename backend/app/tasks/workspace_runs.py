@@ -235,7 +235,7 @@ class WorkspaceTasks:
         self, m: TaskManifest, settings: dict[str, Any], source: Path, out: Path
     ) -> dict[str, Any]:
         return {
-            "task": {"id": m.id, "version": m.version},
+            "task": {"id": m.id, "version": m.version, "entry": m.runtime.entry},
             "settings": settings,
             "context": {
                 "phase_vocabulary": [],  # no project: open vocabulary

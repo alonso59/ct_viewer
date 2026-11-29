@@ -1,5 +1,5 @@
 """Plugin boundary (AP-03, PLG-11): plugins never import the core, and the core imports plugin code
-only from the declared core libraries plus a list of known sites that may only shrink."""
+only from the declared core libraries."""
 
 from __future__ import annotations
 
@@ -13,13 +13,8 @@ PLUGINS = REPO / "plugins"
 # Libraries the core may import directly; everything else under plugins/ is an extension.
 CORE_LIBRARIES = ("rw_dicom", "plugins.protocol", "plugins.runner")
 
-# Core imports of extension code that existed when this check was added. Removing one fails the
-# test until it is removed here too; a new one fails it outright.
-KNOWN_EXTENSION_IMPORTS = {
-    "tasks/dicom_worker.py": {"plugins.dicom.task"},
-    "voi/profiles.py": {"plugins.voi"},
-    "voi/service.py": {"plugins.voi"},
-}
+# The core reaches extension code only through manifests (task entries); none is imported.
+KNOWN_EXTENSION_IMPORTS: dict[str, set[str]] = {}
 
 
 def _imports(path: Path) -> set[str]:
