@@ -11,7 +11,7 @@ Depends: ADR-0014, ADR-0016, ADR-0043, ADR-0051, backend/ARCHITECTURE.md, domain
 | OPS-01 | One image, `radiology-workbench:{semver}`, built in multiple stages (`node:22-slim` → `python:3.12-slim`), serves API and SPA on one port. | M |
 | OPS-02 | The image runs under Docker with no init system, no capabilities, no privileged ports, and no dependence on a specific UID. | M |
 | OPS-03 | All configuration comes from env vars (§Config). The frontend receives its runtime config through API-01. | M |
-| OPS-04 | `ALLOWED_DATA_ROOTS` limits browsing and resolution (BE-02). An empty value refuses to start in container mode. | M |
+| OPS-04 | `ALLOWED_DATA_ROOTS` limits browsing and resolution (BE-02). The production entry point (`scripts/container_app.py`, image and native release) refuses an empty value; only the development server accepts it. | M |
 | OPS-05 | Mirror-mount convention: mount data at the **same path** inside the container as on the host, so aliases and exported absolute paths match. | S |
 | OPS-06 | `WORKSPACE_ROOT` must be writable and preferably on local disk (the lock caveat in BE-05). | M |
 | OPS-07 | Healthcheck: `GET /api/v1/health`. | M |
@@ -48,17 +48,18 @@ The OCI image is for CI and for local development under Docker (§Docker), not a
 | Var | Default | Meaning |
 |---|---|---|
 | `WORKSPACE_ROOT` | `/workspace` | Projects directory (rw) |
-| `ALLOWED_DATA_ROOTS` | *(required in container)* | `:`-separated absolute dirs that data may come from |
+| `ALLOWED_DATA_ROOTS` | *(required in the image and the native release)* | `:`-separated absolute dirs that data may come from; empty means unrestricted and is accepted only by the development server (`make dev-backend`) |
 | `HOST` | `0.0.0.0` in the image | Bind address; a native deployment binds `127.0.0.1` |
 | `PORT` | `8000` | Must be ≥ 1024 |
 | `PUBLIC_BASE_URL` | `http://localhost:{PORT}` | Used in share links (PRJ-03) |
+| `ALLOWED_HOSTS` | *(empty)* | Comma-separated extra host names the browser may use (NFR-19); loopback names, a non-wildcard `HOST` and the `PUBLIC_BASE_URL` host are always accepted. A server reached by a LAN name lists it here or in `PUBLIC_BASE_URL` |
 | `JOB_WORKERS` | `2` | Worker processes (BE-06) |
 | `PROJECT_CACHE_MAX` | `4` | Projects kept in memory (BE-07) |
 | `ARROW_DEFAULT_MEMORY_POOL` | `system` in the image | Arrow uses the system allocator to keep metadata-query idle RSS within NFR-08. Native launches must export this library setting before starting Python. |
 | `CACHE_MAX_GB` | `20` | One LRU budget for all disposable caches together: Open-mode `.scratch/open/` and every active project's `cache/` meshes, thumbnails and npy→NIfTI files (`core/cache_budget.py`). Swept after cache writes and every 10 min; least recently used first; entries used in the last minute and anything outside those folders are never touched (R1, PRJ-10). An evicted file is rebuilt on the next use |
 | `VIEWER_MAX_LOADED` | `3` | Loaded viewer tabs (VW-14) |
 | `LOG_LEVEL` | `info` | |
-| `CONTAINER_MODE` | `1` in the image | With `1`, an empty `ALLOWED_DATA_ROOTS` refuses to start (OPS-04) |
+| `CONTAINER_MODE` | `1` in the image | Container-only checks (`HOST_ALLOCATION_ROOT`); the empty-`ALLOWED_DATA_ROOTS` refusal applies in every production mode (OPS-04) |
 | `STATIC_ROOT` | `/app/static` | SPA build |
 | `MANAGED_DERIVED_ROOT` | *(unset)* | OPS-15: persistent global fallback when datasets are browsable anywhere under HOME |
 | `ALLOWED_DERIVED_ROOTS` | *(empty = no derived root; tasks that write volumes are unavailable)* | `:`-separated absolute writable dirs for `derived` roots (OPS-11) |
@@ -76,7 +77,7 @@ The OCI image is for CI and for local development under Docker (§Docker), not a
 
 DICOM resource coordination (BE-16, ADR-0047): DICOM conversion no longer takes the host allocation pool lease, so it runs beside a segmentation job instead of waiting for it. Its own `DICOM_CPU_THREADS` and `DICOM_MEMORY_MB` budgets still apply, and one DICOM attempt at a time holds the workspace admission lease. The API still writes `dicom-resources.json` and a configured runner still verifies the pool identity before new GPU attempts. Never delete a pool lease to force admission. Native Open-mode conversion uses the same executor. A completed/queued-without-worker job releases its slot; uncertain cleanup preserves job/lease evidence. Cross-PID-namespace recovery requires independent cleanup proof and remains an image/restart acceptance gate; a reused visible PID cannot certify an old container's writer stopped.
 
-`DICOM_RETENTION_DAYS` (30) expires completed, cleanup-verified inventory and paged-plan caches before new source work. Running, interrupted, failed/cancelled, unfinished import drafts and unclosed Open sessions remain protected regardless of age. Expired operations retain their records and a durable expiry marker; accessing expired inventory offers a fresh source operation. Source files, committed datasets, registration history and conversion journals are never deleted by this sweep.
+`DICOM_RETENTION_DAYS` (30) expires completed, cleanup-verified inventory and paged-plan caches before new source work. Running, interrupted, failed/cancelled, unfinished import drafts, unclosed Open sessions and operations whose project is archived or no longer registered remain protected regardless of age; an operation the sweep cannot read never blocks new source work. Expired operations retain their records and a durable expiry marker; accessing expired inventory offers a fresh source operation. Source files, committed datasets, registration history and conversion journals are never deleted by this sweep.
 
 ## Native (conda, no sudo)
 

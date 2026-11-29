@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.core.fsio import read_jsonl
 from app.ingest import recycle, recycle_bin
-from tests.test_api_ingest import ctx_of, wait
+from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_recycle import API, preview, setup_scan
 
 R = {"X-Reviewer": "Reviewer"}
@@ -155,6 +156,43 @@ def test_CUR16_CUR17_recycle_and_restore_only_one_voi(client: TestClient, data_r
     assert all(path.read_bytes() == original for path, original in volumes.items())
     for project in (pid, other):
         assert {full, left, right} <= ctx.index.load(project).by_id.keys()
+
+
+def test_CUR16_reextracted_voi_comes_back_with_a_newer_import(
+    client: TestClient, data_root: Path
+) -> None:
+    pid, _ = setup_scan(client, data_root)
+    ctx = ctx_of(client)
+    left = "case_00001.03.voi.L"
+    catalog = data_root / "voi/voi_catalog.jsonl"
+    row = next(
+        r
+        for r in read_jsonl(catalog)
+        if (r["case_id"], str(r["scan_idx"]), r["side"]) == ("case_00001", "03", "L")
+    )
+    url = f"{API}/projects/{pid}/items/{left}/recycle"
+    plan = client.get(url, params={"scope": "voi"}).json()
+    body = {"confirmed": True, "token": plan["token"]}
+    response = client.post(url, params={"scope": "voi"}, json=body, headers=R)
+    assert response.status_code == 200, response.text
+    rid = response.json()["recycle_id"]
+
+    from app.api.v1.imports import ingest_service
+
+    job = client.portal.call(ingest_service(ctx).reindex, pid)  # type: ignore[union-attr]
+    assert job and wait(client, job).status == "succeeded"
+    assert left not in ctx.index.load(pid).by_id  # the older import stays excluded
+
+    # The VOI is extracted again (same id) and imported anew.
+    manifest = recycle.read_json(data_root / "recycle_bin" / rid / "manifest.json")
+    for f in manifest["files"]:
+        Path(f["original"]).write_bytes(
+            (data_root / "recycle_bin" / rid / f["recycled"]).read_bytes()
+        )
+    catalog.write_text(catalog.read_text() + json.dumps(row) + "\n")
+    do_import(client, pid, data_root)
+    assert left in ctx.index.load(pid).by_id
+    assert recycle.excluded_items(ctx.workspace.project_dir(pid))[left] == rid
 
 
 def test_CUR17_refuses_restore_over_an_existing_file(client: TestClient, data_root: Path) -> None:

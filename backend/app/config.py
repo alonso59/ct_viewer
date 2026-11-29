@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     public_base_url: str = ""
+    # Extra Host names accepted besides loopback, HOST and PUBLIC_BASE_URL (comma-separated).
+    allowed_hosts: str = ""
     job_workers: int = 2
     project_cache_max: int = 4
     cache_max_gb: int = 20

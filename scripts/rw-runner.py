@@ -56,8 +56,19 @@ def job_task_id(job_dir: Path) -> str | None:
     return task_id if isinstance(task_id, str) else None
 
 
+def contributed_tasks(plugin_dir: Path) -> set[str]:
+    """Task ids the folder's `plugin.json` contributes; a folder without one runs nothing."""
+    try:
+        plugin = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
+        tasks = plugin["contributes"]["tasks"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+    return {t for t in tasks if isinstance(t, str)} if isinstance(tasks, list) else set()
+
+
 def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, Any], Path]]:
-    """External manifests under PLUGINS_ROOT (`*/task.json`), by task id."""
+    """External manifests under PLUGINS_ROOT (`*/task.json`) that their folder's `plugin.json`
+    contributes, by task id."""
     out: dict[str, tuple[dict[str, Any], Path]] = {}
     for path in sorted(plugins.glob("*/task.json")):
         try:
@@ -67,6 +78,9 @@ def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, A
         runtime = m.get("runtime") or {}
         tid = m.get("id")
         if not isinstance(tid, str) or runtime.get("type") != "external" or not runtime.get("command"):
+            continue
+        if tid not in contributed_tasks(path.parent):
+            print(f"[rw-runner] {tid}: no plugin.json in {path.parent.name} contributes it", file=sys.stderr)
             continue
         if only and tid not in only:
             continue

@@ -33,6 +33,7 @@ Order: **P7b → P7c → quality audit (all done) → P7d nnU-Net planning → P
 | P7k | Cohort dashboard: K1 read-only grid, K2 clinical & labels, K3 Timeline (ADR-0045/0046, COHORT.md) | ✅ K1–K3 2026-11-05, exit accepted by the owner (ADR-0049 for K3); COH-11 not built. Accepted 2026-11-04; independent of P7g–P7j (owner decision) |
 | P7l | Agent interface: agent origin, CTFlow commands, batch reassign, `rw-mcp` (ADR-0048) | ✅ 2026-11-05 (owner accepted the exit); independent of P7k |
 | P7m | Analysis tables for the dashboard; VOI lesion measurement and training profile (ADR-0060, ADR-0061) | 🟨 T0–T4 done; 3.7.0 deployed 2026-11-20 (`native-20261120-7fa7d6f`); research loader done; owner walkthrough (T5.1) pending |
+| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | 🟨 Wave 0 implemented on branch `wave0/platform-hardening` 2026-11-29, not merged or deployed; exit evidence in the Wave 0 report; Wave 1 waits for owner confirmation |
 | P8 | Electron shell | ⬜ |
 
 Runbook steps 0–3 (bootstrap and parallel lanes) integrated 2026-09-23..24.
@@ -159,6 +160,14 @@ Steps as TABLES_PLAN.md; owner confirmation between steps.
 
 ### Quality audit (after P7c, before the pending plugins; owner decision 2026-09-25)
 - [x] Audits A0..A8 and fix batches FB1..FB12, 2026-09-25..27; **closed 2026-09-27**: 129 findings, all fixed. Frozen record: `docs/archive/v3/audit/` (PLAN §Status, REMEDIATION §Owner review). Its only deferred item, the udocker check on the remote server, is P7 above (Step 4).
+
+### PX — Platform programme (ADR-0067..0070)
+Owner-approved direction and sequencing 2026-11-29; waves, milestones, principles and the decision register: PLATFORM.md. One wave at a time; stop for owner confirmation between waves. Cross-cutting in every wave: security, HPC verification, docs and tests.
+- [x] Wave 0 work packages W0.1–W0.7 on branch `wave0/platform-hardening` (report: Wave 0 report, `docs/product/wave-tracker.html` for status)
+- [ ] Wave 0 exit: owner review of the report; CI green on the branch (O-6); merge
+- [ ] Wave 1: artifact identity, review validity, provenance, recoverable execution (PLATFORM.md §Wave 1 plan)
+- [ ] Waves 2–5 (PLATFORM.md §Waves)
+**Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
 ### P8 — Electron
 - [ ] Thin shell + preload bridge for native folder dialogs (ADR-0001)

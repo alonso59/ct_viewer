@@ -75,9 +75,17 @@ class _Plan:
     dry: bool = False
 
 
-def excluded_items(pdir: Path) -> set[str]:
-    """Historical input snapshots stay intact; a rebuild must not resurrect a recycled CT."""
-    return {str(iid) for row in iter_jsonl(pdir / JOURNAL) for iid in row.get("item_ids", [])}
+def excluded_items(pdir: Path) -> dict[str, str]:
+    """Recycled item → its latest recycle_id. Historical input snapshots stay intact, so a
+    rebuild must not resurrect a recycled item from an import made before the recycle; an
+    import made after it (a re-extracted VOI, say) brings the item back. Recycle and import
+    ids are both ULIDs, so they compare in time order, also for purged entries."""
+    out: dict[str, str] = {}
+    for row in iter_jsonl(pdir / JOURNAL):
+        rid = str(row.get("recycle_id", ""))
+        for iid in row.get("item_ids", []):
+            out[str(iid)] = max(out.get(str(iid), ""), rid)
+    return out
 
 
 def metadata_scans(items: Iterable[Item], scope: RecycleScope) -> set[tuple[str, str, str | None]]:
