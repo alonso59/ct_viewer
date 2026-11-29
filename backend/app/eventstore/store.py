@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, cast, get_args
 
 from app.core.errors import ValidationProblem
 from app.core.fsio import append_jsonl
@@ -23,6 +23,10 @@ if TYPE_CHECKING:
     from app.projects.service import Workspace
 
 NAMESPACE_FILES: Final = {"curation": Path("curation") / "events.jsonl"}
+# A namespace is known when the event stream announces it (`{namespace}.appended`).
+NAMESPACES: Final = frozenset(
+    t.removesuffix(".appended") for t in get_args(EventType) if t.endswith(".appended")
+)
 SSE_EVENT_MAX: Final = 500  # a larger batch publishes one summary event instead
 
 
@@ -52,7 +56,9 @@ class EventStore:
     def append_locked(
         self, project_id: str, namespace: str, events: Sequence[dict[str, Any]]
     ) -> None:
-        """Caller holds the project lock."""
+        """Caller holds the project lock; an unknown namespace is refused before any write."""
+        if namespace not in NAMESPACES:
+            raise ValidationProblem(f"Unknown event namespace {namespace!r}")
         append_jsonl(namespace_path(self.workspace.project_dir(project_id), namespace), events)
 
     def publish(
