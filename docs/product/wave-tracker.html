@@ -125,7 +125,7 @@ footer { color: var(--muted); font-size: 12.5px; }
 <script>
 const DATA = {
   updated: "2026-11-29",
-  branch: "wave0/platform-hardening (7 commits, not pushed)",
+  branch: "wave0/platform-hardening (12 commits, not pushed)",
   baseline: "d091ebd (local main; origin/main is 96b93da, 2 commits behind)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -133,13 +133,13 @@ const DATA = {
     ["Approved product direction is in the architecture documentation", "PASS", "PLATFORM.md §Direction, VISION.md pointer, ADR-0067 (commit 6bbedde)"],
     ["C1–C6 reconciled with existing ADRs", "PASS", "ADR-0067 (C1, C3), 0068 (C2, C6), 0069 (C4), 0070 (C5); 0004 amended, 0018 extended; owner overrides of assessment defaults recorded"],
     ["Consistent decision register and revised roadmap", "PASS", "PLATFORM.md §Decision register, §Waves; ROADMAP phase PX; make reqs: 0 errors"],
-    ["Baseline verification report", "PASS", "Pristine d091ebd, CI lock venv: make -k check FULL_TESTS=1 PASS (665 s). Local only, not CI"],
+    ["Baseline verification report", "PASS", "Pristine d091ebd and branch head 73b2729: make -k check FULL_TESTS=1 PASS with the CI lock. Local only, not CI"],
     ["Release-critical CI weaknesses addressed or named as blockers", "BLOCKED", "Two red browser specs fixed and verified locally; branch not pushed, so no CI run; main has no branch protection (admin, O-6)"],
     ["Architecture-critical workflows have characterization tests", "FAIL", "Added: manifest hashes, zero-plugin import, 4 integrity xfails. Existing: DICOM golden, runner safety. Missing: CT-01..CT-14 id, URL, event, API, radiomics goldens"],
     ["Source-operations defect: regression test and verified fix", "PASS", "test_source_operations_stale_project.py failed (404) before, passes after; dev UI polling 200"],
-    ["Critical security findings: fix, containment or explicit blocking status", "PASS", "RB2 fixed (NFR-19), RB3 empty roots fixed, S6 fixed, RB9 disclosed as not contained; remaining items in the risk register"],
+    ["Critical security findings: fix, containment or explicit blocking status", "PASS", "RB2 fixed (NFR-19), RB3 empty roots fixed, S6 discovery fixed; RB9 and S6 environment disclosed as open with their milestone"],
     ["Existing project compatibility evaluated", "FAIL", "Only synthesized migration tests exist; no stored old-format corpus (RB7). Wave 1 step 9"],
-    ["HPC branch preserved, verification requirements documented", "PASS", "Both refs untouched; trial merge (13 conflicts) recorded; runner gate 155 passed; cluster needs in PLATFORM.md §HPC branch"],
+    ["HPC branch preserved, verification requirements documented", "PASS", "Both refs untouched; trial merge (13 conflicts) recorded; runner gate 155 and backend 1600 passed; cluster needs in PLATFORM.md §HPC branch"],
     ["Scientific integrity defects: reproducible evidence and priorities", "PASS", "test_integrity_characterization.py: 4 strict xfails fail on the asserted property (--runxfail)"],
     ["No unapproved destructive migration or production change", "PASS", "Worktree only; production :5180 and its config only read; no data migration"],
     ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
@@ -177,7 +177,7 @@ const DATA = {
     { id: "W0.5", t: "Critical security containment", s: "DONE", items: [
       ["DONE", "Host allowlist and cross-origin write refusal (NFR-19, ADR-0070)"],
       ["DONE", "Production entry point refuses empty ALLOWED_DATA_ROOTS in native mode"],
-      ["DONE", "Runner: plugin.json contribution required; allowlisted task environment"],
+      ["DONE", "Runner: plugin.json contribution required (env allowlist withdrawn: broke operator-configured nnU-Net)"],
       ["DONE", "GPU sandbox D-Bus escape documented as not contained"],
       ["TODO", "Root containing its workspace, dot-directory rule (needs O-3); S3 folder names in payloads (Wave 1 API change)"],
     ]},
@@ -185,7 +185,7 @@ const DATA = {
       ["DONE", "Both refs preserved; origin is 30 ahead / 13 behind main"],
       ["DONE", "ADR reservation 0063–0066"],
       ["DONE", "Trial merge: 131 files, 13 conflicts, contested execution files listed"],
-      ["DONE", "Branch runner gate: 155 passed (fake schedulers only, not SLURM validation)"],
+      ["DONE", "Branch runner gate 155 and backend suite 1600 passed (fake schedulers only, not SLURM validation)"],
     ]},
     { id: "W0.7", t: "Scientific integrity containment", s: "DONE", items: [
       ["DONE", "Decision stamps the imported mask, not the judged set (strict xfail)"],
@@ -193,9 +193,9 @@ const DATA = {
       ["DONE", "Re-import under a removed seg_id indistinguishable (strict xfail)"],
       ["DONE", "Task identity ignores task code (strict xfail)"],
     ]},
-    { id: "W0.8", t: "Wave 0 report and Wave 1 proposal", s: "IN-PROGRESS", items: [
+    { id: "W0.8", t: "Wave 0 report and Wave 1 proposal", s: "DONE", items: [
       ["DONE", "Wave 1 plan in PLATFORM.md"],
-      ["TODO", "Full gate on the branch; final report"],
+      ["DONE", "Branch full gate PASS (1591 + 5 xfail backend, 666 frontend, runner 143); e2e Chromium 72 passed; report in docs/archive/platform/WAVE0-REPORT.md"],
     ]},
   ],
   decisions: [
@@ -219,6 +219,7 @@ const DATA = {
     ["F-W0-02", "Local main d091ebd is 2 commits ahead of origin/main and has no CI run.", "CI evidence must come from a pushed branch."],
     ["F-W0-03", "The core boots with an empty plugin folder while rw_dicom is installed; only removing the library reproduces RP1.", "Zero-plugin target narrowed to the import seam in app.tasks.schema."],
     ["F-W0-04", "Both CI-red specs were test drift or a race, plus one real UI defect: the dashboard tab kept the title 'Dashboard'.", "Fixed; no assertion weakened."],
+    ["F-W0-06", "The runner environment allowlist broke the documented nnU-Net configuration (env_hint: nnUNet_results in the runner env); found by the full gate.", "Withdrawn; returns in Wave 5 with a declared pass-through list."],
     ["F-W0-05", "Local Firefox and Chromium cannot render the WebGL viewer without xvfb, and Docker is not installed here.", "Viewer-dependent browser specs can only be verified in CI."],
   ],
   waves: [
