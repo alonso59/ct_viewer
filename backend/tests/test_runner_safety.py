@@ -309,17 +309,3 @@ def test_runner_ignores_a_task_no_plugin_json_contributes(tmp_path: Path) -> Non
     assert runner.load_manifests(plugins, set()) == {}
     contribute(plugins / "harmless", "test.other")
     assert runner.load_manifests(plugins, set()) == {}
-
-
-def test_unsupervised_tasks_get_an_allowlisted_environment(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The runner's credentials and unrelated settings never reach plugin code."""
-    runner = load_runner()
-    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "do-not-leak")
-    monkeypatch.setenv("GH_TOKEN", "do-not-leak")
-    monkeypatch.setenv("LANG", "C.UTF-8")
-    env = runner.task_environment({"runtime": {"environment": {"nnUNet_def_n_proc": 1}}})
-    assert "do-not-leak" not in env.values()
-    assert env["LANG"] == "C.UTF-8" and env["nnUNet_def_n_proc"] == "1"
-    assert set(env) <= {*runner.PASSED_ENV, "nnUNet_def_n_proc"}

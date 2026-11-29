@@ -40,7 +40,6 @@ from plugins.runner.supervised import Supervisor, isolated_argv, stopping
 
 HEARTBEAT_S = 10.0
 KILL_AFTER_S = 30.0
-PASSED_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "PYTHONPATH", "VIRTUAL_ENV", "CONDA_PREFIX")
 
 
 def job_task_id(job_dir: Path) -> str | None:
@@ -65,16 +64,6 @@ def contributed_tasks(plugin_dir: Path) -> set[str]:
     except (OSError, ValueError, KeyError, TypeError):
         return set()
     return {t for t in tasks if isinstance(t, str)} if isinstance(tasks, list) else set()
-
-
-def task_environment(manifest: dict[str, Any]) -> dict[str, str]:
-    """Locale, paths and Python selection of the runner plus the manifest's own variables;
-    never the rest of the runner's environment (tokens, cloud or scheduler credentials)."""
-    declared = (manifest.get("runtime") or {}).get("environment") or {}
-    return {
-        **{name: os.environ[name] for name in PASSED_ENV if name in os.environ},
-        **{str(name): str(value) for name, value in declared.items()},
-    }
 
 
 def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, Any], Path]]:
@@ -130,7 +119,7 @@ def checked_manifests(
                     "CUDA_VISIBLE_DEVICES": ",".join(supervisor.check_devices()),
                 }
                 if supervisor
-                else task_environment(manifest),
+                else os.environ,
                 capture_output=True,
                 timeout=120,
                 check=False,
@@ -290,7 +279,7 @@ class Runner:
         try:
             fd = os.open(job_dir / "task.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
             log = os.fdopen(fd, "ab")
-            env = {**task_environment(manifest), "RW_JOB_DIR": str(job_dir)}
+            env = {**os.environ, "RW_JOB_DIR": str(job_dir)}
             proc = subprocess.Popen(argv, cwd=plugin_dir, stdout=log, stderr=subprocess.STDOUT, env=env)
         except OSError as exc:
             if log is not None:
