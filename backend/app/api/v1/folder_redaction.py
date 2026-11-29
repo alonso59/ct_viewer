@@ -41,9 +41,10 @@ class FolderRedactingRoute(APIRoute):
 
         async def redacting(request: Request) -> Response:
             response = await handler(request)
-            if response.media_type != "application/json" or not response.body:
+            body = getattr(response, "body", None)  # a streaming response has none
+            if response.media_type != "application/json" or not body:
                 return response
-            data, changed = _strip(json.loads(bytes(response.body)))
+            data, changed = _strip(json.loads(bytes(body)))
             if not changed:
                 return response
             headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
