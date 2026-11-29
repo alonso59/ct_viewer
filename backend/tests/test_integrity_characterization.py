@@ -1,9 +1,7 @@
 """Scientific integrity evidence for Wave 1 (AP-05..AP-08; ADR-0068).
 
-Each `xfail(strict=True)` states the corrected behaviour and fails today because of a known
-defect; it turns into an unexpected pass, and so a failing gate, the moment the defect is fixed,
-so the marker must then be removed. The plain tests characterize current behaviour that Wave 1
-must keep. None of them asserts the defective value as correct.
+Wave 0 recorded each defect as a strict xfail; Wave 1 fixed them and the markers were removed,
+so these now guard the corrected behaviour.
 """
 
 from __future__ import annotations
@@ -18,6 +16,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app.tasks.provenance import code_digest
 from app.tasks.registry import parse_manifest
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_format_v2 import ITEM, dclient, derived_dir, new_project  # noqa: F401
@@ -151,20 +150,18 @@ def test_a_case_decision_carries_the_actor_but_no_content_binding(
     assert response.json()["context"] == {"actor": "system"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known defect (S19, AP-06): the run identity hashes task.json bytes only, so a change "
-    "to the task's code is invisible to resume and provenance",
-)
 def test_task_identity_changes_when_task_code_changes(tmp_path: Path) -> None:
+    """S19, AP-06: the manifest hash covers task.json only (pinned goldens); the provenance
+    record carries a digest of the task's code beside it."""
     plugin = tmp_path / "threshold"
     shutil.copytree(REPO / "plugins" / "threshold", plugin)
-    _, before = parse_manifest(plugin / "task.json")
+    _, manifest_before = parse_manifest(plugin / "task.json")
+    before = code_digest(plugin)
     with (plugin / "run.py").open("a") as code:
         code.write("\n# a behavioural change would go here\n")
-    _, after = parse_manifest(plugin / "task.json")
-    assert after != before
+    _, manifest_after = parse_manifest(plugin / "task.json")
+    assert manifest_after == manifest_before
+    assert code_digest(plugin) != before
 
 
 def binding_report(client: TestClient, pid: str) -> dict[str, Any]:
@@ -209,3 +206,21 @@ def test_an_unbound_historical_decision_reads_as_legacy_unverified(
     report = binding_report(client, pid)
     assert report["counts"] == {"current": 1, "earlier-content": 0, "legacy-unverified": 1}
     assert report["by_actor"] == {"system": 1, "unrecorded": 1}
+
+
+def test_an_imported_dataset_run_keeps_the_conversion_identity(tmp_path: Path) -> None:
+    """S20: the run record had an empty settings hash and no link to the conversion run."""
+    from app.tasks.workspace_runs import write_imported_run
+
+    meta = {
+        "name": "d",
+        "task": {"id": "dicom.convert", "version": "3"},
+        "run_id": "01CONVERSION00000000000000",
+        "settings_hash": "sha256:abc",
+        "settings": {"a": 1},
+    }
+    write_imported_run(tmp_path / "run", meta, [])
+    record = json.loads((tmp_path / "run" / "run.json").read_text())
+    assert record["settings_hash"] == "sha256:abc"
+    assert record["provenance"]["conversion_run_id"] == "01CONVERSION00000000000000"
+    assert record["task"]["manifest_hash"] == ""  # never recorded by the converter, never invented

@@ -2050,7 +2050,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resume Run */
+        /**
+         * Resume Run
+         * @description 409 when the task code, manifest or app release changed since the last attempt, unless
+         *     `accept_changes`.
+         */
         post: operations["resume_run_api_v1_projects__pid__task_runs__rid__resume_post"];
         delete?: never;
         options?: never;
@@ -7434,6 +7438,17 @@ export interface components {
             total: number;
             /** Eta S */
             eta_s?: number | null;
+        };
+        /** RunResume */
+        RunResume: {
+            /** Expected Attempt */
+            expected_attempt?: number | null;
+            /**
+             * Accept Changes
+             * @description Resume although the task code, manifest or app release changed since the last attempt; the exception is recorded in the run's provenance
+             * @default false
+             */
+            accept_changes: boolean;
         };
         /** RunSelection */
         RunSelection: {
@@ -14253,7 +14268,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["RunAttemptControl"] | null;
+                "application/json": components["schemas"]["RunResume"] | null;
             };
         };
         responses: {
@@ -14289,7 +14304,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RunAttemptControl"];
+                "application/json": components["schemas"]["RunResume"];
             };
         };
         responses: {

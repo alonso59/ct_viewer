@@ -21,7 +21,7 @@ from app.core.ids import new_ulid, utc_now
 from app.ingest.models import Item
 from app.ingest.segsets import record_masks
 from app.jobs.types import JobHandle, JobInfo, JobSpec
-from app.tasks import control, protocol, registry
+from app.tasks import control, protocol, provenance, registry
 from app.tasks.builtin import run_entry
 from app.tasks.dicom_bytes import progress_fields
 from app.tasks.dicom_execution import attempt_cleaned, run_dicom_job
@@ -59,6 +59,10 @@ RUNNER_LOST_S: Final = 60.0  # a claimed job whose runner has no fresh heartbeat
 class DriverBase(RegistrationBase):
     """One attempt of a run: builtin worker or external runner, then `_finish`."""
 
+    def code_sha256(self, task_id: str) -> str | None:
+        folder = self.registry.plugin_dir(task_id)
+        return provenance.code_digest(folder) if folder is not None else None
+
     def _check_conflict(self, pid: str, task_id: str) -> None:
         cur = self.jobs.active(pid, "task", task_id)
         if cur is not None:
@@ -76,6 +80,7 @@ class DriverBase(RegistrationBase):
         recover: bool = False,
         resume_request_id: str | None = None,
         retry_item_ids: list[str] | None = None,
+        accepted_changes: list[str] | None = None,
     ) -> TaskRunStarted:
         rid = run_dir.name
         rec = self.runs.read(run_dir)
@@ -251,6 +256,16 @@ class DriverBase(RegistrationBase):
                 prepare=prepare,
                 on_error=lambda: shutil.rmtree(job_dir, ignore_errors=True),
             )
+            async with self.locks(pid):
+                rec = self.runs.read(run_dir)
+                provenance.record_attempt(
+                    run_dir,
+                    rec,
+                    job_id=job_id,
+                    attempt=rec.attempts,
+                    current=provenance.identity(rec.task.manifest_hash, self.code_sha256(m.id)),
+                    exception=accepted_changes,
+                )
         if m.id == DICOM_CONVERT:
             async with self.locks(pid):
                 self.phase_runs.prepare(pid, self.runs.read(run_dir))

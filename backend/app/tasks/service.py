@@ -23,7 +23,7 @@ from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.reviewer import Origin
 from app.jobs.types import TERMINAL, JobHandle, JobSpec
 from app.projects.models import SEG_ID_RE
-from app.tasks import control, dry_run, protocol, registry
+from app.tasks import control, dry_run, protocol, provenance, registry
 from app.tasks.dicom_execution import attempt_cleaned
 from app.tasks.dicom_resources import require_pixel_budget
 from app.tasks.driver import DriverBase
@@ -536,8 +536,12 @@ class TaskService(DriverBase):
         expected_attempt: int | None = None,
         request_id: str | None = None,
         failed_only: bool = False,
+        accept_changes: bool = False,
     ) -> TaskRunStarted:
-        """A new attempt that skips the items already `ok`."""
+        """A new attempt that skips the items already `ok`.
+
+        Refused when the task code, manifest or app release changed since the last attempt,
+        unless `accept_changes`, which records the exception in the run's provenance."""
         if not self._radiomics().has_run(pid, rid):
             rec = self.runs.read(self.runs.run_dir(pid, rid))
             if failed_only and (rec.task.id != DICOM_CONVERT or expected_attempt is None):
@@ -552,6 +556,7 @@ class TaskService(DriverBase):
                         expected_attempt=expected_attempt,
                         request_id=request_id,
                         failed_only=failed_only,
+                        accept_changes=accept_changes,
                     )
         return await self._resume(
             pid,
@@ -559,6 +564,7 @@ class TaskService(DriverBase):
             expected_attempt=expected_attempt,
             request_id=request_id,
             failed_only=failed_only,
+            accept_changes=accept_changes,
         )
 
     async def _resume(
@@ -569,6 +575,7 @@ class TaskService(DriverBase):
         expected_attempt: int | None = None,
         request_id: str | None = None,
         failed_only: bool = False,
+        accept_changes: bool = False,
     ) -> TaskRunStarted:
         rad = self._radiomics()
         if rad.has_run(pid, rid):
@@ -612,6 +619,16 @@ class TaskService(DriverBase):
                 f"Run used {m.id} {rec.task.version}; installed is {m.version}. Start a new run."
             )
         self._check_conflict(pid, m.id)
+        changes = provenance.drift(
+            run_dir,
+            provenance.identity(info.manifest_hash, self.code_sha256(m.id)),
+            rec.task.manifest_hash,
+        )
+        if changes and not accept_changes:
+            raise JobConflict(
+                f"Cannot resume: {'; '.join(changes)} since the last attempt. Start a new run, "
+                "or resume accepting the changes; the exception is recorded with the run."
+            )
         segmentation = (
             self.workspace.get(pid).segmentation(rec.selection.seg_id)
             if rec.selection.seg_id
@@ -660,6 +677,7 @@ class TaskService(DriverBase):
             skip=ok,
             resume_request_id=request_id,
             retry_item_ids=retry_item_ids,
+            accepted_changes=changes or None,
         )
 
     def errors(self, pid: str, rid: str) -> list[TaskItemError]:

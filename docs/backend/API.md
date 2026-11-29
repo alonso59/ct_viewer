@@ -144,7 +144,7 @@ After the first native attempt, missing or stale run fences return 409.
 A native `resume_request_id` proves its attempt belongs to that command, including after restart.
 Duplicate acknowledged commands return current state without creating another attempt.
 Native API-46/47 DICOM controls and operation controls share the run lock.
-API-45 list rows include `attempts`. API-46/62 cancel/resume accept an optional `{expected_attempt}` body; it is required for the linked phase run and stale attempts return 409. Other task runtimes retain their existing controls.
+API-45 list rows include `attempts`. API-46/62 cancel/resume accept an optional `{expected_attempt}` body; API-46 resume and `retry-failed` also accept `accept_changes` (TSK-18); it is required for the linked phase run and stale attempts return 409. Other task runtimes retain their existing controls.
 Conversion details expose `phase_run_id`; API-69 `phase_run` projects the child's API-45/62 record. Phase retry uses the child's control endpoint and returns its new job; repeating the same retry fence returns that attempt without launching another worker. Phase and conversion outcomes remain independent (ANZ-02/04).
 `retry-failed` delegates to the linked API-46/62 conversion run and always requires
 `expected_run_attempt`. API-62 also exposes `POST /task-runs/{rid}/retry-failed`

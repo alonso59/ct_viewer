@@ -15,6 +15,7 @@ from app.tasks.models import (
     PreflightRequest,
     PreflightResult,
     RunAttemptControl,
+    RunResume,
     TaskEstimate,
     TaskInfo,
     TaskItemError,
@@ -121,17 +122,26 @@ async def archive_run(ctx: Ctx, pid: str, rid: str) -> TaskRunDetail:
 @router.post(
     "/projects/{pid}/task-runs/{rid}/resume", response_model=TaskRunStarted, status_code=202
 )
-async def resume_run(
-    ctx: Ctx, pid: str, rid: str, body: RunAttemptControl | None = None
-) -> TaskRunStarted:
-    return await svc(ctx).resume(pid, rid, expected_attempt=body.expected_attempt if body else None)
+async def resume_run(ctx: Ctx, pid: str, rid: str, body: RunResume | None = None) -> TaskRunStarted:
+    """409 when the task code, manifest or app release changed since the last attempt, unless
+    `accept_changes`."""
+    body = body or RunResume()
+    return await svc(ctx).resume(
+        pid, rid, expected_attempt=body.expected_attempt, accept_changes=body.accept_changes
+    )
 
 
 @router.post(
     "/projects/{pid}/task-runs/{rid}/retry-failed", response_model=TaskRunStarted, status_code=202
 )
-async def retry_failed_run(ctx: Ctx, pid: str, rid: str, body: RunAttemptControl) -> TaskRunStarted:
-    return await svc(ctx).resume(pid, rid, expected_attempt=body.expected_attempt, failed_only=True)
+async def retry_failed_run(ctx: Ctx, pid: str, rid: str, body: RunResume) -> TaskRunStarted:
+    return await svc(ctx).resume(
+        pid,
+        rid,
+        expected_attempt=body.expected_attempt,
+        failed_only=True,
+        accept_changes=body.accept_changes,
+    )
 
 
 @router.get("/projects/{pid}/task-runs/{rid}/errors", response_model=list[TaskItemError])

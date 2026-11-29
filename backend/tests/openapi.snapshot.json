@@ -11253,6 +11253,31 @@
     "title": "RunProgress",
     "type": "object"
    },
+   "RunResume": {
+    "additionalProperties": false,
+    "properties": {
+     "accept_changes": {
+      "default": false,
+      "description": "Resume although the task code, manifest or app release changed since the last attempt; the exception is recorded in the run's provenance",
+      "title": "Accept Changes",
+      "type": "boolean"
+     },
+     "expected_attempt": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Attempt"
+     }
+    },
+    "title": "RunResume",
+    "type": "object"
+   },
    "RunSelection": {
     "properties": {
      "filter": {
@@ -27655,6 +27680,7 @@
   },
   "/api/v1/projects/{pid}/task-runs/{rid}/resume": {
    "post": {
+    "description": "409 when the task code, manifest or app release changed since the last attempt, unless\n`accept_changes`.",
     "operationId": "resume_run_api_v1_projects__pid__task_runs__rid__resume_post",
     "parameters": [
      {
@@ -27682,7 +27708,7 @@
        "schema": {
         "anyOf": [
          {
-          "$ref": "#/components/schemas/RunAttemptControl"
+          "$ref": "#/components/schemas/RunResume"
          },
          {
           "type": "null"
@@ -27748,7 +27774,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RunAttemptControl"
+        "$ref": "#/components/schemas/RunResume"
        }
       }
      },
