@@ -5,7 +5,6 @@ import type { components } from './schema'
 type S = components['schemas']
 
 export type Phase = S['PhaseInfo']['canonical']
-export const PHASES: Phase[] = ['NC', 'CMP', 'NP', 'EP', 'UNK']
 export type Scope = S['Item']['scope']
 export type Side = S['Item']['side']
 export type RecycleBinEntry = S['RecycleBinEntry']

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { PHASES, type AnalysisSpec, type LabelDef, type UnitSpec, type Variable } from '../../../api'
-import { RadioSeg } from '../../../lib'
+import { type AnalysisSpec, type LabelDef, type UnitSpec, type Variable } from '../../../api'
+import { phaseOptions, RadioSeg } from '../../../lib'
 import { Icon, codicon } from '../../../theme'
 import { QUESTIONS, analysisVariables, confounderVariables, needsConfirmation, needsVariable, questionsFor, type PanelQuestion } from './model'
 
@@ -104,7 +104,7 @@ export function AnalysisForm({ form, onChange, vars, labels, phases, busy, onRun
           <span className="field-label">{t('analysis.unit.phase')}</span>
           <select className="select input-sm" aria-label={t('analysis.unit.phase')} value={form.unit.phase ?? ''} onChange={(e) => setUnit({ phase: e.target.value || null })}>
             <option value="">{t('analysis.unit.phaseAuto')}</option>
-            {(phases.length ? phases : PHASES).map((p) => (
+            {phaseOptions(phases).map((p) => (
               <option key={p} value={p}>{p}</option>
             ))}
           </select>
