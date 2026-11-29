@@ -20,6 +20,7 @@ Not every core-adjacent feature is a plugin: phase selection (PHASE.md, ADR-0026
 | PLG-08 | New plugin HTTP routes mount under `/api/v1/plugins/{id}/`; existing first-party routes (radiomics, curation, analytics) keep their paths. | M |
 | PLG-09 | A plugin that is `pending` is listed in the Library with its description and requirements, but cannot be opened. | S |
 | PLG-10 | Per-project enable/disable, updates and plugin management. | C |
+| PLG-11 | Plugin code never imports the core (`app`), and `rw_dicom` imports neither the core nor other plugins. The core imports plugin code only from the core libraries `rw_dicom`, `plugins.protocol` and `plugins.runner`; its other imports of extension code are a listed set that may only shrink (`backend/tests/test_plugin_boundary.py`). | M |
 
 ## Contribution points
 
