@@ -11,6 +11,7 @@ product/MVP
 product/NFR
 product/GLOSSARY
 product/ROADMAP
+product/PLATFORM
 ```
 
 ```{toctree}
