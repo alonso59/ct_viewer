@@ -9,7 +9,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0001 | Web app first; Electron as a thin shell later | Accepted (amended by 0054) |
 | 0002 | Project-folder storage; no database server | Accepted (amended by 0014) |
 | 0003 | Client-side rendering with NiiVue | Accepted |
-| 0004 | No accounts; link sharing; reviewer name stamp | Accepted (amended by 0019) |
+| 0004 | No accounts; link sharing; reviewer name stamp | Accepted (amended by 0019, 0070) |
 | 0005 | Register data in place with path aliases | Accepted (amended by 0014) |
 | 0006 | Radiomics via engine adapter; PyRadiomics default; IBSI reference hidden from the GUI | Accepted (spike passed; pinned upstream commit; amended by 0016) |
 | 0007 | One OCI image for Docker and udocker | Superseded by 0051 |
@@ -23,7 +23,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0015 | Segmentation sets per item | Accepted |
 | 0016 | Tasks and plugins: one contract, builtin and external runtimes | Accepted (amended by 0018; DICOM execution in §3 partially superseded by 0035) |
 | 0017 | DICOM converter as a task; metadata analyzers as separate, composable tasks | Accepted (amended by 0020, 0026) |
-| 0018 | First-party plugin platform and Plugin Library | Accepted |
+| 0018 | First-party plugin platform and Plugin Library | Accepted (extended by 0067) |
 | 0019 | Neutral projects, study packs, view-only links | Accepted |
 | 0020 | `metadata.jsonl` belongs to the converter; plugin data lives in layers | Accepted (amended by 0026) |
 | 0021 | CT tools without a project; workspace tasks; the converter overlay | Accepted (write-once clause partially superseded by 0029) |
@@ -68,3 +68,9 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0060 | The dashboard and analyses read analysis tables, not radiomics runs | Accepted (extends 0009, 0012, 0016) |
 | 0061 | The VOI extractor measures lesions and writes the training contract | Accepted (extends 0050, 0060) |
 | 0062 | Recycle an individual VOI | Accepted (extends 0029 and 0058) |
+| 0067 | Medical imaging research platform as an incrementally modular monolith | Accepted (direction; extends 0018, 0019) |
+| 0068 | Artifact revisions, review validity and scientific provenance, added beside existing identifiers | Accepted (direction; record formats Proposed for Wave 1) |
+| 0069 | Keep the working execution mechanisms; converge on contracts, not on one runtime | Accepted (direction; extends 0016, 0034) |
+| 0070 | Workspace trust profiles and a browser request guard | Accepted (amends 0004) |
+
+Numbers 0063 to 0066 are reserved for the four ADRs of the unmerged `hpc-slurm-app` branch, which uses 0055 to 0058 there and renames this list's 0055 and 0056 to 0059 and 0060. When that branch is rebased, its ADRs take 0063 (app as a SLURM job), 0064 (storage locations), 0065 (one settings file) and 0066 (CPU tasks as scheduler jobs), and this list's numbers stay unchanged (PLATFORM.md §HPC branch).

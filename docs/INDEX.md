@@ -10,6 +10,7 @@ For domain, product and ops facts. Code tasks start at the area map (`backend/AG
 | Release scope, v3.0 gates (MVP) | `product/MVP.md` |
 | All requirements, requirement grammar (SRS) | `product/SRS.md` (frame; `make docs-srs` for the table) |
 | Plan or pick next work | `product/ROADMAP.md` |
+| Platform programme: direction, principles, target architecture, core vs extensions, security profiles, milestones, decision register | `product/PLATFORM.md` |
 | Performance, safety, privacy / PHI targets | `product/NFR.md` |
 | Unknown term | `product/GLOSSARY.md` |
 | Project folder, IDs, path aliases, sharing | `domain/PROJECT_FORMAT.md` |
@@ -72,6 +73,7 @@ For domain, product and ops facts. Code tasks start at the area map (`backend/AG
 | `COH-` | frontend/COHORT.md | Cohort dashboard |
 | `OPS-` | ops/DEPLOYMENT.md | Runtime and deployment |
 | `NFR-` | product/NFR.md | Quality targets |
+| `AP-` | product/PLATFORM.md | Architecture principles |
 | `TST-` | ops/TESTING.md | Test layers |
 | `G1`..`G4` | product/VISION.md | Journeys (golden paths) |
 | `REL-` | product/MVP.md | Release gates |
