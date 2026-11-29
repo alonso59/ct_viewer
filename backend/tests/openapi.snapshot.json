@@ -2521,6 +2521,11 @@
       ],
       "title": "Loa Low"
      },
+     "n_dropped": {
+      "default": 0,
+      "title": "N Dropped",
+      "type": "integer"
+     },
      "n_pairs": {
       "title": "N Pairs",
       "type": "integer"
@@ -8291,7 +8296,7 @@
     "type": "object"
    },
    "PairSpec": {
-    "description": "`phase`: same case/scope/side/label across phases a vs b (default: first two phases\nby priority present). `side`: same scan/label, VOI sides a vs b (default L vs R).\n`label`: same item, labels a vs b given as values (default: the two lowest present).",
+    "description": "`phase`: same case/scope/side/label/instance across phases a vs b (default: first two\nphases by priority present). `side`: same scan/label/instance, VOI sides a vs b (default L\nvs R).\n`label`: same item, labels a vs b given as values (default: the two lowest present).",
     "properties": {
      "a": {
       "anyOf": [

@@ -4259,6 +4259,11 @@ export interface components {
             b: string;
             /** N Pairs */
             n_pairs: number;
+            /**
+             * N Dropped
+             * @default 0
+             */
+            n_dropped: number;
             /** Bias */
             bias: number | null;
             /** Sd Diff */
@@ -6344,8 +6349,9 @@ export interface components {
         };
         /**
          * PairSpec
-         * @description `phase`: same case/scope/side/label across phases a vs b (default: first two phases
-         *     by priority present). `side`: same scan/label, VOI sides a vs b (default L vs R).
+         * @description `phase`: same case/scope/side/label/instance across phases a vs b (default: first two
+         *     phases by priority present). `side`: same scan/label/instance, VOI sides a vs b (default L
+         *     vs R).
          *     `label`: same item, labels a vs b given as values (default: the two lowest present).
          */
         PairSpec: {

@@ -78,6 +78,7 @@ export function ConsistencyView({ tableId }: ViewProps) {
           {d ? (
             <span className="muted">
               {t('dashboard.pairSummary', { a: end(d.a), b: end(d.b), n: fmtInt(d.n_pairs), rho: d.rho != null ? fmtNum(d.rho) : '—' })}
+              {d.n_dropped > 0 ? ` · ${t('dashboard.pairDropped', { n: fmtInt(d.n_dropped) })}` : null}
             </span>
           ) : null}
         </>

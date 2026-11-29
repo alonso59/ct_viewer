@@ -232,6 +232,7 @@
       "label": "Label"
     },
     "pairSummary": "{{a}} vs {{b}} · {{n}} pairs · ρ {{rho}}",
+    "pairDropped": "{{n}} rows left out: an earlier scan already fills that pair",
     "pc": "PC{{n}} ({{pct}} %)",
     "pickContinuous": "Pick a continuous variable.",
     "pickGrouping": "Pick a categorical grouping variable.",
