@@ -104,10 +104,10 @@ test('AUD-A5-11: the stream reports a reopen after an error as `reset`', () => {
   const off = httpApi.subscribe('p-reset', (e) => got.push(e.event), (s) => states.push(s))
   const es = made[0]!
   es.onopen?.()
-  expect(got).toEqual([]) // the first open is not a gap
+  expect(got).toEqual(['opened']) // the first open is not a gap, only a freshness mark
   es.onerror?.()
   es.onopen?.()
-  expect(got).toEqual(['reset'])
+  expect(got).toEqual(['opened', 'reset'])
   expect(states).toEqual(['connecting', 'live', 'connecting', 'live'])
   off()
 })
@@ -126,4 +126,13 @@ test('fetchSettled retries a fetch cancelled by an invalidation', async () => {
   void qc.invalidateQueries({ queryKey: ['k'] }) // cancels the fetch `p` joined
   await expect(p).resolves.toBeGreaterThan(1)
   stop()
+})
+
+test('data loaded before the stream first went live is refetched, newer data is not', () => {
+  const qc = new QueryClient()
+  qc.setQueryData(keys.variables('p'), [], { updatedAt: 1_000 })
+  qc.setQueryData(keys.cases('p'), [], { updatedAt: 3_000 })
+  applyServerEvent(qc, 'p', { event: 'opened', data: { at: 2_000 } })
+  expect(qc.getQueryState(keys.variables('p'))?.isInvalidated).toBe(true)
+  expect(qc.getQueryState(keys.cases('p'))?.isInvalidated).toBe(false)
 })

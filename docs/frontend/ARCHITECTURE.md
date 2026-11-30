@@ -9,7 +9,7 @@ Depends: backend/API.md, ADR-0001, ADR-0003, ADR-0008, ADR-0018.
 | Concern | Choice |
 |---|---|
 | Core | React 19, TypeScript (strict), Vite |
-| Server state | TanStack Query; SSE events patch or invalidate caches |
+| Server state | TanStack Query; SSE events patch or invalidate caches; when the stream first goes live, project data fetched before that moment is refetched (it may have missed an event published while the stream connected), and a reopen after an error refetches the project |
 | UI state | Zustand (small stores per concern) |
 | Routing | React Router v7 (library mode) |
 | Docking layout | dockview (VS Code-like tabs, splits, drag-to-dock) |

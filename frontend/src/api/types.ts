@@ -369,6 +369,9 @@ export type ServerEvent =
   /** Missed events cannot be replayed (server) or the stream reopened after an error
    *  (client): refetch everything of the project */
   | { event: 'reset'; data: Record<string, never> }
+  /** The stream is live for the first time (client): data fetched before `at` may have missed
+   *  what the server published while the stream connected */
+  | { event: 'opened'; data: { at: number } }
 
 export type RootRole = S['PathRoot']['role']
 export type SegmentationSet = S['SegmentationSet']

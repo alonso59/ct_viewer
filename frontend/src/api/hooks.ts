@@ -693,6 +693,11 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     qc.setQueryData(keys.jobs(pid), (old: Job[] | undefined) => old?.map((j) => (j.job_id === e.data.job_id ? { ...j, status: e.data.status } : j)))
     void qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
   }
+  // Data loaded before the stream first went live may be older than an event it never saw
+  if (e.event === 'opened') {
+    for (const q of qc.getQueryCache().findAll({ queryKey: keys.project(pid) }))
+      if (q.state.dataUpdatedAt && q.state.dataUpdatedAt < e.data.at) void qc.invalidateQueries({ queryKey: q.queryKey, exact: true })
+  }
   // Events were missed (server replay gap, or the stream reopened after an error)
   if (e.event === 'reset') {
     void refreshQueries(qc, ['project', pid])
