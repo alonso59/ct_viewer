@@ -22,6 +22,8 @@ from app.core.ids import utc_now
 
 FORMAT: Final = "rw-provenance/1"
 FILE: Final = "provenance.json"
+# Rewrites of a run's files after it ended (recycle, restore), hash-chained
+AMENDMENTS: Final = "amendments.jsonl"
 _SKIP_DIRS: Final = frozenset({"__pycache__", "node_modules"})
 _APP = Path(__file__).resolve().parents[1]
 

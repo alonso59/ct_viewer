@@ -1,5 +1,7 @@
 // Viewer state shared by the tool bar, status bar, inspector and the case editor.
 import { create } from 'zustand'
+
+export type SlicePlane = 'axial' | 'sagittal' | 'coronal'
 import { persist } from 'zustand/middleware'
 
 export type LayoutId =
@@ -103,6 +105,12 @@ interface ViewerSyncState {
   defaultModality: string
   /** Bumping it clears the measurements of the visible viewer */
   measureClear: number
+  /** The 2D views' position: crosshair (patient mm) and the 1-based slice of each plane */
+  position: { ras: [number, number, number]; slices: Partial<Record<SlicePlane, number>> } | null
+  /** A request to show a slice; `token` makes a repeat count */
+  gotoSlice: { plane: SlicePlane; index: number; token: number } | null
+  /** 1-based slices to mark on each plane's slice bar (e.g. pinned comments) */
+  sliceMarks: Partial<Record<SlicePlane, number[]>>
   set: (patch: Partial<ViewerSyncState>) => void
   setModality: (key: string, modality: string) => void
   setPreset: (p: keyof typeof WL_PRESETS) => void
@@ -144,6 +152,9 @@ export const useViewerSync = create<ViewerSyncState>()(persist((set, get) => ({
   useDicomWindow: false,
   defaultModality: 'CT',
   measureClear: 0,
+  position: null,
+  gotoSlice: null,
+  sliceMarks: {},
   set: (patch) => set(patch),
   setModality: (key, modality) =>
     set((s) => ({

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { api, importedProject } from './helpers'
+import { api, importedProject, showView } from './helpers'
 
 interface CaseRow { case_id: string; review_state: string; excluded?: boolean }
 const events = async (pid: string, caseId: string) =>
@@ -120,9 +120,8 @@ test('G3: review loop with the keyboard, review order and history', async ({ pag
   await expect(phase).toHaveValue(pick)
 
   // A decision with a comment (CUR-05), recorded on the segmentation set on screen (VW-19)
-  const bar2 = page.getByRole('navigation', { name: 'Activity bar' })
-  await bar2.getByRole('button', { name: 'Curation', exact: true }).click()
-  const form = page.getByRole('complementary', { name: 'Curation' })
+  await showView(page, 'Curation')
+  const form = page.getByRole('complementary', { name: 'Inspector' })
   await form.getByPlaceholder('What is wrong, and where (slices)?').fill('Leak at the upper pole, slices 20-24')
   await form.getByRole('button', { name: /^Minor/ }).click()
   await expect
@@ -155,11 +154,11 @@ test('a draft stays with its case; Undo restores the previous decision', async (
   await page.goto(`/p/${pid}`)
   await page.getByRole('tree', { name: 'Explorer' }).getByRole('treeitem', { name: new RegExp(first!.case_id) }).dblclick()
   await onCase(page, pid, first!.case_id)
-  await page.getByRole('textbox', { name: 'Comment' }).fill('Leak at the upper pole')
-  await page.getByRole('textbox', { name: 'Comment' }).blur()
+  await page.getByRole('textbox', { name: 'Comment', exact: true }).fill('Leak at the upper pole')
+  await page.getByRole('textbox', { name: 'Comment', exact: true }).blur()
   await page.keyboard.press('Alt+ArrowDown')
   await onCase(page, pid, second!.case_id)
-  await expect(page.getByRole('textbox', { name: 'Comment' })).toHaveValue('')
+  await expect(page.getByRole('textbox', { name: 'Comment', exact: true })).toHaveValue('')
   await page.keyboard.press('a')
   await expect.poll(async () => (await events(pid, second!.case_id)).map((e) => e.status), { timeout: 15_000 }).toEqual(['accepted'])
   const saved = await api<{ items: { comment: string }[] }>('GET', `/projects/${pid}/curation/events?case_id=${second!.case_id}`)

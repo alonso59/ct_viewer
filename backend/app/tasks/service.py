@@ -19,7 +19,7 @@ from typing import Any
 
 from app.core import reviewer as reviewer_stamp
 from app.core.errors import JobConflict, Problem, ValidationProblem
-from app.core.fsio import append_jsonl, read_json
+from app.core.fsio import append_jsonl, iter_jsonl, read_json
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.paths import is_within, realpath
 from app.core.reviewer import Origin
@@ -52,7 +52,7 @@ from app.tasks.models import (
     TaskValidateResult,
     scheduled,
 )
-from app.tasks.records import CANCEL_GRACE_S, ITEMS, Live, dicom_history, hashed, item_outcomes
+from app.tasks.records import ITEMS, Live, dicom_history, hashed, item_outcomes
 from app.tasks.registry import RADIOMICS_TASK
 from app.tasks.schema import normalize, settings_hash
 
@@ -491,6 +491,11 @@ class TaskService(DriverBase):
             out += await self._radiomics().task_summaries(pid)
         if task_id is not None:
             out = [r for r in out if r.task.id == task_id]
+        rad = self._radiomics().runs
+        for r in out:
+            runs = rad if r.task.id == RADIOMICS_TASK else self.runs
+            journal = runs.runs_dir(pid) / r.run_id / provenance.AMENDMENTS
+            r.amendments = sum(1 for _ in iter_jsonl(journal))
         return sorted(out, key=lambda r: r.run_id, reverse=True)
 
     async def cancel(
@@ -539,7 +544,7 @@ class TaskService(DriverBase):
                 await self.runs.update(pid, run_dir, cancelling)
                 self.jobs.cancel(rec.job_id)
             return await self.get_run(pid, rid)
-        await self.runs.cancel(pid, run_dir, CANCEL_GRACE_S + 5)
+        await self.runs.cancel(pid, run_dir)
         return await self.get_run(pid, rid)
 
     async def pause(self, pid: str, rid: str) -> TaskRunDetail:
@@ -607,7 +612,7 @@ class TaskService(DriverBase):
         if rad.has_run(pid, rid):
             if failed_only:
                 raise JobConflict("Retry failed is supported only for DICOM conversion")
-            d = await rad.resume(pid, rid)
+            d = await rad.resume(pid, rid, accept_changes=accept_changes)
             return TaskRunStarted(run_id=rid, job_id=d.job_id, status="queued")
         run_dir = self.runs.run_dir(pid, rid)
         await self._recover_dicom(pid, run_dir)
@@ -664,7 +669,8 @@ class TaskService(DriverBase):
         if changes and not accept_changes:
             raise JobConflict(
                 f"Cannot resume: {'; '.join(changes)} since the last attempt. Start a new run, "
-                "or resume accepting the changes; the exception is recorded with the run."
+                "or resume accepting the changes; the exception is recorded with the run.",
+                actions=["accept_changes"],
             )
         segmentation = (
             self.workspace.get(pid).segmentation(rec.selection.seg_id)

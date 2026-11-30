@@ -133,8 +133,13 @@ footer { color: var(--muted); font-size: 12.5px; }
   </section>
 
   <section>
-    <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
+    <h2>Wave 3 acceptance <small>from PLATFORM.md §Wave 3 plan</small></h2>
     <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc2"></tbody></table></div>
   </section>
 
   <section>
@@ -173,12 +178,21 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-11-29",
-  branch: "wave2/core-data-model (12 commits incl. the report and CI record, on top of wave1/integrity-recoverability, itself on wave0/platform-hardening; all three pushed to origin, CI green; not merged)",
-  baseline: "d091ebd (local main; origin/main is 96b93da, 2 commits behind)",
+  updated: "2026-11-30 (Wave 4a merged)",
+  branch: "main ed967c2: Waves 0-3 and 4a merged (pull requests 10-12, 14-16; CI green). hpc/integration draft (pull request 13): green, one wave behind main, waits for owner review",
+  baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
   acceptance: [
+    ["P4 and P5 tests pass", "PASS", "test_eventstore.py (unknown namespace refused before writing, PLG-14); manifest.test.ts and test_plugin_boundary.py owners (PLG-15)"],
+    ["Frontend tsc passes with every plugin removed, required in make check and CI", "PASS", "scripts/zero-plugin-check.mjs in make typecheck, 10 plugin folders removed (PLG-16)"],
+    ["The core imports no extension module", "PASS", "KNOWN_EXTENSION_IMPORTS empty: DICOM task and VOI engine reached through their manifest entries (PLG-11)"],
+    ["Deep links and saved layouts unchanged", "PASS", "urls.test.ts inline snapshot unchanged since the safety net (UI-31); ids golden after import and reindex (TST-28)"],
+    ["HPC branch integrated with its gates green", "IN-PROGRESS", "hpc/integration: local gates green; first CI run failed on two HPC bugs never run in CI before (uid without passwd entry, rw.env.example missing from the CI image), both fixed with a test; owner review pending (draft pull request 13)"],
+    ["Each carried item closed with a test that fails on the previous code", "PASS", "SSE first connection, analyzer cancel (TSK-20), hashing after index (IMP-17), provenance (RAD-17), phase priority (PHS-10), badge (CUR-20), journal (CUR-21); the rest carried to Wave 4"],
+    ["Full gate green in CI", "PASS", "Pull request 14: verify, chromium, firefox, image green; merged as 1a8f5e0. An earlier run failed one Firefox spec that raced the automatic hash job (fixed in 06f2ee0)"],
+  ],
+  acceptance2: [
     ["Layering and plugin boundary tests pass", "PASS", "test_layering.py (one cycle left: ingest and sources), test_plugin_boundary.py (PLG-11)"],
     ["OpenAPI unchanged by the structural steps", "PASS", "Snapshot diff empty after X1, P6, P1, P2, X2; the one API change is ConsistencyResponse.n_dropped (E4)"],
     ["Every route of an absent extension answers 404 problem JSON", "PASS", "Radiomics, dashboard and VOI routers (PLG-13); VOI answered 500 before"],
@@ -211,6 +225,57 @@ const DATA = {
     ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
   ],
   wps: [
+    { id: "W4.1", t: "UX audit bugs and S15", s: "DONE", items: [
+      ["DONE", "B2 Home lists only conversions whose dataset folder exists; B3 phase codes without a name show the code"],
+      ["DONE", "B4 each task once in the Tasks menu; B5 VOI extraction is its own task kind; B6 scatter legend clear of the axis name"],
+      ["DONE", "B7 no project creation from a path that failed to open; B9 no developer item in Help, DICOM-tags toggle not cut off"],
+      ["DONE", "S15 thumbnails keyed by image, mask, window and colours; a window or colour change renders them again"],
+    ]},
+    { id: "W4.2", t: "Items carried from Waves 1 to 3", s: "DONE", items: [
+      ["DONE", "Cancel answers at once; the run shows cancelling until its worker returns (TSK-21)"],
+      ["DONE", "Resume across a code change offers accepting it as a button; radiomics refuses like tasks (RAD-17)"],
+      ["DONE", "Read-only run verifier: journal chain, repeat or replication, sampled recompute (TSK-22)"],
+      ["DONE", "Run lists count recycle or restore edits after a run ended (CUR-21)"],
+      ["DONE", "An open phase vocabulary offers the phases the index uses (PHS-09)"],
+    ]},
+    { id: "W4.3", t: "UX quick wins (audit §8 wave 1)", s: "DONE", items: [
+      ["DONE", "Slice bar: filled track in the plane colour, editable slice number (mm on hover left for 4b)"],
+      ["DONE", "Folder browser: editable path bar; a pasted file opens its folder with the file selected"],
+      ["TODO", "One curation form, system events in History, glossary labels: need the 4b decisions"],
+    ]},
+    { id: "W4.4", t: "Wave 4b: information architecture and review model", s: "DONE", items: [
+      ["DONE", "Slice 1: synthetic sample CT from the home; imports and scripts in History, agents marked (SRC-21, CUR-22)"],
+      ["DONE", "Slice 2: Inspector follows the tab; one curation form; Image info in the Inspector"],
+      ["DONE", "Slice 3: seven activity-bar entries; grouped views are side-bar tabs"],
+      ["DONE", "Slice 4: data browser tab: subjects, studies, series (UI-32)"],
+      ["DONE", "Slice 5: plugin settings, details tab, per-project switch (ADR-0071, PLG-10)"],
+      ["DONE", "Slice 6: comment threads with pins, blind review, assignments, agreement (ADR-0072, CUR-23..26)"],
+      ["TODO", "Not done: slice-bar mm and mask ticks, searchable settings editor, drag and drop, pack glossary labels"],
+    ]},
+    { id: "W3.0", t: "HPC integration (O-2)", s: "IN-PROGRESS", items: [
+      ["DONE", "hpc/integration: one merge of main (a rebase replays the branch's own merges); original branch untouched"],
+      ["DONE", "HPC ADRs 0063-0066, API rows 87-89; main's guard before the sign-in gate; job adds its node name to ALLOWED_HOSTS"],
+      ["DONE", "Runner gate 157, backend 1735, frontend 687 locally; draft pull request 13"],
+      ["DONE", "First CI run: discovery crashed for a uid without a passwd entry; rw.env.example missing from the CI image. Both fixed"],
+      ["TODO", "Owner review; nnU-Net runs interrupted before the deploy are refused on resume (manifest hash changed)"],
+      ["TODO", "Real SLURM acceptance (Wave 5, needs a cluster)"],
+    ]},
+    { id: "W3.1", t: "Safety net, P4, P5", s: "DONE", items: [
+      ["DONE", "Item and case id golden after import and reindex; URL table snapshot (TST-28, UI-31)"],
+      ["DONE", "Event store refuses an unknown namespace before writing (PLG-14)"],
+      ["DONE", "plugin.json contributes equal to what each plugin registers; every task has a loaded owner (PLG-15)"],
+    ]},
+    { id: "W3.2", t: "X3 and extension seams", s: "DONE", items: [
+      ["DONE", "Frontend core runs and type-checks with every plugin removed (PLG-16)"],
+      ["DONE", "DICOM task entry and VOI engine through their manifests; core extension imports list empty"],
+    ]},
+    { id: "W3.3", t: "Carried items of Waves 0-2", s: "DONE", items: [
+      ["DONE", "Event stream's first connection refreshes what it may have missed"],
+      ["DONE", "Analyzer tasks honour cancel (TSK-20); full hashing after every index (IMP-17)"],
+      ["DONE", "Provenance for radiomics and workspace runs (RAD-17); earlier-content badge (CUR-20); recycle journal (CUR-21)"],
+      ["DONE", "Scan picking by the project's phase priority (PHS-10); kidney window kept as a preset, never a default"],
+      ["TODO", "Wave 4: I4 verifier, effective counts in run views, resume UI with the radiomics refusal, prompt cancel, open-vocabulary phases"],
+    ]},
     { id: "W2.1", t: "Backend boot hygiene (X1, P6, P3)", s: "DONE", items: [
       ["DONE", "Package cycle of 12 cut to ingest and sources; review records in app/review; services never read the AppContext"],
       ["DONE", "Plugin boundary: core libraries rw_dicom, plugins.protocol, plugins.runner; three listed extension imports may only shrink"],
@@ -221,7 +286,7 @@ const DATA = {
       ["DONE", "No ccRCC default in the core; packs only through the plugin registry; missing pack reported (PLG-12)"],
       ["DONE", "Core imports and runs without rw_dicom; conversion and analyzers report why they are unavailable (TSK-19)"],
       ["DONE", "Extension-owned routers answer 404 problem JSON when their plugin is absent (PLG-13)"],
-      ["TODO", "Frontend zero-plugin build check and plugin isolation rule (Wave 3, with X3)"],
+      ["DONE", "Frontend zero-plugin build check and plugin isolation rule (Wave 3, PLG-16)"],
     ]},
     { id: "W2.3", t: "Generic data model fixes (E2, E3, E4)", s: "DONE", items: [
       ["DONE", "Unpaired VOIs import as side - (VOI-17)"],
@@ -230,8 +295,8 @@ const DATA = {
     ]},
     { id: "W2.4", t: "Frontend vocabulary (X4)", s: "DONE", items: [
       ["DONE", "Every phase picker, filter and palette command offers the whole project vocabulary (PHS-09)"],
-      ["TODO", "Other frontend domain constants: nephrographic-first scan, thumbnail priority, kidney window, labels text (Wave 3 or 4)"],
-      ["TODO", "Open-vocabulary suggestions until the index lists the phases in use"],
+      ["DONE", "Other frontend domain constants: scan and thumbnail by phase priority, labels text (Wave 3, PHS-10)"],
+      ["TODO", "Open-vocabulary suggestions until the index lists the phases in use (Wave 4)"],
     ]},
     { id: "W1.1", t: "Recoverable execution (H2, B1, H3 part)", s: "DONE", items: [
       ["DONE", "Killed worker: new pool, only its job fails (test fails on the old manager)"],
@@ -258,11 +323,11 @@ const DATA = {
       ["DONE", "VOI outputs independent of worker completion order (I3)"],
       ["TODO", "workspace.json migration and .bak rollback check (Wave 5)"],
     ]},
-    { id: "W1.5", t: "Integrity layers and measurement (I1, I4, step 2, step 11)", s: "IN-PROGRESS", items: [
+    { id: "W1.5", t: "Integrity layers and measurement (I1, I4, step 2, step 11)", s: "DONE", items: [
       ["DONE", "Measured on synthetic data: decision 4.4 ms median; binding report over 9,040 decisions 119-188 ms"],
-      ["TODO", "I1 amendments journal for recycle and restore"],
-      ["TODO", "I4 read-only verifier"],
-      ["TODO", "Default-on full image hashing after a PanTS-scale budget (needs owner data)"],
+      ["DONE", "I1 amendments journal for recycle and restore (Wave 3, CUR-21)"],
+      ["TODO", "I4 read-only verifier (Wave 4)"],
+      ["DONE", "Full image hashing after every index (Wave 3, IMP-17; measured minutes on the largest dataset)"],
     ]},
     { id: "W0.0", t: "Baseline and isolated environment", s: "DONE", items: [
       ["DONE", "Worktree .claude/worktrees/wave0 on wave0/platform-hardening from d091ebd; main checkout's uncommitted MCP changes untouched"],
@@ -335,60 +400,41 @@ const DATA = {
     ["W1-R", "Accept the Wave 1 record formats CUR-18, CUR-19, TSK-18", "Accept as implemented", "OPEN", "ADR-0068 status line says owner review pending"],
     ["W2-D", "rw_dicom: the core runs without it, imports it lazily, and keeps its own copy of the task settings code", "Accept as implemented", "OPEN", "PLATFORM.md asked for a DICOM-absent mode; the assessment called rw_dicom a core library; both hold"],
     ["W2-G", "Curation and labeling are core; radiomics, dashboards and VOI are extension-owned routers", "Accept as implemented", "OPEN", "Labeling is not named in PLATFORM.md §Classification"],
-    ["W2-R", "Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09", "Accept as implemented", "OPEN", "ADR-0067 status line says owner review pending"],
-    ["W1-P", "Large anonymized project for the image-hashing budget", "Provide one, or approve a PanTS-scale synthetic run", "OPEN", "Blocks default-on full hashing (step 2)"],
+    ["W2-R", "Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09", "Accept as implemented", "RESOLVED", "Owner, 2026-11-29 (tracker)"],
+    ["W1-P", "Budget for full image hashing", "Measured on the largest dataset, read-only; on after every index since Wave 3", "RESOLVED", "Owner, 2026-11-29; IMP-17"],
+    ["W1-R, W2-D, W2-G, O-1..O-7, D9, D16, D18", "Wave 0 to 3 owner decisions", "All answered with the recommended option", "RESOLVED", "Owner, 2026-11-29 and 2026-11-30 (tracker)"],
   ],
   // Open owner decisions; the first option is the recommendation.
   choices: [
-    { id: "W1-R", t: "Wave 1 record formats: decision binding (CUR-18), binding report (CUR-19), provenance record (TSK-18)",
-      why: "Implemented and green in CI; ADR-0068 says owner review pending. Accepting closes Wave 1's review.",
-      opts: [["accept", "Accept as implemented"], ["changes", "Accept with changes", "Write the changes in the note"], ["reject", "Reject; rework in a later wave"]] },
-    { id: "W2-D", t: "rw_dicom: the core runs without it, imports it only when needed, and keeps its own copy of the task settings code",
-      why: "Your classification asked for a DICOM-absent mode; the assessment called rw_dicom a core library. Both hold now, at the cost of one duplicated module pinned by a parity test.",
-      opts: [["accept", "Accept as implemented"], ["required", "Make rw_dicom a required library", "Drop the settings copy; the core no longer runs without it"]] },
-    { id: "W2-G", t: "Which features count as core and which as extensions",
-      why: "Curation and labeling stay core (never switched off); radiomics, dashboards and VOI pages answer 'not found' when their plugin is absent. Labeling is not named in the classification table.",
-      opts: [["accept", "Accept as implemented"], ["labeling-ext", "Labeling becomes an extension too"], ["both-ext", "Curation and labeling both become extensions"]] },
-    { id: "W2-R", t: "Wave 2 requirements PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09",
-      why: "Plugin boundary, pack loading, extension routes, settings parity, unpaired VOI side, pairing counts, phase options.",
-      opts: [["accept", "Accept as implemented"], ["changes", "Accept with changes", "Write the changes in the note"]] },
-    { id: "O-6", t: "Branch protection on main and merging Waves 0 to 2",
-      why: "All three branches are pushed and green in CI. Protection needs the repository admin; merging and the deploy are yours.",
-      opts: [["protect-merge", "Protect main (require CI), then merge Wave 0, 1, 2 in order", "Then deploy with rw-native.py on idle work and re-run the real-project check"],
-             ["merge", "Merge in order without branch protection for now"], ["hold", "Hold the merge"]] },
-    { id: "O-2", t: "HPC branch (hpc-slurm-app): merge order",
-      why: "30 commits ahead of main and 13 behind at Wave 0; 13 conflicting files. Wave 3 touches the same execution files.",
-      opts: [["rebase", "Rebase it on main after Waves 0 to 2 merge, before Wave 3", "Its ADRs become 0063 to 0066"],
-             ["after3", "Rebase after Wave 3"], ["freeze", "Freeze it; port features later"]] },
-    { id: "D9", t: "Review decisions made on content that has changed since",
-      why: "None exist yet in production: all 422 latest mask decisions in the kidney project predate binding (legacy-unverified). The rule decides what happens from now on.",
-      opts: [["annotate", "Annotate only: show a badge, counts unchanged"], ["exclude", "Exclude them from reviewed counts"], ["requeue", "Send them back to the review queue"]] },
-    { id: "D18", t: "Were the kidney project's feature tables or masks used outside the app (papers, collaborators)?",
-      why: "Decides whether earlier exports need correction notices (Wave 4 I8): VOI row order, silently dropped pairs and decisions without binding affected earlier results.",
-      opts: [["no", "No"], ["yes", "Yes: plan correction notices"], ["unsure", "Not sure: list the exports first"]] },
-    { id: "W1-P", t: "Budget for full image hashing (needed before it is on by default)",
-      why: "Needs a measurement on a large project. PanTS (8,901 scans) exists in production; only timings would leave the machine.",
-      opts: [["pants", "Measure on PanTS, read-only, timings only"], ["synthetic", "Measure on a PanTS-scale synthetic project"], ["provide", "I will provide an anonymized project"], ["optin", "Keep hashing opt-in"]] },
-    { id: "O-3", t: "Production data roots instead of $HOME",
-      why: "Unblocks the last root-guard rules (a root containing the workspace, dot folders).",
-      opts: [["precheck", "Run a read-only pre-check, then I list the roots"], ["keep", "Keep $HOME; leave those rules off"]] },
-    { id: "O-7", t: "Uncommitted MCP visual tools on the main checkout (they send CT montages to an agent)",
-      why: "Conflicts with the no-patient-data-to-AI rule until an ADR exists.",
-      opts: [["keep-out", "Keep them uncommitted until an ADR and a patient-data rule exist"], ["adr", "Write that ADR in Wave 3"], ["delete", "Delete them"]] },
-    { id: "D16", t: "Framing policy (frame-ancestors) vs the VS Code Simple Browser",
-      why: "A strict policy may break opening the app inside VS Code.",
-      opts: [["test", "Test first; fall back to 'self'"], ["none", "Forbid framing ('none')"], ["off", "No framing policy"]] },
-    { id: "O-5", t: "Collaborative laboratory server as a supported M2 mode",
-      why: "No accounts (R2): anyone who reaches the port can write.",
-      opts: [["no", "Not supported in M2: local single user and HPC only"], ["limits", "Supported with documented limits"], ["later", "Decide before Wave 5"]] },
-    { id: "O-4", t: "The assessment folder in git",
-      why: "It names case ids and paths; every finding used is restated in PLATFORM.md.",
-      opts: [["out", "Keep it out of git"], ["scan", "Commit after a hygiene scan"]] },
-    { id: "O-1", t: "Licence (and the dependency and model-weight licence audit)",
-      why: "Blocks only a public preview. Claude does not choose a licence.",
-      opts: [["audit", "Run the audit first, then I choose"], ["defer", "Defer: no publication planned"]] },
+    { id: "W4-IA", t: "Activity bar: merge the 14 views into about seven (UX audit §4.2)",
+      why: "Explorer absorbs Search; Review joins Curation and History; Results joins Dashboards and Radiomics; Data joins Cohort, Variables and label tables as full-width tabs; Extensions is the Plugin Library. Deep links and saved layouts must keep working (UI-31).",
+      opts: [["merge", "Merge as proposed, with labels on hover"], ["labels", "Keep the 14 views; add labels and group them"], ["later", "Not before M1"]] },
+    { id: "W4-INS", t: "Context-aware Inspector: its sections follow the active tab",
+      why: "Case tab: Review, Layers, W/L, Info. Task tab: run details. Dashboard: selection. Settings: hidden. Removes the duplicated curation form and moves the Image section into an Info tab.",
+      opts: [["accept", "Build it in Wave 4b"], ["form-only", "Only remove the duplicated curation form"], ["later", "Not before M1"]] },
+    { id: "W4-SET", t: "Settings editor with one section per plugin, generated from plugin.json",
+      why: "A JSON-Schema block in plugin.json renders as a settings page (as VS Code and napari do), with search, scope badges and reset. With it, a per-project plugin switch (PLG-10 from C to M) and an extension details page.",
+      opts: [["full", "Settings editor, extension details and per-project switch"], ["editor", "Settings editor only"], ["later", "Not before M1"]] },
+    { id: "W4-DB", t: "Data browser tab: Subject, Study and Series tables with configurable columns",
+      why: "Slicer-style linked tables with multi-select and bulk actions (run task, set status, queue); the sidebar tree stays for navigation. No identifier changes.",
+      opts: [["accept", "Build it in Wave 4b"], ["later", "Not before M1"]] },
+    { id: "W4-OBS", t: "Several observers: blind review, assignments, per-observer progress, agreement (kappa)",
+      why: "Underpins a multi-reader claim in a paper. Blind review hides others' decisions until you submit; agreement is computed per target and status. New append-only events, no change to existing ones.",
+      opts: [["full", "All four"], ["blind", "Blind review and agreement only"], ["later", "Not before M1"]] },
+    { id: "W4-CMT", t: "Comments: system events move to History; anchored pins and threads",
+      why: "Resets and imports stop appearing as reviewer comments. Pins store view, slice and mm and show on the slice bar; threads with Resolve and Reopen are new append-only events.",
+      opts: [["full", "History move, pins and threads"], ["history", "History move only"], ["later", "Not before M1"]] },
+    { id: "W4-SAMPLE", t: "Sample data in core for first use",
+      why: "A small CT with a mask, openable from Home and empty states. A synthetic volume needs no licence; a public case needs one compatible with the app's future licence (O-1).",
+      opts: [["synthetic", "A generated synthetic CT and mask"], ["public", "A public case", "Name the case and its licence in the note"], ["none", "No sample data"]] },
   ],
   findings: [
+    ["F-W4-01", "Open mode: after Close and Back, Chromium CI once showed the image's 404 card instead of 'This Open session has ended' (rerun green). The page kept the closed session's data from its cache.", "Fixed: a session closed in this tab is remembered as ended, so its URL shows the ended card with no request and no cached copy; a unit test recreates the race and fails on the old code."],
+    ["F-W4-02", "A recycle re-indexes, which starts the automatic hash pass; the next recycle waits for it.", "Short on small projects; noticeable on large ones."],
+    ["F-W3-01", "With hashing after every index, a click on Compute full hashes right after an import raced the automatic job: Firefox CI found no new job.", "The hash and log specs now open the project before the import and follow the automatic job."],
+    ["F-W3-02", "The HPC branch's own merges from main make a literal rebase stop on about 15 commits.", "Integrated with one merge commit; the original branch kept."],
+    ["F-W3-04", "The HPC code had never run in CI: a container uid without a passwd entry crashed scheduler discovery, and the CI image lacked rw.env.example.", "Discovery falls back to the login name, else leaves accounts unknown; the CI allowlist ships the template."],
+    ["F-W3-03", "Main's host allowlist would refuse a browser reaching a scheduler app job by its node name.", "The job adds its node name to ALLOWED_HOSTS; tested."],
     ["F-W0-01", "origin/hpc-slurm-app (78d15bc) is 30 ahead / 13 behind main; the assessment measured the stale local ref. It renames main's accepted ADR-0055/0056 to 0059/0060, numbers main has since reused.", "HPC ADRs become 0063–0066 at rebase; main's numbers stay."],
     ["F-W0-02", "Local main d091ebd is 2 commits ahead of origin/main and has no CI run.", "CI evidence must come from a pushed branch."],
     ["F-W0-03", "The core boots with an empty plugin folder while rw_dicom is installed; only removing the library reproduces RP1.", "Zero-plugin target narrowed to the import seam in app.tasks.schema."],
@@ -410,9 +456,9 @@ const DATA = {
   waves: [
     ["Wave 0", "Governance, CI, safety nets, characterization tests, critical containment", false],
     ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", false],
-    ["Wave 2", "Domain-independent Scientific Core and generic data model", true],
+    ["Wave 2", "Domain-independent Scientific Core and generic data model", false],
     ["Wave 3", "Internal extension architecture and optional capability registration", false],
-    ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
+    ["Wave 4", "Research workbench UX, collaboration and onboarding", true],
     ["Wave 5", "Deployment portability, security completion, HPC validation", false],
     ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false],
     ["M2", "Open-source research workbench: domain-independent core, extension boundaries, licence", false],
@@ -430,7 +476,7 @@ $("meta").innerHTML = [["Branch", DATA.branch], ["Baseline", DATA.baseline], ["D
 const count = (arr, f) => arr.filter(f).length;
 const items = DATA.wps.flatMap((w) => w.items);
 $("strip").innerHTML = [
-  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 2 acceptance passed"],
+  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 3 acceptance passed"],
   [count(DATA.exit, (e) => e[1] === "PASS") + " / " + DATA.exit.length, "Wave 0 exit criteria passed"],
   [count(items, (i) => i[0] === "DONE") + " / " + items.length, "work items done"],
   [DATA.choices.length, "owner decisions to make"],
@@ -440,6 +486,7 @@ $("strip").innerHTML = [
 const criteria = (rows) => rows.map(([c, s, ev], i) =>
   `<tr><td class="num">${i + 1}</td><td>${esc(c)}${ev ? `<div class="ev">${esc(ev)}</div>` : ""}</td><td>${pill(s)}</td></tr>`).join("");
 $("acc").innerHTML = criteria(DATA.acceptance);
+$("acc2").innerHTML = criteria(DATA.acceptance2);
 $("acc1").innerHTML = criteria(DATA.acceptance1);
 $("exit").innerHTML = criteria(DATA.exit);
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -141,6 +141,11 @@ class ProjectConfig(BaseModel):
     default_seg: str = IMPORTED_SEG
     # Active analyzer run per field; null = none active.
     annotation_sources: dict[str, str | None] = Field(default_factory=dict)
+    # Plugin id → its settings (the plugin's `configuration`); plugins switched off here
+    plugin_settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    disabled_plugins: list[str] = Field(default_factory=list)
+    # Blind review: a reviewer sees others' decisions and comments only after deciding themselves
+    blind_review: bool = False
 
     @model_validator(mode="after")
     def _segmentations(self) -> ProjectConfig:
@@ -178,6 +183,9 @@ class ProjectPatch(BaseModel):
     default_modality: Modality | None = None
     display: Display | None = None
     default_seg: str | None = None  # must name an existing segmentation set
+    plugin_settings: dict[str, dict[str, Any]] | None = None  # checked against each plugin's schema
+    disabled_plugins: list[str] | None = None  # never a core plugin
+    blind_review: bool | None = None
 
 
 class WorkspaceEntry(BaseModel):
@@ -214,6 +222,8 @@ class ProjectDetail(ProjectConfig):
     # The view-only link when a token exists; `read_only` is true on the read-only mirror.
     view_url: str | None = None
     read_only: bool = False
+    # The phases of the indexed items, for pickers of a project without a phase vocabulary
+    phases_in_use: list[str] = Field(default_factory=list)
 
 
 class RootInfo(BaseModel):

@@ -8,7 +8,7 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
 
 import type { SourceOperation } from '../src/api/types'
 import { startRecoveryServer } from './dicomRecovery'
-import { converterDestination } from './helpers'
+import { converterDestination, showView } from './helpers'
 import { continueImportInspection, continueImportPreview, finishImportIndex } from './importMode'
 import { openViaHistoryState } from './openMode'
 import { stopProcess } from './processes'
@@ -282,7 +282,7 @@ for index, path in enumerate(sorted(root.rglob("*.dcm"))):
   const dialog = page.getByRole('dialog', { name: 'Convert DICOM', exact: true })
   await expect(dialog.getByRole('button', { name: /Convert 2 series/ })).toBeVisible({ timeout: 30_000 })
   await dialog.getByRole('button', { name: 'Minimize window', exact: true }).click()
-  await page.getByRole('navigation', { name: /Activity bar/ }).getByRole('button', { name: 'Variables', exact: true }).click()
+  await showView(page, 'Variables')
   await page.getByTestId('conv-chip').getByRole('button', { name: 'Show', exact: true }).click()
   await dialog.getByRole('button', { name: /Convert 2 series/ }).click()
   await dialog.getByRole('button', { name: 'Show the result' }).click({ timeout: 60_000 })

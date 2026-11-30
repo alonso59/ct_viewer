@@ -31,6 +31,7 @@ SLUGS: dict[str, tuple[int, str]] = {
     "session-required": (401, "Sign-in required"),
     "host-not-allowed": (400, "Host not allowed"),
     "cross-origin-request": (403, "Cross-origin request refused"),
+    "plugin-disabled": (409, "Plugin switched off in this project"),
 }
 
 
@@ -104,6 +105,10 @@ class FormatVersionUnsupported(Problem):
 
 class JobConflict(Problem):
     slug = "job-conflict"
+
+
+class PluginDisabled(Problem):
+    slug = "plugin-disabled"
 
 
 class ReviewerRequired(Problem):

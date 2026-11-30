@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.v1.deps import Ctx, Reviewer
+from app.api.v1.deps import Ctx, Reviewer, require_enabled
 from app.api.v1.folder_redaction import FolderRedactingRoute
 from app.context import AppContext
 from app.tasks import dry_run
@@ -79,6 +79,7 @@ async def estimate(
 async def start_run(
     ctx: Ctx, pid: str, body: TaskRunRequest, x_reviewer: Reviewer = None
 ) -> TaskRunStarted:
+    require_enabled(ctx, pid, body.task_id)
     return await svc(ctx).start(pid, body, x_reviewer)
 
 

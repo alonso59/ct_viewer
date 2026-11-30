@@ -86,7 +86,12 @@ export function bootstrap() {
   registerSetup()
   watchSession()
 
-  registry.view({ id: 'settings', title: 'view.settings', icon: codicon('settings-gear'), order: 100, position: 'bottom', component: SettingsView, hideImageSection: true })
+  // The activity bar's groups (UX audit 4.2); a view joins one with `group`
+  registry.viewGroup({ id: 'explorer', title: 'view.group.explorer', icon: codicon('files'), order: 10 })
+  registry.viewGroup({ id: 'review', title: 'view.group.review', icon: codicon('checklist'), order: 30 })
+  registry.viewGroup({ id: 'data', title: 'view.group.data', icon: codicon('table'), order: 40 })
+  registry.viewGroup({ id: 'results', title: 'view.group.results', icon: codicon('graph'), order: 60 })
+  registry.view({ id: 'settings', title: 'view.settings', icon: codicon('settings-gear'), order: 100, position: 'bottom', component: SettingsView })
   registry.editor({ type: 'design', component: DesignReference, id: () => 'design', title: () => i18n.t('design.title'), icon: () => codicon('symbol-color') })
   registry.status({ id: 'core.project', align: 'left', order: 10, component: ProjectStatus })
   registry.status({ id: 'core.live', align: 'left', order: 20, component: LiveStatus })
@@ -118,7 +123,8 @@ export function bootstrap() {
   cmd({ id: 'workbench.split', title: 'cmd.split', category: 'cat.view', keybinding: 'mod+\\', menuGroup: 4, enabled: hasTab, run: splitActiveEditor })
   cmd({ id: 'workbench.welcome', title: 'cmd.welcome', category: 'cat.help', menuGroup: 1, run: () => openEditor('welcome', {}) })
   cmd({ id: 'help.keyboard', title: 'cmd.keyboardShortcuts', category: 'cat.help', scope: [...everywhere], keywords: ['kw.keys', 'kw.keybindings'], menuGroup: 2, run: () => useHelp.getState().show('keys') })
-  cmd({ id: 'workbench.design', title: 'design.open', category: 'cat.help', menuGroup: 3, run: () => openEditor('design', {}) })
+  // A developer reference: palette and Settings › Prototype only, not the user's Help menu
+  cmd({ id: 'workbench.design', title: 'design.open', category: 'cat.help', menu: false, run: () => openEditor('design', {}) })
   cmd({ id: 'help.about', title: 'cmd.about', category: 'cat.help', scope: [...everywhere], keywords: ['kw.version', 'kw.license'], menuGroup: 4, run: () => useHelp.getState().show('about') })
   cmd({ id: 'workbench.home', title: 'projects.home', category: 'cat.file', scope: ['open', 'project'], menuGroup: 1, run: () => location.assign('/') })
   // The page change releases every loaded volume

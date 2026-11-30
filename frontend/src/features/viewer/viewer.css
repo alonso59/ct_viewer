@@ -237,33 +237,82 @@
   inset: 0;
   pointer-events: none;
 }
-/* A 2 px neutral track; the plane colour (--vp-plane) only on the thumb. 16 px thumb in a
-   24 px tall input: the whole input height takes the pointer (WCAG 2.5.8) */
-.vp-slider {
+/* The slice bar: a 6 px track filled up to the current slice in the plane colour (--vp-plane,
+   --vp-fill), a 16 px thumb in a 24 px tall input (the whole height takes the pointer, WCAG
+   2.5.8), and the editable slice number */
+.vp-slicebar {
   flex: none;
-  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-right: var(--sp-1);
+  background: var(--bg-overlay);
+}
+.vp-slider {
+  flex: 1;
+  min-width: 0;
   height: 24px;
   margin: 0;
-  background: var(--bg-overlay);
+  background: transparent;
   appearance: none;
   cursor: pointer;
 }
 .vp-slider::-webkit-slider-runnable-track {
-  height: 2px;
-  background: var(--plane-track);
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--vp-plane, var(--fg-viewport)) var(--vp-fill, 0%), var(--plane-track) var(--vp-fill, 0%));
 }
 .vp-slider::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 16px;
-  margin-top: -7px;
+  margin-top: -5px;
   border: 0;
   border-radius: 50%;
   background: var(--vp-plane, var(--fg-viewport));
 }
 .vp-slider::-moz-range-track {
-  height: 2px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--plane-track);
+}
+.vp-slider::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--vp-plane, var(--fg-viewport));
+}
+/* Pinned-comment marks over the track: small ticks a click jumps to */
+.vp-slicebar {
+  position: relative;
+}
+.vp-slice-marks {
+  position: absolute;
+  inset: 0 calc(4.5em + var(--sp-3)) 0 0;
+  pointer-events: none;
+}
+.vp-slice-mark {
+  position: absolute;
+  top: 2px;
+  width: 4px;
+  height: 10px;
+  margin-left: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: var(--warn);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.vp-slice-field {
+  width: 4.5em;
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-badge);
+  text-align: right;
 }
 .vp-slider::-moz-range-thumb {
   width: 16px;
@@ -402,6 +451,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A whole-row entry (an action), never cut off */
+.props dd.props-wide {
+  grid-column: 1 / -1;
+  white-space: normal;
 }
 .vp-notice {
   position: absolute;

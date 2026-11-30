@@ -7,7 +7,6 @@ Only the API process writes `run.json`, atomically and under the project lock. W
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, Final, Protocol
@@ -123,14 +122,14 @@ class RunStore[R: BaseModel]:
 
         return await self.update(pid, run_dir, edit)
 
-    async def cancel(self, pid: str, run_dir: Path, grace_s: float) -> None:
-        """Cancel the run's live job and wait up to `grace_s`; idempotent for finished runs."""
+    async def cancel(self, pid: str, run_dir: Path) -> None:
+        """Ask the run's live job to stop and answer at once: the run is `cancelling` until its
+        finish handler records the end. Idempotent for finished runs."""
         rec: _Run = await self.reconcile(pid, run_dir)  # type: ignore[assignment]
         if rec.status in self.terminal or self.job(rec.job_id) is None:
             return
         self.jobs.cancel(rec.job_id)
-        with contextlib.suppress(TimeoutError):
-            await self.jobs.wait(rec.job_id, grace_s)
+        await self.set_status(pid, run_dir, "cancelling")
 
     async def resumable(self, pid: str, run_dir: Path) -> R:
         """The reconciled record, or 409 unless it is interrupted, cancelled or failed."""

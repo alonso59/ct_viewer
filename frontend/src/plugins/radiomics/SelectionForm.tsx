@@ -53,7 +53,7 @@ export function SelectionForm({ pid, sel, onChange, issues }: { pid: string; sel
     else onChange({ mode: 'filter', phase: x.phase, side: [], vars: x.vars })
     setApplied(x)
   }
-  const phases = phaseOptions(project?.phase_vocabulary)
+  const phases = phaseOptions(project?.phase_vocabulary, project?.phases_in_use)
   const levelVars = variables.filter(filterable)
   const continuous = variables.filter((v) => v.type === 'continuous')
   const chosen = Object.keys(sel.vars)

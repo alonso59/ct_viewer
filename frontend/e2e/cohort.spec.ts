@@ -2,12 +2,13 @@
 // case's scans and open one in the viewer.
 import { expect, test } from '@playwright/test'
 
-import { api, importedProject } from './helpers'
+import { api, importedProject, showView } from './helpers'
 
 test('cohort journey: group, filter, summary, compare, open in viewer', async ({ page }) => {
   test.setTimeout(120_000)
   const pid = await importedProject(`Cohort ${Date.now()}`)
   await page.goto(`/p/${pid}/cohort`)
+  await showView(page, 'Cohort')
   await page.getByRole('button', { name: /^Equipment/ }).click()
   const firstCell = page.locator('.cohort-row-case .cohort-cell').first()
   await expect(firstCell).toBeVisible({ timeout: 30_000 })
@@ -55,6 +56,7 @@ test('cohort clinical editing, balance check and timeline events', async ({ page
     .poll(async () => (await api<{ variables: { origin: string }[] }>('GET', `/projects/${pid}/variables`)).variables.some((v) => v.origin === 'clinical'), { timeout: 30_000 })
     .toBe(true)
   await page.goto(`/p/${pid}/cohort`)
+  await showView(page, 'Cohort')
   await page.getByRole('button', { name: /^Clinical & labels/ }).click()
   const cell = page.locator('.cohort-row-case .cohort-cell').first()
   await expect(cell).toBeVisible({ timeout: 30_000 })

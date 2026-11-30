@@ -91,7 +91,7 @@ export function FilterBar({ tableId, labels, trailing }: { tableId: string; labe
   const vars = useVisibleVariables()
   const categorical = vars.filter((v) => v.type === 'categorical')
   const labelName = useLabelName()
-  const phases = phaseOptions(project?.phase_vocabulary)
+  const phases = phaseOptions(project?.phase_vocabulary, project?.phases_in_use)
 
   const list = (k: ListKey): string[] => ((filters[k] ?? []) as (string | number)[]).map(String)
   const setList = (k: ListKey, v: string[]) => {

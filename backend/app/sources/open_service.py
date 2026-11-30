@@ -26,11 +26,11 @@ from app.core.errors import (
     UnsupportedFormat,
     ValidationProblem,
 )
-from app.core.paths import PathGuard, is_within
+from app.core.paths import PathGuard, is_within, realpath
 from app.imaging import npy_convert
 from app.imaging.fingerprint import quick_fingerprint
 from app.jobs.manager import JobManager
-from app.sources import dicom_stage, formats
+from app.sources import dicom_stage, formats, sample
 from app.sources import open as om
 
 AxisOrder = Literal["xyz", "zyx"]
@@ -160,8 +160,26 @@ class OpenService:
             self.sessions.put(restored)
             return restored
 
+    @property
+    def sample_dir(self) -> Path:
+        return self.workspace_root / "sample"
+
+    def _check(self, path: Path) -> Path:
+        """A source path under ALLOWED_DATA_ROOTS, or the app's own sample."""
+        real = realpath(path)
+        return real if is_within(real, realpath(self.sample_dir)) else self.guard.check(path)
+
     def guarded(self, raw: str) -> Path:
+        real = realpath(Path(raw))
+        if Path(raw).is_absolute() and is_within(real, realpath(self.sample_dir)) and real.exists():
+            return real
         return guarded_source(self.guard, raw)
+
+    async def open_sample(self) -> om.OpenSession:
+        """The synthetic sample CT with its mask attached, written into the app state once."""
+        image, mask = await asyncio.to_thread(sample.ensure, self.sample_dir)
+        opened = await self.open(str(image))
+        return await self.attach(opened.sid, 0, str(mask))
 
     async def open(self, raw: str) -> om.OpenSession:
         real = self.guarded(raw)
@@ -188,7 +206,7 @@ class OpenService:
         src = om.source_path(s, it)
         if not src.is_file():
             raise SourceMissing(f"{it.name} is missing", actions=RETRY)
-        self.guard.check(src)
+        self._check(src)
         if it.error:
             raise UnsupportedFormat(it.error, actions=RETRY)
         if it.format == "nifti":
@@ -239,7 +257,7 @@ class OpenService:
         it = om.item(s, n)
         if it.format != "dicom":
             raise NotFound(f"{it.name} has no DICOM header")
-        self.guard.check(om.source_path(s, it))
+        self._check(om.source_path(s, it))
         tags: dict[str, Any] = await self.jobs.run_in_worker(dicom_stage.dicom_tags, s.root, it.rel)
         return tags
 

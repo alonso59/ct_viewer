@@ -68,6 +68,14 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
   const [handle, setHandle] = useState<ViewerHandle | null>(null)
   const [loadState, setLoad] = useState<LoadState>(LOADING(''))
   const [view, setView] = useState<ViewState | null>(null)
+  // The position other panels read (comment pins); a go-to request from them moves the views
+  useEffect(() => {
+    if (view) useViewerSync.setState({ position: { ras: view.ras, slices: Object.fromEntries(Object.entries(view.planes).map(([p, pv]) => [p, pv?.index ?? 0])) } })
+  }, [view])
+  const gotoSlice = useViewerSync((s) => s.gotoSlice)
+  useEffect(() => {
+    if (gotoSlice) handle?.goto(gotoSlice.plane, gotoSlice.index)
+  }, [gotoSlice, handle])
   const [webgl] = useState(hasWebgl2)
   const drag = useRef<Drag | null>(null)
   const space = useRef(false)

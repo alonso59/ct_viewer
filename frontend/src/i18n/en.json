@@ -109,6 +109,7 @@
     "dismiss": "Dismiss",
     "goToCase": "Go to case…",
     "inspector": "Inspector",
+    "viewTabs": "Views of this group",
     "maximizePanel": "Maximize panel",
     "menus": "Application menu",
     "panel": "Panel",
@@ -155,7 +156,6 @@
     "curation": "Curation",
     "dashboards": "Dashboards",
     "history": "History",
-    "image": "Image",
     "labels": "Labels",
     "project": "Explorer",
     "radiomics": "Radiomics",
@@ -164,7 +164,13 @@
     "variables": "Variables",
     "tasks": "Tasks",
     "library": "Plugin Library",
-    "labeling": "Labeling"
+    "labeling": "Labeling",
+    "group": {
+      "explorer": "Explorer",
+      "review": "Review",
+      "data": "Data",
+      "results": "Results"
+    }
   },
   "panel": {
     "history": "History",
@@ -179,6 +185,9 @@
     "layers": "Layers",
     "labels": "Labels · this case / scan",
     "window": "Window / level",
+    "info": "Info",
+    "comments": "Comments",
+    "agreement": "Reviewer agreement",
     "needsViewer": "Open a case or a file to use these controls."
   },
   "status": {
@@ -328,6 +337,8 @@
     "openPath": "Open file or folder…",
     "sourceOperations": "Show recent work…",
     "openPathHelp": "View NIfTI, NumPy or DICOM without creating a project",
+    "openSample": "Open the sample CT",
+    "openSampleHelp": "A synthetic CT with kidneys and a lesion, to try the viewer",
     "convertDicom": "Convert DICOM…",
     "convertDicomHelp": "DICOM folder → NIfTI dataset with metadata, no project needed",
     "archived": "Archived projects",
@@ -449,6 +460,7 @@
     "truncated": "Listing truncated",
     "allowedDerived": "Only output folders shared with the app are listed.",
     "filter": "Filter this folder",
+    "pathField": "Folder path: paste or type one and press Enter",
     "noMatch": "Nothing here matches “{{text}}”",
     "allRoots": "All shared folders",
     "noRootsAdmin": "An administrator lists them in ALLOWED_DATA_ROOTS on the server."
@@ -580,6 +592,7 @@
     "screenshot": "Screenshot (PNG)",
     "side": "Side",
     "sliceOf": "{{index}} · {{total}}",
+    "markAt": "Pinned comment on slice {{slice}}",
     "tool": {
       "pan": "Move / pan",
       "window": "Window / level (drag)",
@@ -688,6 +701,31 @@
     "value": "Label value in the mask",
     "visible": "Show {{name}}"
   },
+  "browser": {
+    "title": "Data browser",
+    "open": "Open the data browser",
+    "subjects": "Subjects",
+    "studies": "Studies",
+    "seriesList": "Series",
+    "subject": "Subject",
+    "cases": "Cases",
+    "review": "Review",
+    "case": "Case",
+    "study": "Study",
+    "series": "Series",
+    "scan": "Scan",
+    "phase": "Phase",
+    "slices": "Slices",
+    "spacing": "Spacing (mm)",
+    "masks": "Masks",
+    "warnings": "Warnings",
+    "day": "Day {{day}}",
+    "exam": "Exam",
+    "allScans": "All scans",
+    "pick": "Select scan {{scan}}",
+    "toExplorer_one": "Select {{count}} scan in the Explorer",
+    "toExplorer_other": "Select {{count}} scans in the Explorer"
+  },
   "cohort": {
     "open": "Open Cohort",
     "showCase": "Show in Cohort"
@@ -696,6 +734,7 @@
     "addToQueue": "Add to correction queue",
     "clearDraft": "Clear curation draft",
     "openQueue": "Open correction queue",
+    "showForm": "Show the decision form",
     "saveFailedDetail": "Could not save: {{detail}}",
     "saved": "{{status}} · {{target}} · {{id}}",
     "target": {
@@ -883,6 +922,7 @@
     "errorCode": "HTTP {{status}} · {{code}}",
     "noWebgl": "This viewer needs WebGL2, which this browser does not provide.",
     "slice": "Slice {{index}} of {{total}}",
+    "sliceGo": "Slice number (1 to {{total}})",
     "linkZoom": "Link zoom across views",
     "unloaded": "Unloaded to save memory; it reloads when the tab is shown",
     "render": {
@@ -1021,6 +1061,7 @@
     "offlineDetail": "The app could not contact its server. Check that it is running, then try again."
   },
   "problemAction": {
+    "accept_changes": "Resume with the changes (recorded with the run)",
     "import_as": "Import as {{arg}}",
     "open": "View without a project",
     "choose_another_path": "Choose another file or folder",
@@ -1191,6 +1232,7 @@
     "datasetFolder": "Choose a dataset folder",
     "noFile": "Select a file first",
     "chooseFileOrFolder": "Choose a file or folder",
+    "pathNotOpened": "This path could not be opened",
     "fileError": "This file could not be read",
     "npyAdd": "NumPy files are added as NIfTI: save as NIfTI first",
     "axisOrder": "Choose the axis order first",

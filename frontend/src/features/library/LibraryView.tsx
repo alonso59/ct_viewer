@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { usePlugins, type PluginInfo } from '../../api'
 import { Button, ProblemCard } from '../../lib'
 import { openerOf } from '../../plugins/host'
-import { useWorkbench } from '../../shell'
+import { openEditor, useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import './library.css'
 
@@ -42,6 +42,9 @@ export function PluginCard({ info }: { info: PluginInfo }) {
         <Button className="btn btn-sm" disabled={!open} reason={info.reason ?? t(`library.status.${info.status}`)} onClick={() => open?.()} aria-label={t('library.openNamed', { name: m.title })}>
           {t('common.open')}
         </Button>
+        <button type="button" className="btn btn-sm" onClick={() => openEditor('extension', { pluginId: m.id })} aria-label={t('library.detailsNamed', { name: m.title })}>
+          {t('common.details')}
+        </button>
       </div>
     </li>
   )

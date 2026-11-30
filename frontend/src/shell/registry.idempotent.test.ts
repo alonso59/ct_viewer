@@ -17,13 +17,13 @@ afterEach(() => vi.doUnmock('./registry'))
 type Entry = { id: string; component?: unknown }
 const lists = () => ({
   views: registry.views,
+  viewGroups: registry.viewGroups,
   panelTabs: registry.panelTabs,
   tools: registry.tools,
   statusItems: registry.statusItems,
   inspectorSections: registry.inspectorSections,
   quickOpen: registry.quickOpen,
   overlays: registry.overlays,
-  imageSection: registry.imageSection,
 })
 const snapshot = () => Object.fromEntries(Object.entries(lists()).map(([k, l]) => [k, (l as Entry[]).map((e) => ({ id: e.id, component: e.component }))]))
 
@@ -40,12 +40,11 @@ test('every register* call replaces an entry with the same id (then sorts)', () 
     reg.inspector({ id: 't.inspector', title: 't', order: 1, component })
     reg.quickOpenProvider({ id: 't.quick', order: 1, component: component as never })
     reg.overlay({ id: 't.overlay', component })
-    reg.imageSectionContent({ id: 't.image', order: 1, component })
     reg.command({ id: 't.cmd', title: 't', run: () => undefined })
     reg.editor({ type: 't.editor', component: component as never, id: () => 'x', title: () => 'x', icon: () => ({}) as never })
   }
   expect(reg.views.map((v) => v.id)).toEqual(['t.first', 't.view'])
-  for (const l of [reg.views, reg.panelTabs, reg.tools, reg.statusItems, reg.inspectorSections, reg.quickOpen, reg.overlays, reg.imageSection]) {
+  for (const l of [reg.views, reg.panelTabs, reg.tools, reg.statusItems, reg.inspectorSections, reg.quickOpen, reg.overlays]) {
     expect(l.filter((e) => e.id.startsWith('t.')).every((e) => e.component === B)).toBe(true)
   }
   expect(reg.panelTabs).toHaveLength(1)
@@ -59,7 +58,9 @@ test('re-executed bootstrap, features and plugins (HMR) do not duplicate contrib
   const before = snapshot()
   const nCommands = registry.commands.size
   const nEditors = registry.editors.size
-  expect(before.views?.length).toBe(14) // the activity bar of a project (A8 reproduction)
+  expect(before.views?.length).toBe(13) // the views of a project (A8 reproduction)
+  // UX audit 4.2: the activity bar groups them into seven entries
+  expect([...registry.activityEntries('top'), ...registry.activityEntries('bottom')]).toHaveLength(7)
 
   // HMR: every module except the registry re-executes, so `done` and the plugin host's map reset
   vi.resetModules()

@@ -18,7 +18,14 @@ IbsiStatus = Literal["compliant", "deviates", "not_defined"]
 OptionType = Literal["bool", "int", "float", "str", "enum", "float_list", "int_list"]
 Severity = Literal["error", "warning"]
 RunStatus = Literal[
-    "queued", "running", "completed", "completed_with_errors", "failed", "cancelled", "interrupted"
+    "queued",
+    "running",
+    "cancelling",
+    "completed",
+    "completed_with_errors",
+    "failed",
+    "cancelled",
+    "interrupted",
 ]
 TERMINAL_RUN: frozenset[str] = frozenset(
     {"completed", "completed_with_errors", "failed", "cancelled", "interrupted"}

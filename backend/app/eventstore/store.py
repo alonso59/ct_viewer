@@ -22,7 +22,11 @@ from app.events.types import EventType
 if TYPE_CHECKING:
     from app.projects.service import Workspace
 
-NAMESPACE_FILES: Final = {"curation": Path("curation") / "events.jsonl"}
+NAMESPACE_FILES: Final = {
+    "curation": Path("curation") / "events.jsonl",
+    "comments": Path("curation") / "comments.jsonl",
+    "assignments": Path("curation") / "assignments.jsonl",
+}
 # A namespace is known when the event stream announces it (`{namespace}.appended`).
 NAMESPACES: Final = frozenset(
     t.removesuffix(".appended") for t in get_args(EventType) if t.endswith(".appended")

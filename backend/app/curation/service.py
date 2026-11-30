@@ -20,6 +20,7 @@ from app.core.ids import new_ulid, parse_item_id, utc_now
 from app.core.locks import ProjectLocks
 from app.core.reviewer import require as require_reviewer
 from app.curation import binding, converter_csv, v2
+from app.curation.discussion import blind_reduced, visible_events
 from app.events.bus import EventBus
 from app.eventstore.store import EventStore, namespace_path
 from app.ingest import phase_state
@@ -86,10 +87,18 @@ class CurationService:
         self.phase = PhaseService(workspace, store, locks, bus)
 
     def history(
-        self, project_id: str, *, item_id: str | None = None, case_id: str | None = None
+        self,
+        project_id: str,
+        *,
+        item_id: str | None = None,
+        case_id: str | None = None,
+        viewer: str | None = None,
     ) -> list[CurationEvent]:
-        """Every event, newest first; filter by item and/or case."""
+        """Every event, newest first; filter by item and/or case. Under blind review, others'
+        decisions on a target show only once `viewer` decided it too."""
         events = st.load_events(self.workspace.project_dir(project_id))
+        if self.workspace.get(project_id).blind_review:
+            events = visible_events(events, viewer)
         selected = parse_item_id(item_id) if item_id else None
         return [
             e
@@ -229,12 +238,20 @@ class CurationService:
         )
 
     def state(
-        self, project_id: str, *, case_id: str | None = None, item_id: str | None = None
+        self,
+        project_id: str,
+        *,
+        case_id: str | None = None,
+        item_id: str | None = None,
+        viewer: str | None = None,
     ) -> CurationState:
         pdir = self.workspace.project_dir(project_id)
         red = st.reduced(pdir)
         items = st.item_states(pdir).values()
         cases = st.case_states(pdir).values()
+        if self.workspace.get(project_id).blind_review:
+            red = blind_reduced(st.load_events(pdir), viewer)
+            items, cases = red.items().values(), red.cases().values()
         return CurationState(
             updated_at=utc_now(),
             n_events=red.n_events,

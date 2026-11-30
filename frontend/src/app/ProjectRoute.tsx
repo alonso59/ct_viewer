@@ -63,6 +63,7 @@ export function ProjectRoute() {
   const readOnly = isViewPid(pid)
   registry.setReadOnly(readOnly) // before the workbench renders its contributions
   const project = useProject(pid)
+  registry.setDisabled(project.data?.disabled_plugins ?? []) // before the workbench renders
   const relink = useRootsCheck(readOnly ? '' : pid)
   const relinkAsked = useProjectDialogs((s) => s.relink === pid)
   useProjectSync(pid)

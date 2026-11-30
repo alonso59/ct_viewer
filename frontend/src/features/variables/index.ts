@@ -12,14 +12,13 @@ const VariablesActions = () => createElement(Suspense, { fallback: null }, creat
 
 export function registerVariables() {
   registry.view({
-    id: 'variables',
+    id: 'variables', group: 'data',
     writes: true,
     title: 'view.variables',
     icon: codicon('symbol-variable'),
     order: 85,
     component: VariablesView,
     actions: VariablesActions,
-    hideImageSection: true,
   })
   const hasProject = () => useWorkbench.getState().pid !== null
   const openDialog = (d: 'derived') => {

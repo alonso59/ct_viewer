@@ -19,7 +19,7 @@ function LazyEditor(props: { params: TaskParams; panelId: string; active: boolea
 }
 
 export function registerTasks() {
-  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: codicon('run-all'), order: 55, component: LazyView, hideImageSection: true })
+  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: codicon('run-all'), order: 55, component: LazyView })
   registry.editor<TaskParams>({
     type: 'task',
     writes: true,
@@ -39,6 +39,7 @@ export function registerTasks() {
 }
 
 export { syncTaskCommands, taskCommandId } from './commands'
+export { SchemaForm } from './SchemaForm'
 
 /** Mount once per writable project: keeps the `Task: Run …` commands in step with the task list */
 export function TaskCommands() {

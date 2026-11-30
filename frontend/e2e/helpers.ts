@@ -46,6 +46,22 @@ export async function importWhileOpen(page: Page, name: string): Promise<string>
 }
 
 // The overlay suggests the last destination used in this browser, else the folder holding the source.
+// UI-02: views that share an activity-bar icon (UX audit 4.2), by the icon's name
+const VIEW_GROUP: Record<string, string> = {
+  Search: 'Explorer', Curation: 'Review', History: 'Review', Cohort: 'Data', Variables: 'Data', Labeling: 'Data',
+  Labels: 'Data', Radiomics: 'Results', Dashboards: 'Results',
+}
+
+/** Shows a side-bar view: its own icon, or its group's icon and then its tab */
+export async function showView(page: Page, name: string): Promise<void> {
+  const side = page.getByRole('complementary', { name, exact: true })
+  if (await side.isVisible()) return
+  const tab = page.getByRole('tablist', { name: 'Views of this group' }).getByRole('tab', { name, exact: true })
+  if (!(await tab.isVisible())) await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: VIEW_GROUP[name] ?? name, exact: true }).click()
+  if (!(await side.isVisible())) await tab.click()
+  await expect(side).toBeVisible()
+}
+
 export async function converterDestination(target: Page | BrowserContext, folder = process.env.E2E_DATASETS!): Promise<void> {
   await target.addInitScript((path) => localStorage.setItem('rw.converter.destination', path), folder)
 }

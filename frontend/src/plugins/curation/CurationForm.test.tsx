@@ -35,7 +35,7 @@ test('CUR-14 the panel shows a physician and Agent GPT comment on the same targe
   expect(screen.getByText(/Agent GPT/)).toBeVisible()
   expect(screen.getByText('Human review')).toBeVisible()
   expect(screen.getByRole('option', { name: 'Whole scan' })).toBeInTheDocument()
-  expect(history).toHaveBeenCalledWith(DEMO_PID, { case_id: cid })
+  expect(history).toHaveBeenCalledWith(DEMO_PID, { case_id: cid }, undefined) // no reviewer name set
 })
 
 test('D9 (CUR-19): a decision made on earlier content carries a badge and still counts', async () => {

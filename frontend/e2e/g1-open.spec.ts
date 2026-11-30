@@ -70,7 +70,7 @@ test('G1: open a NIfTI, inspect it, attach its label map, save, make a project, 
   const actions = page.getByRole('toolbar', { name: 'Open-mode actions' })
   await actions.getByRole('button', { name: 'Attach segmentation…' }).click()
   const attach = page.getByRole('dialog', { name: 'Attach a segmentation' })
-  await expect(attach.locator('.fs-path')).toContainText(`${basename(dataset)}/seg`)
+  await expect(attach.getByRole('textbox', { name: /Folder path/ })).toHaveValue(new RegExp(`${basename(dataset)}/seg$`))
   await attach.getByRole('searchbox', { name: 'Filter this folder' }).fill('00030')
   await attach.getByRole('listbox', { name: 'Folders' }).getByRole('option', { name: MASK }).click()
   await attach.getByRole('button', { name: 'Attach', exact: true }).click()

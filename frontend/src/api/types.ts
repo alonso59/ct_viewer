@@ -108,6 +108,8 @@ export interface CurationContext {
   mask_fp?: string
   phase?: string
   import_id?: string
+  /** Set by the server: who made the decision */
+  actor?: 'human' | 'agent' | 'system'
 }
 
 export type CurationEvent = Omit<Required<S['CurationEvent']>, 'context' | 'scan_idx'> & { context: CurationContext; scan_idx?: string | null }
@@ -362,6 +364,8 @@ export type BindingReport = S['BindingReport']
 
 export type ServerEvent =
   | { event: 'curation.appended'; data: CurationEvent }
+  | { event: 'comments.appended'; data: { case_id?: string } }
+  | { event: 'assignments.appended'; data: Record<string, unknown> }
   | { event: 'phase.appended'; data: PhaseEvent }
   | { event: 'labeling.appended'; data: LabelCellEvent }
   | { event: 'job.progress'; data: JobProgress }
@@ -393,6 +397,7 @@ export type EstimateProgress = S['EstimateProgress']
 export type TaskRunRequest = S['TaskRunRequest']
 export type TaskRunStarted = S['TaskRunStarted']
 export type RunAttemptControl = S['RunAttemptControl']
+export type RunResume = S['RunResume']
 /** A radiomics row carries its run summary (`radiomics`) */
 export type TaskRunSummary = S['TaskRunListItem']
 export type TaskRunDetail = S['TaskRunDetail']
@@ -494,3 +499,10 @@ export interface SchedulerStatus {
   efficiency?: string
   at?: string
 }
+// Review discussion and observers
+export type Thread = S['Thread']
+export type CommentRecord = S['Comment']
+export type CommentIn = S['CommentIn']
+export type Anchor = S['Anchor']
+export type Assignments = S['Assignments']
+export type AgreementReport = S['AgreementReport']

@@ -161,13 +161,17 @@ async def head_mask(
 )
 async def get_thumbnail(pid: str, iid: str, request: Request, ctx: Ctx) -> Response:
     item = ctx.index.get_item(pid, iid)
-    fp = item.image.fp if item.image is not None else None
-    if fp is None:
+    if item.image is None or item.image.fp is None:
         raise NotFound("thumbnail not generated")
-    path = thumbnails.thumb_path(ctx.workspace.project_dir(pid), fp)
+    cfg = ctx.workspace.get(pid)
+    ww, wl = cfg.display.ct_window()
+    colors = {e.value: thumbnails.hex_to_rgb(e.color) for e in cfg.label_map}
+    key = thumbnails.thumb_key(item, ww, wl, colors)
+    path = thumbnails.thumb_path(ctx.workspace.project_dir(pid), key)
     if not path.is_file():
-        # evicted by CACHE_MAX_GB (or never made): the next thumbnail pass renders it again
+        # evicted by CACHE_MAX_GB, never made, or its mask, window or colours changed:
+        # the next thumbnail pass renders it
         await thumbnails.regenerate_soon(ctx.workspace, ctx.index, ctx.jobs, pid)
         raise NotFound("thumbnail not generated")
     touch(path)  # LRU use
-    return streaming.webp_response(path, fp, request)
+    return streaming.webp_response(path, key, request)

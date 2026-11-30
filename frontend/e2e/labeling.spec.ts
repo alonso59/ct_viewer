@@ -4,7 +4,7 @@
 
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
-import { api, importedProject } from './helpers'
+import { api, importedProject, showView } from './helpers'
 
 async function reviewer(browser: Browser, name: string, url: string): Promise<Page> {
   const ctx = await browser.newContext()
@@ -67,7 +67,7 @@ test('two reviewers label a patient table live; columns become variables', async
   await expect(cell(b, 0, 0)).toHaveText('G3', { timeout: 15_000 })
 
   // AUD-A5-07 (PRJ-07): a label name typed at full speed is saved whole, once, on blur
-  await a.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'Labels' }).click()
+  await showView(a, 'Labels')
   const name = a.getByRole('complementary', { name: 'Labels' }).getByRole('textbox', { name: 'Label name' }).first()
   const before = await name.inputValue()
   const patches: number[] = []
@@ -85,7 +85,7 @@ test('two reviewers label a patient table live; columns become variables', async
   const { view_token } = await api<{ view_token: string }>('POST', `/projects/${pid}/view-token`)
   const v = await a.context().newPage()
   await v.goto(`/v/${view_token}`)
-  await v.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'Labeling' }).click()
+  await showView(v, 'Labeling')
   await v.getByRole('complementary', { name: 'Labeling' }).getByRole('button', { name: /^Review/ }).click()
   await expect(v.getByText('Read only', { exact: true })).toBeVisible()
   await expect(cell(v, 0, 0)).toHaveText('G3')

@@ -46,7 +46,7 @@ export function RunRow({ pid, run }: { pid: string; run: TaskRunSummary }) {
   const stale = useStaleLive()
   const fenced = run.execution?.phase_step === true || run.task.id === 'dicom.convert'
   const [pending, setPending] = useState(false)
-  const control = async (action: RunAction) => {
+  const control = async (action: RunAction, acceptChanges = false) => {
     setPending(true)
     try {
       if (action === 'cancel') {
@@ -56,10 +56,10 @@ export function RunRow({ pid, run }: { pid: string; run: TaskRunSummary }) {
       else if (action === 'pause') await api.pauseTaskRun(pid, run.run_id)
       else if (action === 'archive') await api.archiveTaskRun(pid, run.run_id)
       else if (action === 'retry_failed') await api.retryFailedTaskRun(pid, run.run_id, { expected_attempt: run.attempts })
-      else if (fenced) await api.resumeTaskRun(pid, run.run_id, { expected_attempt: run.attempts })
-      else await api.resumeTaskRun(pid, run.run_id)
+      else if (fenced) await api.resumeTaskRun(pid, run.run_id, { expected_attempt: run.attempts, accept_changes: acceptChanges })
+      else await api.resumeTaskRun(pid, run.run_id, { accept_changes: acceptChanges })
     } catch (e) {
-      toastProblem(e)
+      toastProblem(e, undefined, action === 'resume' ? { accept_changes: () => void control('resume', true) } : {})
     }
     await qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
     setPending(false)
@@ -87,6 +87,7 @@ export function RunRow({ pid, run }: { pid: string; run: TaskRunSummary }) {
       ) : null}
       <span className="muted num">{run.task.id === 'dicom.convert' ? t('conv.recoveryCounts', { complete: c?.ok ?? 0, failed: c?.failed ?? 0, pending: c?.pending ?? 0 }) : t('tasks.counts', { ok: c?.ok ?? 0, failed: c?.failed ?? 0, skipped: c?.skipped ?? 0, items: c?.items ?? 0 })}</span>
       {run.error ? <p className="field-error" role="alert">{run.error}</p> : null}
+      {run.amendments ? <p className="muted">{t('tasks.amended', { count: run.amendments })}</p> : null}
       <div className="task-run-actions">
         <Button className="btn btn-sm" onClick={() => showOutput({ id: `run.${run.run_id}`, label: run.name, kind: 'project-run', ref: run.run_id, project: pid })}>
           {t('tasks.showLog')}
@@ -275,7 +276,11 @@ function Body({ pid, info, hidden }: { pid: string; info: TaskInfo; hidden?: boo
   const [segId, setSegId] = useState<string | null>(null)
   const [source, setSource] = useState<string | null>(null)
   const [browse, setBrowse] = useState<string | null>(null)
-  const [values, setValues] = useState<Record<string, unknown>>({})
+  // A setting the plugin's project settings name starts from the project's value (ADR-0071)
+  const [values, setValues] = useState<Record<string, unknown>>(() => {
+    const fields = Object.keys((m.settings_schema as { properties?: object } | null)?.properties ?? {})
+    return Object.fromEntries(Object.entries(project?.plugin_settings[info.plugin ?? ''] ?? {}).filter(([k]) => fields.includes(k)))
+  })
   const [estimate, setEstimate] = useState<{ est: TaskEstimate; selection: unknown; values: unknown } | null>(null)
   const [estimating, setEstimating] = useState(false)
   const [error, setError] = useState<unknown>(null)

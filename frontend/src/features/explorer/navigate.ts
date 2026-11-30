@@ -1,5 +1,6 @@
 import { openEditor } from '../../shell'
-import { uniqueEntries, useNavContext, type NavEntry } from '../../state'
+import { uniqueEntries, useLayout, useNavContext, type NavEntry } from '../../state'
+import { useExplorer } from './store'
 
 export function openItem(caseId: string, itemId: string | null, preview = true) {
   openEditor('case', { caseId, itemId }, { preview })
@@ -23,4 +24,10 @@ export function openInContext(label: string, entries: NavEntry[], index: number,
 export function openFromExplorer(caseId: string, itemId: string | null, preview = true) {
   useNavContext.getState().clear()
   openItem(caseId, itemId, preview)
+}
+
+/** Filter the Explorer to these items (and their cases) and show the Project view */
+export function showItemsInExplorer(itemIds: string[]) {
+  useExplorer.getState().setItemIds(itemIds.length ? itemIds : null)
+  useLayout.getState().showView('project')
 }

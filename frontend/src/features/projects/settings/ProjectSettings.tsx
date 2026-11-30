@@ -25,7 +25,7 @@ import {
   type ProjectPatch,
 } from '../../../api'
 import { Button, ConfirmInline, NumberInput, ProblemCard, fmtBytes, fmtDate } from '../../../lib'
-import { runCommand, toast, toastProblem, useWorkbench, type EditorProps } from '../../../shell'
+import { type EditorProps, openEditor, runCommand, toast, toastProblem, useWorkbench } from '../../../shell'
 import { useLayout } from '../../../state'
 import { Icon, autoLabelColor, codicon } from '../../../theme'
 import { useImportWizard } from '../../import'
@@ -122,7 +122,7 @@ function copy(text: string, done: string) {
 
 function General({ pid, project }: { pid: string; project: Project }) {
   const { t } = useTranslation()
-  const d = useDraft(project, (p) => ({ name: p.name, description: p.description ?? '', default_modality: p.default_modality }))
+  const d = useDraft(project, (p) => ({ name: p.name, description: p.description ?? '', default_modality: p.default_modality, blind_review: p.blind_review }))
   const view = useViewToken(pid)
   if (!d.value) return null
   const v = d.value
@@ -143,6 +143,13 @@ function General({ pid, project }: { pid: string; project: Project }) {
         </div>
         <span className="muted psettings-help">{t('projects.modalityHelp')}</span>
       </div>
+      <label className="field row">
+        <input type="checkbox" checked={v.blind_review} onChange={(e) => d.set({ ...v, blind_review: e.target.checked })} />
+        <span>
+          {t('psettings.blindReview')}
+          <span className="muted psettings-help">{t('psettings.blindReviewHelp')}</span>
+        </span>
+      </label>
       <SaveBar pid={pid} dirty={d.dirty && !!v.name.trim()} patch={{ ...d.changes, ...(d.changes.name != null ? { name: v.name.trim() } : {}) }} etag={d.etag} onSaved={(p) => d.reset(p)} onDiscard={() => d.reset()} />
       <h3>{t('psettings.links')}</h3>
       <div className="field">
@@ -451,6 +458,11 @@ function Plugins({ pid, project }: { pid: string; project: Project }) {
             <span>{p.manifest.title}</span>
             <span className="muted num">{p.manifest.version}</span>
             <span className="badge">{t(`library.status.${p.status}`)}</span>
+            {project.disabled_plugins.includes(p.manifest.id) ? <span className="badge" data-tone="warn">{t('psettings.switchedOff')}</span> : null}
+            {/* the switch and the plugin's settings are on its details tab (ADR-0071) */}
+            <button type="button" className="btn btn-sm ml-auto" onClick={() => openEditor('extension', { pluginId: p.manifest.id })} aria-label={t('library.detailsNamed', { name: p.manifest.title })}>
+              {t('common.details')}
+            </button>
           </li>
         ))}
       </ul>

@@ -16,12 +16,11 @@ export function registerCohort() {
     if (s.pid && s.pid !== prev.pid) useCohort.getState().openProject(s.pid)
   })
   registry.view({
-    id: 'cohort',
+    id: 'cohort', group: 'data',
     title: 'view.cohort',
     icon: codicon('table'),
     order: 15,
     component: CohortViewSuspended,
-    hideImageSection: true,
   })
   registry.editor({
     type: 'cohort',

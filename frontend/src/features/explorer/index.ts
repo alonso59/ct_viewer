@@ -1,6 +1,8 @@
 import { api, fetchSettled, keys, queryClient, useItem, type CaseFilter, type CaseSummary, type QCWarning } from '../../api'
 import i18n from '../../i18n'
-import { registry, toast, useWorkbench } from '../../shell'
+import { createElement, lazy, Suspense } from 'react'
+
+import { openEditor, registry, toast, useWorkbench } from '../../shell'
 import { navPosition, useLayout, useNavContext, useViewerSync } from '../../state'
 import { codicon } from '../../theme'
 import { nextProblem, ProblemsPanel, useProblemsBadge } from './ProblemsPanel'
@@ -10,16 +12,14 @@ import { QuickOpenCases } from './QuickOpen'
 import { SearchView } from './SearchView'
 import { activeFilterCount, useExplorer } from './store'
 
-export { openItem, openInContext, openFromExplorer } from './navigate'
+const DataBrowser = lazy(() => import('./DataBrowser').then((m) => ({ default: m.DataBrowser })))
+const DataBrowserEditor = () => createElement(Suspense, { fallback: null }, createElement(DataBrowser))
+
+export { openItem, openInContext, openFromExplorer, showItemsInExplorer } from './navigate'
 export { explorerSelection, type ExplorerSelection } from './selection'
 
 export const useExplorerFilter = (): Readonly<CaseFilter> => useExplorer((s) => s.filter)
 
-/** Filter the Explorer to these items (and their cases) and show the Project view */
-export function showItemsInExplorer(itemIds: string[]) {
-  useExplorer.getState().setItemIds(itemIds.length ? itemIds : null)
-  useLayout.getState().showView('project')
-}
 
 /** Apply variable, phase and text filters to the Explorer and show the Project view */
 export function showFiltersInExplorer(f: { vars: Record<string, string>; phase: string; q: string }) {
@@ -77,12 +77,29 @@ export function pickNextUnreviewed(cases: CaseSummary[], current: string | null)
 }
 
 export function registerExplorer() {
+  registry.editor({
+    type: 'data-browser',
+    component: DataBrowserEditor,
+    id: () => 'data-browser',
+    title: () => i18n.t('browser.title'),
+    icon: () => codicon('list-tree'),
+    path: (pid) => `/p/${pid}/browser`,
+    match: (path) => (path === '/browser' ? {} : null),
+  })
+  registry.command({
+    id: 'explorer.dataBrowser',
+    title: 'browser.open',
+    category: 'cat.navigate',
+    menuGroup: 3,
+    enabled: () => useWorkbench.getState().pid !== null,
+    run: () => openEditor('data-browser', {}),
+  })
   // Opening a project shows its own filter and expanded cases
   useWorkbench.subscribe((s, prev) => {
     if (s.pid && s.pid !== prev.pid) useExplorer.getState().openProject(s.pid)
   })
   registry.view({
-    id: 'project',
+    id: 'project', group: 'explorer',
     title: 'view.project',
     icon: codicon('files'),
     order: 10,
@@ -90,12 +107,11 @@ export function registerExplorer() {
     actions: ProjectViewActions,
   })
   registry.view({
-    id: 'search',
+    id: 'search', group: 'explorer',
     title: 'view.search',
     icon: codicon('search'),
     order: 80,
     component: SearchView,
-    hideImageSection: true,
     useBadge: () => {
       const f = useExplorer((s) => s.filter)
       return activeFilterCount(f) || null

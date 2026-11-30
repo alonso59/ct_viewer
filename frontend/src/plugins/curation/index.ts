@@ -18,6 +18,8 @@ const suspended = (C: ComponentType) => () => createElement(Suspense, { fallback
 const CurationView = suspended(lazy(() => import('./CurationView').then((m) => ({ default: m.CurationView }))))
 const InspectorCuration = suspended(lazy(() => import('./CurationForm').then((m) => ({ default: m.CurationForm }))))
 const HistoryView = suspended(lazy(() => import('./History').then((m) => ({ default: m.HistoryView }))))
+const InspectorComments = suspended(lazy(() => import('./Comments').then((m) => ({ default: m.CommentsSection }))))
+const AgreementEditor = suspended(lazy(() => import('./Observers').then((m) => ({ default: m.AgreementEditor }))))
 const HistoryPanel = suspended(lazy(() => import('./History').then((m) => ({ default: m.HistoryPanel }))))
 
 /** Mounted once per project: "updated by" toasts for other reviewers' events, active-item tracking. */
@@ -78,9 +80,9 @@ const hasItem = () => {
 
 export function registerCuration() {
   registry.runtime({ id: 'curation', component: CurationRuntime })
-  registry.view({ id: 'curation', writes: true, title: 'view.curation', icon: codicon('checklist'), order: 30, component: CurationView })
-  registry.view({ id: 'history', title: 'view.history', icon: codicon('history'), order: 50, component: HistoryView })
-  registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration })
+  registry.view({ id: 'curation', group: 'review', writes: true, title: 'view.curation', icon: codicon('checklist'), order: 30, component: CurationView })
+  registry.view({ id: 'history', group: 'review', title: 'view.history', icon: codicon('history'), order: 50, component: HistoryView })
+  registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration, editors: ['case'] })
   registry.panelTab({ id: 'history', title: 'panel.history', order: 30, component: HistoryPanel })
   registry.editor({
     type: 'queue',
@@ -127,6 +129,9 @@ export function registerCuration() {
     run: () => void submitDecision(currentStatus(), { addToQueue: true }),
   })
   registry.command({ id: 'curation.openQueue', writes: true, title: 'curation.openQueue', category: 'cat.navigate', menuGroup: 3, run: () => openEditor('queue', {}) })
+  registry.inspector({ id: 'curation.comments', writes: true, title: 'inspector.comments', order: 12, component: InspectorComments, editors: ['case'] })
+  registry.editor({ type: 'agreement', component: AgreementEditor, id: () => 'agreement', title: () => i18n.t('inspector.agreement'), icon: () => codicon('git-compare') })
+  registry.command({ id: 'curation.agreement', title: 'inspector.agreement', category: 'cat.navigate', menuGroup: 3, run: () => openEditor('agreement', {}) })
   registry.command({
     id: 'curation.writeExports', writes: true,
     title: 'queue.writeExports',

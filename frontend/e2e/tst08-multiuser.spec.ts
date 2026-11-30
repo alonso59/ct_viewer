@@ -8,7 +8,7 @@
 
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
-import { api, API, importedProject } from './helpers'
+import { api, API, importedProject, showView } from './helpers'
 
 const CASE = 'case_00002'
 const ITEM = 'case_00002.01.complete.-'
@@ -30,16 +30,17 @@ async function reviewer(browser: Browser, name: string): Promise<Page> {
   }, name)
   const page = await ctx.newPage()
   await page.goto(`/p/${pid}/case/${CASE}?item=${encodeURIComponent(ITEM)}`)
-  await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'Curation' }).click()
-  // the form names the item on screen (AUD-A1-13: `case · phase · scope`, the id in its title)
-  await expect(page.getByRole('complementary', { name: 'Curation' }).locator(`[title="${ITEM}"]`).first()).toBeVisible()
+  await showView(page, 'Curation')
+  // the form names the item on screen (AUD-A1-13: `case · phase · scope`, the id in its title);
+  // CI Firefox renders WebGL in software, which delays the panel's first render (see below)
+  await expect(page.getByRole('complementary', { name: 'Inspector' }).locator(`[title="${ITEM}"]`).first()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('contentinfo', { name: 'Status bar' }).getByText('live', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
   return page
 }
 // Firefox fires EventSource `open` only on the first body bytes, i.e. the first 15 s ping (open issue)
 test.setTimeout(120_000)
 
-const form = (page: Page) => page.getByRole('complementary', { name: 'Curation' })
+const form = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
 const decisions = (page: Page) => form(page).getByRole('list', { name: 'Current decisions' })
 const segRow = (page: Page) => decisions(page).getByRole('listitem').filter({ hasText: /^Segmentation/ })
 const quick = (page: Page, label: RegExp) => form(page).getByRole('button', { name: label })
@@ -79,7 +80,7 @@ test('live sync and last-writer-wins between two reviewers', async ({ browser })
 
   // History (CUR-14) shows every event, newest first, in both tabs
   for (const page of [a, b]) {
-    await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'History' }).click()
+    await showView(page, 'History')
     const events = page.getByRole('list', { name: 'Curation events' }).getByRole('listitem')
     await expect(events).toHaveCount(3)
     await expect(events.first()).toContainText(shown)
@@ -100,8 +101,7 @@ test('partial rollup, Search status filter and queue CSV with seg_id', async ({ 
   await ctx.addInitScript(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. A' }, version: 0 })))
   const page = await ctx.newPage()
   await page.goto(`/p/${pid}/case/${caseId}`)
-  const activity = page.getByRole('navigation', { name: 'Activity bar' })
-  await activity.getByRole('button', { name: 'Curation' }).click()
+  await showView(page, 'Curation')
   await expect(form(page).locator(`[title^="${caseId}."]`).first()).toBeVisible() // the item on screen (AUD-A1-13)
   await quick(page, /^Accept/).click()
   await expect(segRow(page)).toContainText('Accepted')
@@ -112,7 +112,7 @@ test('partial rollup, Search status filter and queue CSV with seg_id', async ({ 
   expect(listed.find((p) => p.project_id === pid)?.curation_progress).toBe(0)
 
   // AUD-A5-09: the Search view's Status filters on the rollup through API-20 (no 422)
-  await activity.getByRole('button', { name: 'Search' }).click()
+  await showView(page, 'Search')
   const search = page.getByRole('complementary', { name: 'Search' })
   await search.getByLabel('Curation status').selectOption('partially_reviewed')
   await expect(search.getByText('1 case', { exact: true })).toBeVisible()
@@ -120,7 +120,7 @@ test('partial rollup, Search status filter and queue CSV with seg_id', async ({ 
   await expect(search.getByText(`${cases.items.length - 1} cases`, { exact: true })).toBeVisible()
 
   // AUD-A2-16: the correction-queue CSV names the set of a mask decision
-  await activity.getByRole('button', { name: 'Curation' }).click()
+  await showView(page, 'Curation')
   await quick(page, /^Reject/).click()
   await expect(segRow(page)).toContainText('Rejected')
   const csv = await (await fetch(`${API}/projects/${pid}/curation/queue?format=csv`)).text()

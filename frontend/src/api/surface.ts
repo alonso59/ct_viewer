@@ -1,6 +1,6 @@
 // The API surface every backend binding implements: the HTTP client (default) and the in-memory
 // mock (VITE_API_MODE=mock, the standalone prototype and unit tests). Hooks only see this interface.
-import type { Analysis, AnalysisExportFile, AnalysisSpec, AnalysisSummary, AnnotationRow, AnnotationSources, AxisOrder, Backup, BackupState, BatchPlanCreate, BindingReport, BrokenDerived, BundleImportResult, CaseDetail, CaseSummary, CohortBalance, CohortBalanceRequest, CohortRowsRequest, CohortRowsResponse, CohortSummary, CohortSummaryRequest, CohortTimeline, CommitResult, ComputeProfileBody, ComputeState, ConsoleCommand, ConsoleResult, CurationEvent, CurationExport, CurationStateRow, CurationStatus, DashboardView, DerivedDef, DetectResult, EstimateProgress, EstimateResult, FeatureRow, FsListing, FsScope, HashJobStarted, Health, ImportHistory, ImportPreview, InventoryPage, ItemDetail, ItemFilter, ItemPage, Job, LabelCellEvent, LabelCellIn, LabelCellsPage, LabelDef, LabelImportReport, LabelRowEvent, LabelTable, LabelTableCreate, LabelTableInfo, LabelTablePatch, LayerInfo, LocationBody, LocationTest, LogPage, NewCurationEvent, NewPhaseEvent, OpenItemPage, OpenSession, PackApplied, PackInfo, PhaseEvent, PhaseExport, PluginList, PreflightResult, PreviewRequest, Profile, Project, ProjectBundle, ProjectModality, ProjectPatch, ProjectSummary, QCWarning, QueueRow, RadiomicsSettings, RelinkResult, RootInfo, RootRole, RunAttemptControl, RunDetail, RunError, RunExportFormat, RunExportShape, RunSummary, SavedOpen, SaveOpenBody, SegmentationImportRequest, SegmentationImportStarted, SegmentationInfo, SegmentationPatch, Selection, ServerEvent, SettingsSchema, SourceBatchPlan, SourceImportCommit, SourceImportUpdate, SourceOperation, SourceOperationControl, SourceOperationConvert, SourceOperationEstimate, SourceOperationStart, SourcePlanPage, StartRunBody, StorageState, TableManifest, TableSummary, TaskEstimate, TaskInfo, TaskItemError, TaskList, TaskRunDetail, TaskRunOutput, TaskRunRequest, TaskRunStarted, TaskRunSummary, TaskSelection, TaskValidateResult, V2ImportReport, ValidateResult, Variable, VariablePatch, ViewRequest, ViewResponse, ViewToken, VoiCandidates, VoiProfile, VoiProfileSettings, VoiProfileSummary, VoiRegion, VoiRequest, VoiResultsQuery, VoiRunResults, WorkspaceRun, WorkspaceRunRequest } from './types'
+import type { AgreementReport, Analysis, AnalysisExportFile, AnalysisSpec, AnalysisSummary, AnnotationRow, AnnotationSources, Assignments, AxisOrder, Backup, BackupState, BatchPlanCreate, BindingReport, BrokenDerived, BundleImportResult, CaseDetail, CaseSummary, CohortBalance, CohortBalanceRequest, CohortRowsRequest, CohortRowsResponse, CohortSummary, CohortSummaryRequest, CohortTimeline, CommentIn, CommentRecord, CommitResult, ComputeProfileBody, ComputeState, ConsoleCommand, ConsoleResult, CurationEvent, CurationExport, CurationStateRow, CurationStatus, DashboardView, DerivedDef, DetectResult, EstimateProgress, EstimateResult, FeatureRow, FsListing, FsScope, HashJobStarted, Health, ImportHistory, ImportPreview, InventoryPage, ItemDetail, ItemFilter, ItemPage, Job, LabelCellEvent, LabelCellIn, LabelCellsPage, LabelDef, LabelImportReport, LabelRowEvent, LabelTable, LabelTableCreate, LabelTableInfo, LabelTablePatch, LayerInfo, LocationBody, LocationTest, LogPage, NewCurationEvent, NewPhaseEvent, OpenItemPage, OpenSession, PackApplied, PackInfo, PhaseEvent, PhaseExport, PluginList, PreflightResult, PreviewRequest, Profile, Project, ProjectBundle, ProjectModality, ProjectPatch, ProjectSummary, QCWarning, QueueRow, RadiomicsSettings, RelinkResult, RootInfo, RootRole, RunAttemptControl, RunDetail, RunError, RunExportFormat, RunExportShape, RunResume, RunSummary, SaveOpenBody, SavedOpen, SegmentationImportRequest, SegmentationImportStarted, SegmentationInfo, SegmentationPatch, Selection, ServerEvent, SettingsSchema, SourceBatchPlan, SourceImportCommit, SourceImportUpdate, SourceOperation, SourceOperationControl, SourceOperationConvert, SourceOperationEstimate, SourceOperationStart, SourcePlanPage, StartRunBody, StorageState, TableManifest, TableSummary, TaskEstimate, TaskInfo, TaskItemError, TaskList, TaskRunDetail, TaskRunOutput, TaskRunRequest, TaskRunStarted, TaskRunSummary, TaskSelection, TaskValidateResult, Thread, V2ImportReport, ValidateResult, Variable, VariablePatch, ViewRequest, ViewResponse, ViewToken, VoiCandidates, VoiProfile, VoiProfileSettings, VoiProfileSummary, VoiRegion, VoiRequest, VoiResultsQuery, VoiRunResults, WorkspaceRun, WorkspaceRunRequest } from './types'
 
 export interface CaseFilter {
   q?: string
@@ -71,6 +71,8 @@ export interface Api {
   /** Candidate adapters for a folder or one file; refusals carry `actions[]` */
   detectSource(path: string): Promise<DetectResult>
   openPath(path: string): Promise<OpenSession>
+  /** The app's synthetic sample CT with its mask, for first use */
+  openSample(): Promise<OpenSession>
   openSourceOperation(operation: string): Promise<OpenSession>
   /** Header info of an Open-mode DICOM item */
   openDicomTags(sid: string, n: number): Promise<Record<string, unknown>>
@@ -234,7 +236,7 @@ export interface Api {
   pauseTaskRun(pid: string, rid: string): Promise<TaskRunDetail>
   /** Hide an inactive supervised run; its records and masks stay */
   archiveTaskRun(pid: string, rid: string): Promise<TaskRunDetail>
-  resumeTaskRun(pid: string, rid: string, body?: RunAttemptControl): Promise<TaskRunStarted>
+  resumeTaskRun(pid: string, rid: string, body?: Partial<RunResume>): Promise<TaskRunStarted>
   /** DCM-34: import the converted series of a DICOM run that ended `completed_with_errors` */
   registerConvertedRun(pid: string, rid: string): Promise<TaskRunDetail>
   retryFailedTaskRun(pid: string, rid: string, body: RunAttemptControl): Promise<TaskRunStarted>
@@ -249,7 +251,8 @@ export interface Api {
   importConverterCuration(pid: string, file: File, reviewer: string): Promise<V2ImportReport>
 
   /** Newest first */
-  listEvents(pid: string, f?: { item_id?: string; case_id?: string }): Promise<CurationEvent[]>
+  /** `reviewer`: who is looking (blind review hides others' decisions they have not made) */
+  listEvents(pid: string, f?: { item_id?: string; case_id?: string }, reviewer?: string): Promise<CurationEvent[]>
   appendEvent(pid: string, ev: NewCurationEvent, reviewer: string): Promise<CurationEvent>
   /** Phase selections of one scan (or all), newest first */
   phaseEvents(pid: string, f?: { case_id?: string; scan_idx?: string }): Promise<PhaseEvent[]>
@@ -257,7 +260,13 @@ export interface Api {
   appendPhase(pid: string, ev: NewPhaseEvent, reviewer: string): Promise<PhaseEvent>
   /** Write `exports/phase_selections.json` */
   exportPhase(pid: string): Promise<PhaseExport>
-  curationState(pid: string): Promise<CurationStateRow[]>
+  curationState(pid: string, reviewer?: string): Promise<CurationStateRow[]>
+  threads(pid: string, caseId: string, reviewer?: string): Promise<Thread[]>
+  addComment(pid: string, body: CommentIn, reviewer: string): Promise<CommentRecord>
+  setThreadState(pid: string, commentId: string, kind: 'resolve' | 'reopen', reviewer: string): Promise<void>
+  assignments(pid: string): Promise<Assignments>
+  assign(pid: string, body: { reviewer: string; case_ids: string[]; kind: 'assign' | 'unassign' }, by: string): Promise<Assignments>
+  agreement(pid: string, reviewers: readonly string[]): Promise<AgreementReport>
   /** Which latest mask decisions were made on content that has changed since */
   curationBinding(pid: string): Promise<BindingReport>
   queue(pid: string): Promise<QueueRow[]>
@@ -286,7 +295,7 @@ export interface Api {
   getRun(pid: string, rid: string): Promise<RunDetail>
   startRun(pid: string, body: StartRunBody, reviewer: string): Promise<RunDetail>
   cancelRun(pid: string, rid: string): Promise<RunDetail>
-  resumeRun(pid: string, rid: string): Promise<RunDetail>
+  resumeRun(pid: string, rid: string, acceptChanges?: boolean): Promise<RunDetail>
   /** A new finished run joining finished runs with the same settings */
   combineRuns(pid: string, runIds: string[], name: string, reviewer: string): Promise<RunDetail>
   /** JSON long rows (Measurements panel) */

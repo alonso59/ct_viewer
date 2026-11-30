@@ -34,14 +34,14 @@ function TextFilter({ value, onCommit }: { value: string; onCommit: (q: string) 
 export function FilterBar() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const vocabulary = useProject(pid).data?.phase_vocabulary ?? []
+  const project = useProject(pid).data
   const filters = useCohort((s) => s.filters)
   const removeVarValue = useCohort((s) => s.removeVarValue)
   const setPhase = useCohort((s) => s.setPhase)
   const setQ = useCohort((s) => s.setQ)
   const clearFilters = useCohort((s) => s.clearFilters)
   const setBalance = useCohort((s) => s.setBalance)
-  const phases = phaseOptions(vocabulary)
+  const phases = phaseOptions(project?.phase_vocabulary, project?.phases_in_use)
   const chips: { key: string; label: string; clear: () => void }[] = []
   for (const [name, values] of Object.entries(filters.vars))
     for (const value of values)

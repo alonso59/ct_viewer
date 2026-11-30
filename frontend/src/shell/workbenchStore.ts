@@ -3,7 +3,7 @@ import type { DockviewApi } from 'dockview-react'
 import { create } from 'zustand'
 
 import { registry } from './registry'
-import { problemToastText } from '../lib/problem'
+import { problemButton, problemToastText } from '../lib/problem'
 
 export interface EditorParams {
   type: string
@@ -181,5 +181,9 @@ export function notify(t: Omit<Toast, 'id' | 'count'>, shownBy: (active: EditorP
   if (active && shownBy(active)) return
   toast(t)
 }
-/** An error toast with the problem's cause and next steps */
-export const toastProblem = (e: unknown, fallback?: string) => toast({ message: problemToastText(e, fallback), tone: 'error' })
+/** An error toast with the problem's cause and next steps; a next step the caller handles
+ *  (`handlers` by action name) becomes the toast's button */
+export function toastProblem(e: unknown, fallback?: string, handlers: Record<string, () => void> = {}) {
+  const action = problemButton(e, handlers)
+  toast({ message: problemToastText(e, fallback), tone: 'error', ...(action ? { action } : {}) })
+}

@@ -49,8 +49,8 @@ export function PhaseFilter() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
   const { filter, setFilter } = useExplorer()
-  const vocabulary = useProject(pid).data?.phase_vocabulary ?? []
-  const phases = phaseOptions(vocabulary)
+  const project = useProject(pid).data
+  const phases = phaseOptions(project?.phase_vocabulary, project?.phases_in_use)
   return <Select label={t('search.phase')} value={filter.phase} options={phases.map((p) => ({ v: p, l: t('search.phaseOption', { code: p, name: t(`phase.${p}`, { defaultValue: p }) }) }))} onChange={(phase) => setFilter({ phase })} />
 }
 

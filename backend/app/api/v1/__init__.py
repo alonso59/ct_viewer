@@ -35,10 +35,11 @@ from app.api.v1 import (
     voi,
     volumes,
 )
-from app.api.v1.deps import plugin_owned
+from app.api.v1.deps import EXTENSION_ROUTERS, plugin_owned
 
 # Routers owned by an extension plugin; every other router is core.
 OWNERS = {radiomics: "radiomics", dashboard: "dashboard", voi: "voi"}
+assert set(OWNERS.values()) == EXTENSION_ROUTERS
 
 router = APIRouter()
 for _module in (
