@@ -6799,6 +6799,8 @@ export interface components {
              * @default false
              */
             read_only: boolean;
+            /** Phases In Use */
+            phases_in_use?: string[];
         };
         /**
          * ProjectPatch

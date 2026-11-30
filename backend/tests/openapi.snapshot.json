@@ -9310,6 +9310,13 @@
       "title": "Phase Vocabulary",
       "type": "array"
      },
+     "phases_in_use": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Phases In Use",
+      "type": "array"
+     },
      "project_id": {
       "title": "Project Id",
       "type": "string"

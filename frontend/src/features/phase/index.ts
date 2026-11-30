@@ -13,10 +13,11 @@ export { PhaseHistoryButton, PhaseSelect } from './PhaseSelect'
  *  the project's vocabulary; mount once per project */
 export function usePhaseRuntime(pid: string) {
   const { t } = useTranslation()
-  const vocab = useProject(pid).data?.phase_vocabulary
+  const project = useProject(pid).data
+  const options = phaseOptions(project?.phase_vocabulary, project?.phases_in_use).join(',')
   useEffect(() => {
-    phaseOptions(vocab).forEach(registerSetPhase)
-  }, [vocab])
+    if (options) options.split(',').forEach(registerSetPhase)
+  }, [options])
   const onEvent = useCallback(
     (e: ServerEvent) => {
       if (e.event !== 'phase.appended' || e.data.session_id === api.sessionId) return
@@ -72,7 +73,8 @@ function setPhase(value: string) {
 
 const vocabulary = () => {
   const pid = useWorkbench.getState().pid
-  return phaseOptions(pid ? queryClient.getQueryData<Project>(keys.project(pid))?.phase_vocabulary : undefined)
+  const project = pid ? queryClient.getQueryData<Project>(keys.project(pid)) : undefined
+  return phaseOptions(project?.phase_vocabulary, project?.phases_in_use)
 }
 
 /** One "Set phase" command per code; a code another project added stays registered but disabled */

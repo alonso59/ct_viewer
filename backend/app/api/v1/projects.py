@@ -111,6 +111,7 @@ async def open_dataset(ctx: Ctx, body: DatasetOpen) -> list[ProjectDetail]:
 async def get_project(ctx: Ctx, pid: str, response: Response) -> ProjectDetail:
     await ctx.workspace.touch_opened(pid)
     detail = ctx.workspace.detail(pid)
+    detail.phases_in_use = sorted({it.phase.canonical for it in ctx.index.load(pid).items})
     response.headers["ETag"] = detail.etag
     return detail
 

@@ -212,6 +212,8 @@ class ProjectDetail(ProjectConfig):
     # The view-only link when a token exists; `read_only` is true on the read-only mirror.
     view_url: str | None = None
     read_only: bool = False
+    # The phases of the indexed items, for pickers of a project without a phase vocabulary
+    phases_in_use: list[str] = Field(default_factory=list)
 
 
 class RootInfo(BaseModel):
