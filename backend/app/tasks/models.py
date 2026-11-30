@@ -11,7 +11,7 @@ from app.core.reviewer import Origin
 from app.radiomics.models import EstimateResult, RunDetail, RunError, RunSummary, ValidateResult
 
 TASK_ID_RE = r"^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)+$"
-TaskKind = Literal["conversion", "analyzer", "features", "segmentation"]
+TaskKind = Literal["conversion", "extraction", "analyzer", "features", "segmentation"]
 TaskInput = Literal["items", "rows", "source"]
 OutputType = Literal["images", "masks", "features", "metadata", "annotations", "tables"]
 VOLUME_OUTPUTS: frozenset[str] = frozenset({"images", "masks"})

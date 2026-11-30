@@ -8807,7 +8807,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "conversion" | "analyzer" | "features" | "segmentation";
+            kind: "conversion" | "extraction" | "analyzer" | "features" | "segmentation";
             /**
              * Input
              * @enum {string}

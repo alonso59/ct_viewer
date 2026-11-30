@@ -33,7 +33,7 @@ SHIPPED_MANIFEST_HASHES = {
     "regions.derive": "1e37317d8e719efde2a6b02bab6428122330d8442e660ccfeccc07ca9c7e1987",
     "segment.nnunet": "c2b05c4578e574719f29534564037cd7040d6823d20aafd878b14b929f0991de",
     "segment.threshold": "e1d6dec604e42f54dad0e4417ef3bf44c38a1089f72bbba34b61d88a45526500",
-    "voi.extract": "7dec9babaf7e2ab24dd46e57eca0ab28f737cfea424233354d2c4475670f3125",
+    "voi.extract": "ac170782dfb4d949f95893f8903e3cb7f24e278eb514a883cf4c9946fbb458a1",
 }
 
 
@@ -44,6 +44,16 @@ def test_shipped_task_manifest_hashes_are_pinned() -> None:
         manifest, digest = parse_manifest(path)
         found[manifest.id] = digest.removeprefix("sha256:")
     assert found == SHIPPED_MANIFEST_HASHES
+
+
+def test_only_format_conversions_are_listed_as_conversion() -> None:
+    """The Tasks view groups by kind; cropping VOIs is an extraction, not a format conversion."""
+    kinds = {}
+    for path in (REPO / "plugins").glob("*/task*.json"):
+        manifest, _ = parse_manifest(path)
+        kinds[manifest.id] = manifest.kind
+    assert [k for k, v in kinds.items() if v == "conversion"] == ["dicom.convert"]
+    assert kinds["voi.extract"] == "extraction"
 
 
 def _zero_plugin_client(tmp_path: Path) -> TestClient:

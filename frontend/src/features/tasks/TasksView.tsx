@@ -8,8 +8,8 @@ import { openTask, RADIOMICS_TASK } from './commands'
 import { RunRow } from './TaskEditor'
 import './tasks.css'
 
-const KINDS = ['conversion', 'analyzer', 'segmentation', 'features'] as const
-const ICON: Record<(typeof KINDS)[number], string> = { conversion: 'file-binary', analyzer: 'symbol-property', segmentation: 'layers', features: 'beaker' }
+const KINDS = ['conversion', 'extraction', 'analyzer', 'segmentation', 'features'] as const
+const ICON: Record<(typeof KINDS)[number], string> = { conversion: 'file-binary', extraction: 'symbol-structure', analyzer: 'symbol-property', segmentation: 'layers', features: 'beaker' }
 
 export default function TasksView() {
   const { t } = useTranslation()

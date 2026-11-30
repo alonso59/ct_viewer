@@ -48,7 +48,7 @@ Already completed failures do not generate notifications when opening a project.
 ```jsonc
 { "manifest": 1,
   "id": "segment.nnunet", "version": "0.1.0", "title": "nnU-Net segmentation", "description": "…",
-  "kind": "segmentation",                // conversion | analyzer | features | segmentation
+  "kind": "segmentation",                // conversion | extraction | analyzer | features | segmentation
   "input": "items",                      // items (indexed volumes) | rows (metadata only) | source (a source root)
   "outputs": ["masks"],                  // ⊂ images, masks, features, metadata, annotations, tables
   "requires": { "modality": ["CT"], "channels": 1, "seg": null },   // seg: {labels:[names]} when masks are read; optional scope (complete | voi) and without_vois (skip scans that already have VOI items, unless the task's `skip_existing` setting is off)

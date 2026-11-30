@@ -613,6 +613,7 @@
     },
     "kind": {
       "conversion": "Conversion",
+      "extraction": "Extraction",
       "analyzer": "Metadata analyzers",
       "segmentation": "Segmentation",
       "features": "Features"

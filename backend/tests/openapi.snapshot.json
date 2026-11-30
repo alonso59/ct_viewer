@@ -14990,6 +14990,7 @@
      "kind": {
       "enum": [
        "conversion",
+       "extraction",
        "analyzer",
        "features",
        "segmentation"
