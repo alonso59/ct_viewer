@@ -57,7 +57,11 @@ export async function showView(page: Page, name: string): Promise<void> {
   const side = page.getByRole('complementary', { name, exact: true })
   if (await side.isVisible()) return
   const tab = page.getByRole('tablist', { name: 'Views of this group' }).getByRole('tab', { name, exact: true })
-  if (!(await tab.isVisible())) await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: VIEW_GROUP[name] ?? name, exact: true }).click()
+  const group = page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: VIEW_GROUP[name] ?? name, exact: true })
+  // Clicking the group that is already shown hides the side bar, so decide from its state, not
+  // from a tab that may not have rendered yet
+  if ((await group.getAttribute('aria-current')) !== 'true') await group.click()
+  await expect(side.or(tab).first()).toBeVisible()
   if (!(await side.isVisible())) await tab.click()
   await expect(side).toBeVisible()
 }

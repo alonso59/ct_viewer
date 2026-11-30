@@ -93,6 +93,11 @@ def env_prefix(name: str) -> Path | None:
     return None
 
 
+def environment_lock(prefix: Path) -> str:
+    stamp = prefix / "rw-lock.sha256"
+    return stamp.read_text().strip() if stamp.exists() else ""
+
+
 def python_env(name: str, tree: Path) -> Path:
     """The backend's pinned dependencies; reinstalled only when the lock changes."""
     prefix = env_prefix(name)
@@ -102,7 +107,7 @@ def python_env(name: str, tree: Path) -> Path:
         assert prefix is not None
     lock = tree / "backend/requirements-ci.lock"
     stamp = prefix / "rw-lock.sha256"
-    if not stamp.exists() or stamp.read_text().strip() != digest(lock):
+    if environment_lock(prefix) != digest(lock):
         # As the Dockerfile: dependencies of `backend[radiomics]`, then drop the empty distribution.
         package = tree / "deps"
         (package / "app").mkdir(parents=True)
@@ -159,6 +164,9 @@ def prepare(args: argparse.Namespace) -> int:
         meta = {
             "tag": tag,
             "commit": commit,
+            "tree": subprocess.run(
+                ["git", "-C", str(REPO), "rev-parse", f"{commit}^{{tree}}"], capture_output=True, text=True, check=True
+            ).stdout.strip(),
             "python_env": str(prefix),
             "lock_sha256": digest(tree / "backend/requirements-ci.lock"),
             "index_sha256": digest(staged / "static/index.html"),
@@ -250,13 +258,12 @@ WantedBy=default.target
 """
 
 
-def runner_ready(state: Path) -> bool:
-    for path in (state / "workspace/queue/runners").glob("*.json"):
-        beat = json.loads(path.read_text())
-        fresh = time.time() - path.stat().st_mtime < 30 and "segment.nnunet" in (beat.get("tasks") or [])
-        if fresh and any(p.get("available") for p in (beat.get("model_catalog") or {}).get("profiles") or []):
-            return True
-    return False
+def runner_tasks(state: Path) -> set[str] | None:
+    """The tasks fresh runner heartbeats advertise; None when no runner is heard."""
+    beats = [p for p in (state / "workspace/queue/runners").glob("*.json") if time.time() - p.stat().st_mtime < 30]
+    if not beats:
+        return None
+    return {task for path in beats for task in json.loads(path.read_text()).get("tasks") or []}
 
 
 def not_socket(folder: str, names: list[str]) -> set[str]:
@@ -303,6 +310,8 @@ def deploy(args: argparse.Namespace) -> int:
     prefix = Path(meta["python_env"])
     if digest(release / "static/index.html") != meta["index_sha256"]:
         raise SystemExit("The release changed since it was prepared")
+    if environment_lock(prefix) != meta["lock_sha256"]:
+        raise SystemExit(f"{prefix} no longer matches this release's lock; prepare the release again")
     current = json.loads((state / "config/release.json").read_text())
     port = read_env(state / "config/runtime.env")["PORT"]
     api = Api(port)
@@ -311,6 +320,7 @@ def deploy(args: argparse.Namespace) -> int:
     if waiting:
         raise SystemExit("Work is active; wait for it: " + ", ".join(waiting))
     projects = {p["project_id"] for p in api.rows("/projects")}
+    advertised = runner_tasks(state) or set()
     problems = root_problems(read_env(state / "config/runtime.env"), project_paths(api))
     if problems:
         raise SystemExit("Fix ALLOWED_DATA_ROOTS in runtime.env first: " + "; ".join(problems))
@@ -364,10 +374,15 @@ def deploy(args: argparse.Namespace) -> int:
             if hashlib.sha256(response.read()).hexdigest() != meta["index_sha256"]:
                 raise RuntimeError("The served web app differs from the release")
         if has_runner:
-            if not poll(lambda: runner_ready(state), 240):
-                raise RuntimeError("The runner did not advertise a validated profile")
-            if not poll(lambda: api.get("/tasks/segment.nnunet")["available"], 120):
-                raise RuntimeError("segment.nnunet is not available")
+
+            def heard_again() -> bool:
+                heard = runner_tasks(state)
+                return heard is not None and heard >= advertised
+
+            if not poll(heard_again, 240):
+                raise RuntimeError("The runner did not advertise its tasks again: " + ", ".join(sorted(advertised)))
+            if not poll(lambda: all(api.get(f"/tasks/{t}")["available"] for t in advertised), 120):
+                raise RuntimeError("A task the runner advertises is not available: " + ", ".join(sorted(advertised)))
     except Exception as exc:  # noqa: BLE001 - any failure restores the previous release
         print(f"Deploy failed, restoring the previous release: {exc}", file=sys.stderr)
         restore(backup, state, pool)
@@ -379,6 +394,9 @@ def deploy(args: argparse.Namespace) -> int:
 
 def rollback(args: argparse.Namespace) -> int:
     state: Path = args.state
+    waiting = Api(read_env(state / "config/runtime.env")["PORT"]).blockers(args.allocation)
+    if waiting:
+        raise SystemExit("Work is active; wait for it: " + ", ".join(waiting))
     backup = Path(json.loads((state / "config/release.json").read_text())["rollback"])
     restore(backup, state, args.allocation)
     print(json.dumps({"restored": str(backup)}))
