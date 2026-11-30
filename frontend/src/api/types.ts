@@ -108,6 +108,8 @@ export interface CurationContext {
   mask_fp?: string
   phase?: string
   import_id?: string
+  /** Set by the server: who made the decision */
+  actor?: 'human' | 'agent' | 'system'
 }
 
 export type CurationEvent = Omit<Required<S['CurationEvent']>, 'context' | 'scan_idx'> & { context: CurationContext; scan_idx?: string | null }

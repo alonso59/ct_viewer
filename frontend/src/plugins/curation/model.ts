@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { parseItemId } from '../../lib'
 
-import { type CurationStateRow, type CurationStatus, type ItemRecord, type LabelDef } from '../../api'
+import { type CurationEvent, type CurationStateRow, type CurationStatus, type ItemRecord, type LabelDef } from '../../api'
 
 /** Targets: the whole mask, each label of the project map, VOI mask, side, case */
 export function targetsFor(item: Pick<ItemRecord, 'scope'> | undefined, labels: Pick<LabelDef, 'value' | 'name'>[]): string[] {
@@ -18,6 +18,13 @@ const TARGET_KEYS: Record<string, string> = {
 }
 
 /** A target in words ("Segmentation (all labels)", "Label: kidney"); the raw target stays in tooltips */
+/** Who made a decision: a person in the browser, an agent, or the system (imports, scripts) */
+export function actorOf(e: Pick<CurationEvent, 'source' | 'context'>): 'human' | 'agent' | 'system' {
+  if (e.source === 'v2_import' || e.source === 'converter_import') return 'system'
+  const actor = e.context?.actor
+  return actor === 'agent' || actor === 'system' ? actor : 'human'
+}
+
 export function targetName(target: string, labels: Pick<LabelDef, 'value' | 'name'>[], t: TFunction, scan?: string | null): string {
   if (target === 'scan' && scan) return t('curation.target.scanIndex', { scan })
   if (target.startsWith('label:')) return t('curation.target.labelName', { name: labels.find((l) => `label:${l.value}` === target)?.name ?? target.slice(6) })
