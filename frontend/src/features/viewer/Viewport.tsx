@@ -1,6 +1,6 @@
 // Viewport frame over the engine canvas: header, slice slider, crosshair lines, corner text.
 // The pixels underneath come from the engine; the body is transparent.
-import type { CSSProperties, HTMLAttributes, ReactNode } from 'react'
+import { useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useViewerSync, type ViewportId } from '../../state'
@@ -68,18 +68,51 @@ export function Viewport({ id, active, plane, ras, hasMask, canSurface = false, 
         {probe}
       </div>
       {isPlane(id) && plane ? (
-        <input
-          className="vp-slider"
-          type="range"
-          min={1}
-          max={plane.total}
-          value={plane.index}
-          aria-label={t('vw.slice', { index: plane.index, total: plane.total })}
-          style={{ '--vp-plane': color } as CSSProperties}
-          onChange={(e) => onGoto(+e.target.value)}
-        />
+        <div className="vp-slicebar" style={{ '--vp-plane': color, '--vp-fill': `${sliceFill(plane.index, plane.total)}%` } as CSSProperties}>
+          <input
+            className="vp-slider"
+            type="range"
+            min={1}
+            max={plane.total}
+            value={plane.index}
+            aria-label={t('vw.slice', { index: plane.index, total: plane.total })}
+            onChange={(e) => onGoto(+e.target.value)}
+          />
+          <SliceField index={plane.index} total={plane.total} onGoto={onGoto} />
+        </div>
       ) : null}
     </section>
+  )
+}
+
+/** How far the track is filled, in percent: the first slice is empty, the last full */
+export const sliceFill = (index: number, total: number) => (total > 1 ? ((index - 1) / (total - 1)) * 100 : 100)
+
+/** The slice number, editable: Enter or leaving the field goes there (clamped); Escape restores */
+export function SliceField({ index, total, onGoto }: { index: number; total: number; onGoto: (i: number) => void }) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    const n = Math.round(Number(draft))
+    if (draft !== null && Number.isFinite(n) && draft.trim() !== '') onGoto(Math.min(total, Math.max(1, n)))
+    setDraft(null)
+  }
+  return (
+    <input
+      className="vp-slice-field num"
+      type="text"
+      inputMode="numeric"
+      aria-label={t('vw.sliceGo', { total })}
+      value={draft ?? String(index)}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit()
+        else if (e.key === 'Escape') setDraft(null)
+        e.stopPropagation() // digits and arrows edit the field, not the viewer
+      }}
+    />
   )
 }
 

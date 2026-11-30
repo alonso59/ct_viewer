@@ -53,6 +53,19 @@
   border-radius: var(--radius);
   background: var(--bg-input);
 }
+.fs-path:focus-within {
+  border-color: var(--focus);
+}
+/* The path itself is the field: no box of its own inside the path bar */
+.fs-path-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
 .fs-list {
   height: 240px;
   overflow: auto;

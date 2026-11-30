@@ -442,6 +442,7 @@
     "truncated": "Listing truncated",
     "allowedDerived": "Only output folders shared with the app are listed.",
     "filter": "Filter this folder",
+    "pathField": "Folder path: paste or type one and press Enter",
     "noMatch": "Nothing here matches “{{text}}”",
     "allRoots": "All shared folders",
     "noRootsAdmin": "An administrator lists them in ALLOWED_DATA_ROOTS on the server."
@@ -874,6 +875,7 @@
     "errorCode": "HTTP {{status}} · {{code}}",
     "noWebgl": "This viewer needs WebGL2, which this browser does not provide.",
     "slice": "Slice {{index}} of {{total}}",
+    "sliceGo": "Slice number (1 to {{total}})",
     "linkZoom": "Link zoom across views",
     "unloaded": "Unloaded to save memory; it reloads when the tab is shown",
     "render": {
