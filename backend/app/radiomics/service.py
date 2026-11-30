@@ -44,6 +44,7 @@ from app.imaging.fingerprint import quick_fingerprint
 from app.ingest import phase_state
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
+from app.jobs import provenance
 from app.jobs.manager import JobManager
 from app.jobs.runs import RunStore
 from app.jobs.types import JobInfo, JobSpec, WorkUnit
@@ -273,6 +274,17 @@ def to_parquet(table: pa.Table) -> bytes:
     buf = io.BytesIO()
     pq.write_table(table, buf)
     return buf.getvalue()
+
+
+MANIFEST = Path(__file__).with_name("task.json")
+TASK: dict[str, str] = json.loads(MANIFEST.read_text())
+
+
+def _identity() -> dict[str, Any]:
+    """This task's manifest and code digests and the release environment, recorded per attempt."""
+    return provenance.identity(
+        provenance.file_digest(MANIFEST), provenance.code_digest(MANIFEST.parent)
+    )
 
 
 class RadiomicsService:
@@ -858,6 +870,18 @@ class RadiomicsService:
             job_id=new_ulid(),
         )
         await self.runs.submit(pid, run_dir, spec)
+        async with self.locks(pid):
+            rec = self.runs.read(run_dir)
+            provenance.record_attempt(
+                run_dir,
+                task={"id": TASK["id"], "version": TASK["version"]},
+                settings_hash=rec.profile_hash,
+                seg_id=rec.selection.seg_id,
+                inputs=[i.model_dump(mode="json") for i in rec.inputs],
+                job_id=str(spec.job_id),
+                attempt=provenance.attempts(run_dir) + 1,
+                current=_identity(),
+            )
         await self.runs.set_status(pid, run_dir, "running")
 
     async def _finish(self, run_dir: Path, rec: RunRecord, info: JobInfo) -> None:

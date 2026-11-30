@@ -21,9 +21,10 @@ from app.core.errors import JobConflict, Problem, ValidationProblem
 from app.core.fsio import append_jsonl, read_json
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.reviewer import Origin
+from app.jobs import provenance
 from app.jobs.types import TERMINAL, JobHandle, JobSpec
 from app.projects.models import SEG_ID_RE
-from app.tasks import control, dry_run, protocol, provenance, registry
+from app.tasks import control, dry_run, protocol, registry
 from app.tasks.dicom_execution import attempt_cleaned
 from app.tasks.dicom_resources import require_pixel_budget
 from app.tasks.driver import DriverBase

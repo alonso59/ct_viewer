@@ -435,6 +435,37 @@ def test_interrupted_detection_and_resume_skips_parts(client: TestClient, proj: 
     assert parts[1].is_file() and (d / "features.parquet").is_file()
 
 
+def test_radiomics_runs_record_every_attempt_in_provenance(
+    client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RAD-17: each attempt, resumes included, is in provenance.json with the task's code digest,
+    so a resume across a code change is visible in the record."""
+    from app.radiomics import service as radiomics_service
+
+    run = start(client, proj, {"selection": sel()})
+    rid = run["run_id"]
+    d = run_dir(client, proj, rid)
+    doc = json.loads((d / "provenance.json").read_text())
+    [first] = doc["attempt_log"]
+    assert first["task"]["id"] == "radiomics.pyradiomics" and first["code_sha256"]
+    assert first["inputs"]["n"] == len(ITEMS) and first["environment"]["app_version"]
+    rec = json.loads((d / "run.json").read_text())
+    rec.update(status="running", job_id=new_ulid(), finished_at=None)
+    (d / "run.json").write_text(json.dumps(rec))
+    (d / "features.parquet").unlink()
+    sorted((d / "parts").glob("*.parquet"))[0].unlink()
+    real = radiomics_service._identity
+    monkeypatch.setattr(
+        radiomics_service, "_identity", lambda: {**real(), "code_sha256": "sha256:changed"}
+    )
+    r = client.post(f"{runs_url(proj, rid)}/resume")
+    assert r.status_code == 202, r.text
+    wait(client, r.json()["job_id"])
+    log = json.loads((d / "provenance.json").read_text())["attempt_log"]
+    assert [e["attempt"] for e in log] == [1, 2]
+    assert log[1]["code_sha256"] == "sha256:changed" != log[0]["code_sha256"]
+
+
 def test_reproducibility_same_profile(client: TestClient, proj: str) -> None:
     """NFR-15: the same profile on unchanged inputs gives identical features (bitwise)."""
     r = client.post(f"{API}/projects/{proj}/radiomics/profiles", json={"name": "default"})

@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.tasks.provenance import code_digest
+from app.jobs.provenance import code_digest
 from app.tasks.registry import parse_manifest
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_format_v2 import ITEM, dclient, derived_dir, new_project  # noqa: F401

@@ -30,6 +30,7 @@ Depends: DATA_MODEL.md, ADR-0006. Dashboard: frontend/DASHBOARD.md.
 | RAD-14 | Voxel-based feature maps. | C |
 | RAD-15 | Derived tumor regions (§Derived regions; ADR-0059): the task `regions.derive` writes a new segmentation set with the tumor core, rim and a peritumoral band, measured in millimetres on each item's own grid, for any radiomics run. | S |
 | RAD-16 | Combined runs (ADR-0059, API-83): finished runs with the same `profile_hash`, engine and IBSI map version join into a new finished run whose `sources` name them, so the dashboard and the analysis read them as one run. An (item, label) may come from one source only; a source's failures for units another source extracted are dropped. A combined run cannot be resumed. | S |
+| RAD-17 | Each radiomics attempt, resumes included, appends an entry to the run's `provenance.json` (TSK-18 format: task manifest and code digest of `backend/app/radiomics`, release and lock, settings hash, inputs digest). A resume across a code or environment change is recorded, not yet refused; the engine-version refusal (RAD-09) stays. | M |
 
 ## Derived regions
 
