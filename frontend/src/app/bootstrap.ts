@@ -93,7 +93,8 @@ export function bootstrap() {
   cmd({ id: 'workbench.split', title: 'cmd.split', category: 'cat.view', keybinding: 'mod+\\', menuGroup: 4, enabled: hasTab, run: splitActiveEditor })
   cmd({ id: 'workbench.welcome', title: 'cmd.welcome', category: 'cat.help', menuGroup: 1, run: () => openEditor('welcome', {}) })
   cmd({ id: 'help.keyboard', title: 'cmd.keyboardShortcuts', category: 'cat.help', scope: [...everywhere], keywords: ['kw.keys', 'kw.keybindings'], menuGroup: 2, run: () => useHelp.getState().show('keys') })
-  cmd({ id: 'workbench.design', title: 'design.open', category: 'cat.help', menuGroup: 3, run: () => openEditor('design', {}) })
+  // A developer reference: palette and Settings › Prototype only, not the user's Help menu
+  cmd({ id: 'workbench.design', title: 'design.open', category: 'cat.help', menu: false, run: () => openEditor('design', {}) })
   cmd({ id: 'help.about', title: 'cmd.about', category: 'cat.help', scope: [...everywhere], keywords: ['kw.version', 'kw.license'], menuGroup: 4, run: () => useHelp.getState().show('about') })
   cmd({ id: 'workbench.home', title: 'projects.home', category: 'cat.file', scope: ['open', 'project'], menuGroup: 1, run: () => location.assign('/') })
   // The page change releases every loaded volume

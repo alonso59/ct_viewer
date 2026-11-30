@@ -403,6 +403,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A whole-row entry (an action), never cut off */
+.props dd.props-wide {
+  grid-column: 1 / -1;
+  white-space: normal;
+}
 .vp-notice {
   position: absolute;
   /* status only: never blocks the header buttons underneath (fit, maximize) */

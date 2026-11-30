@@ -65,7 +65,7 @@ test('every menu command has a category with a menu', async () => {
   expect(orphans).toEqual([])
   const ids = (m: Parameters<typeof menuSections>[0], scope: Parameters<typeof menuSections>[1]) => menuSections(m, scope).flatMap((s) => s.commands.map((c) => c.id))
   expect(ids('go', 'project')).toEqual(expect.arrayContaining(['explorer.nextCase', 'explorer.prevCase', 'explorer.nextUnreviewed', 'explorer.nextProblem']))
-  expect(ids('help', 'project')).toEqual(expect.arrayContaining(['help.keyboard', 'help.about']))
+  expect(ids('help', 'project')).toEqual(['workbench.welcome', 'help.keyboard', 'help.about']) // no developer items (B9)
   expect(ids('tasks', 'project')).toEqual(expect.arrayContaining(['radiomics.new', 'tasks.convertDicom']))
   expect(ids('file', 'project')).toEqual(expect.arrayContaining(['project.archive', 'project.exportBundle', 'open.path']))
   expect(menuSections('view', 'project').filter((s) => s.submenu).map((s) => s.category)).toEqual(['cat.showView', 'cat.showPanel'])
