@@ -133,7 +133,7 @@ def test_plugins_root_accepts_first_party_tasks_only(tmp_path: Path) -> None:
     raw = json.loads((REPO / "plugins" / "threshold" / "task.json").read_text())
     (root / "foreign").mkdir()
     (root / "foreign" / "task.json").write_text(json.dumps({**raw, "id": "third.party"}))
-    s = derived_settings(tmp_path, tmp_path, None)
+    s = derived_settings(tmp_path, tmp_path / "data", None)
     s.plugins_root = root
     with TestClient(create_app(s, inline_jobs=True)) as c:
         body = c.get(f"{API}/tasks").json()

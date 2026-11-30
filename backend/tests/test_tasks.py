@@ -122,7 +122,7 @@ def test_list_tasks_with_invalid_manifests(env: TestClient) -> None:
 
 
 def test_external_manifest_from_plugins_root(tmp_path: Path, plugins_root: Path) -> None:
-    s = derived_settings(tmp_path, tmp_path, None)
+    s = derived_settings(tmp_path, tmp_path / "data", None)
     s.plugins_root = plugins_root
     with TestClient(create_app(s, inline_jobs=True)) as c:
         t = c.get(f"{API}/tasks/segment.threshold").json()

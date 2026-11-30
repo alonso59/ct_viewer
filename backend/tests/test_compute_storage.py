@@ -306,12 +306,12 @@ def test_a_location_below_a_managed_workspace_shows_that_workspace_s_expiry(
 
 
 def test_the_application_state_folder_is_never_browsable(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path, [tmp_path])
+    """A root may hold the app's folders only behind a hidden folder (a home root)."""
+    settings = make_settings(tmp_path / ".local/share/rw", [tmp_path])
+    workspace = str(settings.workspace_root)
     with TestClient(create_app(settings, inline_jobs=True)) as client:
-        inside = client.post(f"{API}/fs/list", json={"path": str(tmp_path / "workspace")})
-        assert inside.status_code == 403
-        added = client.post(f"{API}/storage/locations", json={"path": str(tmp_path / "workspace")})
-        assert added.status_code == 422
+        assert client.post(f"{API}/fs/list", json={"path": workspace}).status_code == 403
+        assert client.post(f"{API}/storage/locations", json={"path": workspace}).status_code == 403
 
 
 def test_nothing_is_registrable_without_operator_roots(tmp_path: Path) -> None:

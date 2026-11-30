@@ -61,7 +61,8 @@ def make_ref(alias: str, rel: str) -> str:
 
 
 # Folders the app manages inside a dataset (or that belong to git); never a dataset of their own.
-MANAGED_DIRS = frozenset({".workbench", "derived", "recycle_bin", ".git"})
+WORKBENCH = ".workbench"
+MANAGED_DIRS = frozenset({WORKBENCH, "derived", "recycle_bin", ".git"})
 
 
 def is_within(path: Path, root: Path) -> bool:
@@ -95,14 +96,29 @@ class PathGuard:
         return bool(self.allowed_roots) or self.strict
 
     def is_allowed(self, path: Path) -> bool:
-        real = realpath(path)
-        return not self.restricted or any(is_within(real, r) for r in self.allowed_roots)
+        try:
+            self.check(path)
+        except PathOutsideRoot:
+            return False
+        return True
 
     def check(self, path: Path) -> Path:
-        """Return the real path, or raise `path-outside-root`."""
+        """Return the real path, or raise `path-outside-root`.
+
+        Below a root, hidden names are refused (credentials, caches, version control), except
+        project state in `.workbench`.
+        """
         real = realpath(path)
-        if self.restricted and not any(is_within(real, r) for r in self.allowed_roots):
+        if not self.restricted:
+            return real
+        root = next((r for r in self.allowed_roots if is_within(real, r)), None)
+        if root is None:
             raise PathOutsideRoot(f"Path is outside {self.name}")
+        for part in real.relative_to(root).parts:
+            if part == WORKBENCH:
+                break
+            if part.startswith("."):
+                raise PathOutsideRoot(f"Paths through hidden folders or files are refused ({part})")
         return real
 
 
