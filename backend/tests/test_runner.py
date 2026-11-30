@@ -275,3 +275,19 @@ def test_runner_claims_once(tmp_path: Path, plugins: Path) -> None:
     assert set(mod.Runner(tmp_path, plugins, {"segment.threshold"}, 1).manifests) == {
         "segment.threshold"
     }
+
+
+def test_tasks_inherit_only_the_allowlist_and_the_deployment_pass_through() -> None:
+    environ = {
+        "PATH": "/bin",
+        "HOME": "/h",
+        "AWS_SECRET_ACCESS_KEY": "x",
+        "SESSION_CREDENTIAL_FILE": "/s",
+        "nnUNet_results": "/models",
+        "RW_TASK_ENV": "nnUNet_results: MISSING",
+    }
+    assert load_runner().task_environment(environ) == {
+        "PATH": "/bin",
+        "HOME": "/h",
+        "nnUNet_results": "/models",
+    }

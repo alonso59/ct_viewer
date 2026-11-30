@@ -43,6 +43,21 @@ HEARTBEAT_S = 10.0
 KILL_AFTER_S = 30.0
 
 
+# What an unsupervised task and a plugin's check.py inherit from the runner; the deployment
+# file adds names in RW_TASK_ENV (e.g. nnUNet_results), so other secrets in the runner's
+# environment stay out of task code.
+TASK_ENV = frozenset({
+    "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR",
+    "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "LD_LIBRARY_PATH",
+    "CUDA_VISIBLE_DEVICES", "CUDA_HOME", "NVIDIA_VISIBLE_DEVICES",
+})  # fmt: skip
+
+
+def task_environment(environ: dict[str, str] | os._Environ[str] = os.environ) -> dict[str, str]:
+    kept = TASK_ENV | {n.strip() for n in environ.get("RW_TASK_ENV", "").split(":") if n.strip()}
+    return {name: value for name, value in environ.items() if name in kept}
+
+
 def signal_group(proc: subprocess.Popen[bytes], sig: int) -> None:
     try:
         os.killpg(proc.pid, sig)
@@ -162,7 +177,7 @@ def checked_manifests(
                     "CUDA_VISIBLE_DEVICES": ",".join(supervisor.check_devices()),
                 }
                 if supervisor
-                else os.environ,
+                else task_environment(),
                 capture_output=True,
                 timeout=120,
                 check=False,
@@ -334,7 +349,7 @@ class Runner:
         try:
             fd = os.open(job_dir / "task.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
             log = os.fdopen(fd, "ab")
-            env = {**os.environ, "RW_JOB_DIR": str(job_dir)}
+            env = {**task_environment(), "RW_JOB_DIR": str(job_dir)}
             proc = subprocess.Popen(
                 argv, cwd=plugin_dir, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True
             )

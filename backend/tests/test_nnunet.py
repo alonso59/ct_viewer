@@ -405,6 +405,8 @@ def external_env(
     results, profiles = make_model(tmp_path / "runtime")
     env = plugin_env(tmp_path / "fake-runtime", results, profiles)
     env["PYTHONPATH"] = str(REPO)
+    # what an operator lists in the deployment file for an unsupervised nnU-Net
+    env["RW_TASK_ENV"] = "nnUNet_results:RW_NNUNET_PROFILES_DIR:FAKE_NNUNET_LOG:PYTHONPATH"
     settings = Settings(
         workspace_root=tmp_path / "workspace",
         allowed_data_roots=str((fixtures_copy / DATASET).resolve()),

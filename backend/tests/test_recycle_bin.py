@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -11,8 +12,20 @@ from fastapi.testclient import TestClient
 
 from app.core.fsio import read_jsonl
 from app.ingest import recycle, recycle_bin
+from app.jobs.types import TERMINAL
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_recycle import API, preview, setup_scan
+
+
+def settle(ctx: Any) -> None:
+    """No job active in two checks in a row: a finishing job may start its follow-ups."""
+    quiet, deadline = 0, time.monotonic() + 60
+    while quiet < 2:
+        assert time.monotonic() < deadline, "jobs never settled"
+        busy = any(j.status not in TERMINAL for j in ctx.jobs.list())
+        quiet = 0 if busy else quiet + 1
+        time.sleep(0.3)
+
 
 R = {"X-Reviewer": "Reviewer"}
 
@@ -142,8 +155,7 @@ def test_CUR16_CUR17_recycle_and_restore_only_one_voi(client: TestClient, data_r
     job = client.portal.call(ingest_service(ctx).reindex, pid)  # type: ignore[union-attr]
     assert job and wait(client, job).status == "succeeded"
     assert left not in ctx.index.load(pid).by_id
-    for queued in ctx.jobs.list():  # the index's hash pass rewrites a file the restore token covers
-        wait(client, queued.job_id)
+    settle(ctx)  # follow-up jobs rewrite index files the restore token covers
 
     [entry] = client.get(f"{API}/projects/{other}/recycle-bin").json()
     assert entry["scope"] == "voi" and entry["item_ids"] == [left]
