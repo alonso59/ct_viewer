@@ -1180,6 +1180,7 @@
     "datasetFolder": "Choose a dataset folder",
     "noFile": "Select a file first",
     "chooseFileOrFolder": "Choose a file or folder",
+    "pathNotOpened": "This path could not be opened",
     "fileError": "This file could not be read",
     "npyAdd": "NumPy files are added as NIfTI: save as NIfTI first",
     "axisOrder": "Choose the axis order first",

@@ -100,6 +100,7 @@ export default function OpenRoute() {
   const empty = useMemo(() => new ProblemError(404, 'not-found', t('open.noItems'), t('open.noItemsHelp'), ['choose_another_path', 'home']), [t])
   const error = sid ? live.error : pending ? opening.error : none
   const isLoading = live.isLoading || opening.isPending
+  const failed = !session && !!error // nothing was opened, so there is nothing to make a project from
   const attach = useAttachOpen(sid ?? '')
   const [picked, setPicked] = useState<{ sid: string; item: OpenItem } | null>(null)
   const [orders, setOrders] = useState<Record<string, AxisOrder>>({})
@@ -165,7 +166,7 @@ export default function OpenRoute() {
           <span className="badge" data-tone="accent">{t('open.noProject')}</span>
         </header>
         <div className="open-actions" role="toolbar" aria-label={t('open.actions')} onKeyDown={toolbarKeyDown}>
-          <Button className="btn btn-primary" disabled={!path || selectionBusy || (paged && !!selected.error)} reason={t(path ? 'reason.working' : 'reason.chooseFileOrFolder')} onClick={() => setCreating(true)}>
+          <Button className={failed ? 'btn' : 'btn btn-primary'} disabled={!path || failed || selectionBusy || (paged && !!selected.error)} reason={t(failed ? 'reason.pathNotOpened' : path ? 'reason.working' : 'reason.chooseFileOrFolder')} onClick={() => setCreating(true)}>
             <Icon spec={codicon('new-folder')} />
             {t('open.createProject')}
           </Button>
