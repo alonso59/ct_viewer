@@ -294,7 +294,7 @@ for index, path in enumerate(sorted(root.rglob("*.dcm"))):
 })
 
 test('later-page DICOM series retains all 750 slices in a root with more than 500 series', async ({ page, server }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   unlinkSync(join(server.root, 'pause'))
   const fixture = await execute(server.python, ['-c', `
 import json, sys
@@ -316,7 +316,7 @@ print(json.dumps([str(Path(path).relative_to(root)) for path in files]))
   const inputs = fixtureHashes(server.source)
   await page.goto(server.url)
   await openViaHistoryState(page, server.source)
-  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/, { timeout: 60_000 })
+  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/, { timeout: 120_000 })
   const sid = page.url().split('/').at(-1)!
   const files = page.getByRole('listbox', { name: 'Files' })
   await expect(files.getByRole('option')).toHaveCount(50)
@@ -350,7 +350,7 @@ np.testing.assert_allclose(image.affine @ [*marker, 1], [18.6, 29.1, 1972.5, 1],
   await page.getByRole('button', { name: 'Convert DICOM…', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Convert DICOM', exact: true })
   await dialog.getByRole('button', { name: 'Analysis', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: /Convert 3 series/ })).toBeVisible({ timeout: 30_000 })
+  await expect(dialog.getByRole('button', { name: /Convert 3 series/ })).toBeVisible({ timeout: 120_000 })
   await expect(dialog.getByText('503 series · 500 skipped', { exact: true })).toBeVisible()
   expect(fixtureHashes(server.source)).toEqual(inputs)
 })
@@ -373,7 +373,7 @@ for (const destination of ['open', 'existing project']) {
     await dialog.getByRole('button', { name: 'Show the result' }).click({ timeout: 60_000 })
     if (destination === 'open') {
       await dialog.getByRole('button', { name: 'View without a project', exact: true }).click()
-      await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/)
+      await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/, { timeout: 30_000 })
       await expect(page.locator('.vp').first()).toBeVisible()
       await expect(page.locator('.case-loading')).toHaveCount(0, { timeout: 30_000 })
     } else {

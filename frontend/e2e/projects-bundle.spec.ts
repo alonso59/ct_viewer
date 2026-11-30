@@ -78,6 +78,7 @@ test('bundle export downloads a zip; import shows the resolve report and opens t
 // PRJ-06, API-04 (AUD-A4-03): archive from the home card with a confirmation, restore from the
 // Archived list; File › Archive project… inside a project returns to the home
 test('archive and restore a project from the home', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
   const other = `Archive ${Date.now()}`
   const oid = (await api<{ project_id: string }>('POST', '/projects', { name: other })).project_id
   await page.goto('/')

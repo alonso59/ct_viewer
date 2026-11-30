@@ -37,7 +37,7 @@ test('the fake segmentation plugin adds a set through the host runner', async ({
   const health = await api<{ ui_config: unknown }>('GET', '/health')
   expect(health).toBeTruthy()
   const workspace = process.env.E2E_WORKSPACE ?? ''
-  runner = spawn(resolve(REPO, 'backend/.venv/bin/python'), [resolve(REPO, 'scripts/rw-runner.py'), '--workspace', workspace, '--plugins', process.env.E2E_PLUGINS ?? '', '--poll', '0.2'], { stdio: 'ignore' })
+  runner = spawn(process.env.E2E_PYTHON ?? resolve(REPO, 'backend/.venv/bin/python'), [resolve(REPO, 'scripts/rw-runner.py'), '--workspace', workspace, '--plugins', process.env.E2E_PLUGINS ?? '', '--poll', '0.2'], { stdio: 'ignore' })
   await expect(row.getByText('Completed', { exact: true })).toBeVisible({ timeout: 45_000 })
   // FE-11: the task run's job has a label in the Jobs panel, never a raw key
   // the panel stays closed on a task tab until asked for (UI-13)

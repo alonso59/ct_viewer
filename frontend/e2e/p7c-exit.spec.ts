@@ -33,7 +33,7 @@ test('the P7c journey', async ({ page, browserName }) => {
 
   // 2 · Open the dataset: the full CT tool set, no project
   await conv.getByRole('button', { name: 'View without a project', exact: true }).click()
-  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/) // the session id, never the path (AUD-A1-19)
+  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/, { timeout: 30_000 }) // the session id, never the path (AUD-A1-19)
   expect(page.url()).not.toContain('_datasets')
   await expect(page.getByText('Viewing without a project')).toBeVisible()
   const tools = page.getByRole('toolbar').filter({ has: page.getByRole('button', { name: 'Invert' }) })

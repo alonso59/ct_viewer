@@ -23,6 +23,7 @@ from app.ingest.store import IndexStore
 from app.jobs.manager import JobManager
 from app.jobs.runs import RunStore
 from app.projects.service import Workspace
+from app.tasks.dicom_execution import attempt_job_dir
 from app.tasks.models import (
     RESUMABLE_TASK_RUN,
     TERMINAL_TASK_RUN,
@@ -34,6 +35,13 @@ from app.tasks.models import (
 from app.tasks.radiomics_task import RadiomicsTask
 from app.tasks.registry import Registry
 from app.tasks.schema import normalize, settings_hash
+
+
+def hashed(settings: dict[str, Any]) -> dict[str, Any]:
+    """Settings that identify a run's result. Where it ran is not one: the same run may be
+    repeated on other resources."""
+    return {name: value for name, value in settings.items() if name != "compute_profile"}
+
 
 TASKS: Final = "tasks"
 RUNS: Final = "runs"
@@ -65,6 +73,7 @@ def dicom_history(run_dir: Path, attempt: int) -> tuple[dict[str, dict[str, Any]
     try:
         jobs: dict[int, Path] = {}
         for job in (run_dir / "attempts").iterdir():
+            job = attempt_job_dir(job)
             path = job / "job.json"
             if not path.exists() and not (job / "progress.jsonl").exists():
                 continue  # A reserved attempt may never have reached dispatch.
@@ -200,7 +209,9 @@ class TaskBase:
         errors = issue_errors(issues, ["body", "settings"])
         if errors:
             raise ValidationProblem(f"Invalid settings for {m.id}", errors=errors)
-        return norm, settings_hash(m.id, m.version, norm)
+        return norm, settings_hash(m.id, m.version, hashed(norm))
 
     def _radiomics(self) -> RadiomicsTask:
-        return RadiomicsTask(self.workspace, self.store, self.jobs, self.bus, self.locks)
+        radiomics = RadiomicsTask(self.workspace, self.store, self.jobs, self.bus, self.locks)
+        radiomics.queue_dir = self.queue_dir
+        return radiomics

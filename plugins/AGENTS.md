@@ -4,7 +4,7 @@ First-party plugins (PLG-01). Each folder has a `plugin.json`; task plugins add 
 
 **Owns**
 - Task plugins: `dicom/` (converter task glue, DCM), `analyzers/` (task glue for phase, readiness, target; ANZ), `nnunet/` (segmentation, SEG), `voi/` (VOI engine, lesion measures and training profile + `voi.extract`, VOI; the engine and `profile.py` also serve `backend/app/voi/`), `regions/` (`regions.derive`, RAD-15), `threshold/` (CI test task).
-- `runner/`: host-runner safety (GPU allocation, sandbox, supervised lifecycle, SLURM submission, preflight; OPS-16..20). The host runner itself is `scripts/rw-runner.py` (TSK-11).
+- `runner/`: host-runner safety (GPU allocation, sandbox, supervised lifecycle, SLURM submission, preflight; OPS-16..20). The API-side DICOM scheduler adapter is `backend/app/tasks/scheduled_dicom.py`; the host runner itself is `scripts/rw-runner.py` (TSK-11).
 - Contribution-only (UI, routes or pack data): `radiomics/` (its builtin task lives in `backend/app/radiomics/`), `curation/`, `labeling/`, `dashboard/`; packs `ccrcc/`, `generic-ct/`, `ct-phases/`.
 - Converter package `dicom/src/rw_dicom/` (distribution `rw-dicom`, ADR-0042): conversion, inventory, workers, dataset emission, settings, the metadata rules (`rw_dicom.analyzers`) and DICOM text helpers; also the standalone `rw-dicom` CLI and Python API. It imports neither `app` nor `plugins`.
 - Shared: `protocol.py` (task side of the run protocol, TSK-07; `file_values` maps label names to a mask's values).
@@ -16,7 +16,7 @@ First-party plugins (PLG-01). Each folder has a `plugin.json`; task plugins add 
 - Task code writes only into the run's output folder or the task's `dataset/` in a `derived` root (BE-03, R1).
 - The backend runs plugins only through their manifests: task entries through `backend/app/tasks/`, and `backend/app/voi/` loads `engine.py` and `profile.py` from the package of the `voi.extract` entry (PLG-11); it imports no plugin module. Plugin UI lives in `frontend/src/plugins/<name>/`.
 
-**Tests:** in `backend/tests/`, named after the plugin (`test_dicom*`, `test_analyzers.py`, `test_nnunet*`, `test_runner*`, `test_gpu*`, `test_supervised*`, `test_voi*`, `test_plugins.py`). Runner safety gate: `make test-runner`; host effects: `make test-host`.
+**Tests:** in `backend/tests/`, named after the plugin (`test_dicom*`, `test_analyzers.py`, `test_nnunet*`, `test_radiomics_scheduler.py`, `test_runner*`, `test_gpu*`, `test_supervised*`, `test_voi*`, `test_plugins.py`). Runner safety gate: `make test-runner`; host effects: `make test-host`.
 
 **Change together**
 - `task*.json` settings ↔ the schema-driven task form (`frontend/src/features/tasks/`) ↔ the owning domain doc.

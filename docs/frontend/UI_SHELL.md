@@ -141,6 +141,8 @@ Implementation (Open mode, import): "Open file or folder…" is on the workspace
 
 ## Commands, menus and navigation
 
+Menus stay within the available viewport and scroll when their commands do not fit.
+
 | Topic | Rule |
 |---|---|
 | Menus (AUD-A1-09) | File · Edit · View · Go · Tasks · Help, derived from command categories (`shell/menus.ts`): File = `cat.file`, `cat.project`; Edit = curation, phase, edits; View = shell toggles, viewer, **Views ›** and **Panels ›** (every activity-bar view and panel tab); Go = next / previous / next unreviewed case, next problem, queue, latest dashboard; Tasks = every task (`Task: Run …`, TSK-01) incl. radiomics and DICOM; Help = Welcome, Keyboard shortcuts, design reference, About. No menu is named after a plugin; `menu: false` keeps a command palette-only |

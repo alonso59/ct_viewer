@@ -20,7 +20,7 @@ from app.jobs.runs import RunStore
 from app.jobs.types import TERMINAL, JobHandle, JobInfo, JobSpec
 from app.projects.service import Workspace
 from app.tasks import protocol
-from app.tasks.dicom_execution import attempt_cleaned, run_dicom_job
+from app.tasks.dicom_execution import attempt_cleaned, attempt_job_dir, run_dicom_job
 from app.tasks.models import (
     RESUMABLE_TASK_RUN,
     TERMINAL_TASK_RUN,
@@ -375,7 +375,8 @@ class PhaseRuns:
             phase_provenance = parent.get("provenance", {}).get("phase_analyzer", {})
             seed = phase_provenance.get("inputs_seed")
             seed_path = (
-                parent_dir / "attempts" / str(parent.get("job_id")) / "phase-inputs/seed.json"
+                attempt_job_dir(parent_dir / "attempts" / str(parent.get("job_id")))
+                / "phase-inputs/seed.json"
             )
             has_seed = isinstance(seed, dict) and bool(seed.get("sha256")) and seed_path.is_file()
             if not (state / "inputs.json").is_file() and not has_seed:

@@ -8,6 +8,7 @@
 !Dockerfile.verify.dockerignore
 !docker-compose.yml
 !.env.example
+!rw.env.example
 !backend/
 !frontend/
 !plugins/

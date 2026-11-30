@@ -25,6 +25,7 @@ from app.core.errors import ValidationProblem
 from app.core.redact import Redactor
 from app.radiomics.service import ERRORS
 from app.tasks import protocol
+from app.tasks.dicom_execution import attempt_job_dir
 from app.tasks.models import TERMINAL_TASK_RUN
 from app.tasks.records import ITEMS, LOGS
 from app.tasks.service import TaskService
@@ -148,7 +149,13 @@ def _attempt(
         if run.task.id == "dicom.convert"
         else runs.settings.workspace_root / ".scratch" / "jobs"
     ) / str(run.job_id)
-    return str(run.job_id), run.attempts, job, run.source, run.status in TERMINAL_TASK_RUN
+    return (
+        str(run.job_id),
+        run.attempts,
+        attempt_job_dir(job),
+        run.source,
+        run.status in TERMINAL_TASK_RUN,
+    )
 
 
 def redactor(

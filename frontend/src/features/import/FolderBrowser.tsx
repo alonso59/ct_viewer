@@ -2,7 +2,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { api, useFsList, type RootRole } from '../../api'
+import { api, useFsList, type FsScope, type RootRole } from '../../api'
 import { ProblemCard, midEllipsis, useRowKeys } from '../../lib'
 import { Icon, codicon } from '../../theme'
 import { ACCEPTED } from './store'
@@ -36,13 +36,14 @@ function PathField({ path, onGo }: { path: string | null; onGo: (typed: string) 
   )
 }
 
-/** Browse folders under ALLOWED_DATA_ROOTS (or ALLOWED_DERIVED_ROOTS); `null` = the roots */
+/** Browse folders under the storage locations, else ALLOWED_DATA_ROOTS (or ALLOWED_DERIVED_ROOTS); `null` = the roots */
 export function FolderBrowser({
   path,
   onPath,
   selected,
   onSelectFile,
   role = 'source',
+  scope = 'locations',
   fileFilter = (name: string) => ACCEPTED.test(name),
 }: {
   path: string | null
@@ -52,11 +53,13 @@ export function FolderBrowser({
   /** Makes accepted files clickable */
   onSelectFile?: (p: string) => void
   role?: RootRole
+  /** `allowed`: every folder the operator allows, not only the storage locations */
+  scope?: FsScope
   fileFilter?: (name: string) => boolean
 }) {
   const { t } = useTranslation()
-  const { data, isLoading, isError, error, refetch } = useFsList(path, role)
-  const roots = useFsList(null, role).data
+  const { data, isLoading, isError, error, refetch } = useFsList(path, role, scope)
+  const roots = useFsList(null, role, scope).data
   // the filter resets per folder
   const [filter, setFilter] = useState({ path, text: '' })
   const text = filter.path === path ? filter.text : ''
@@ -73,7 +76,7 @@ export function FolderBrowser({
     const cut = typed.lastIndexOf('/')
     if (onSelectFile && cut > 0) {
       const parent = typed.slice(0, cut)
-      const entry = await api.fsList(parent, role).then((l) => l.entries.find((e) => e.path === typed), () => undefined)
+      const entry = await api.fsList(parent, role, scope).then((l) => l.entries.find((e) => e.path === typed), () => undefined)
       if (entry && entry.kind !== 'dir' && fileFilter(entry.name)) {
         onPath(parent)
         onSelectFile(typed)

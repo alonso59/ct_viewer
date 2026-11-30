@@ -132,6 +132,8 @@ Full native/API crash barriers, torn-journal repair and registration/index progr
 | `regions.derive` | items | masks (tumor core, rim, peritumoral band) | RADIOMICS.md (RAD-15) |
 | `segment.threshold` (test only, CI; runs under both runtimes, TST-14) | items | masks | TESTING.md |
 
+On a scheduler deployment, a valid CPU profile can opt radiomics and DICOM source jobs into one scheduler allocation; the default remains in-app execution. The existing analyzer and `voi.extract` scheduler jobs also remain available. These runs use `settings.compute_profile`; lifecycle and output ownership are described in SEGMENTATION_RUNTIMES.md §SLURM backend.
+
 External: `segment.nnunet` in `plugins/nnunet/`. The manifest above is its generic task shape; model profiles, official nnU-Net stages and multi-GPU partitioning are owned by SEG-*.
 
 An external plugin may provide `check.py`; the host runner executes it with its own Python once at startup. A nonzero result keeps that task out of the runner heartbeat, so the Library reports that no usable runner is available. The nnU-Net check validates the static profile, every model hash, the official CLI entry points and the operator-approved GPU pool before advertising `segment.nnunet`.

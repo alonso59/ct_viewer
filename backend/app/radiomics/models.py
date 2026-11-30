@@ -252,6 +252,9 @@ class RunRecord(BaseModel):
     counts: RunCounts
     job_id: str | None = None
     error: str | None = None
+    # Set when the run is one scheduler job instead of job workers of the app.
+    compute_profile: str | None = None
+    execution: dict[str, Any] | None = None
     sources: list[str] = Field(default_factory=list)  # a combined run: the runs it joins
 
 
@@ -285,6 +288,7 @@ class RunSummary(BaseModel):
     selection: RunSelection
     counts: RunCounts
     job_id: str | None = None
+    execution: dict[str, Any] | None = None
     sources: list[str] = Field(default_factory=list)
 
 

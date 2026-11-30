@@ -4,6 +4,7 @@ from app.api.v1 import (
     annotations,
     cases,
     cohort,
+    compute,
     ctflow,
     curation,
     dashboard,
@@ -26,6 +27,7 @@ from app.api.v1 import (
     source_batches,
     source_operations,
     sources,
+    storage,
     tables,
     tasks,
     variables,
@@ -44,7 +46,7 @@ for _module in (
     health, projects, fs, sources, source_operations, source_batches, imports, variables, cases,
     cohort, items, recycle_bin, volumes, segmentations, curation, phase, annotations, exports,
     radiomics, tasks, plugins, labeling, dashboard, tables, jobs, logs, ctflow, events, view, mesh,
-    voi,
+    voi, compute, storage,
 ):  # fmt: skip
     owner = OWNERS.get(_module)
     guard = [Depends(plugin_owned(owner))] if owner else []

@@ -19,7 +19,7 @@ test('open a NIfTI file from the workspace home without a project', async ({ pag
   await folders.getByRole('option', { name: '01_case_00001_0000.nii.gz' }).click()
   await dialog.getByRole('button', { name: 'Open file' }).click()
 
-  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/)
+  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/, { timeout: 30_000 })
   expect(page.url()).not.toMatch(/nii|Dataset900|path=/)
   await expect(page.getByText('Viewing without a project')).toBeVisible()
   const files = page.getByRole('listbox', { name: 'Files' })

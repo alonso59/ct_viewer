@@ -29,9 +29,9 @@ SHIPPED_MANIFEST_HASHES = {
     "analyzer.readiness": "d30917a8f2e5fe09f8ed8b7a8a2ae00a56d07c3d8f5949ca804d6c145b057eb9",
     "analyzer.target": "672419b4abfe499b7deb19d679170e07d2d701e62d4560de04ab82004f2e6b1f",
     "dicom.convert": "ebbb0cfd688ceb6d95fe2b4dcd5ced004b76a383a883b9608c4c7199a87f3d66",
-    "radiomics.pyradiomics": "cd3ea86c3628060d0778f280d51118aff041ab1c1a96805015f129b62699d466",
+    "radiomics.pyradiomics": "3eed6bc9691c25917abc17a7dae5c281542714eb38ae45a68ce678945241d27a",
     "regions.derive": "1e37317d8e719efde2a6b02bab6428122330d8442e660ccfeccc07ca9c7e1987",
-    "segment.nnunet": "c2b05c4578e574719f29534564037cd7040d6823d20aafd878b14b929f0991de",
+    "segment.nnunet": "98d69bc44a5befe3baeed32e5761a2d7c1abb41a2f4f046288b1ee6d196baf4a",
     "segment.threshold": "e1d6dec604e42f54dad0e4417ef3bf44c38a1089f72bbba34b61d88a45526500",
     "voi.extract": "ac170782dfb4d949f95893f8903e3cb7f24e278eb514a883cf4c9946fbb458a1",
 }

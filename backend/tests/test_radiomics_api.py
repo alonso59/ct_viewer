@@ -12,7 +12,9 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +95,41 @@ def get_run(c: TestClient, pid: str, rid: str) -> dict[str, Any]:
 def run_errors(c: TestClient, pid: str, rid: str) -> list[dict[str, Any]]:
     """API-47 errors → the RAD-07 rows."""
     return [e["radiomics"] for e in c.get(f"{runs_url(pid, rid)}/errors").json()]
+
+
+def publish_cpu_runner(c: TestClient) -> None:
+    workspace = ctx_of(c).settings.workspace_root
+    runners = workspace / "queue" / "runners"
+    runners.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(UTC).isoformat()
+    limits = {"cpus": 8, "memory_mb": 32768, "tasks": 64, "seconds": 86400, "gpus": 2}
+    scheduler = {
+        "at": now,
+        "error": None,
+        "accounts": ["lab"],
+        "partitions": [{"name": "cpu", "up": True, "max_seconds": None, "gpus": False}],
+        "request": "radiomics-test",
+        "profiles": [
+            {
+                "id": "cpu",
+                "name": "CPU",
+                "account": "lab",
+                "partition": "cpu",
+                "gpus": 0,
+                "cpus": 8,
+                "memory_mb": 16384,
+                "seconds": 28800,
+                "status": "valid",
+            }
+        ],
+    }
+    heartbeat = {
+        "tasks": [TASK],
+        "pid": 1,
+        "at": now,
+        "execution": {"backend": "slurm", "limits": limits, "scheduler": scheduler},
+    }
+    (runners / "node-1.json").write_text(json.dumps(heartbeat))
 
 
 def start(c: TestClient, pid: str, body: dict[str, Any], *, finish: bool = True) -> dict[str, Any]:
@@ -371,6 +408,146 @@ def test_invalid_settings_rejected_at_run_start(client: TestClient, proj: str) -
     body = {"settings": {"settings": {}}, "profile_hash": "sha256:" + "0" * 64, "selection": sel()}
     r = post_run(client, proj, body)
     assert_problem(r, "validation")
+
+
+def test_a_run_with_a_compute_profile_is_one_queue_job_with_the_same_features(
+    client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.radiomics import worker
+
+    publish_cpu_runner(client)
+    here = start(client, proj, {"selection": sel()})
+    body = {"settings": {"compute_profile": "cpu"}, "selection": sel()}
+    run = start(client, proj, body, finish=False)
+    assert run["compute_profile"] == "cpu" and run["status"] == "queued"
+    job = ctx_of(client).settings.workspace_root / "queue" / run["job_id"]
+    deadline = time.monotonic() + 20
+    while not (job / "job.json").is_file():
+        assert time.monotonic() < deadline, "the job was never published"
+        time.sleep(0.05)
+    spec = json.loads((job / "job.json").read_text())
+    assert spec["settings"] == {"compute_profile": "cpu"} and spec["run_id"] == run["run_id"]
+    # The compute node stages output under its queue job; the API publishes it after cleanup.
+    monkeypatch.setenv("RW_CPU_WORKERS", "2")
+    assert worker.run(str(job)) == 0
+    staged = job / "radiomics"
+    assert sorted(p.name for p in (staged / "parts").glob("*.parquet")) == [
+        f"{i}__2.parquet" for i in ITEMS
+    ]
+    assert not list((run_dir(client, proj, run["run_id"]) / "parts").glob("*.parquet"))
+    (job / "exit.json").write_text(json.dumps({"code": 0}))
+    wait(client, run["job_id"])
+    assert len(list((run_dir(client, proj, run["run_id"]) / "parts").glob("*.parquet"))) == 3
+    done = get_run(client, proj, run["run_id"])
+    assert done["status"] == "completed" and done["counts"] == here["counts"]
+
+    def values(rid: str) -> list[tuple[Any, ...]]:
+        table = pq.read_table(run_dir(client, proj, rid) / "features.parquet").drop(["run_id"])
+        return sorted(tuple(row.values()) for row in table.to_pylist())
+
+    assert values(run["run_id"]) == values(here["run_id"])
+
+
+@pytest.mark.parametrize("scheduled", [False, True], ids=["in_app", "scheduler"])
+def test_label_missing_at_extraction_is_skipped_without_failing_the_run(
+    client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch, scheduled: bool
+) -> None:
+    """RAD-07/08: missing labels remain skipped across attempts in either execution mode."""
+    from app.radiomics import worker
+    from app.tasks.radiomics_task import RadiomicsTask
+
+    plan = RadiomicsTask.plan
+
+    def plan_with_missing_label(*args: Any) -> Any:
+        units, skipped = plan(*args)
+        units[0]["mask_label"] = 999
+        return units, skipped
+
+    monkeypatch.setattr(RadiomicsTask, "plan", staticmethod(plan_with_missing_label))
+    if scheduled:
+        publish_cpu_runner(client)
+    settings = {"compute_profile": "cpu"} if scheduled else {}
+
+    def finish(run: dict[str, Any]) -> dict[str, Any]:
+        if scheduled:
+            job = ctx_of(client).settings.workspace_root / "queue" / run["job_id"]
+            deadline = time.monotonic() + 20
+            while not (job / "job.json").is_file():
+                assert time.monotonic() < deadline, "the job was never published"
+                time.sleep(0.05)
+            monkeypatch.setenv("RW_CPU_WORKERS", "2")
+            assert worker.run(str(job)) == 0
+            (job / "exit.json").write_text(json.dumps({"code": 0}))
+        wait(client, run["job_id"])
+        return get_run(client, proj, run["run_id"])
+
+    run = finish(start(client, proj, {"settings": settings, "selection": sel()}, finish=False))
+    for attempt in range(3):
+        assert run["status"] == "completed", run
+        assert run["counts"] == {"items": 3, "ok": 2, "failed": 0, "features": 107, "skipped": 1}
+        errors = run_errors(client, proj, run["run_id"])
+        assert [(e["item_id"], e["label"], e["kind"], e["code"]) for e in errors] == [
+            (ITEMS[0], 2, "skipped", "label_absent")
+        ]
+        features = client.get(features_url(proj, run["run_id"])).json()
+        assert features["total"] == 214
+        assert {row["item_id"] for row in features["rows"]} == set(ITEMS[1:])
+        if attempt == 2:
+            break
+        record_path = run_dir(client, proj, run["run_id"]) / "run.json"
+        record = json.loads(record_path.read_text())
+        record.update(status="interrupted", finished_at=None)
+        record_path.write_text(json.dumps(record))
+        if scheduled:
+            publish_cpu_runner(client)
+        response = client.post(f"{runs_url(proj, run['run_id'])}/resume")
+        assert response.status_code == 202, response.text
+        run = finish(get_run(client, proj, run["run_id"]))
+
+
+def test_cancelled_compute_profile_is_retained_on_resume(
+    client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.radiomics import worker
+
+    publish_cpu_runner(client)
+    run = start(
+        client, proj, {"settings": {"compute_profile": "cpu"}, "selection": sel()}, finish=False
+    )
+    url = runs_url(proj, run["run_id"])
+    assert client.post(f"{url}/cancel").status_code == 200
+    wait(client, run["job_id"])  # cancel answers before the job stops
+    assert get_run(client, proj, run["run_id"])["status"] == "cancelled"
+    assert get_run(client, proj, run["run_id"])["compute_profile"] == "cpu"
+
+    queue = ctx_of(client).settings.workspace_root / "queue"
+    heartbeat = queue / "runners/node-1.json"
+    published = heartbeat.read_bytes()
+    heartbeat.unlink()
+    previous = get_run(client, proj, run["run_id"])
+    queued = sorted(queue.glob("*/job.json"))
+    rejected = client.post(f"{url}/resume")
+    assert rejected.status_code == 422, rejected.text
+    after = get_run(client, proj, run["run_id"])
+    assert (after["status"], after["job_id"]) == (previous["status"], previous["job_id"])
+    assert sorted(queue.glob("*/job.json")) == queued
+    heartbeat.write_bytes(published)
+
+    resumed = client.post(f"{url}/resume")
+    assert resumed.status_code == 202, resumed.text
+    job = ctx_of(client).settings.workspace_root / "queue" / resumed.json()["job_id"]
+    deadline = time.monotonic() + 20
+    while not (job / "job.json").is_file():
+        assert time.monotonic() < deadline, "the resumed job was never published"
+        time.sleep(0.05)
+    spec = json.loads((job / "job.json").read_text())
+    assert spec["settings"] == {"compute_profile": "cpu"}
+    monkeypatch.setenv("RW_CPU_WORKERS", "2")
+    assert worker.run(str(job)) == 0
+    (job / "exit.json").write_text(json.dumps({"code": 0}))
+    wait(client, resumed.json()["job_id"])
+    done = get_run(client, proj, run["run_id"])
+    assert done["status"] == "completed" and done["compute_profile"] == "cpu"
 
 
 def _gate(monkeypatch: pytest.MonkeyPatch) -> threading.Event:

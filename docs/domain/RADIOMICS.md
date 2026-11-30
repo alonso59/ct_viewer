@@ -20,8 +20,8 @@ Depends: DATA_MODEL.md, ADR-0006. Dashboard: frontend/DASHBOARD.md.
 | RAD-04 | Validation (§Rules) runs live in the UI and authoritatively on the server; the Run button is disabled while errors exist. | M |
 | RAD-05 | Selection: items (all active / current Explorer filter on any variable (VAR-10) / explicit list), scope (`complete`, `voi`), labels (multi-select from label map, one extraction per label), segmentation set `seg_id` (default `default_seg`; ADR-0015). | M |
 | RAD-06 | Run is a background job (BE-06): per-item progress, ETA, cancel. | M |
-| RAD-07 | Per-item failures are logged to `errors.jsonl` and do not stop the run; the final status is `completed_with_errors`. Items the index already knows are not ready are skipped, never failed (TSK-04); every row names its cause in plain words (UI-18). | M |
-| RAD-08 | Interrupted runs can resume, skipping items that already have a part file; a unit whose image or mask changed since the run started fails as `input_changed` (NFR-15). | S |
+| RAD-07 | Per-item failures are logged to `errors.jsonl` and do not stop the run; the final status is `completed_with_errors`. Items the index already knows are not ready and labels found absent during extraction are skipped, never failed (TSK-04), in-app or through the scheduler; recovery does not duplicate those rows. Every row names its cause in plain words (UI-18). | M |
+| RAD-08 | Interrupted runs can resume, skipping items that already have a part file; a unit whose image or mask changed since the run started fails as `input_changed` (NFR-15). Retried units replace their prior extraction-time skip rows, while planning skips remain. | S |
 | RAD-09 | Reproducibility record in `run.json` (§Run record). | M |
 | RAD-10 | Outputs: `features.parquet` (long) + `diagnostics.parquet`; CSV export in long or wide shape. | M |
 | RAD-11 | Pre-run estimate: `n_items × n_labels` and time per item measured on a 3-item sample. | S |
@@ -100,7 +100,15 @@ The exact list and defaults come from `schema()` at runtime; this table is the d
 `queued → running → completed | completed_with_errors | failed | cancelled | interrupted`
 (`interrupted` is set on server restart; resumable per RAD-08).
 
-Worker output: `parts/{item_id}__{label}.parquet`, compacted into `features.parquet` when the run finishes.
+In-app workers write `parts/{item_id}__{label}.parquet`, compacted into `features.parquet` when the run finishes. Scheduler workers stage those parts in the queue job until the API imports them after cleanup.
+
+When a valid CPU compute profile is selected on SLURM, estimate still runs in the app; only Run is
+submitted as one scheduler job. The worker writes parts under `queue/{job_id}/radiomics/parts/`.
+After the scheduler reports terminal cleanup, the API validates each part's unit identity and
+schema, then imports it into the run's canonical `parts/` folder before normal finalization. A
+pending job spec is recorded with the run's job ID before publication; restart recovery publishes
+or follows that same queue job. The run records the profile and the scheduler's latest execution
+status; the compute profile is not part of the radiomics settings/profile hash.
 
 ## Run record (`run.json`)
 

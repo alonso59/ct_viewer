@@ -41,6 +41,7 @@ from app.core.fsio import (
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import FileLock, LockHeldError, ProjectLocks
 from app.core.paths import MANAGED_DIRS, PathGuard, PathResolver, is_within, realpath
+from app.projects.backups import Backup, Backups
 from app.projects.bundle import extract_bundle, write_bundle
 from app.projects.counting import split_cases
 from app.projects.migrations import check_version, migrate
@@ -58,6 +59,7 @@ from app.projects.models import (
     WorkspaceEntry,
 )
 from app.projects.presets import Pack, pack_fields
+from app.projects.storage import Storage
 from app.review.curation.state import case_reviews
 
 WORKSPACE_FORMAT: Final = "radiology-workbench-workspace"
@@ -84,12 +86,14 @@ class Workspace:
         guard: PathGuard,
         locks: ProjectLocks,
         derived_guard: PathGuard | None = None,
+        storage: Storage | None = None,
         *,
         packs: Mapping[str, Pack],
     ) -> None:
         self.settings = settings
         self.packs = packs  # study packs of the loaded plugins
         self.guard = guard
+        self.storage = storage
         # ALLOWED_DERIVED_ROOTS; empty allows no derived root at all.
         self.derived_guard = derived_guard or PathGuard(
             settings.derived_roots, name="ALLOWED_DERIVED_ROOTS", strict=True
@@ -146,6 +150,9 @@ class Workspace:
         async with self.locks(WORKSPACE_LOCK):
             self._entries()[entry.project_id] = entry
             self._write_registry()
+
+    def entries(self) -> builtins.list[WorkspaceEntry]:
+        return [*self._entries().values()]
 
     def entry(self, project_id: str) -> WorkspaceEntry:
         entry = self._entries().get(project_id) if is_ulid(project_id) else None
@@ -228,6 +235,7 @@ class Workspace:
             n_cases_excluded=len(excluded),
             curation_progress=reviewed / len(case_ids) if case_ids else 0.0,
             share_url=self.share_url(project_id),
+            storage_available=folder.is_dir(),
         )
 
     def list(self, *, archived: bool = False) -> list[ProjectSummary]:
@@ -449,6 +457,11 @@ class Workspace:
             )
         if root != path:
             raise ValidationProblem("The dataset folder path cannot go through a symlink")
+        if self.storage is not None and self.storage.read_only(root):
+            raise ValidationProblem(
+                "This folder is in a read-only storage location; a project keeps its state in its "
+                "dataset folder, so choose a read-write location"
+            )
         if create and not root.exists():
             if not root.parent.is_dir():
                 raise ValidationProblem("The parent folder must exist before creating a dataset")
@@ -763,6 +776,20 @@ class Workspace:
                 raise
         slug = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-.") or "project"
         return out, f"{slug}-{project_id}.zip"
+
+    async def backup(self, project_id: str, backups: Backups) -> Backup:
+        """An explicit backup of a dataset-local project's state; refused with the reason when
+        the storage is unavailable or a limit would be exceeded."""
+        entry = self.entry(project_id)
+        local = bool(entry.dataset_root)
+        state = backups.state(project_id, self.folder(project_id) if local else None, local)
+        if state.blocked:
+            raise ValidationProblem(state.blocked)
+        folder = self.project_dir(project_id)
+        async with self.locks(project_id):
+            folders = [str(self.settings.workspace_root), *map(str, self.guard.allowed_roots)]
+            folders += map(str, self.derived_guard.allowed_roots)
+            return await asyncio.to_thread(backups.create, project_id, folder, folders)
 
     async def import_bundle(self, fileobj: IO[bytes]) -> tuple[ProjectConfig, str]:
         """Extract a bundle as a new project; returns (config, the bundle's project_id).

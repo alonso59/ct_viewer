@@ -27,6 +27,7 @@ from app.ctflow.service import Console
 from app.imaging import thumbnails
 from app.ingest import hashing
 from app.ingest.recycle import RecycleService
+from app.session import SessionGate, read_credential
 from app.tasks import source_recovery
 from app.tasks.dicom_resources import initialize as initialize_dicom_resources
 from app.tasks.service import TaskService
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             await TaskService(
                 s, ctx.registry, ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks
             ).recover_all()
+            ctx.source_operations.workspace_tasks.recover_all()
             await source_recovery.recover_all(ctx.source_operations)
             # script runs execute through the console
             Console(ctx.source_operations, ctx.ctflow_runs, ctx.source_batches)
@@ -81,6 +83,9 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
 
     app = FastAPI(title="Radiology Workbench", version=__version__, lifespan=lifespan)
     cfg = settings or get_settings()
+    if cfg.session_credential_file is not None:
+        app.add_middleware(SessionGate, credential=read_credential(cfg.session_credential_file))
+    # Added last so it runs first: sign-in is refused to other origins too.
     app.add_middleware(
         SameOriginGuard,
         hosts=allowed_hosts(cfg.host, cfg.public_base_url, cfg.allowed_hosts.split(",")),

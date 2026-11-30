@@ -1,6 +1,6 @@
 // The API surface every backend binding implements: the HTTP client (default) and the in-memory
 // mock (VITE_API_MODE=mock, the standalone prototype and unit tests). Hooks only see this interface.
-import type { AgreementReport, Analysis, AnalysisExportFile, AnalysisSpec, AnalysisSummary, AnnotationRow, AnnotationSources, Assignments, AxisOrder, BatchPlanCreate, BindingReport, BrokenDerived, BundleImportResult, CaseDetail, CaseSummary, CohortBalance, CohortBalanceRequest, CohortRowsRequest, CohortRowsResponse, CohortSummary, CohortSummaryRequest, CohortTimeline, CommentIn, CommentRecord, CommitResult, ConsoleCommand, ConsoleResult, CurationEvent, CurationExport, CurationStateRow, CurationStatus, DashboardView, DerivedDef, DetectResult, EstimateProgress, EstimateResult, FeatureRow, FsListing, HashJobStarted, Health, ImportHistory, ImportPreview, InventoryPage, ItemDetail, ItemFilter, ItemPage, Job, LabelCellEvent, LabelCellIn, LabelCellsPage, LabelDef, LabelImportReport, LabelRowEvent, LabelTable, LabelTableCreate, LabelTableInfo, LabelTablePatch, LayerInfo, LogPage, NewCurationEvent, NewPhaseEvent, OpenItemPage, OpenSession, PackApplied, PackInfo, PhaseEvent, PhaseExport, PluginList, PreflightResult, PreviewRequest, Profile, Project, ProjectBundle, ProjectModality, ProjectPatch, ProjectSummary, QCWarning, QueueRow, RadiomicsSettings, RelinkResult, RootInfo, RootRole, RunAttemptControl, RunDetail, RunError, RunExportFormat, RunExportShape, RunResume, RunSummary, SaveOpenBody, SavedOpen, SegmentationImportRequest, SegmentationImportStarted, SegmentationInfo, SegmentationPatch, Selection, ServerEvent, SettingsSchema, SourceBatchPlan, SourceImportCommit, SourceImportUpdate, SourceOperation, SourceOperationControl, SourceOperationConvert, SourceOperationEstimate, SourceOperationStart, SourcePlanPage, StartRunBody, TableManifest, TableSummary, TaskEstimate, TaskInfo, TaskItemError, TaskList, TaskRunDetail, TaskRunOutput, TaskRunRequest, TaskRunStarted, TaskRunSummary, TaskSelection, TaskValidateResult, Thread, V2ImportReport, ValidateResult, Variable, VariablePatch, ViewRequest, ViewResponse, ViewToken, VoiCandidates, VoiProfile, VoiProfileSettings, VoiProfileSummary, VoiRegion, VoiRequest, VoiResultsQuery, VoiRunResults, WorkspaceRun, WorkspaceRunRequest } from './types'
+import type { AgreementReport, Analysis, AnalysisExportFile, AnalysisSpec, AnalysisSummary, AnnotationRow, AnnotationSources, Assignments, AxisOrder, Backup, BackupState, BatchPlanCreate, BindingReport, BrokenDerived, BundleImportResult, CaseDetail, CaseSummary, CohortBalance, CohortBalanceRequest, CohortRowsRequest, CohortRowsResponse, CohortSummary, CohortSummaryRequest, CohortTimeline, CommentIn, CommentRecord, CommitResult, ComputeProfileBody, ComputeState, ConsoleCommand, ConsoleResult, CurationEvent, CurationExport, CurationStateRow, CurationStatus, DashboardView, DerivedDef, DetectResult, EstimateProgress, EstimateResult, FeatureRow, FsListing, FsScope, HashJobStarted, Health, ImportHistory, ImportPreview, InventoryPage, ItemDetail, ItemFilter, ItemPage, Job, LabelCellEvent, LabelCellIn, LabelCellsPage, LabelDef, LabelImportReport, LabelRowEvent, LabelTable, LabelTableCreate, LabelTableInfo, LabelTablePatch, LayerInfo, LocationBody, LocationTest, LogPage, NewCurationEvent, NewPhaseEvent, OpenItemPage, OpenSession, PackApplied, PackInfo, PhaseEvent, PhaseExport, PluginList, PreflightResult, PreviewRequest, Profile, Project, ProjectBundle, ProjectModality, ProjectPatch, ProjectSummary, QCWarning, QueueRow, RadiomicsSettings, RelinkResult, RootInfo, RootRole, RunAttemptControl, RunDetail, RunError, RunExportFormat, RunExportShape, RunResume, RunSummary, SaveOpenBody, SavedOpen, SegmentationImportRequest, SegmentationImportStarted, SegmentationInfo, SegmentationPatch, Selection, ServerEvent, SettingsSchema, SourceBatchPlan, SourceImportCommit, SourceImportUpdate, SourceOperation, SourceOperationControl, SourceOperationConvert, SourceOperationEstimate, SourceOperationStart, SourcePlanPage, StartRunBody, StorageState, TableManifest, TableSummary, TaskEstimate, TaskInfo, TaskItemError, TaskList, TaskRunDetail, TaskRunOutput, TaskRunRequest, TaskRunStarted, TaskRunSummary, TaskSelection, TaskValidateResult, Thread, V2ImportReport, ValidateResult, Variable, VariablePatch, ViewRequest, ViewResponse, ViewToken, VoiCandidates, VoiProfile, VoiProfileSettings, VoiProfileSummary, VoiRegion, VoiRequest, VoiResultsQuery, VoiRunResults, WorkspaceRun, WorkspaceRunRequest } from './types'
 
 export interface CaseFilter {
   q?: string
@@ -88,8 +88,25 @@ export interface Api {
   /** A new .nii.gz under ALLOWED_DERIVED_ROOTS; never overwrites */
   saveOpen(sid: string, n: number, body: SaveOpenBody): Promise<SavedOpen>
 
-  /** `role: 'derived'` browses ALLOWED_DERIVED_ROOTS */
-  fsList(path: string | null, role?: RootRole): Promise<FsListing>
+  /** `role: 'derived'` browses ALLOWED_DERIVED_ROOTS; `scope: 'allowed'` ignores the storage locations */
+  fsList(path: string | null, role?: RootRole, scope?: FsScope): Promise<FsListing>
+  getCompute(): Promise<ComputeState>
+  /** Stores the profile; the runner checks it against the scheduler and reports the verdict */
+  putComputeProfile(id: string, body: ComputeProfileBody): Promise<ComputeState>
+  deleteComputeProfile(id: string): Promise<ComputeState>
+  /** Asks the runner to read the scheduler again; it answers in `ComputeState.answered` */
+  checkCompute(): Promise<{ request: string }>
+  getStorage(): Promise<StorageState>
+  registerLocation(body: LocationBody): Promise<StorageState>
+  /** Forgets the location; nothing on disk changes */
+  removeLocation(id: string): Promise<StorageState>
+  testLocation(id: string): Promise<LocationTest>
+  setDefaultLocation(id: string | null): Promise<StorageState>
+  listBackups(pid: string): Promise<BackupState>
+  createBackup(pid: string): Promise<Backup>
+  deleteBackup(pid: string, name: string): Promise<void>
+  /** Download of a backup, restored with the bundle import; `#` in the mock */
+  backupUrl(pid: string, name: string): string
   importPreview(pid: string, req: PreviewRequest): Promise<ImportPreview>
   /** `allowIncomplete`: acknowledge a converter dataset with failed or pending series (DCM-34) */
   commitImport(pid: string, previewId: string, allowIncomplete?: boolean): Promise<CommitResult>

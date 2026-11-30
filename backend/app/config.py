@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     log_level: str = "info"
     static_root: Path = Path("/app/static")
     host_allocation_root: Path | None = None
+    # Set by the scheduler-job launcher: every request then needs a session (`app.session`).
+    session_credential_file: Path | None = None
     dicom_memory_mb: int | None = Field(default=None, ge=512, le=1048576)
     dicom_cpu_threads: int = Field(default=4, ge=1, le=12)
     dicom_workers: int = Field(default=1, ge=1, le=12)
@@ -50,6 +52,9 @@ class Settings(BaseSettings):
     dicom_batch_size: int = Field(default=64, ge=1, le=512)
     dicom_cleanup_seconds: float = Field(default=28.0, ge=0.1, le=28.0)
     dicom_retention_days: int = Field(default=30, ge=1, le=3650)
+    # Explicit project-state backups kept in the application state folder.
+    backup_max_mb: int = Field(default=1024, ge=1, le=1048576)
+    backup_total_mb: int = Field(default=2048, ge=1, le=1048576)
 
     @model_validator(mode="after")
     def _dicom_limits(self) -> Settings:

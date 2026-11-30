@@ -68,6 +68,10 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0060 | The dashboard and analyses read analysis tables, not radiomics runs | Accepted (extends 0009, 0012, 0016) |
 | 0061 | The VOI extractor measures lesions and writes the training contract | Accepted (extends 0050, 0060) |
 | 0062 | Recycle an individual VOI | Accepted (extends 0029 and 0058) |
+| 0063 | Running Radiology Workbench as a SLURM job with validated compute profiles | Accepted (amends 0004 for the app job, 0034, 0043, 0051; transport of §5 open) |
+| 0064 | Storage locations: one registry for local directories and managed HPC workspaces | Accepted (extends 0005, 0014, 0030) |
+| 0065 | One settings file and a per-installation session code for the app job | Accepted (supersedes 0063 §2 settings and §4 code lifetime; amends R2) |
+| 0066 | CPU-heavy builtin tasks as their own scheduler jobs | Proposed (amends 0063 §7, §9) |
 | 0067 | Medical imaging research platform as an incrementally modular monolith | Accepted (direction; extends 0018, 0019) |
 | 0068 | Artifact revisions, review validity and scientific provenance, added beside existing identifiers | Accepted (direction; record formats Proposed for Wave 1) |
 | 0069 | Keep the working execution mechanisms; converge on contracts, not on one runtime | Accepted (direction; extends 0016, 0034) |
@@ -75,4 +79,3 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0071 | Plugin settings from the manifest, extension details and a per-project switch | Accepted (extends 0067; raises PLG-10 to M) |
 | 0072 | Anchored comments, threads and several observers in review | Accepted (extends 0068) |
 
-Numbers 0063 to 0066 are reserved for the four ADRs of the unmerged `hpc-slurm-app` branch, which uses 0055 to 0058 there and renames this list's 0055 and 0056 to 0059 and 0060. When that branch is rebased, its ADRs take 0063 (app as a SLURM job), 0064 (storage locations), 0065 (one settings file) and 0066 (CPU tasks as scheduler jobs), and this list's numbers stay unchanged (PLATFORM.md §HPC branch).
