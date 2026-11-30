@@ -58,7 +58,7 @@ const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 export function serverCommands(d = e2eDirs()) {
   const dist = resolve(here, '../.vite/e2e-dist')
   const api = (port: number, env = '') =>
-    `cd ${q(backend)} && ${env}WORKSPACE_ROOT=${q(d.workspace)} ALLOWED_DATA_ROOTS=${q(`${fixtures}:${d.datasets}`)} ALLOWED_DERIVED_ROOTS=${q(d.derived)} PLUGINS_ROOT=${q(d.plugins)} ` +
+    `cd ${q(backend)} && ${env}PYTHONPATH=${q(resolve(backend, '..'))} WORKSPACE_ROOT=${q(d.workspace)} ALLOWED_DATA_ROOTS=${q(`${fixtures}:${d.datasets}`)} ALLOWED_DERIVED_ROOTS=${q(d.derived)} PLUGINS_ROOT=${q(d.plugins)} ` +
     `DICOM_MEMORY_MB=1024 HOST_ALLOCATION_ROOT=${q(join(d.workspace, 'host-allocation'))} PUBLIC_BASE_URL=http://127.0.0.1:${WEB_PORT} ${q(process.env.E2E_PYTHON ?? '.venv/bin/python')} -m uvicorn app.main:app --host 127.0.0.1 --port ${port}`
   if (BUILD)
     return [

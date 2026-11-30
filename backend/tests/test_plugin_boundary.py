@@ -69,17 +69,23 @@ def test_core_imports_of_extension_code_only_shrink() -> None:
     assert found == KNOWN_EXTENSION_IMPORTS
 
 
-def test_backend_and_task_side_agree_on_the_run_protocol() -> None:
-    """Two definitions until `plugins/` is on the production import path; this pins them equal,
-    and pins the file names the runner writes to the ones the backend reads."""
-    from plugins import protocol as task_side
-
+def test_the_run_protocol_has_one_definition() -> None:
+    """The backend imports the names it shares with the task side instead of defining them, and
+    the runner writes the file names the backend reads."""
     from app.tasks import protocol as backend_side
 
-    shared = ("PROTOCOL", "JOB", "PROGRESS", "RESULT", "CANCEL")
-    assert {n: getattr(backend_side, n) for n in shared} == {
-        n: getattr(task_side, n) for n in shared
+    shared = {"PROTOCOL", "JOB", "PROGRESS", "RESULT", "CANCEL"}
+    tree = ast.parse((APP / "tasks" / "protocol.py").read_text(encoding="utf-8"))
+    defined = {
+        n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
     }
+    imported = {
+        a.name
+        for n in ast.walk(tree)
+        if isinstance(n, ast.ImportFrom) and n.module == "plugins.protocol"
+        for a in n.names
+    }
+    assert not shared & defined and shared <= imported
     runner = (REPO / "scripts" / "rw-runner.py").read_text(encoding="utf-8")
     for name in (backend_side.EXIT, backend_side.LOG):
         assert f'"{name}"' in runner, name

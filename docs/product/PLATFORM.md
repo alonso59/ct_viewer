@@ -176,7 +176,7 @@ Finding → requirement or decision → work → test. Status as of the Wave 2 b
 | S21 | IBSI reference values written from memory | AP-15 | owner spot-check | `test_radiomics.py` | open (owner) |
 | R02-F01, CP-21..26 | 14-package import cycle in the backend | AP-03 | Wave 2 X1 | `test_layering.py` (no cycle but `ingest ↔ sources`; services never read the AppContext) | fixed |
 | R04-F05 | VOI routes answer 500 without the VOI plugin | AP-03, PLG-13 | Wave 2 X2 | `test_platform_characterization.py` | fixed: 404 problem on every route of an absent extension's router |
-| CP-34, R12-M05 | Run-protocol names defined twice | AP-09 | Wave 2 P3 | `test_plugin_boundary.py` (parity) | pinned equal; a single definition needs `plugins/` on the production import path (Wave 5) |
+| CP-34, R12-M05 | Run-protocol names defined twice | AP-09 | Wave 2 P3 | `test_plugin_boundary.py` (one definition) | fixed in Wave 5 step 9: the repo root is on the production import path (image, `rw-native.py`) and the backend imports the shared names from `plugins.protocol` |
 | R05-M01, CP-52, CP-32 | Pairing drops rows silently; `join_phase` implemented twice | AP-06, DB-12 | Wave 2 E4 | `test_dashboard_pairs.py` | fixed |
 | R06-F03, CP-61 | `scan_idx` sorted as text by the API | AP-04 | Wave 2 E3 | `test_core.py` | fixed (natural order, as the frontend) |
 | S24, R12-F02 | HPC ADR collisions and divergence | ADR numbering | W0.6 | trial merge | reconciled at planning level |

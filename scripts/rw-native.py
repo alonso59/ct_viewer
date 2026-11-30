@@ -191,7 +191,7 @@ def prepare(args: argparse.Namespace) -> int:
 
 def release_env(release: Path) -> dict[str, str]:
     return {
-        "PYTHONPATH": f"{release / 'backend'}:{release / 'plugins/dicom/src'}",
+        "PYTHONPATH": f"{release / 'backend'}:{release}:{release / 'plugins/dicom/src'}",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONUNBUFFERED": "1",
         "ARROW_DEFAULT_MEMORY_POOL": "system",
