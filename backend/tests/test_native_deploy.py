@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -84,3 +87,49 @@ def test_a_deploy_refuses_roots_that_expose_app_state_or_leave_a_project_out(
     ]
     behind_hidden = {"ALLOWED_DATA_ROOTS": str(home), "WORKSPACE_ROOT": str(home / ".rw/workspace")}
     assert tool.root_problems(behind_hidden, [kept]) == []
+
+
+def test_runner_readiness_is_what_fresh_heartbeats_advertise(
+    tmp_path: Path, tool: ModuleType
+) -> None:
+    runners = tmp_path / "workspace/queue/runners"
+    runners.mkdir(parents=True)
+    assert tool.runner_tasks(tmp_path) is None
+    (runners / "gpu.json").write_text(json.dumps({"tasks": ["segment.nnunet"]}))
+    (runners / "cpu.json").write_text(json.dumps({"tasks": ["analyzer.phase"]}))
+    stale = runners / "old.json"
+    stale.write_text(json.dumps({"tasks": ["segment.old"]}))
+    os.utime(stale, (0, 0))
+    assert tool.runner_tasks(tmp_path) == {"segment.nnunet", "analyzer.phase"}
+
+
+def _release(tmp_path: Path, lock: str) -> tuple[Path, Path]:
+    state, prefix = tmp_path / "state", tmp_path / "env"
+    release = state / "releases/r1"
+    (release / "static").mkdir(parents=True)
+    (release / "static/index.html").write_text("<html></html>")
+    prefix.mkdir()
+    (prefix / "rw-lock.sha256").write_text("installed\n")
+    index = hashlib.sha256(b"<html></html>").hexdigest()
+    meta = {"python_env": str(prefix), "lock_sha256": lock, "index_sha256": index}
+    (release / "release.json").write_text(json.dumps(meta))
+    return state, prefix
+
+
+def test_a_deploy_refuses_an_environment_changed_since_the_release(
+    tmp_path: Path, tool: ModuleType
+) -> None:
+    state, _ = _release(tmp_path, lock="prepared")
+    args = argparse.Namespace(state=state, tag="r1", allocation=tmp_path / "pool")
+    with pytest.raises(SystemExit, match="no longer matches this release's lock"):
+        tool.deploy(args)
+
+
+def test_a_rollback_waits_for_active_work(
+    tmp_path: Path, tool: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/runtime.env").write_text("PORT=5180\n")
+    monkeypatch.setattr(tool.Api, "blockers", lambda self, pool: ["J1:running"])
+    with pytest.raises(SystemExit, match="Work is active"):
+        tool.rollback(argparse.Namespace(state=tmp_path, allocation=tmp_path / "pool"))
