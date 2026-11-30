@@ -588,6 +588,8 @@
     "noSession": "No Open session",
     "noSessionHelp": "Open a file or folder to view it without a project.",
     "noItems": "Nothing to view",
+    "ended": "This Open session has ended",
+    "endedHelp": "It was closed. Open the file or folder again to view it.",
     "noItemsHelp": "No viewable image was found in this path.",
     "unreadable": "{{name}} cannot be read",
     "cancelOpening": "Cancel opening",
