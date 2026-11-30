@@ -14,7 +14,7 @@ test('read-only mode hides every contribution marked `writes`', () => {
       expect(cmds).not.toContain(id)
     expect(cmds).toEqual(expect.arrayContaining(['workbench.quickOpen', 'viewer.reset', 'explorer.nextCase']))
     const views = registry.views.filter((v) => registry.allowed(v)).map((v) => v.id)
-    expect(views).toEqual(expect.arrayContaining(['project', 'search', 'image', 'history']))
+    expect(views).toEqual(expect.arrayContaining(['project', 'search', 'history']))
     for (const id of ['curation', 'tasks', 'radiomics', 'variables', 'labels', 'library']) expect(views).not.toContain(id)
     expect(registry.inspectorSections.filter((s) => registry.allowed(s)).map((s) => s.id)).not.toContain('curation.form')
     expect(registry.allowed(registry.getEditor('settings') ?? {})).toBe(false)

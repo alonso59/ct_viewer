@@ -39,15 +39,16 @@ Depends: frontend/ARCHITECTURE.md, ADR-0008, ADR-0010, ADR-0023, ADR-0028. Viewe
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-AB = activity bar. The left pane shows the active view; the image properties are the Inspector's **Info** section on a case tab, and Image is also a full activity-bar view.
+AB = activity bar. The left pane shows the active view; the image properties (geometry, spacing, dtype, phase, paths) are the Inspector's **Info** section on a case tab.
 An optional right **Inspector** toggles with `Ctrl/Cmd+Alt+B`; its sections follow the active tab (UI-13): a case tab has the curation form, the labels of the case / scan (LBL-03), Layers, W/L and Info; a tab with no section for it (Settings, Welcome) hides the Inspector. It starts visible, with independently collapsible sections and persisted per-project choices.
 
 ## Left pane views (activity bar)
 
+Seven activity-bar entries (UX audit 4.2): **Explorer** (Explorer, Search), **Review** (Curation, History), **Data** (Cohort, Labeling, Labels, Variables), **Tasks**, **Results** (Radiomics, Dashboards), **Plugin Library** and **Settings**. A group is one icon; its views are tabs at the top of the side bar, and each view keeps its id, its `view.show.*` command and its place in saved layouts.
+
 | View | Codicon | QuPath analog | Content |
 |---|---|---|---|
 | Project | `files` | Project tab | Case list with **axial thumbnails** (IMP-12), status and warning badges; expands to phase → scan → items |
-| Image | `info` | Image tab | Properties of the active item: geometry, spacing, dtype, phase (canonical/raw/source), paths (advanced) |
 | Curation | `checklist` | Annotations | Review progress, a button that brings the Inspector's decision form into view, the correction queue (the form itself is only in the Inspector) |
 | Labels | `tag` | Classes list | Project label map: swatch, visibility, opacity, hotkey; a name or colour saves on blur / Enter / picker close, 412 → reload + reapply (PRJ-15) |
 | History | `history` | Workflow | Curation event log for the case (CUR-14) |
@@ -65,7 +66,7 @@ An optional right **Inspector** toggles with `Ctrl/Cmd+Alt+B`; its sections foll
 | ID | Requirement | Pri |
 |---|---|---|
 | UI-01 | Shell regions as drawn: title bar, tool bar, activity bar, left pane, editor area, panel, status bar, inspector (visible by default). The editor area is the page's `main` landmark (the home's start columns and the Open-mode page are theirs); a **Skip to editor** link is the first Tab stop, and `F6` / `Shift+F6` move focus to the next / previous region (title bar, left pane, editor area, panel, inspector; hidden ones are skipped). | M |
-| UI-02 | Features register views, editor types, tools, inspector sections, panel tabs, commands and status items in a registry, and the shell renders them. Registration is idempotent: every contribution is keyed by its id, so registering an id again replaces the entry (a hot-reloaded module swaps its component, AUD-A8-01). | M |
+| UI-02 | Features register views, editor types, tools, inspector sections, panel tabs, commands and status items in a registry, and the shell renders them. A view may join an activity-bar group (`group`), which is one icon with its views as side-bar tabs. Registration is idempotent: every contribution is keyed by its id, so registering an id again replaces the entry (a hot-reloaded module swaps its component, AUD-A8-01). | M |
 | UI-03 | Editor tabs: case, radiomics settings, run dashboard, correction queue, welcome, labeling table, project settings. Tabs support preview mode (italic until pinned), drag, split and close-others. | M |
 | UI-04 | Workspace home (`/`) looks like the QuPath/VS Code welcome. Its entries are grouped by UI-17's levels: **View files** (Open file or folder…, Convert DICOM… (UI-25)) and **Projects** (New project… with name + optional default modality (PRJ-14), Reopen from a dataset folder…, Import project bundle…); then Open Recent (with thumbnail and progress) followed by the converted workspace datasets (name, series, Open · Create project; AUD-A2-14), and a share-link copy button. An empty workspace has exactly one primary action (New project…), and its empty Recent offers New project… and Open file or folder… as buttons; an empty project's Explorer offers Import data. | M |
 | UI-05 | Command palette `Ctrl/Cmd+Shift+P` on every route (workspace home, Open mode, project) shows the commands of that route, word and prefix matches first; quick open `Ctrl/Cmd+P` jumps to a case or item (on the home and in Open mode: to a project). The title-bar search box opens quick open. Neither opens over a modal, and Escape closes the topmost overlay. A command that is disabled but says why (`disabledReason`) stays listed, dimmed, with its reason; one without a reason is hidden. | M |

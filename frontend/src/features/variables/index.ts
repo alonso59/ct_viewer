@@ -12,7 +12,7 @@ const VariablesActions = () => createElement(Suspense, { fallback: null }, creat
 
 export function registerVariables() {
   registry.view({
-    id: 'variables',
+    id: 'variables', group: 'data',
     writes: true,
     title: 'view.variables',
     icon: codicon('symbol-variable'),

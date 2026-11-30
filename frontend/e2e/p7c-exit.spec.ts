@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { continueImportInspection, continueImportPreview, finishImportIndex } from './importMode'
 
-import { API, converterDestination } from './helpers'
+import { API, converterDestination, showView } from './helpers'
 
 const json = async <T,>(r: Response) => (await r.json()) as T
 
@@ -78,7 +78,7 @@ test('the P7c journey', async ({ page, browserName }) => {
 
   // 6 · Curate an item
   await page.goto(`/p/${pid}/case/case_00000`)
-  await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'Curation' }).click()
+  await showView(page, 'Curation')
   await page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: /^Accept/ }).click()
   await expect.poll(async () => (await json<{ n_events: number }>(await fetch(`${API}/projects/${pid}/curation/state`))).n_events).toBe(1)
 

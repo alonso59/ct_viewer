@@ -24,7 +24,7 @@ const withPid = (fn: (pid: string) => unknown) => () => {
 }
 
 export function registerProjects() {
-  registry.view({ id: 'labels', writes: true, title: 'view.labels', icon: codicon('tag'), order: 40, component: LabelsView })
+  registry.view({ id: 'labels', group: 'data', writes: true, title: 'view.labels', icon: codicon('tag'), order: 40, component: LabelsView })
   registry.editor({
     type: 'welcome',
     component: WelcomeEditor,

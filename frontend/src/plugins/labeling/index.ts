@@ -26,7 +26,7 @@ const tableName = (tid: string) => {
 export const plugin: FrontendPlugin = {
   id: 'labeling',
   activate: ({ registry }) => {
-    registry.view({ id: 'labeling', title: 'view.labeling', icon: codicon('table'), order: 35, component: LazyView })
+    registry.view({ id: 'labeling', group: 'data', title: 'view.labeling', icon: codicon('table'), order: 35, component: LazyView })
     // fill the case's / scan's cells next to the images
     registry.inspector({ id: 'labeling.cells', title: 'inspector.labels', order: 15, component: LazySection, editors: ['case'] })
     registry.editor<TableParams>({

@@ -8,7 +8,7 @@ import { RadiomicsView } from './RadiomicsView'
 export const plugin: FrontendPlugin = {
   id: 'radiomics',
   activate: () => {
-    registry.view({ id: 'radiomics', writes: true, title: 'view.radiomics', icon: codicon('beaker'), order: 60, component: RadiomicsView })
+    registry.view({ id: 'radiomics', group: 'results', writes: true, title: 'view.radiomics', icon: codicon('beaker'), order: 60, component: RadiomicsView })
     registry.editor({
       type: 'radiomics',
       writes: true,

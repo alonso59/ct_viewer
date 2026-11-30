@@ -82,7 +82,7 @@ export function registerExplorer() {
     if (s.pid && s.pid !== prev.pid) useExplorer.getState().openProject(s.pid)
   })
   registry.view({
-    id: 'project',
+    id: 'project', group: 'explorer',
     title: 'view.project',
     icon: codicon('files'),
     order: 10,
@@ -90,7 +90,7 @@ export function registerExplorer() {
     actions: ProjectViewActions,
   })
   registry.view({
-    id: 'search',
+    id: 'search', group: 'explorer',
     title: 'view.search',
     icon: codicon('search'),
     order: 80,
