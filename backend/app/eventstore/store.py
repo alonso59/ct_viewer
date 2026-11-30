@@ -41,9 +41,11 @@ def namespace_path(project_dir: Path, namespace: str) -> Path:
 
 
 def stamp(reviewer: str, session_id: str | None, body: dict[str, Any]) -> dict[str, Any]:
-    """An event record: `event_id`, `at`, reviewer and session stamps, then the body."""
+    """An event record: `event_id`, `schema_version`, `at`, reviewer and session stamps, then
+    the body."""
     return {
         "event_id": new_ulid(),
+        "schema_version": 1,
         "at": utc_now(),
         "reviewer": reviewer,
         "session_id": (session_id or "").strip() or None,
