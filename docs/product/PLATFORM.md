@@ -253,3 +253,17 @@ Done, each with a test that fails on the previous code: steps 1 to 5, and from t
 Decisions taken inside the approved direction: a radiomics run whose code or settings changed since its first attempt records the change and resumes (refusing would strand runs interrupted by a deploy; the refusal with an exception path moves to Wave 4 with the resume UI); the kidney window stays as one of the five standard window presets (it is never a default); the HPC branch's ADRs take 0063 to 0066 and its API rows 87 to 89; main's request guard runs before the scheduler job's sign-in gate and the job adds its node name to the allowed hosts.
 
 Not done in Wave 3, carried forward: the I4 read-only verifier, the effective counts in run views (I1 display), the resume UI with accepted changes and the radiomics and workspace-run refusal, the cancel request returning before the worker stops, and open-vocabulary phase suggestions go to Wave 4; the items listed as staying in Wave 5 above are unchanged.
+
+## Wave 4 plan
+
+Owner set (§Waves): research workbench UX, collaboration and onboarding (UX audit 2026-11-27 §3, §4; S15), plus the items Wave 3 carried. Entry: Wave 3 merged. The wave is split: 4a needs no new product decision and starts at once; 4b changes the information architecture or the review model and waits for owner decisions (programme tracker, Decide).
+
+4a, in order:
+
+1. **Audit bugs.** B2 Home lists only conversion runs whose dataset folder still exists; B3 a phase code without a translation shows the code, never the i18n key; B4 a task with its own command is not listed again as "Run …"; B5 `voi.extract` is not a conversion; B6 the embedding legend never covers the axis name; B7 a path that failed to open offers no project creation; B9 the DICOM-tags toggle is not truncated and the design reference leaves the user Help menu. S15: a thumbnail is regenerated when its mask, window or label colours change.
+2. **Carried items.** The I4 read-only verifier (hash chains and recorded digests checked, nothing written); effective counts in run views after recycle and restore (I1 display); the resume UI with accepted changes, and with it the refusal of radiomics and workspace runs whose identity changed; the cancel request answers before the worker stops; phase suggestions from the values in use.
+3. **Quick wins (audit §8 wave 1).** One curation form (the left view shows progress and queue only); the slice bar (filled track, editable index, mm on hover); glossary tooltips for code chips from the pack vocabulary; system events in History instead of Comments; the file picker's editable path bar with type-to-filter.
+
+4b, after owner decisions: the activity-bar consolidation (audit §4.2), the context-aware Inspector, the Settings editor with schema-driven plugin sections and per-project enable (§4.6), the Data browser tab (§4.3), anchored comments with threads, multi-observer mode with blind review and agreement (§4.4), sample data in core (needs a licence-clean case), drag and drop.
+
+Acceptance (4a): each bug and carried item has a test that fails on the previous code; no persisted format changes without a migration test; deep links and saved layouts unchanged (UI-31 snapshot); full gate green in CI.
