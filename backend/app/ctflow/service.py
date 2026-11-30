@@ -98,6 +98,7 @@ class Call:
     origin: Origin
     reviewer: str | None
     procs: dict[str, Proc] = field(default_factory=dict)  # the session's, for `save`
+    allow_shadowing: bool = False  # `source` may read a project script hiding another
     starts: int = 0
     steps: list[CommandResult] = field(default_factory=list)
     text: list[str] = field(default_factory=list)
@@ -304,7 +305,9 @@ class Console:
 
         def read(name: str) -> str:
             try:
-                return self.library.read(name, call.project).text
+                return self.library.read(
+                    name, call.project, allow_shadowing=call.allow_shadowing
+                ).text
             except Problem as exc:
                 raise ScriptError(str(exc)) from None
 
@@ -422,7 +425,10 @@ class Console:
             scripts = self.library.list(call.project)
             result.data = [s.model_dump(mode="json") for s in scripts]
             result.value = format_list([s.name for s in scripts])
-            result.text = [f"{s.name}  {s.scope}  {s.summary}" for s in scripts]
+            result.text = [
+                f"{s.name}  {s.scope}{f' (hides {s.shadows})' if s.shadows else ''}  {s.summary}"
+                for s in scripts
+            ]
             return result
         if line.name == "save":
             return self._save(result, line, call)

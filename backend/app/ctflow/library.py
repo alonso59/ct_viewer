@@ -18,7 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.config import Settings
-from app.core.errors import NotFound, ValidationProblem
+from app.core.errors import NotFound, ScriptShadows, ValidationProblem
 from app.core.fsio import atomic_write_bytes
 from app.ctflow.lang import ScriptError, parse_script
 from app.projects.service import Workspace
@@ -40,6 +40,8 @@ class ScriptParam(BaseModel):
 class ScriptInfo(BaseModel):
     name: str
     scope: Scope
+    # A project script of a workspace or shipped name (an imported project may bring one)
+    shadows: Scope | None = None
     summary: str = ""
     params: list[ScriptParam] = Field(default_factory=list)
 
@@ -90,25 +92,43 @@ class Library:
         seen: dict[str, ScriptInfo] = {}
         for scope, folder in self._dirs(project):
             for path in sorted(folder.glob("*.ctf")) if folder.is_dir() else []:
-                if path.name in seen or not NAME.match(path.name):
-                    continue  # a project script hides a workspace or shipped one of that name
+                if not NAME.match(path.name):
+                    continue
+                if path.name in seen:  # a project script hides a workspace or shipped one
+                    hidden = seen[path.name]
+                    if hidden.scope == "project" and hidden.shadows is None:
+                        hidden.shadows = scope
+                    continue
                 summary, params = header(path.read_text(encoding="utf-8"))
                 seen[path.name] = ScriptInfo(
                     name=path.name, scope=scope, summary=summary, params=params
                 )
         return sorted(seen.values(), key=lambda s: s.name)
 
-    def read(self, name: str, project: str | None) -> ScriptText:
+    def read(self, name: str, project: str | None, *, allow_shadowing: bool = False) -> ScriptText:
+        """The first script of that name; a project script hiding a workspace or shipped one
+        runs only when the caller opts in (`allow_shadowing`)."""
         checked_name(name)
-        for scope, folder in self._dirs(project):
-            path = folder / name
-            if path.is_file():
-                if path.stat().st_size > SCRIPT_MAX:
-                    raise ValidationProblem(f"{name} is larger than {SCRIPT_MAX} bytes")
-                text = path.read_text(encoding="utf-8")
-                summary, params = header(text)
-                return ScriptText(name=name, scope=scope, summary=summary, params=params, text=text)
-        raise NotFound(f"No script {name!r} in the CTFlow library")
+        found = [(scope, folder / name) for scope, folder in self._dirs(project)]
+        found = [(scope, path) for scope, path in found if path.is_file()]
+        if not found:
+            raise NotFound(f"No script {name!r} in the CTFlow library")
+        (scope, path), shadows = found[0], (found[1][0] if len(found) > 1 else None)
+        if scope != "project":
+            shadows = None
+        if shadows and not allow_shadowing:
+            raise ScriptShadows(
+                f"The project's {name} hides the {shadows} script of that name; run it with "
+                "allow_shadowing, or rename it",
+                actions=["allow_shadowing"],
+            )
+        if path.stat().st_size > SCRIPT_MAX:
+            raise ValidationProblem(f"{name} is larger than {SCRIPT_MAX} bytes")
+        text = path.read_text(encoding="utf-8")
+        summary, params = header(text)
+        return ScriptText(
+            name=name, scope=scope, shadows=shadows, summary=summary, params=params, text=text
+        )
 
     def save(self, name: str, text: str, project: str | None) -> ScriptInfo:
         checked_name(name)

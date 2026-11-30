@@ -8326,6 +8326,8 @@ export interface components {
              * @enum {string}
              */
             scope: "project" | "workspace" | "shipped";
+            /** Shadows */
+            shadows?: ("project" | "workspace" | "shipped") | null;
             /**
              * Summary
              * @default
@@ -8378,6 +8380,11 @@ export interface components {
             params?: {
                 [key: string]: string;
             };
+            /**
+             * Allow Shadowing
+             * @default false
+             */
+            allow_shadowing: boolean;
             /**
              * Attempts
              * @default 0
@@ -8439,6 +8446,11 @@ export interface components {
                 [key: string]: string;
             };
             /**
+             * Allow Shadowing
+             * @default false
+             */
+            allow_shadowing: boolean;
+            /**
              * Attempts
              * @default 0
              */
@@ -8491,6 +8503,11 @@ export interface components {
              * @enum {string}
              */
             client: "console" | "terminal";
+            /**
+             * Allow Shadowing
+             * @default false
+             */
+            allow_shadowing: boolean;
         };
         /** ScriptText */
         ScriptText: {
@@ -8501,6 +8518,8 @@ export interface components {
              * @enum {string}
              */
             scope: "project" | "workspace" | "shipped";
+            /** Shadows */
+            shadows?: ("project" | "workspace" | "shipped") | null;
             /**
              * Summary
              * @default
