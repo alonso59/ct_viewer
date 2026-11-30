@@ -58,6 +58,7 @@ def test_unknown_backend_is_refused(backend: str) -> None:
     "field,value",
     [
         ("gpus", 0),
+        ("gpus", 3),
         ("gpus", 5),
         ("cpus", 0),
         ("memory_mb", -1),

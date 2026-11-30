@@ -672,6 +672,7 @@ class RecycleService:
                 self._index_writes(plan.writes, other, remaining, warnings)
                 journal = pdir / JOURNAL
                 entry = {
+                    "schema_version": 1,
                     "recycle_id": rid,
                     "at": manifest["at"],
                     "reviewer": reviewer,

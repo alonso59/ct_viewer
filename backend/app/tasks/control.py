@@ -88,15 +88,20 @@ async def request_control(
             raise JobConflict("Run has no external job identity")
         job = svc.queue_dir / rec.job_id
         attempt = protocol.read_attempt(job)
+        grace = PAUSE_GRACE_S if action == "pause" else 0
         rec.control = TaskControl(
             id=new_ulid(),
             action=action,
             job_id=rec.job_id,
             attempt=(attempt or {}).get("attempt"),
             requested_at=utc_now(),
-            deadline_mono=time.monotonic() + (PAUSE_GRACE_S if action == "pause" else 0),
+            deadline_mono=time.monotonic() + grace,
         )
-        atomic_write_json(job / "control.json", rec.control.model_dump())
+        # The task may run on another host, whose monotonic clock means nothing here: it reads
+        # the wall-clock `deadline_at`; `deadline_mono` stays for a task side that predates it.
+        atomic_write_json(
+            job / "control.json", {**rec.control.model_dump(), "deadline_at": time.time() + grace}
+        )
         (job / action).touch(exist_ok=True)
         if rec.status != "cleanup_pending":
             rec.status = "pausing" if action == "pause" else "cancelling"

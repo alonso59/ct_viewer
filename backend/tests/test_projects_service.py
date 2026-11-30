@@ -169,6 +169,20 @@ def test_newer_format_version_rejected(ws: Workspace) -> None:
         ws.get(pid)
 
 
+@pytest.mark.parametrize("version", [2, "1", None])
+def test_newer_workspace_registry_refused_untouched(ws: Workspace, version: object) -> None:
+    run(ws.create("P"))
+    path = ws.root / "workspace.json"
+    atomic_write_json(path, {**read_json(path), "format_version": version})
+    before = path.read_bytes()
+    again = Workspace(ws.settings, ws.guard, ProjectLocks(), packs=PACKS)
+    with pytest.raises(FormatVersionUnsupported) as err:
+        again.open()
+    expected = "newer than this release supports" if version == 2 else "Unsupported workspace.json"
+    assert expected in err.value.detail
+    assert path.read_bytes() == before and not list(ws.root.glob("workspace.json?*"))
+
+
 def test_wrong_format_rejected(ws: Workspace) -> None:
     pid = run(ws.create("P")).project_id
     path = ws.project_dir(pid) / "project.json"

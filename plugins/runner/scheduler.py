@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 from plugins.protocol import utc_now
-from plugins.runner import gpu
 
 NAME = r"[A-Za-z0-9][A-Za-z0-9_.:-]*"
 PROFILE_ID = r"[a-z0-9][a-z0-9-]{0,39}"
@@ -155,7 +154,7 @@ def implicit_profile(config: dict[str, Any]) -> dict[str, Any]:
         "name": "Default",
         "account": site.get("account"),
         "partition": site.get("partition"),
-        "gpus": min(gpu.MAX_GPUS, limits["gpus"]),
+        "gpus": limits["gpus"],
         "cpus": limits["cpus"],
         "memory_mb": limits["memory_mb"],
         "seconds": limits["seconds"],
@@ -190,7 +189,7 @@ def static_problem(profile: dict[str, Any], config: dict[str, Any]) -> str:
         if allowed is not None and value not in allowed:
             return f"{name} {value} is not allowed by the operator"
     bounds = {
-        "gpus": min(gpu.MAX_GPUS, limits["gpus"]),
+        "gpus": limits["gpus"],
         "cpus": limits["cpus"],
         "memory_mb": limits["memory_mb"],
         "seconds": limits["seconds"],

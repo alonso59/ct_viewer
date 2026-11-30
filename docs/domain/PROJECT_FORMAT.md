@@ -24,7 +24,7 @@ Depends: ADR-0002, ADR-0004, ADR-0005, ADR-0014, ADR-0015, ADR-0019, ADR-0020, A
 | PRJ-08 | Export a project bundle (`.zip` of the project folder without `cache/`, and never image data or DICOM sidecars, NFR-17). | S |
 | PRJ-09 | Import a bundle; the relink dialog opens if any alias fails to resolve. | S |
 | PRJ-10 | Everything under `index/` and `cache/` is derived and rebuildable; deleting `cache/` is always safe. | M |
-| PRJ-11 | `format_version` is checked on open; older versions migrate forward with a backup copy of `project.json` (§Migration 1 → 2). | M |
+| PRJ-11 | `format_version` is checked on open; older versions migrate forward with a backup copy of `project.json` (§Migration 1 → 2). `workspace.json` has its own `format_version` (1, unchanged since v3): a release refuses a newer or unknown one at start and leaves the file untouched, so the release that wrote it still opens it; the change that first bumps it adds the migration, which keeps `workspace.json.v1.bak` first. | M |
 | PRJ-13 | A project may register one `derived` root (alias `DERIVED`), chosen by the user inside `ALLOWED_DERIVED_ROOTS`; tasks that write volumes require it and ask for it on first use (ADR-0014). | M |
 | PRJ-12 | *Superseded by PRJ-16 (ADR-0019).* Study presets chosen at creation. | — |
 | PRJ-14 | A project is neutral: "New project" asks for a name and an optional `default_modality` (`CT` default, `MR`, `mixed`), which only sets the viewer default for items without a modality (VW-05). | M |
@@ -130,7 +130,7 @@ Depends: ADR-0002, ADR-0004, ADR-0005, ADR-0014, ADR-0015, ADR-0019, ADR-0020, A
 | File kind | Rule |
 |---|---|
 | `*.json` | Write to a temp file in the same dir, `fsync`, then atomic `rename` and sync the containing directory; keep `.bak` of previous version for `project.json` |
-| `*.jsonl` (append-only) | Only the API process appends; one JSON object per line, `\n`-terminated, flushed per write |
+| `*.jsonl` (append-only) | Only the API process appends; one JSON object per line, `\n`-terminated, flushed per write. New lines of the event logs (`curation`, `phase`, `labeling`) and of `logs/recycle.jsonl` carry `schema_version: 1`; older lines have none and read as version 1. Readers ignore keys they do not know, so the previous release reads the lines a newer one writes (TST-27) |
 | Run outputs | Written by workers only inside their own `runs/{run_id}/`; committed by renaming `run.json.tmp` |
 | `source` roots | Never opened for writing (R1), except CUR-16 (ADR-0029) and PRJ-19 managed-folder writes (ADR-0030) |
 | `derived` roots | Written only by task runs, inside `{project_id}/{task_id}/runs/{run_id}/` or the task's append-only `dataset/`; finished files are never rewritten; deleted only by a confirmed user action (ADR-0014); CUR-16 is the exception for rewriting finished outputs |

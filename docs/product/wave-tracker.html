@@ -199,7 +199,7 @@ footer { color: var(--muted); font-size: 12.5px; }
 <script>
 const DATA = {
   updated: "2026-11-30 (Wave 5 started)",
-  branch: "main 15a59e2: Waves 0-4 merged (pull requests 10-12, 14-23). Wave 5: plan in pull request 24; hpc/integration has main merged again and its local gate is running (pull request 13)",
+  branch: "main aeedd98: Waves 0-4 and Wave 5 steps 1-7 merged (pull requests 13, 24-31); CI green. Next deploy: put the six roots in runtime.env first",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -247,13 +247,13 @@ const DATA = {
   wps: [
     { id: "W5.0", t: "Wave 5: deployment portability, security completion, HPC validation", s: "IN-PROGRESS", items: [
       ["DONE", "Plan in PLATFORM.md §Wave 5 plan; owner decisions taken 2026-11-30"],
-      ["IN-PROGRESS", "1 HPC integration: main merged into the branch again (Waves 4a, 4b); gates, CI, then your review of pull request 13", "you"],
-      ["TODO", "2 Roots: refuse a root holding the workspace or derived root; dot-directory rule keeping .workbench; release check (W5-ROOTS)"],
-      ["TODO", "3 SEC2: opening a project writes nothing; the app reports the open"],
-      ["TODO", "4 SEC3, SEC3b: /roots through the path guard; shadowing scripts badged and opt-in; imported view token cleared"],
-      ["TODO", "5 SEC5: allowlisted runner environment plus the deployment file's pass-through list; access-log scrub (W5-ENV)"],
-      ["TODO", "6 D16: characterize, then enforce a Content Security Policy and frame-ancestors (W5-CSP)"],
-      ["TODO", "7 X6: readiness from advertised tasks, lock comparison, release tree, rollback active-work check, CI-green release rule"],
+      ["DONE", "1 HPC integration: main merged in again, radiomics scheduler fixes, CI green; approved and merged (pull request 13, 0f877bd)"],
+      ["DONE", "2 Roots: a root exposing the app's folders is refused at start; hidden paths refused except .workbench; deploy refuses roots that leave a project out (pull request 25, OPS-04)"],
+      ["DONE", "3 SEC2: reading a project writes nothing; the app reports the open (pull request 26, API-03)"],
+      ["DONE", "4 SEC3, SEC3b: roots listing through the guards; shadowing scripts badged and opt-in; imported view token cleared (pull request 27)"],
+      ["DONE", "5 SEC5: unsupervised tasks and check.py get an allowlist plus RW_TASK_ENV; the access log drops queries (pull request 28)"],
+      ["DONE", "6 D16: enforced Content Security Policy, no framing; CI runs the build under it; owner checked VS Code Simple Browser (pull request 29, ADR-0073)"],
+      ["DONE", "7 X6: readiness from advertised tasks, lock comparison, release tree, rollback active-work check; releases only from CI-green main (pull requests 30, 31)"],
       ["TODO", "8 I6: schema_version on tolerant namespaces; workspace.json migration and .bak rollback"],
       ["TODO", "9 One run-protocol definition (after step 1)"],
       ["TODO", "10 H3 remainder: gpus limit, one start() per poll, pause deadline (after step 1)"],
@@ -292,7 +292,7 @@ const DATA = {
       ["TODO", "Drag and drop of cases and files", "unscheduled"],
       ["TODO", "Glossary labels from packs", "unscheduled"],
     ]},
-    { id: "W3.0", t: "HPC integration (O-2)", s: "MOVED", items: [
+    { id: "W3.0", t: "HPC integration (O-2)", s: "DONE", items: [
       ["DONE", "hpc/integration: one merge of main (a rebase replays the branch's own merges); original branch untouched"],
       ["DONE", "HPC ADRs 0063-0066, API rows 87-89; main's guard before the sign-in gate; job adds its node name to ALLOWED_HOSTS"],
       ["DONE", "Runner gate 157, backend 1735, frontend 687 locally; draft pull request 13"],
@@ -405,7 +405,7 @@ const DATA = {
       ["DONE", "Runner: plugin.json contribution required (env allowlist withdrawn: broke operator-configured nnU-Net)"],
       ["DONE", "GPU sandbox D-Bus escape documented as not contained"],
       ["DONE", "Patient folder names removed from payloads (Wave 1, S3)"],
-      ["MOVED", "Root containing its workspace, dot-directory rule (owner roots chosen, O-3)", "Wave 5 step 2"],
+      ["MOVED", "Root containing its workspace, dot-directory rule (owner roots chosen, O-3)", "done in Wave 5 step 2"],
     ]},
     { id: "W0.6", t: "HPC preservation and verification baseline", s: "DONE", items: [
       ["DONE", "Both refs preserved; origin is 30 ahead / 13 behind main"],
@@ -492,7 +492,7 @@ const DATA = {
     ["F-W2-01", "The task settings validator and settings hash lived only in rw_dicom, so the core could not run without the DICOM library.", "Core copy pinned equal to the converter's by a parity test (TSK-19)."],
     ["F-W2-02", "The assessment's AST import oracle and zero-plugin tests (its S6, S7) were not among the Wave 0 packages; no cycle test existed.", "Built in Wave 2 as required tests, not xfails; the frontend part waits for X3."],
     ["F-W2-03", "The recorded mock has no paired-comparison exchange, and re-recording only reshuffles ids.", "Not re-recorded for n_dropped; covered by a unit test instead."],
-    ["F-W2-04", "Real projects (isolated copies, aggregates only): in the kidney and ct-phases pancreas projects about 9 of 10 items had a phase the old filter could not select; the TCGA paired comparison silently left out 50 rows; all 422 production mask decisions predate binding.", "Phase vocabulary and n_dropped are the user-visible gains; D9 has no earlier-content cases to act on yet. Report section H."],
+    ["F-W2-04", "Real projects (isolated copies, aggregates only): in two of the owner's projects about 9 of 10 items had a phase the old filter could not select; a paired comparison silently left out 50 rows; all 422 production mask decisions predate binding.", "Phase vocabulary and n_dropped are the user-visible gains; D9 has no earlier-content cases to act on yet. Report section H."],
     ["F-D-01", "Owner decisions saved 2026-11-29: all 15 took the recommended option. Done the same day: main protected (verify, both browsers, image required); stacked PRs alonso59/ct_viewer#10, #11, #12 opened.", "Merging #10, #11, #12 in order, then the HPC rebase (O-2), then Wave 3."],
     ["F-W1-04", "PanTS full hashing, read-only: 17,802 files, 318 GB; about 6 min with one process, 3 min with 2 workers (sampled; cache may have helped).", "Full image hashing is affordable as a background job; switching it on by default is the remaining step-2 work."],
     ["F-O3-01", "Root pre-check: the only production data root is $HOME (contains the workspace and the derived root); no dot-folder sources; six narrower roots cover all 15 live projects.", "Waiting for your root list to enable the stricter root rules."],

@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from app.core.fsio import read_jsonl
 from app.core.ids import new_ulid
 from app.ingest.codes import QcCode, Severity
 from app.ingest.models import QcWarning
@@ -51,7 +52,8 @@ def test_select_replaces_the_effective_phase_everywhere(client: TestClient, proj
     ev = r.json()
     assert ev["reviewer"] == "Dr. AP" and ev["session_id"] == "tab-1"
     assert ev["source"] == "manual" and ev["accepted_run_id"] is None and ev["value"] == new
-    assert [d for _, e, d in calls if e == "phase.appended"] == [ev]  # PHS-05
+    line = {**ev, "schema_version": 1}  # the stored line, which the response model leaves out
+    assert [d for _, e, d in calls if e == "phase.appended"] == [line]  # PHS-05
 
     # PHS-03: every item of the scan (complete and VOIs), the case detail and summary
     scan_items = [i for i in items if i["case_id"] == case_id and i["scan_idx"] == scan_idx]
@@ -68,7 +70,7 @@ def test_select_replaces_the_effective_phase_everywhere(client: TestClient, proj
 
     # R1: the index is never rewritten by a selection
     assert (pdir / "index" / "items.jsonl").read_bytes() == index_bytes
-    assert (pdir / "events" / "phase.jsonl").is_file()
+    assert {e["schema_version"] for e in read_jsonl(pdir / "events" / "phase.jsonl")} == {1}
 
     # dataset table: effective phase + `phase_source` = manual
     table = client.get(f"{API}/projects/{pid}/exports/dataset-table").text

@@ -70,6 +70,9 @@ class Supervisor:
         self.record: dict[str, Any] | None = None
         self.last_error = ""
         self.session_bus: dict[str, Any] | None = None  # None: not checked (no user-service attempts)
+        # The job whose admission passed: a job waiting for GPUs is not re-hashed on every poll.
+        # The task verifies its identity again at launch.
+        self.admitted: tuple[str, int] | None = None
 
     def diagnostics(self, *, verify_host: bool = False) -> dict[str, Any]:
         report = self.verify() if verify_host else {"ready": False, "blockers": ["effective_checks_not_run"]}
@@ -341,6 +344,9 @@ class Supervisor:
         script = manifest["runtime"].get("admission")
         if not script:
             return
+        key = (str(job), (job / "job.json").stat().st_mtime_ns)
+        if self.admitted == key:
+            return
         result = subprocess.run(
             isolated_argv(self.python, plugin / script, str(job)),
             cwd=plugin,
@@ -352,6 +358,7 @@ class Supervisor:
         )
         if result.returncode != 0:
             raise ValueError("admission refused: " + result.stderr.strip()[-1500:])
+        self.admitted = key
 
     def start(self, job: Path, manifest: dict[str, Any], plugin: Path, claim: Any) -> bool:
         if self.record is not None or stopping(job):
@@ -365,7 +372,7 @@ class Supervisor:
             if item.get("item_id") not in (spec.get("resume") or {}).get("skip", [])
         ]
         settings = spec.get("settings") or {}
-        cap = min(gpu.MAX_GPUS, self.config["limits"]["gpus"])
+        cap = self.config["limits"]["gpus"]
         requested = settings.get("gpu_ids") or []
         if (
             not isinstance(requested, list)

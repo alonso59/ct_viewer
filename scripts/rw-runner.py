@@ -34,7 +34,6 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from plugins.protocol import utc_now, write_json_atomic
-from plugins.runner import gpu
 from plugins.runner.preflight import inspect_host
 from plugins.runner.slurm import supervisor as configured_supervisor
 from plugins.runner.supervised import Supervisor, isolated_argv, stopping
@@ -274,7 +273,7 @@ class Runner:
                     "backend": self.supervisor.config["backend"],
                     "limits": self.supervisor.config["limits"],
                     "session_bus": self.supervisor.session_bus,
-                    "gpus_per_run": min(gpu.MAX_GPUS, self.supervisor.config["limits"]["gpus"]),
+                    "gpus_per_run": self.supervisor.config["limits"]["gpus"],
                     "allocation": self.supervisor.pool.identity(),
                     **self.supervisor.capabilities,
                     "last_error": self.supervisor.last_error,
@@ -318,25 +317,30 @@ class Runner:
             out.append(job)
         return out
 
+    def supervised(self, tid: str | None) -> bool:
+        """GPU and scheduled tasks start through the supervisor (admission, devices, attempt record)."""
+        if tid not in self.manifests or self.supervisor is None:
+            return False
+        manifest, _ = self.manifests[tid]
+        return (manifest.get("resources") or {}).get("gpu") in {"required", "optional"} or tid in self.scheduled
+
     def start(self, job_dir: Path) -> None:
         if job_dir.is_symlink() or job_dir.resolve().parent != self.queue.resolve():
             return
         if (job_dir / "job.json").is_symlink() or stopping(job_dir):
             return
         tid = job_task_id(job_dir)
-        if tid in self.manifests and self.supervisor is not None:
+        if self.supervised(tid):
+            assert tid is not None and self.supervisor is not None
             manifest, plugin_dir = self.manifests[tid]
-            if (manifest.get("resources") or {}).get("gpu") in {"required", "optional"} or tid in self.scheduled:
-                try:
-                    self.supervisor.start(job_dir, manifest, plugin_dir, self.claim)
-                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-                    self.supervisor.last_error = str(exc)
-                    if self.claim(job_dir):
-                        write_json_atomic(job_dir / "result.json", {"status": "failed", "error": str(exc)})
-                        write_json_atomic(
-                            job_dir / "exit.json", {"code": 125, "at": utc_now(), "cleanup_verified": True}
-                        )
-                return
+            try:
+                self.supervisor.start(job_dir, manifest, plugin_dir, self.claim)
+            except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                self.supervisor.last_error = str(exc)
+                if self.claim(job_dir):
+                    write_json_atomic(job_dir / "result.json", {"status": "failed", "error": str(exc)})
+                    write_json_atomic(job_dir / "exit.json", {"code": 125, "at": utc_now(), "cleanup_verified": True})
+            return
         if tid is None or tid not in self.manifests or not self.claim(job_dir):
             return
         if (job_dir / "cancel").exists():
@@ -399,10 +403,18 @@ class Runner:
     def step(self) -> None:
         self.heartbeat()
         self.reap()
+        supervised = False
         for job_dir in self.pending():
             if len(self.running) >= self.concurrency:
                 break
+            if self.supervised(job_task_id(job_dir)):
+                # One supervised start per poll: its admission can hash gigabytes, and the
+                # supervisor holds one attempt at a time anyway.
+                if supervised:
+                    continue
+                supervised = True
             self.start(job_dir)
+            self.heartbeat()  # a long admission must not make the runner look stale
 
     def run(self, poll: float, once: bool) -> int:
         self.heartbeat(force=True)
