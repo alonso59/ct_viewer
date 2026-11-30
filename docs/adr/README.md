@@ -75,8 +75,9 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0067 | Medical imaging research platform as an incrementally modular monolith | Accepted (direction; extends 0018, 0019) |
 | 0068 | Artifact revisions, review validity and scientific provenance, added beside existing identifiers | Accepted (direction; record formats Proposed for Wave 1) |
 | 0069 | Keep the working execution mechanisms; converge on contracts, not on one runtime | Accepted (direction; extends 0016, 0034) |
-| 0070 | Workspace trust profiles and a browser request guard | Accepted (amends 0004) |
+| 0070 | Workspace trust profiles and a browser request guard | Accepted (amends 0004; amended by 0074) |
 | 0071 | Plugin settings from the manifest, extension details and a per-project switch | Accepted (extends 0067; raises PLG-10 to M) |
 | 0072 | Anchored comments, threads and several observers in review | Accepted (extends 0068) |
 | 0073 | Content Security Policy and framing | Accepted (extends 0070) |
+| 0074 | Collaborative laboratory server profile | Accepted (amends 0070 §4) |
 
