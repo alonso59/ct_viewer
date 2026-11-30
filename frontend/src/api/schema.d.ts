@@ -9877,6 +9877,11 @@ export interface components {
             source: string;
             /** Dataset Dir */
             dataset_dir: string;
+            /**
+             * Dataset Exists
+             * @default true
+             */
+            dataset_exists: boolean;
             /** Settings */
             settings: {
                 [key: string]: unknown;

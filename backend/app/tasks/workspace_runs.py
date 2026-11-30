@@ -97,6 +97,7 @@ class WorkspaceRun(BaseModel):
     origin: Origin | None = None
     source: str
     dataset_dir: str
+    dataset_exists: bool = True  # read when listed, never stored
     settings: dict[str, Any]
     settings_hash: str
     counts: dict[str, int] = Field(default_factory=dict)
@@ -223,7 +224,7 @@ class WorkspaceTasks:
         return WorkspaceRun.model_validate(raw)
 
     def _write(self, run_dir: Path, run: WorkspaceRun) -> None:
-        atomic_write_json(run_dir / "run.json", run.model_dump(mode="json"))
+        atomic_write_json(run_dir / "run.json", run.model_dump(mode="json", exclude={"dataset_exists"}))
 
     def _find(self, rid: str) -> Path:
         if is_ulid(rid):
@@ -568,6 +569,8 @@ class WorkspaceTasks:
     def list(self) -> list[WorkspaceRun]:
         out = [self.get(d.parent.name) for d in (self.settings.workspace_root / "plugins").glob(
             "*/runs/*/run.json")]  # fmt: skip
+        for run in out:
+            run.dataset_exists = bool(run.dataset_dir) and Path(run.dataset_dir).is_dir()
         return sorted(out, key=lambda r: r.created_at, reverse=True)
 
     def get(self, rid: str) -> WorkspaceRun:

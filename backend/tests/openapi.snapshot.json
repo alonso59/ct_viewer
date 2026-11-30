@@ -18195,6 +18195,11 @@
       "title": "Dataset Dir",
       "type": "string"
      },
+     "dataset_exists": {
+      "default": true,
+      "title": "Dataset Exists",
+      "type": "boolean"
+     },
      "error": {
       "anyOf": [
        {

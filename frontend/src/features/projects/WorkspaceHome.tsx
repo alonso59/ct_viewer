@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { pickThumbItem, useCase, useCases, useArchiveProject, useProjects, useWorkspaceRuns, type ProjectSummary } from '../../api'
+import { pickThumbItem, useCase, useCases, useArchiveProject, useProjects, useTasks, useWorkspaceRuns, type ProjectSummary } from '../../api'
 import { IconButton, Progress, SliceThumb, fmtAgo, ProblemCard } from '../../lib'
 import { runCommand, toast, toastProblem } from '../../shell'
 import { BrandMark, Icon, codicon } from '../../theme'
@@ -70,8 +70,12 @@ function RecentDatasets({ onCreate }: { onCreate: (path: string) => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const runs = useWorkspaceRuns().data ?? []
+  // Only conversions make a dataset; analyzer runs over a source do not
+  const conversions = new Set(useTasks().data?.tasks.filter((x) => x.manifest.kind === 'conversion').map((x) => x.manifest.id))
   const seen = new Set<string>()
-  const done = runs.filter((r) => r.status === 'completed' && !seen.has(r.dataset_dir) && seen.add(r.dataset_dir)).slice(0, MAX_DATASETS)
+  const done = runs
+    .filter((r) => r.status === 'completed' && r.dataset_exists && conversions.has(r.task.id) && !seen.has(r.dataset_dir) && seen.add(r.dataset_dir))
+    .slice(0, MAX_DATASETS)
   if (!done.length) return null
   return (
     <>
