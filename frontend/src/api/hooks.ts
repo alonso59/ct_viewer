@@ -5,6 +5,7 @@ import { requireReviewer, useReviewer } from '../state'
 import { api } from './client'
 import { POLL_MS, useConnection } from './connection'
 import { keys } from './keys'
+import { isViewPid } from './view'
 import { isTaskRunPending } from './taskStatus'
 import type { CaseFilter, LogKind } from './surface'
 import type {
@@ -57,6 +58,18 @@ export function useArchiveProject() {
     restore: useMutation({ mutationFn: (pid: string) => api.unarchiveProject(pid), onSuccess: done }),
   }
 }
+/** Reports opening a project once per project, which sorts the project list; reads write nothing */
+export function useReportOpen(pid: string) {
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!pid || isViewPid(pid)) return
+    api.projectOpened(pid).then(
+      () => qc.invalidateQueries({ queryKey: keys.projects() }),
+      () => undefined, // only the list order depends on it
+    )
+  }, [pid, qc])
+}
+
 export const useProject = (pid: string) =>
   useQuery({ queryKey: keys.project(pid), queryFn: () => api.getProject(pid), enabled: enabled(pid) })
 export const useRoots = (pid: string | null) =>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
-import { isViewPid, ProblemError, useProject, useProjectEvents, useProjectSync, type ServerEvent } from '../api'
+import { isViewPid, ProblemError, useProject, useProjectEvents, useProjectSync, useReportOpen, type ServerEvent } from '../api'
 import { usePhaseRuntime } from '../features/phase'
 import { ImportWizard } from '../features/import'
 import { logEvent } from '../features/jobs'
@@ -67,6 +67,7 @@ export function ProjectRoute() {
   const relink = useRootsCheck(readOnly ? '' : pid)
   const relinkAsked = useProjectDialogs((s) => s.relink === pid)
   useProjectSync(pid)
+  useReportOpen(pid)
   // The project's display settings; the initial layout once per project unless the URL has one
   const displayed = useRef<string | null>(null)
   useEffect(() => {

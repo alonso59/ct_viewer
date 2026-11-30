@@ -821,7 +821,7 @@
     "showTask": "Show task",
     "stale": "The live connection is down: progress refreshes every few seconds and may lag.",
     "cancel": "Cancel job",
-    "cancelNamed": "Cancel {{name}}"
+    "cancelNamed": "Cancel job: {{name}}"
   },
   "output": {
     "activity": "Activity",
