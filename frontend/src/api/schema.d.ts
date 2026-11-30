@@ -6603,6 +6603,11 @@ export interface components {
             reason?: string | null;
             /** Actions */
             actions?: string[];
+            /**
+             * Switchable
+             * @default false
+             */
+            switchable: boolean;
         };
         /** PluginList */
         PluginList: {

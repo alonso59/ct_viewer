@@ -39,6 +39,7 @@ export function registerTasks() {
 }
 
 export { syncTaskCommands, taskCommandId } from './commands'
+export { SchemaForm } from './SchemaForm'
 
 /** Mount once per writable project: keeps the `Task: Run …` commands in step with the task list */
 export function TaskCommands() {

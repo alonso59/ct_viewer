@@ -274,7 +274,11 @@ function Body({ pid, info, hidden }: { pid: string; info: TaskInfo; hidden?: boo
   const [segId, setSegId] = useState<string | null>(null)
   const [source, setSource] = useState<string | null>(null)
   const [browse, setBrowse] = useState<string | null>(null)
-  const [values, setValues] = useState<Record<string, unknown>>({})
+  // A setting the plugin's project settings name starts from the project's value (ADR-0071)
+  const [values, setValues] = useState<Record<string, unknown>>(() => {
+    const fields = Object.keys((m.settings_schema as { properties?: object } | null)?.properties ?? {})
+    return Object.fromEntries(Object.entries(project?.plugin_settings[info.plugin ?? ''] ?? {}).filter(([k]) => fields.includes(k)))
+  })
   const [estimate, setEstimate] = useState<{ est: TaskEstimate; selection: unknown; values: unknown } | null>(null)
   const [estimating, setEstimating] = useState(false)
   const [error, setError] = useState<unknown>(null)

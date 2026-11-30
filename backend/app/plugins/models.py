@@ -112,6 +112,8 @@ class PluginInfo(BaseModel):
     # Why the plugin is not ready and how to satisfy it; null when ready.
     reason: str | None = None
     actions: list[str] = Field(default_factory=list)
+    # A project may switch it off (an extension; never core review or a study pack)
+    switchable: bool = False
 
 
 class InvalidPlugin(BaseModel):

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { useTaskRuns, useTasks } from '../../api'
+import { useProject, useTaskRuns, useTasks } from '../../api'
 import { ProblemCard } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
@@ -16,7 +16,8 @@ export default function TasksView() {
   const pid = useWorkbench((s) => s.pid) ?? ''
   const { data, error, refetch } = useTasks()
   const runs = useTaskRuns(pid).data ?? []
-  const visible = (data?.tasks ?? []).filter((x) => !x.manifest.test_only || x.runner_online)
+  const off = useProject(pid).data?.disabled_plugins ?? []
+  const visible = (data?.tasks ?? []).filter((x) => (!x.manifest.test_only || x.runner_online) && !off.includes(x.plugin ?? ''))
   const byKind = (k: string) => visible.filter((x) => x.manifest.kind === k)
   return (
     <div className="tasks-view">
