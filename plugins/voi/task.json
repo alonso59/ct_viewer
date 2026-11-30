@@ -4,7 +4,7 @@
   "version": "1.1.0",
   "title": "Extract VOIs",
   "description": "Crops one VOI (image + mask) per organ side from the selected segmentation set and measures the lesions in each crop. Sides come from patient coordinates, so prone and feet-first scans are handled. Writes NIfTI in RAS, a voi_catalog.jsonl and the training files (lesion catalog, sampling profile, dataset fingerprint) into the derived root, and a lesions table for the dashboard.",
-  "kind": "conversion",
+  "kind": "extraction",
   "input": "items",
   "outputs": ["images", "tables"],
   "requires": { "modality": ["CT", "MR"], "scope": "complete", "without_vois": true, "seg": { "labels": [] } },

@@ -102,8 +102,7 @@ export function ImageSection() {
       </dd>
       {it.extra?.dicom_sidecar ? (
         <>
-          <dt />
-          <dd>
+          <dd className="props-wide">
             <button type="button" className="link small" onClick={() => setTags(!tags)}>
               {t(tags ? 'image.hideTags' : 'image.showTags')}
             </button>

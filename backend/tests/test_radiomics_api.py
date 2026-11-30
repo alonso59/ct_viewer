@@ -394,10 +394,12 @@ def test_cancel_then_resume(client: TestClient, proj: str, monkeypatch: pytest.M
     try:
         r = client.post(f"{url}/cancel")
         assert r.status_code == 200, r.text
-        assert r.json()["radiomics"]["status"] == "cancelled"
-        assert not (run_dir(client, proj, run["run_id"]) / "features.parquet").exists()
+        assert r.json()["radiomics"]["status"] == "cancelling"  # answered before the worker stops
     finally:
         gate.set()
+    wait(client, run["job_id"])
+    assert get_run(client, proj, run["run_id"])["status"] == "cancelled"
+    assert not (run_dir(client, proj, run["run_id"]) / "features.parquet").exists()
     r = client.post(f"{url}/resume")
     assert r.status_code == 202, r.text
     wait(client, r.json()["job_id"])
@@ -438,8 +440,9 @@ def test_interrupted_detection_and_resume_skips_parts(client: TestClient, proj: 
 def test_radiomics_runs_record_every_attempt_in_provenance(
     client: TestClient, proj: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RAD-17: each attempt, resumes included, is in provenance.json with the task's code digest,
-    so a resume across a code change is visible in the record."""
+    """RAD-17: each attempt, resumes included, is in provenance.json with the task's code digest;
+    a resume across a code change is refused unless the changes are accepted, and the accepted
+    exception is in the record."""
     from app.radiomics import service as radiomics_service
 
     run = start(client, proj, {"selection": sel()})
@@ -458,12 +461,17 @@ def test_radiomics_runs_record_every_attempt_in_provenance(
     monkeypatch.setattr(
         radiomics_service, "_identity", lambda: {**real(), "code_sha256": "sha256:changed"}
     )
-    r = client.post(f"{runs_url(proj, rid)}/resume")
+    refused = client.post(f"{runs_url(proj, rid)}/resume")
+    assert_problem(refused, "job-conflict")
+    assert "task code changed" in refused.json()["detail"]
+    assert refused.json()["actions"] == ["accept_changes"]
+    r = client.post(f"{runs_url(proj, rid)}/resume", json={"accept_changes": True})
     assert r.status_code == 202, r.text
     wait(client, r.json()["job_id"])
     log = json.loads((d / "provenance.json").read_text())["attempt_log"]
     assert [e["attempt"] for e in log] == [1, 2]
     assert log[1]["code_sha256"] == "sha256:changed" != log[0]["code_sha256"]
+    assert log[1]["exception"] == {"accepted_changes": ["the task code changed"]}
 
 
 def test_reproducibility_same_profile(client: TestClient, proj: str) -> None:

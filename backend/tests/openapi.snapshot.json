@@ -9310,6 +9310,13 @@
       "title": "Phase Vocabulary",
       "type": "array"
      },
+     "phases_in_use": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Phases In Use",
+      "type": "array"
+     },
      "project_id": {
       "title": "Project Id",
       "type": "string"
@@ -10996,6 +11003,7 @@
       "enum": [
        "queued",
        "running",
+       "cancelling",
        "completed",
        "completed_with_errors",
        "failed",
@@ -11420,6 +11428,7 @@
       "enum": [
        "queued",
        "running",
+       "cancelling",
        "completed",
        "completed_with_errors",
        "failed",
@@ -14990,6 +14999,7 @@
      "kind": {
       "enum": [
        "conversion",
+       "extraction",
        "analyzer",
        "features",
        "segmentation"
@@ -15546,6 +15556,11 @@
    "TaskRunListItem": {
     "description": "A run list row; a radiomics.pyradiomics row carries its radiomics run summary.",
     "properties": {
+     "amendments": {
+      "default": 0,
+      "title": "Amendments",
+      "type": "integer"
+     },
      "archived": {
       "default": false,
       "title": "Archived",
@@ -18193,6 +18208,11 @@
      "dataset_dir": {
       "title": "Dataset Dir",
       "type": "string"
+     },
+     "dataset_exists": {
+      "default": true,
+      "title": "Dataset Exists",
+      "type": "boolean"
      },
      "error": {
       "anyOf": [

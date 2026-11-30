@@ -594,6 +594,8 @@
     "cancelOpeningConfirm": "Stop opening? Nothing is shown yet and nothing is converted."
   },
   "tasks": {
+    "amended_one": "Changed after it ended: one recycle or restore edit; the counts are as recorded then",
+    "amended_other": "Changed after it ended: {{count}} recycle or restore edits; the counts are as recorded then",
     "gpu": {
       "scheduler": "The scheduler assigns GPUs",
       "schedulerCap": "The scheduler assigns GPUs (up to {{gpus}} per run)",
@@ -613,6 +615,7 @@
     },
     "kind": {
       "conversion": "Conversion",
+      "extraction": "Extraction",
       "analyzer": "Metadata analyzers",
       "segmentation": "Segmentation",
       "features": "Features"

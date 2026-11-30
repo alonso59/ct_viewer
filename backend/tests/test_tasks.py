@@ -341,9 +341,9 @@ def test_cancel_then_resume_skips_ok_items(
                 release.set()
             response = cancelling.result(timeout=20)
         assert response.status_code == 200, response.text
-        run = response.json()
     finally:
         release.set()
+    run = finish(env, proj, started)
     assert run["status"] == "cancelled", run
     assert 1 <= run["counts"]["ok"] < 3
     r = env.post(f"{API}/projects/{proj}/task-runs/{rid}/resume")
@@ -390,8 +390,9 @@ def test_a_cancelled_builtin_run_stays_exclusive_until_its_worker_returns(
             assert_problem(
                 env.post(f"{API}/projects/{proj}/task-runs", json=run_body()), "job-conflict"
             )
+            assert cancelling.result(timeout=5).json()["status"] == "cancelling"
             release.set()
-            assert cancelling.result(timeout=40).json()["status"] == "cancelled"
+            assert finish(env, proj, started)["status"] == "cancelled"
     finally:
         release.set()
     again = env.post(f"{API}/projects/{proj}/task-runs", json=run_body())
@@ -662,7 +663,8 @@ def test_mask_preparation_is_background_work_with_terminal_cleanup(
                     while ctx.jobs.get(started.json()["job_id"]).status != "cancelled":
                         assert time.monotonic() < deadline
                         time.sleep(0.01)
-                    assert not cancelling.done()
+                    # answered before the held worker returns; the run stays exclusive meanwhile
+                    assert cancelling.result(timeout=5).json()["status"] == "cancelling"
                     assert (
                         env.post(f"{API}/projects/{proj}/task-runs", json=body).status_code == 409
                     )

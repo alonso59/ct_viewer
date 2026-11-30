@@ -9,7 +9,7 @@ Python 3.12 · FastAPI · Pydantic v2. Package `app/`, dev tools `tools/`, tests
 - Review state: `eventstore` → `review` (records the core reads) → `curation`, `labeling`, `phase` (services).
 - Compute: `tasks` (with `plugins` loader and `selection`), `jobs`, `radiomics`, `imaging`, `voi` (VOI candidates, previews and sampling profiles over `plugins/voi/`), `events` (SSE).
 - Analysis: `variables`, `analytics`.
-- `tools/`: OpenAPI snapshot, mock recorder, fixture generator, acceptance and environment checks.
+- `tools/`: OpenAPI snapshot, mock recorder, fixture generator, acceptance and environment checks, the read-only run verifier (`verify_run`, TSK-22).
 
 **Entry points:** `app/main.py` (factory, lifespan), `app/context.py` (service container), `app/config.py` (env settings, OPS-03).
 

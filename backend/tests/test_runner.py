@@ -183,7 +183,12 @@ def test_cancel_sigterm_then_resume(env: tuple[TestClient, str], plugins: Path) 
     try:
         pdir = ctx_of(c).workspace.project_dir(pid)
         poll(lambda: (pdir / "tasks" / "runs" / rid / "items.jsonl").is_file())
-        run = c.post(f"{API}/projects/{pid}/task-runs/{rid}/cancel").json()
+        assert c.post(f"{API}/projects/{pid}/task-runs/{rid}/cancel").json()["status"] in {
+            "cancelling",
+            "cancelled",
+        }
+        wait(c, started["job_id"])
+        run = c.get(f"{API}/projects/{pid}/task-runs/{rid}").json()
         assert run["status"] == "cancelled" and run["counts"]["ok"] < 3
         job_dir = ws / "queue" / started["job_id"]
         poll(lambda: (job_dir / "exit.json").is_file())
@@ -218,8 +223,9 @@ def test_crashing_task_and_cancel_before_claim(env: tuple[TestClient, str], plug
         f"{API}/projects/{pid}/task-runs",
         json={"task_id": "test.crash", "selection": {"item_ids": ITEMS}},
     ).json()
-    run = c.post(f"{API}/projects/{pid}/task-runs/{s2['run_id']}/cancel").json()
-    assert run["status"] == "cancelled"
+    c.post(f"{API}/projects/{pid}/task-runs/{s2['run_id']}/cancel")
+    wait(c, s2["job_id"])
+    assert c.get(f"{API}/projects/{pid}/task-runs/{s2['run_id']}").json()["status"] == "cancelled"
     r2 = start_runner(ws, plugins, "--once")
     assert r2.wait(20) == 0
     assert not (ws / "queue" / s2["job_id"] / "claim").exists()

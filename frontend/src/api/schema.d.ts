@@ -6799,6 +6799,8 @@ export interface components {
              * @default false
              */
             read_only: boolean;
+            /** Phases In Use */
+            phases_in_use?: string[];
         };
         /**
          * ProjectPatch
@@ -7326,7 +7328,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
+            status: "queued" | "running" | "cancelling" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
             /** Created At */
             created_at: string;
             /** Started At */
@@ -7482,7 +7484,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
+            status: "queued" | "running" | "cancelling" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
             /** Created At */
             created_at: string;
             /** Started At */
@@ -8807,7 +8809,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "conversion" | "analyzer" | "features" | "segmentation";
+            kind: "conversion" | "extraction" | "analyzer" | "features" | "segmentation";
             /**
              * Input
              * @enum {string}
@@ -9052,6 +9054,11 @@ export interface components {
             } | null;
             control?: components["schemas"]["TaskControl"] | null;
             radiomics?: components["schemas"]["RunSummary"] | null;
+            /**
+             * Amendments
+             * @default 0
+             */
+            amendments: number;
         };
         /** TaskRunOutput */
         TaskRunOutput: {
@@ -9877,6 +9884,11 @@ export interface components {
             source: string;
             /** Dataset Dir */
             dataset_dir: string;
+            /**
+             * Dataset Exists
+             * @default true
+             */
+            dataset_exists: boolean;
             /** Settings */
             settings: {
                 [key: string]: unknown;

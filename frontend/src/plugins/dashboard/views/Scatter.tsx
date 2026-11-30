@@ -60,6 +60,8 @@ export function Scatter({ tableId, points, xName, yName, levelName, markLines, o
     return {
       ...brushOption(),
       legend: levels.length > 1 ? { data: levels.map(levelName), right: BRUSH_LEGEND_RIGHT } : { show: false },
+      // a legend row sits above the y-axis name, never on it
+      ...(levels.length > 1 ? { grid: { top: 56 } } : {}),
       tooltip: {
         trigger: 'item',
         formatter: (p: { data: Datum }) =>
