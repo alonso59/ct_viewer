@@ -9,13 +9,13 @@ fingerprint still matches. Never blocks import.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
-from app.core.errors import Problem
+from app.core.errors import JobConflict, Problem
 from app.core.fsio import atomic_write_json, read_json
 from app.core.ids import utc_now
 from app.core.locks import ProjectLocks
@@ -24,7 +24,9 @@ from app.jobs.types import JobInfo, JobSpec, WorkUnit
 
 if TYPE_CHECKING:
     from app.ingest.models import Item
+    from app.ingest.store import IndexStore
     from app.jobs.manager import JobManager
+    from app.projects.service import Workspace
 
 log = logging.getLogger("app.ingest.hashing")
 
@@ -142,3 +144,28 @@ async def start_hash_job(
         )
     )
     return HashJobStarted(job_id=info.job_id, n_files=len(units), n_skipped=skipped)
+
+
+def after_index_hook(
+    workspace: Workspace, store: IndexStore, jobs: JobManager, locks: ProjectLocks
+) -> Callable[[str], Awaitable[None]]:
+    """`AppContext.after_index` adapter: full hashes of the files not hashed yet, in the
+    background after every index; skipped while a hash job runs, never fails the index job."""
+
+    async def hook(project_id: str) -> None:
+        try:
+            await start_hash_job(
+                project_id=project_id,
+                index_dir=store.index_dir(project_id),
+                items=store.load(project_id).items,
+                resolve=workspace.resolver(project_id).resolve,
+                jobs=jobs,
+                locks=locks,
+                on_written=lambda: store.invalidate(project_id),
+            )
+        except JobConflict:
+            pass  # the running one hashes the same files
+        except Exception:
+            log.exception("hash scheduling failed", extra={"project_id": project_id})
+
+    return hook

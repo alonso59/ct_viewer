@@ -14,7 +14,7 @@ Python 3.12 · FastAPI · Pydantic v2. Package `app/`, dev tools `tools/`, tests
 **Entry points:** `app/main.py` (factory, lifespan), `app/context.py` (service container), `app/config.py` (env settings, OPS-03).
 
 **Boundaries**
-- `api → services → core`; services never import `api` or `context`, and packages form no import cycle except `ingest ↔ sources` (`tests/test_layering.py`). Plugins are reached only through `tasks/` (and `voi/`, which imports the VOI engine and profile lazily); the core libraries `rw_dicom` (`plugins/dicom/src`, an editable install), `plugins.protocol` and `plugins.runner` are imported directly, always lazily for `plugins.*` (PLG-11, `tests/test_plugin_boundary.py`).
+- `api → services → core`; services never import `api` or `context`, and packages form no import cycle except `ingest ↔ sources` (`tests/test_layering.py`). Plugins are reached only through their manifests (`tasks/` runs task entries; `voi/` loads the VOI engine and profile from the `voi.extract` entry's package); the core libraries `rw_dicom` (`plugins/dicom/src`, an editable install), `plugins.protocol` and `plugins.runner` are imported directly, always lazily for `plugins.*` (PLG-11, `tests/test_plugin_boundary.py`).
 - Paths only via `core.paths`, writes via `core.fsio`; `source` files opened `rb` only (BE-02/03, R1).
 - Heavy work (radiomics, meshes, thumbnails, npy conversion) runs in job workers, never in the API process (BE-12). No outbound network (BE-11).
 

@@ -211,7 +211,7 @@ class JobSpecBase(SelectionBase):
                 "target profile in the settings"
             )
         spec: dict[str, Any] = {
-            "task": {"id": m.id, "version": m.version},
+            "task": {"id": m.id, "version": m.version, "entry": m.runtime.entry},
             "settings": settings,
             # the project's study packs configure the analyzers
             "context": {

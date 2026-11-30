@@ -304,11 +304,14 @@ function openStream(pid: string): Stream {
     for (const l of s.listeners) l(e)
   }
   let dropped = false
+  let opened = false
   es.onopen = () => {
     setState('live')
     // Events published while we were away may be beyond the server's replay buffer
     // (or lost with a restart), so a reopen after an error refetches the project
     if (dropped) emit({ event: 'reset', data: {} })
+    else if (!opened) emit({ event: 'opened', data: { at: Date.now() } })
+    opened = true
     dropped = false
   }
   es.onerror = () => {
@@ -565,6 +568,7 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
         ),
       ),
     curationState: async (pid) => stateRows(await unwrap(client.GET('/api/v1/projects/{pid}/curation/state', { params: { path: { pid } } }))),
+    curationBinding: async (pid) => unwrap(client.GET('/api/v1/projects/{pid}/curation/binding', { params: { path: { pid } } })),
     queue: async (pid) =>
       ((await unwrap(client.GET('/api/v1/projects/{pid}/curation/queue', { params: { path: { pid }, query: { format: 'json' } } }))) as Schemas['QueueRow'][]).map((r) => ({
         scope: null,

@@ -20,8 +20,8 @@ const InspectorCuration = suspended(lazy(() => import('./CurationForm').then((m)
 const HistoryView = suspended(lazy(() => import('./History').then((m) => ({ default: m.HistoryView }))))
 const HistoryPanel = suspended(lazy(() => import('./History').then((m) => ({ default: m.HistoryPanel }))))
 
-/** Mount once in the workbench: shows "updated by" toasts for other reviewers' events. */
-export function useCurationRuntime(pid: string) {
+/** Mounted once per project: "updated by" toasts for other reviewers' events, active-item tracking. */
+function useCurationRuntime(pid: string) {
   const { t } = useTranslation()
   const onEvent = useCallback(
     (e: ServerEvent) => {
@@ -38,6 +38,11 @@ export function useCurationRuntime(pid: string) {
   useEffect(() => {
     return trackActiveItem()
   }, [])
+}
+
+function CurationRuntime({ pid }: { pid: string }) {
+  useCurationRuntime(pid)
+  return null
 }
 
 function currentStatus() {
@@ -72,6 +77,7 @@ const hasItem = () => {
 }
 
 export function registerCuration() {
+  registry.runtime({ id: 'curation', component: CurationRuntime })
   registry.view({ id: 'curation', writes: true, title: 'view.curation', icon: codicon('checklist'), order: 30, component: CurationView })
   registry.view({ id: 'history', title: 'view.history', icon: codicon('history'), order: 50, component: HistoryView })
   registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration })

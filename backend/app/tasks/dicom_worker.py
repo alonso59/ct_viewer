@@ -118,9 +118,11 @@ def main(job_dir: Path) -> int:
         atomic_write_json(job_dir / protocol.RESULT, {"error": error})
         return 0
     if spec.get("operation", "task") == "task":
-        from plugins.dicom.task import run
-
+        from app.tasks.builtin import load_entry
         from app.tasks.dicom_eta import for_job
+
+        # jobs written before the spec named its entry carry only the task id
+        run = load_entry(spec["task"].get("entry") or "plugins.dicom.task:run")
 
         timer = for_job(job_dir)
 
@@ -178,7 +180,7 @@ def main(job_dir: Path) -> int:
                 int(counts.get("converted", 0)) + int(counts.get("already_converted", 0)),
                 complete=not stop() and not counts.get("failed") and not counts.get("pending"),
             )
-        return code
+        return int(code)
     last_tick = float("-inf")
 
     def progress(counters: Mapping[str, object]) -> None:

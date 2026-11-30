@@ -16,7 +16,7 @@ from app.config import Settings
 from app.main import create_app
 from tests.conftest import make_settings
 from tests.test_contract import assert_problem
-from tests.test_e2e_import import import_root, sha_tree, wait_job
+from tests.test_e2e_import import import_root, sha_tree, wait_hashed
 from tests.test_imaging import forbid_source_writes
 
 API = "/api/v1"
@@ -52,7 +52,7 @@ def exported(
         f"{API}/projects", json={"name": "Bundle me / ccRCC", "packs": ["ccrcc"]}
     ).json()["project_id"]
     import_root(client, pid, data_root)
-    wait_job(client, client.post(f"{API}/projects/{pid}/hash-jobs").json()["job_id"])
+    wait_hashed(client, pid)  # every index starts a full hash (IMP-17)
     forbid_source_writes(monkeypatch, data_root)
     pdir: Path = client.app.state.ctx.workspace.project_dir(pid)  # type: ignore[attr-defined]
     (pdir / "cache" / "junk.bin").write_bytes(b"x")

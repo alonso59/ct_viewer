@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { LabelColumn } from '../../api'
+import type { LabelColumn } from '../api'
 
 export function CellEditor({ col, value, onCommit, onCancel }: { col: LabelColumn; value: unknown; onCommit: (v: unknown) => void; onCancel: () => void }) {
   const { t } = useTranslation()

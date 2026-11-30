@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // CUR-14: the curation panel shows previous and current comments from every reviewer of the case.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 import '../../i18n'
+import '../../i18n/lazy'
 import { api, type CurationEvent } from '../../api'
 import { DEMO_PID } from '../../api/mock/server'
 import { useWorkbench } from '../../shell'
@@ -35,4 +36,25 @@ test('CUR-14 the panel shows a physician and Agent GPT comment on the same targe
   expect(screen.getByText('Human review')).toBeVisible()
   expect(screen.getByRole('option', { name: 'Whole scan' })).toBeInTheDocument()
   expect(history).toHaveBeenCalledWith(DEMO_PID, { case_id: cid })
+})
+
+test('D9 (CUR-19): a decision made on earlier content carries a badge and still counts', async () => {
+  const cid = 'case_00001'
+  const iid = cid + '.01.complete.-'
+  useWorkbench.setState({ pid: DEMO_PID })
+  useViewerSync.setState({ activeCaseId: cid, activeItemId: iid })
+  const row = {
+    item_id: iid, case_id: cid, target: 'seg', status: 'accepted', priority: 'medium', comment: '', reviewer: 'Dr. AP',
+    at: '2026-11-20T12:00:00Z', add_to_queue: false, proposed_side: null, seg_id: 'imported',
+  } as const
+  vi.spyOn(api, 'listEvents').mockResolvedValue([])
+  vi.spyOn(api, 'curationState').mockResolvedValue([{ ...row, event_id: 'E1' }, { ...row, target: 'side', seg_id: null, event_id: 'E2' }])
+  vi.spyOn(api, 'curationBinding').mockResolvedValue({
+    n_decisions: 2, counts: { current: 1, 'earlier-content': 1, 'legacy-unverified': 0 }, by_actor: { human: 2 },
+    earlier_content: [{ case_id: cid, item_id: iid, target: 'seg', seg_id: 'imported', status: 'accepted', reviewer: 'Dr. AP', at: row.at, event_id: 'E1' }],
+  })
+  render(<QueryClientProvider client={new QueryClient()}><CurationForm /></QueryClientProvider>)
+  const list = await screen.findByRole('list', { name: 'Current decisions' })
+  expect(await within(list).findByText('Earlier content')).toBeVisible()
+  expect(within(list).getAllByText('Earlier content')).toHaveLength(1)
 })

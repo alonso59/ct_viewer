@@ -119,6 +119,51 @@ def _jsonl(rows: list[dict[str, Any]]) -> bytes:
     return b"".join((json.dumps(r, ensure_ascii=False) + "\n").encode() for r in rows)
 
 
+AMENDMENTS = "amendments.jsonl"
+
+
+def _run_dir(path: Path) -> Path | None:
+    """The task or radiomics run folder a written file belongs to, if any."""
+    parts = path.parts
+    for i in range(len(parts) - 2):
+        if parts[i] in ("tasks", "radiomics") and parts[i + 1] == "runs":
+            return Path(*parts[: i + 3])
+    return None
+
+
+def _amendments(writes: dict[Path, bytes], recycle_id: str, name: str) -> dict[Path, bytes]:
+    """Each run file a recycle or restore rewrites, journaled in that run's `amendments.jsonl`:
+    digests before and after, hash-chained, written in the same transaction as the rewrite."""
+    kind = "restore" if name == RESTORE else "recycle"
+    by_run: dict[Path, list[Path]] = {}
+    for path in writes:
+        run = _run_dir(path)
+        if run is not None and path.name != AMENDMENTS:
+            by_run.setdefault(run, []).append(path)
+    out: dict[Path, bytes] = {}
+    for run, paths in by_run.items():
+        journal = run / AMENDMENTS
+        lines = list(iter_jsonl(journal))
+        prev = lines[-1]["hash"] if lines else None
+        for path in sorted(paths):
+            before = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+            entry: dict[str, Any] = {
+                "seq": len(lines) + 1,
+                "at": utc_now(),
+                "kind": kind,
+                "recycle_id": recycle_id,
+                "file": str(path.relative_to(run)),
+                "sha256_before": before,
+                "sha256_after": hashlib.sha256(writes[path]).hexdigest(),
+                "prev": prev,
+            }
+            entry["hash"] = hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()
+            lines.append(entry)
+            prev = entry["hash"]
+        out[journal] = _jsonl(lines)
+    return out
+
+
 def _move_file(source: Path, target: Path) -> None:
     """Rename locally; across mounts, verify a durable copy before unlinking the original."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -522,6 +567,7 @@ class RecycleService:
         backups: str,
     ) -> None:
         """Back up, record as pending, then move and write; roll back on any failure."""
+        writes = {**writes, **_amendments(writes, manifest["recycle_id"], name)}
         for n, path in enumerate(writes):
             if path.exists():
                 backup = f"{backups}/{n}/{path.name}"

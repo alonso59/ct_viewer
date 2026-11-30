@@ -381,6 +381,8 @@
     "comment": "Comment",
     "commentPlaceholder": "What is wrong, and where (slices)?",
     "current": "Current decisions",
+    "earlierContent": "Earlier content",
+    "earlierContentHelp": "Decided on a mask or image that has changed since (re-imported or replaced). The decision still counts; review the case again to confirm it.",
     "more": "More statuses",
     "noActive": "Open a case to curate it.",
     "priority": "Priority",
@@ -890,6 +892,7 @@
     "revoked": "View-only link revoked"
   },
   "cohort": {
+    "chartUnavailable": "Charts need the Dashboards plugin, which is not available on this server.",
     "nav": {
       "search": "Search fields",
       "noMatch": "No matching fields",
