@@ -71,6 +71,8 @@ export interface Api {
   /** Candidate adapters for a folder or one file; refusals carry `actions[]` */
   detectSource(path: string): Promise<DetectResult>
   openPath(path: string): Promise<OpenSession>
+  /** The app's synthetic sample CT with its mask, for first use */
+  openSample(): Promise<OpenSession>
   openSourceOperation(operation: string): Promise<OpenSession>
   /** Header info of an Open-mode DICOM item */
   openDicomTags(sid: string, n: number): Promise<Record<string, unknown>>

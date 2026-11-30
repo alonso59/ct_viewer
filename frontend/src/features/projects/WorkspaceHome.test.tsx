@@ -3,11 +3,12 @@
 // exactly one primary action, and its empty Recent offers buttons.
 import * as RTooltip from '@radix-ui/react-tooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { vi } from 'vitest'
 
 import '../../i18n'
-import { keys, type ProjectSummary } from '../../api'
+import { api, keys, type OpenSession, type ProjectSummary } from '../../api'
 import { WorkspaceHome } from './WorkspaceHome'
 
 function home(projects: ProjectSummary[]) {
@@ -49,4 +50,28 @@ test('converted datasets: only conversion runs with their folder present', () =>
   render(<MemoryRouter><QueryClientProvider client={qc}><RTooltip.Provider><WorkspaceHome /></RTooltip.Provider></QueryClientProvider></MemoryRouter>)
   const list = screen.getByRole('list', { name: 'Converted datasets' })
   expect(within(list).getAllByRole('listitem').map((x) => x.querySelector('.home-project-name')?.textContent)).toEqual(['Kept dataset'])
+})
+
+// SRC-21 (UX audit §4.1): the sample CT opens from the home, in Open mode, without a project
+test('Open the sample CT goes to its Open session', async () => {
+  const opened = vi.spyOn(api, 'openSample').mockResolvedValue({ sid: '01SAMPLE', items: [] } as unknown as OpenSession)
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  qc.setQueryData(keys.projects(false), [])
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <RTooltip.Provider>
+          <Routes>
+            <Route path="/" element={<WorkspaceHome />} />
+            <Route path="/open/:sid" element={<p>open page</p>} />
+          </Routes>
+        </RTooltip.Provider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /Open the sample CT/ }))
+  expect(await screen.findByText('open page')).toBeInTheDocument()
+  expect(opened).toHaveBeenCalledOnce()
+  expect(qc.getQueryData(keys.open('01SAMPLE'))).toMatchObject({ sid: '01SAMPLE' })
+  vi.restoreAllMocks()
 })

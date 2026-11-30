@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { pickThumbItem, useCase, useCases, useArchiveProject, useProjects, useTasks, useWorkspaceRuns, type ProjectSummary } from '../../api'
+import { pickThumbItem, useCase, useCases, useArchiveProject, useOpenSample, useProjects, useTasks, useWorkspaceRuns, type ProjectSummary } from '../../api'
 import { IconButton, Progress, SliceThumb, fmtAgo, ProblemCard } from '../../lib'
 import { runCommand, toast, toastProblem } from '../../shell'
 import { BrandMark, Icon, codicon } from '../../theme'
@@ -137,6 +137,8 @@ function ArchivedList() {
 
 export function WorkspaceHome() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const sample = useOpenSample()
   const projects = useProjects()
   const creating = useProjectDialogs((s) => s.creating)
   const setCreating = (creating: boolean) => useProjectDialogs.getState().set({ creating })
@@ -186,6 +188,18 @@ export function WorkspaceHome() {
                 <span>
                   <strong>{t('home.convertDicom')}</strong>
                   <span className="muted">{t('home.convertDicomHelp')}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="home-action"
+                disabled={sample.isPending}
+                onClick={() => sample.mutate(undefined, { onSuccess: (s) => void navigate(`/open/${encodeURIComponent(s.sid)}`), onError: (e) => toastProblem(e) })}
+              >
+                <Icon spec={codicon('beaker')} size={20} />
+                <span>
+                  <strong>{t('home.openSample')}</strong>
+                  <span className="muted">{t('home.openSampleHelp')}</span>
                 </span>
               </button>
             </div>

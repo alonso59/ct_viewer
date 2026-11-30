@@ -326,6 +326,8 @@
     "openPath": "Open file or folder…",
     "sourceOperations": "Show recent work…",
     "openPathHelp": "View NIfTI, NumPy or DICOM without creating a project",
+    "openSample": "Open the sample CT",
+    "openSampleHelp": "A synthetic CT with kidneys and a lesion, to try the viewer",
     "convertDicom": "Convert DICOM…",
     "convertDicomHelp": "DICOM folder → NIfTI dataset with metadata, no project needed",
     "archived": "Archived projects",
