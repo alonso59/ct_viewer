@@ -117,6 +117,7 @@ For development and quick tests on any operating system: copy `.env.example` to 
 ## Persistent local user service
 
 P7g GPU admission follows OPS-16..20 and ADR-0034. Unconfigured GPU execution stays unavailable; an operator-configured local/server backend must pass effective checks before advertising tasks. Setup and trust/limit details have one owner: `../domain/SEGMENTATION_RUNTIMES.md`. `--preflight` without a deployment retains the original strict prerequisite report for diagnostics.
+An unsupervised external task and a plugin's `check.py` inherit only a fixed part of the runner's environment (`PATH`, `HOME`, user and locale names, `TMPDIR`, the conda prefix, `LD_LIBRARY_PATH` and the CUDA device variables) plus the names listed, `:`-separated, in the runner's `RW_TASK_ENV` (for example `RW_TASK_ENV=nnUNet_results`); supervised GPU tasks get only the environment their manifest declares. The API's access log keeps request paths and drops query strings.
 `RW_RUNNER_STORAGE_ROOT` and `RW_RUNNER_STORAGE_MAX_BYTES` are host-diagnostic inputs for an independently bounded, privately owned mounted filesystem; they do not configure a quota. `/`, symlinks and group/world-writable storage are refused. A free-space check is not an enforced budget.
 For explicitly authorized, GPU-free effect testing, use `backend`'s `tools.runner_host_probe --run`; details/results belong to `SEGMENTATION_JOB_TEST_PLAN.md`. It never enables lingering, installs tools, changes driver policy or touches input/model roots.
 
