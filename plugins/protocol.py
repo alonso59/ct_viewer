@@ -35,6 +35,8 @@ def pause_expired(job: Path) -> bool:
         return False
     try:
         request = json.loads((job / "control.json").read_text())
+        if "deadline_at" in request:  # wall clock: the task may run on another host than the API
+            return time.time() >= float(request["deadline_at"])
         return time.monotonic() >= float(request["deadline_mono"])
     except (OSError, ValueError, KeyError, TypeError):
         return time.time() >= (job / "pause").stat().st_mtime + 10

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -43,6 +44,8 @@ def test_queued_pause_and_archive_are_idempotent_and_retain_audit(
     url, job_id, job = start(client, pid, claimed=False)
     paused = client.post(f"{url}/pause")
     assert paused.status_code == 200, paused.text
+    request = json.loads((job / "control.json").read_text())
+    assert 0 < request["deadline_at"] - time.time() <= 10  # wall clock, readable on another host
     wait(client, job_id)
     first = client.get(url).json()
     assert first["status"] == "paused" and first["control"]["acknowledged_at"]

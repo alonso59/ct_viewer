@@ -41,7 +41,7 @@ Create a private (0600), operator-owned JSON file. Paths below are placeholders;
   "model_roots": ["/operator/nnUNet_results"],
   "derived_roots": ["/operator/workbench/derived"],
   "gpu_pool": ["0", "1", "2", "3", "4", "5", "6", "7"],
-  "limits": {"cpus": 12, "memory_mb": 32768, "tasks": 128, "seconds": 43200, "gpus": 4}
+  "limits": {"cpus": 12, "memory_mb": 32768, "tasks": 128, "seconds": 43200, "gpus": 2}
 }
 ```
 
@@ -56,9 +56,9 @@ cd backend
 .venv/bin/python -m tools.runner_host_probe --run --unprivileged
 ```
 
-Then start `scripts/rw-runner.py` with `--deployment /absolute/deployment.json`, the matching `--workspace`, trusted `--plugins`, `--tasks segment.nnunet` and `--concurrency 1`. Admission without a verified configured backend stays closed.
+Then start `scripts/rw-runner.py` with `--deployment /absolute/deployment.json`, the matching `--workspace`, trusted `--plugins`, `--tasks segment.nnunet` and `--concurrency 1`. Admission without a verified configured backend stays closed. While GPU jobs wait, the runner tries one of them per poll (queue order) and refreshes its heartbeat after it; a waiting job's admission script runs once until its `job.json` changes, and the task verifies its model and inputs again at launch.
 
-A run uses at most two GPUs (`MAX_GPUS`, fixed for every user and not a task setting), so other runs keep devices of the pool; optional `gpu_ids` (at most two) selects physical indices, resolved against fresh inventory to UUIDs. Configure additional devices by UUID. Empty selection uses ready approved devices automatically. Effective count is capped by pending cases; requested devices are never replaced with outside devices. nnU-Net uses its official partitioned inference CLI. Preprocessing and export workers are 1 or 2 per GPU and kind (`MAX_WORKERS`): with two GPUs and the 12-CPU budget that is at most 2 predictors, 4 preprocessors and 4 exporters.
+A run uses at most two GPUs (`MAX_GPUS`, fixed for every user and not a task setting), so other runs keep devices of the pool; a deployment file whose `limits.gpus` exceeds it is refused when the runner loads it, not capped; optional `gpu_ids` (at most two) selects physical indices, resolved against fresh inventory to UUIDs. Configure additional devices by UUID. Empty selection uses ready approved devices automatically. Effective count is capped by pending cases; requested devices are never replaced with outside devices. nnU-Net uses its official partitioned inference CLI. Preprocessing and export workers are 1 or 2 per GPU and kind (`MAX_WORKERS`): with two GPUs and the 12-CPU budget that is at most 2 predictors, 4 preprocessors and 4 exporters.
 
 The task's **Check GPUs** button waits up to 20 seconds for a new runner inventory reading and refreshes the device choices, free memory and per-GPU budget. Every host GPU is listed with a state: ready (green: in the pool, enough free memory, idle), warning (yellow: usable but shared with other work) or unavailable (red: not in the approved pool or not enough free memory; it cannot be picked). It does not reserve devices or start inference. The state uses the allocator's admission rule; launch checks memory again. Shared memory can change during inference.
 
