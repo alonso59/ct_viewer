@@ -14,7 +14,7 @@ from tests.test_api_ingest import ctx_of
 
 
 def test_known_namespaces_are_the_announced_ones() -> None:
-    assert NAMESPACES == {"curation", "labeling", "phase"}
+    assert {"curation", "labeling", "phase"} == NAMESPACES
 
 
 def test_an_unknown_namespace_is_refused_before_any_write(client: TestClient) -> None:
