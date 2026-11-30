@@ -69,6 +69,7 @@ class Supervisor:
         )
         self.record: dict[str, Any] | None = None
         self.last_error = ""
+        self.session_bus: dict[str, Any] | None = None  # None: not checked (no user-service attempts)
 
     def diagnostics(self, *, verify_host: bool = False) -> dict[str, Any]:
         report = self.verify() if verify_host else {"ready": False, "blockers": ["effective_checks_not_run"]}
@@ -113,6 +114,7 @@ class Supervisor:
 
         self.verify_allocation_policy()
         report = run_probe(unprivileged=True)
+        self.session_bus = report.get("session_bus")
         if not report["ready"]:
             raise ValueError("unprivileged containment failed: " + ", ".join(report.get("blockers", [])))
         self.recover()
