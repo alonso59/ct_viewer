@@ -13,6 +13,7 @@ from app.api.v1.deps import Ctx
 from app.api.v1.imports import ingest_service
 from app.context import AppContext
 from app.core.errors import JobConflict
+from app.imaging import thumbnails
 from app.ingest.relink import VerifyReport, verify_root
 from app.projects.models import (
     Modality,
@@ -137,6 +138,9 @@ async def patch_project(
         ctx.index.invalidate(pid)  # the deprecated `mask` alias follows default_seg
     if fields:
         ctx.bus.publish(pid, "project.updated", {"fields": fields})
+    if {"display", "label_map"} & set(fields):
+        # thumbnails show the CT window and the label colours
+        await thumbnails.schedule_thumbnails(ctx.workspace, ctx.index, ctx.jobs, pid)
     detail = ctx.workspace.detail(pid)
     response.headers["ETag"] = detail.etag
     return detail

@@ -1,13 +1,15 @@
 """Thumbnail job: 128 px mid-axial WebP at the default W/L with mask outlines.
 
 `render` / `render_batch` run in job workers: sources are read-only and output goes to
-`cache/thumbs/{image_fp}.webp`. `schedule_thumbnails` runs in the API process after an index
-rebuild.
+`cache/thumbs/{key}.webp`, the key covering every input of the picture (image, mask, window, label
+colours). `schedule_thumbnails` runs in the API process after an index rebuild.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
+import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
@@ -25,6 +27,7 @@ from app.imaging.npy_convert import CACHE_DIR, atomic_write_cache
 from app.jobs.types import JobInfo, JobSpec, WorkUnit
 
 if TYPE_CHECKING:
+    from app.ingest.models import Item
     from app.ingest.store import IndexStore
     from app.jobs.manager import JobManager
     from app.projects.service import Workspace
@@ -38,8 +41,16 @@ RGB = tuple[int, int, int]
 RenderTask = tuple[str, str | None, str, float, float, dict[int, RGB]]
 
 
-def thumb_path(project_dir: Path, image_fp: str) -> Path:
-    return project_dir / CACHE_DIR / "thumbs" / f"{image_fp}.webp"
+def thumb_key(item: Item, ww: float, wl: float, colors: dict[int, RGB]) -> str:
+    """A changed mask, window or label colour is a new picture, so a new file."""
+    image_fp = item.image.fp if item.image is not None else None
+    mask_fp = item.mask.fp if item.mask is not None and item.mask.format == "nifti" else None
+    raw = json.dumps([image_fp, mask_fp, ww, wl, sorted(colors.items())])
+    return hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+
+def thumb_path(project_dir: Path, key: str) -> Path:
+    return project_dir / CACHE_DIR / "thumbs" / f"{key}.webp"
 
 
 def hex_to_rgb(color: str) -> RGB:
@@ -173,7 +184,7 @@ async def schedule_thumbnails(
             or img.format != "nifti"
         ):
             continue
-        out = thumb_path(pdir, img.fp)
+        out = thumb_path(pdir, thumb_key(item, ww, wl, colors))
         if str(out) in tasks or out.exists():
             continue
         try:

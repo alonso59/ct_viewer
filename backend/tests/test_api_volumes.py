@@ -188,16 +188,31 @@ def test_thumbnails(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     done = portal.call(ctx.jobs.wait, job.job_id, 30.0)
     assert done.status == "succeeded"
 
-    fp = quick_fingerprint(env.data_root / CT)
-    assert thumbnails.thumb_path(env.pdir, fp).is_file()
+    def key() -> str:
+        cfg = ctx.workspace.get(env.pid)
+        colors = {e.value: thumbnails.hex_to_rgb(e.color) for e in cfg.label_map}
+        return thumbnails.thumb_key(ctx.index.get_item(env.pid, CT_ITEM), *cfg.display.ct_window(), colors)
+
+    first = key()
+    assert thumbnails.thumb_path(env.pdir, first).is_file()
     r = c.get(url)
     assert r.status_code == 200
     assert r.headers["content-type"] == "image/webp"
-    assert r.headers["etag"] == f'"{fp}"'
+    assert r.headers["etag"] == f'"{first}"'
     assert r.content[:4] == b"RIFF" and r.content[8:12] == b"WEBP"
-    assert c.get(url, headers={"If-None-Match": f'"{fp}"'}).status_code == 304
+    assert c.get(url, headers={"If-None-Match": f'"{first}"'}).status_code == 304
     assert c.get(env.url(NOMASK_ITEM, "thumbnail")).status_code == 200
     # voi items never get thumbnails
     assert c.get(env.url(NPY_ITEM, "thumbnail")).status_code == 404
     # nothing left to do
     assert portal.call(schedule) is None
+
+    # A new CT window is a new picture: the old file is not served, the pass renders the new one
+    etag = c.get(f"/api/v1/projects/{env.pid}").headers["etag"]
+    window = {"display": {"wl": {"CT": {"ww": 1500, "wl": -600}}}}
+    assert c.patch(f"/api/v1/projects/{env.pid}", json=window, headers={"If-Match": etag}).is_success
+    assert key() != first
+    assert c.get(url).status_code == 404
+    [again] = [j for j in ctx.jobs.list(env.pid) if j.kind == "thumbnail" and j.job_id != job.job_id]
+    assert portal.call(ctx.jobs.wait, again.job_id, 30.0).status == "succeeded"
+    assert c.get(url).headers["etag"] == f'"{key()}"'
