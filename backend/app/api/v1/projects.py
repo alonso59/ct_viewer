@@ -109,11 +109,16 @@ async def open_dataset(ctx: Ctx, body: DatasetOpen) -> list[ProjectDetail]:
 
 @router.get("/projects/{pid}", response_model=ProjectDetail)
 async def get_project(ctx: Ctx, pid: str, response: Response) -> ProjectDetail:
-    await ctx.workspace.touch_opened(pid)
     detail = ctx.workspace.detail(pid)
     detail.phases_in_use = sorted({it.phase.canonical for it in ctx.index.load(pid).items})
     response.headers["ETag"] = detail.etag
     return detail
+
+
+@router.post("/projects/{pid}/opened", status_code=204)
+async def project_opened(ctx: Ctx, pid: str) -> None:
+    """The app reports an open, so reads stay free of side effects."""
+    await ctx.workspace.touch_opened(pid)
 
 
 @router.patch(
