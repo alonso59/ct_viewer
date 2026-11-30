@@ -391,6 +391,7 @@ export type EstimateProgress = S['EstimateProgress']
 export type TaskRunRequest = S['TaskRunRequest']
 export type TaskRunStarted = S['TaskRunStarted']
 export type RunAttemptControl = S['RunAttemptControl']
+export type RunResume = S['RunResume']
 /** A radiomics row carries its run summary (`radiomics`) */
 export type TaskRunSummary = S['TaskRunListItem']
 export type TaskRunDetail = S['TaskRunDetail']

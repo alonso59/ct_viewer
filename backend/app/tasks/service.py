@@ -582,7 +582,7 @@ class TaskService(DriverBase):
         if rad.has_run(pid, rid):
             if failed_only:
                 raise JobConflict("Retry failed is supported only for DICOM conversion")
-            d = await rad.resume(pid, rid)
+            d = await rad.resume(pid, rid, accept_changes=accept_changes)
             return TaskRunStarted(run_id=rid, job_id=d.job_id, status="queued")
         run_dir = self.runs.run_dir(pid, rid)
         await self._recover_dicom(pid, run_dir)
@@ -628,7 +628,8 @@ class TaskService(DriverBase):
         if changes and not accept_changes:
             raise JobConflict(
                 f"Cannot resume: {'; '.join(changes)} since the last attempt. Start a new run, "
-                "or resume accepting the changes; the exception is recorded with the run."
+                "or resume accepting the changes; the exception is recorded with the run.",
+                actions=["accept_changes"],
             )
         segmentation = (
             self.workspace.get(pid).segmentation(rec.selection.seg_id)

@@ -105,8 +105,10 @@ function RunRow({ pid, run, jobs, onErrors }: { pid: string; run: RunSummary; jo
   const control = useRunControl(pid)
   const p = runProgress(run, jobs)
   const c = run.counts
-  const act = (action: 'cancel' | 'resume') =>
-    control.mutateAsync({ rid: run.run_id, action }).catch((e: unknown) => toastProblem(e, t('common.error')))
+  const act = (action: 'cancel' | 'resume', acceptChanges = false): Promise<unknown> =>
+    control.mutateAsync({ rid: run.run_id, action, acceptChanges }).catch((e: unknown) =>
+      toastProblem(e, t('common.error'), action === 'resume' ? { accept_changes: () => void act('resume', true) } : {}),
+    )
   const done = DONE.includes(run.status)
   return (
     <li className="list-row list-row-2" data-status={run.status}>

@@ -1012,6 +1012,7 @@
     "offlineDetail": "The app could not contact its server. Check that it is running, then try again."
   },
   "problemAction": {
+    "accept_changes": "Resume with the changes (recorded with the run)",
     "import_as": "Import as {{arg}}",
     "open": "View without a project",
     "choose_another_path": "Choose another file or folder",

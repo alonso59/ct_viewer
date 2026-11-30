@@ -46,7 +46,7 @@ export function RunRow({ pid, run }: { pid: string; run: TaskRunSummary }) {
   const stale = useStaleLive()
   const fenced = run.execution?.phase_step === true || run.task.id === 'dicom.convert'
   const [pending, setPending] = useState(false)
-  const control = async (action: RunAction) => {
+  const control = async (action: RunAction, acceptChanges = false) => {
     setPending(true)
     try {
       if (action === 'cancel') {
@@ -56,10 +56,10 @@ export function RunRow({ pid, run }: { pid: string; run: TaskRunSummary }) {
       else if (action === 'pause') await api.pauseTaskRun(pid, run.run_id)
       else if (action === 'archive') await api.archiveTaskRun(pid, run.run_id)
       else if (action === 'retry_failed') await api.retryFailedTaskRun(pid, run.run_id, { expected_attempt: run.attempts })
-      else if (fenced) await api.resumeTaskRun(pid, run.run_id, { expected_attempt: run.attempts })
-      else await api.resumeTaskRun(pid, run.run_id)
+      else if (fenced) await api.resumeTaskRun(pid, run.run_id, { expected_attempt: run.attempts, accept_changes: acceptChanges })
+      else await api.resumeTaskRun(pid, run.run_id, { accept_changes: acceptChanges })
     } catch (e) {
-      toastProblem(e)
+      toastProblem(e, undefined, action === 'resume' ? { accept_changes: () => void control('resume', true) } : {})
     }
     await qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
     setPending(false)

@@ -833,7 +833,13 @@ class RadiomicsService:
             self.runs.write(run_dir, rec)  # last: the folder is a run once its record exists
         return await self.get(pid, run_id)
 
-    async def _submit(self, pid: str, run_dir: Path, tasks: list[dict[str, Any]]) -> None:
+    async def _submit(
+        self,
+        pid: str,
+        run_dir: Path,
+        tasks: list[dict[str, Any]],
+        accepted: list[str] | None = None,
+    ) -> None:
         run_id = run_dir.name
 
         async def on_result(res: dict[str, Any]) -> None:
@@ -880,6 +886,7 @@ class RadiomicsService:
                 job_id=str(spec.job_id),
                 attempt=provenance.attempts(run_dir) + 1,
                 current=_identity(),
+                exception=accepted,
             )
         await self.runs.set_status(pid, run_dir, "running")
 
@@ -932,10 +939,19 @@ class RadiomicsService:
         await self.runs.cancel(pid, self.runs.run_dir(pid, rid))
         return await self.get(pid, rid)
 
-    async def resume(self, pid: str, rid: str) -> RunDetail:
-        """Re-run units without a part file; failures are retried."""
+    async def resume(self, pid: str, rid: str, *, accept_changes: bool = False) -> RunDetail:
+        """Re-run units without a part file; failures are retried. Refused when the task code,
+        manifest or app release changed since the last attempt, unless `accept_changes`, which
+        records the exception with the run."""
         run_dir = self.runs.run_dir(pid, rid)
         rec = await self.runs.resumable(pid, run_dir)
+        changes = provenance.drift(run_dir, _identity(), "")
+        if changes and not accept_changes:
+            raise JobConflict(
+                f"Cannot resume: {'; '.join(changes)} since the last attempt. Start a new run, "
+                "or resume accepting the changes; the exception is recorded with the run.",
+                actions=["accept_changes"],
+            )
         eng = self.engine()
         if eng.name != rec.engine.name or eng.version != rec.engine.version:
             raise FormatVersionUnsupported(
@@ -958,7 +974,7 @@ class RadiomicsService:
             rec = self.runs.read(run_dir)
             rec.status, rec.finished_at, rec.error = "queued", None, None
             self.runs.write(run_dir, rec)
-        await self._submit(pid, run_dir, tasks)
+        await self._submit(pid, run_dir, tasks, changes or None)
         return await self.get(pid, rid)
 
     def features(self, pid: str, rid: str, item_id: str | None, shape: str) -> pa.Table:

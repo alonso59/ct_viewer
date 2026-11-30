@@ -628,8 +628,8 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
           body: { run_ids: runIds, name },
         }),
       ),
-    async resumeRun(pid, rid) {
-      await unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } } }))
+    async resumeRun(pid, rid, acceptChanges = false) {
+      await unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } }, body: { accept_changes: acceptChanges } }))
       return radiomicsRun(pid, rid)
     },
     runFeatures: async (pid, rid, itemId) =>

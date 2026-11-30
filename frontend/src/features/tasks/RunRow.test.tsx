@@ -89,7 +89,7 @@ test('D29 phase controls use the displayed attempt and preserve the ordinary tas
   const resume = vi.spyOn(api, 'resumeTaskRun').mockResolvedValue({} as never)
   show({ status: 'interrupted', supervised: false, task: { ...base.task, id: 'analyzer.phase' }, attempts: 3, execution: { phase_step: true, cleanup_verified: true } })
   fireEvent.click(await screen.findByRole('button', { name: 'Resume' }))
-  await waitFor(() => expect(resume).toHaveBeenCalledWith(DEMO_PID, base.run_id, { expected_attempt: 3 }))
+  await waitFor(() => expect(resume).toHaveBeenCalledWith(DEMO_PID, base.run_id, { expected_attempt: 3, accept_changes: false }))
 })
 
 test('D23 DICOM partial failures offer a separately fenced retry', async () => {

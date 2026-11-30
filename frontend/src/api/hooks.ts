@@ -563,7 +563,7 @@ export function useStartRun(pid: string) {
 export function useRunControl(pid: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (p: { rid: string; action: 'cancel' | 'resume' }) => (p.action === 'cancel' ? api.cancelRun(pid, p.rid) : api.resumeRun(pid, p.rid)),
+    mutationFn: (p: { rid: string; action: 'cancel' | 'resume'; acceptChanges?: boolean }) => (p.action === 'cancel' ? api.cancelRun(pid, p.rid) : api.resumeRun(pid, p.rid, p.acceptChanges)),
     onSuccess: () => invalidateRuns(qc, pid),
   })
 }
