@@ -691,6 +691,31 @@
     "value": "Label value in the mask",
     "visible": "Show {{name}}"
   },
+  "browser": {
+    "title": "Data browser",
+    "open": "Open the data browser",
+    "subjects": "Subjects",
+    "studies": "Studies",
+    "seriesList": "Series",
+    "subject": "Subject",
+    "cases": "Cases",
+    "review": "Review",
+    "case": "Case",
+    "study": "Study",
+    "series": "Series",
+    "scan": "Scan",
+    "phase": "Phase",
+    "slices": "Slices",
+    "spacing": "Spacing (mm)",
+    "masks": "Masks",
+    "warnings": "Warnings",
+    "day": "Day {{day}}",
+    "exam": "Exam",
+    "allScans": "All scans",
+    "pick": "Select scan {{scan}}",
+    "toExplorer_one": "Select {{count}} scan in the Explorer",
+    "toExplorer_other": "Select {{count}} scans in the Explorer"
+  },
   "cohort": {
     "open": "Open Cohort",
     "showCase": "Show in Cohort"

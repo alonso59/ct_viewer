@@ -212,3 +212,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Data browser: three linked tables side by side */
+.data-browser {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(220px, 1fr) minmax(320px, 2fr);
+  gap: var(--sp-3);
+  height: 100%;
+  padding: var(--sp-3);
+  overflow: hidden;
+}
+.data-browser > section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+.data-browser-actions {
+  padding: var(--sp-2);
+  border-bottom: var(--border-width) solid var(--border-muted);
+}
+.data-browser tbody tr {
+  cursor: pointer;
+}
+.data-browser tbody tr[aria-selected='true'] {
+  background: var(--bg-selected);
+}
