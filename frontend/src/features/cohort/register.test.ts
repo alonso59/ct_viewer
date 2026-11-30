@@ -8,7 +8,6 @@ test('Cohort registers its navigator view, editor and open command', () => {
   const view = registry.views.find((v) => v.id === 'cohort')
   expect(view).toBeDefined()
   expect(view?.title).toBe('view.cohort')
-  expect(view?.hideImageSection).toBe(true)
   // The cohort itself reads; the queue action in its cell menu carries the write gate
   expect(view?.writes).toBeUndefined()
   expect(registry.commands.get('view.show.cohort')).toBeDefined()

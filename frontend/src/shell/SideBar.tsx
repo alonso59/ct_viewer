@@ -2,7 +2,6 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useLayout } from '../state'
-import { Icon, codicon } from '../theme'
 import { registry } from './registry'
 import { Sash } from './Sash'
 
@@ -24,22 +23,6 @@ export function SideBar() {
         <div className="sidebar-body">
           <View />
         </div>
-        {!view.hideImageSection && registry.imageSection.length > 0 ? (
-          <section className="sidebar-section" aria-label={t('view.image')}>
-            <button
-              type="button"
-              className="sidebar-section-toggle"
-              aria-expanded={layout.imageSectionOpen}
-              onClick={() => layout.toggle('imageSectionOpen')}
-            >
-              <Icon spec={codicon(layout.imageSectionOpen ? 'chevron-down' : 'chevron-right')} />
-              {t('view.image')}
-            </button>
-            {layout.imageSectionOpen
-              ? registry.imageSection.map(({ id, component: C }) => <C key={id} />)
-              : null}
-          </section>
-        ) : null}
       </aside>
       <Sash
         direction="v"

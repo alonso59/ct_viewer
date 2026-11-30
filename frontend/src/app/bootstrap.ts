@@ -61,7 +61,7 @@ export function bootstrap() {
   registerConsole()
   registerLibrary()
 
-  registry.view({ id: 'settings', title: 'view.settings', icon: codicon('settings-gear'), order: 100, position: 'bottom', component: SettingsView, hideImageSection: true })
+  registry.view({ id: 'settings', title: 'view.settings', icon: codicon('settings-gear'), order: 100, position: 'bottom', component: SettingsView })
   registry.editor({ type: 'design', component: DesignReference, id: () => 'design', title: () => i18n.t('design.title'), icon: () => codicon('symbol-color') })
   registry.status({ id: 'core.project', align: 'left', order: 10, component: ProjectStatus })
   registry.status({ id: 'core.live', align: 'left', order: 20, component: LiveStatus })

@@ -80,7 +80,7 @@ export function registerCuration() {
   registry.runtime({ id: 'curation', component: CurationRuntime })
   registry.view({ id: 'curation', writes: true, title: 'view.curation', icon: codicon('checklist'), order: 30, component: CurationView })
   registry.view({ id: 'history', title: 'view.history', icon: codicon('history'), order: 50, component: HistoryView })
-  registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration })
+  registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration, editors: ['case'] })
   registry.panelTab({ id: 'history', title: 'panel.history', order: 30, component: HistoryPanel })
   registry.editor({
     type: 'queue',

@@ -122,7 +122,7 @@ test('G3: review loop with the keyboard, review order and history', async ({ pag
   // A decision with a comment (CUR-05), recorded on the segmentation set on screen (VW-19)
   const bar2 = page.getByRole('navigation', { name: 'Activity bar' })
   await bar2.getByRole('button', { name: 'Curation', exact: true }).click()
-  const form = page.getByRole('complementary', { name: 'Curation' })
+  const form = page.getByRole('complementary', { name: 'Inspector' })
   await form.getByPlaceholder('What is wrong, and where (slices)?').fill('Leak at the upper pole, slices 20-24')
   await form.getByRole('button', { name: /^Minor/ }).click()
   await expect

@@ -21,8 +21,6 @@ export interface ViewContribution {
   component: ComponentType
   /** Header actions (icon buttons) rendered right of the view title */
   actions?: ComponentType
-  /** Hide the QuPath-style Image section under this view */
-  hideImageSection?: boolean
   useBadge?: () => number | null
   /** Needs write routes: hidden on a view-only link */
   writes?: boolean
@@ -134,6 +132,8 @@ export interface StatusItemContribution extends ItemContribution {
 export interface InspectorSectionContribution extends ItemContribution {
   title: string
   writes?: boolean
+  /** Editor types it belongs to (e.g. `case`); absent: every editor */
+  editors?: string[]
 }
 
 /** Modal work windows launched by a button (a plugin's `overlays`, e.g. the converter); rendered
@@ -190,7 +190,6 @@ class Registry {
   readonly statusItems: StatusItemContribution[] = []
   readonly inspectorSections: InspectorSectionContribution[] = []
   readonly quickOpen: QuickOpenProvider[] = []
-  readonly imageSection: ItemContribution[] = []
   readonly overlays: OverlayContribution[] = []
   /** Replaced (never mutated) on change, so it is a stable snapshot for `useSyncExternalStore` */
   outputChannels: readonly OutputChannelContribution[] = []
@@ -275,9 +274,6 @@ class Registry {
   private setChannels(list: readonly OutputChannelContribution[]) {
     this.outputChannels = list
     this.channelListeners.forEach((l) => l())
-  }
-  imageSectionContent(s: ItemContribution) {
-    upsert(this.imageSection, s)
   }
   getEditor<P extends object>(type: string): EditorContribution<P> | undefined {
     return this.editors.get(type) as unknown as EditorContribution<P> | undefined

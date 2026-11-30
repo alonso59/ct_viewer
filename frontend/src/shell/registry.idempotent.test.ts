@@ -23,7 +23,6 @@ const lists = () => ({
   inspectorSections: registry.inspectorSections,
   quickOpen: registry.quickOpen,
   overlays: registry.overlays,
-  imageSection: registry.imageSection,
 })
 const snapshot = () => Object.fromEntries(Object.entries(lists()).map(([k, l]) => [k, (l as Entry[]).map((e) => ({ id: e.id, component: e.component }))]))
 
@@ -40,12 +39,11 @@ test('every register* call replaces an entry with the same id (then sorts)', () 
     reg.inspector({ id: 't.inspector', title: 't', order: 1, component })
     reg.quickOpenProvider({ id: 't.quick', order: 1, component: component as never })
     reg.overlay({ id: 't.overlay', component })
-    reg.imageSectionContent({ id: 't.image', order: 1, component })
     reg.command({ id: 't.cmd', title: 't', run: () => undefined })
     reg.editor({ type: 't.editor', component: component as never, id: () => 'x', title: () => 'x', icon: () => ({}) as never })
   }
   expect(reg.views.map((v) => v.id)).toEqual(['t.first', 't.view'])
-  for (const l of [reg.views, reg.panelTabs, reg.tools, reg.statusItems, reg.inspectorSections, reg.quickOpen, reg.overlays, reg.imageSection]) {
+  for (const l of [reg.views, reg.panelTabs, reg.tools, reg.statusItems, reg.inspectorSections, reg.quickOpen, reg.overlays]) {
     expect(l.filter((e) => e.id.startsWith('t.')).every((e) => e.component === B)).toBe(true)
   }
   expect(reg.panelTabs).toHaveLength(1)

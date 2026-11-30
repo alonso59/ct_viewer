@@ -21,7 +21,6 @@ export function registerCohort() {
     icon: codicon('table'),
     order: 15,
     component: CohortViewSuspended,
-    hideImageSection: true,
   })
   registry.editor({
     type: 'cohort',

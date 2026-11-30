@@ -19,7 +19,6 @@ export function registerVariables() {
     order: 85,
     component: VariablesView,
     actions: VariablesActions,
-    hideImageSection: true,
   })
   const hasProject = () => useWorkbench.getState().pid !== null
   const openDialog = (d: 'derived') => {

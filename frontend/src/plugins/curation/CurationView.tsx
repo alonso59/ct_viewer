@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useCases, useQueue } from '../../api'
 import { Progress } from '../../lib'
 import { openEditor, useWorkbench } from '../../shell'
+import { useLayout } from '../../state'
 import { Icon, codicon } from '../../theme'
-import { CurationForm } from './CurationForm'
 import '../../i18n/lazy'
 
 export function CurationView() {
@@ -22,7 +22,15 @@ export function CurationView() {
         </div>
         <Progress value={reviewed} total={cases.length} label={t('progress.reviewed')} />
       </div>
-      <CurationForm />
+      {/* the decision form is in the Inspector next to the case; this brings it into view */}
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={() => useLayout.getState().set({ inspectorVisible: true, inspectorCollapsed: useLayout.getState().inspectorCollapsed.filter((id) => id !== 'curation.form') })}
+      >
+        <Icon spec={codicon('layout-sidebar-right')} />
+        {t('curation.showForm')}
+      </button>
       <button type="button" className="btn btn-sm" onClick={() => openEditor('queue', {})}>
         <Icon spec={codicon('checklist')} />
         {t('curation.openQueue')}
