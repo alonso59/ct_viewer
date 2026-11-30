@@ -178,8 +178,8 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-11-30 (Wave 4)",
-  branch: "wave4/workbench-ux on main 1a8f5e0 (Waves 0-3 merged, pull requests 10-12, 14; CI green). hpc/integration draft (pull request 13): first CI run found two environment bugs in the HPC code, fixed; Wave 3 merged into it, gates rerunning",
+  updated: "2026-11-30 (Wave 4a merged)",
+  branch: "main ed967c2: Waves 0-3 and 4a merged (pull requests 10-12, 14-16; CI green). hpc/integration draft (pull request 13): green, one wave behind main, waits for owner review",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -238,9 +238,10 @@ const DATA = {
       ["DONE", "Run lists count recycle or restore edits after a run ended (CUR-21)"],
       ["DONE", "An open phase vocabulary offers the phases the index uses (PHS-09)"],
     ]},
-    { id: "W4.3", t: "UX quick wins (audit §8 wave 1)", s: "IN-PROGRESS", items: [
-      ["TODO", "Slice bar: filled track, editable index, mm on hover"],
-      ["TODO", "File picker: editable path bar with type-to-filter"],
+    { id: "W4.3", t: "UX quick wins (audit §8 wave 1)", s: "DONE", items: [
+      ["DONE", "Slice bar: filled track in the plane colour, editable slice number (mm on hover left for 4b)"],
+      ["DONE", "Folder browser: editable path bar; a pasted file opens its folder with the file selected"],
+      ["TODO", "One curation form, system events in History, glossary labels: need the 4b decisions"],
     ]},
     { id: "W4.4", t: "Wave 4b: information architecture and review model", s: "TODO", items: [
       ["TODO", "Waits for your choices under Decide: activity bar, Inspector, Settings editor, Data browser, observers, comments, sample data"],
@@ -422,6 +423,8 @@ const DATA = {
       opts: [["synthetic", "A generated synthetic CT and mask"], ["public", "A public case", "Name the case and its licence in the note"], ["none", "No sample data"]] },
   ],
   findings: [
+    ["F-W4-01", "Open mode: after Close and Back, Chromium CI once showed the image's 404 card instead of 'This Open session has ended' (rerun green). The page kept the closed session's data from its cache.", "Fixed: a session closed in this tab is remembered as ended, so its URL shows the ended card with no request and no cached copy; a unit test recreates the race and fails on the old code."],
+    ["F-W4-02", "A recycle re-indexes, which starts the automatic hash pass; the next recycle waits for it.", "Short on small projects; noticeable on large ones."],
     ["F-W3-01", "With hashing after every index, a click on Compute full hashes right after an import raced the automatic job: Firefox CI found no new job.", "The hash and log specs now open the project before the import and follow the automatic job."],
     ["F-W3-02", "The HPC branch's own merges from main make a literal rebase stop on about 15 commits.", "Integrated with one merge commit; the original branch kept."],
     ["F-W3-04", "The HPC code had never run in CI: a container uid without a passwd entry crashed scheduler discovery, and the CI image lacked rw.env.example.", "Discovery falls back to the login name, else leaves accounts unknown; the CI allowlist ships the template."],

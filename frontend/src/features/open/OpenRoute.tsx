@@ -75,6 +75,10 @@ function AttachDialog({ root, onPick, onClose, error }: { root: string; onPick: 
   )
 }
 
+/** Sessions this tab closed. Their URL shows the ended session at once: no request, and no cached
+ *  copy of the session can bring its viewer back (seen on slow machines after Close then Back). */
+const closedHere = new Set<string>()
+
 export default function OpenRoute() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -92,13 +96,15 @@ export default function OpenRoute() {
       navigate('/', { replace: true })
     } })
   }, [pending, location.key, open, navigate])
-  const live = useOpenSession(sid)
+  const ended = !!sid && closedHere.has(sid)
+  const live = useOpenSession(ended ? null : sid)
   const session = live.data
   const path = session?.path ?? pending
   // `/open` with neither a session id nor a path to open: the next steps of an ended session
   const none = useMemo(() => new ProblemError(404, 'not-found', t('open.noSession'), t('open.noSessionHelp'), ['choose_another_path', 'home']), [t])
   const empty = useMemo(() => new ProblemError(404, 'not-found', t('open.noItems'), t('open.noItemsHelp'), ['choose_another_path', 'home']), [t])
-  const error = sid ? live.error : pending ? opening.error : none
+  const endedProblem = useMemo(() => new ProblemError(404, 'not-found', t('open.ended'), t('open.endedHelp'), ['choose_another_path', 'home']), [t])
+  const error = ended ? endedProblem : sid ? live.error : pending ? opening.error : none
   const isLoading = live.isLoading || opening.isPending
   const failed = !session && !!error // nothing was opened, so there is nothing to make a project from
   const attach = useAttachOpen(sid ?? '')
@@ -117,8 +123,9 @@ export default function OpenRoute() {
   const qc = useQueryClient()
   const close = async () => {
     if (session) {
+      closedHere.add(session.sid) // back to this URL = an ended session
       await api.closeOpen(session.sid).catch(() => undefined)
-      qc.removeQueries({ queryKey: keys.open(session.sid) }) // back to this URL = an ended session
+      qc.removeQueries({ queryKey: keys.open(session.sid) })
     }
     navigate('/')
   }
