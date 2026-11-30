@@ -116,17 +116,23 @@ def _summary(r: RunSummary | RunDetail) -> TaskRunListItem:
 class RadiomicsTask(RadiomicsService):
     queue_dir: Path  # set by the task service: where the host runner finds scheduler jobs
 
-    async def resume(self, pid: str, rid: str) -> RunDetail:
+    async def resume(self, pid: str, rid: str, *, accept_changes: bool = False) -> RunDetail:
         rec = self.runs.read(self.runs.run_dir(pid, rid))
         if rec.compute_profile:
             require_cpu_profile(self.workspace.root, self.queue_dir, rec.compute_profile)
-        return await super().resume(pid, rid)
+        return await super().resume(pid, rid, accept_changes=accept_changes)
 
-    async def _submit(self, pid: str, run_dir: Path, tasks: list[dict[str, Any]]) -> None:
+    async def _submit(
+        self,
+        pid: str,
+        run_dir: Path,
+        tasks: list[dict[str, Any]],
+        accepted: list[str] | None = None,
+    ) -> None:
         """A run with a compute profile is one scheduler job, published to the runner's queue."""
         rec = self.runs.read(run_dir)
         if not rec.compute_profile:
-            await super()._submit(pid, run_dir, tasks)
+            await super()._submit(pid, run_dir, tasks, accepted)
             return
         require_cpu_profile(self.workspace.root, self.queue_dir, rec.compute_profile)
         job_id = new_ulid()
@@ -154,6 +160,7 @@ class RadiomicsTask(RadiomicsService):
         }
         atomic_write_json(job_dir / "pending-job.json", spec)
         await self.runs.submit(pid, run_dir, self._follower(pid, run_dir, job_id, spec))
+        await self._record_attempt(pid, run_dir, job_id, accepted)
 
     @staticmethod
     def _collect_parts(run_dir: Path, job_dir: Path) -> None:

@@ -862,6 +862,12 @@ class RadiomicsService:
             job_id=new_ulid(),
         )
         await self.runs.submit(pid, run_dir, spec)
+        await self._record_attempt(pid, run_dir, str(spec.job_id), accepted)
+        await self.runs.set_status(pid, run_dir, "running")
+
+    async def _record_attempt(
+        self, pid: str, run_dir: Path, job_id: str, accepted: list[str] | None
+    ) -> None:
         async with self.locks(pid):
             rec = self.runs.read(run_dir)
             provenance.record_attempt(
@@ -870,12 +876,11 @@ class RadiomicsService:
                 settings_hash=rec.profile_hash,
                 seg_id=rec.selection.seg_id,
                 inputs=[i.model_dump(mode="json") for i in rec.inputs],
-                job_id=str(spec.job_id),
+                job_id=job_id,
                 attempt=provenance.attempts(run_dir) + 1,
                 current=_identity(),
                 exception=accepted,
             )
-        await self.runs.set_status(pid, run_dir, "running")
 
     async def _record_failures(
         self, pid: str, run_dir: Path, results: Sequence[dict[str, Any]]

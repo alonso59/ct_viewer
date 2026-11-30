@@ -516,6 +516,8 @@ def test_cancelled_compute_profile_is_retained_on_resume(
     )
     url = runs_url(proj, run["run_id"])
     assert client.post(f"{url}/cancel").status_code == 200
+    wait(client, run["job_id"])  # cancel answers before the job stops
+    assert get_run(client, proj, run["run_id"])["status"] == "cancelled"
     assert get_run(client, proj, run["run_id"])["compute_profile"] == "cpu"
 
     queue = ctx_of(client).settings.workspace_root / "queue"
