@@ -46,7 +46,7 @@ New requirements: TSK-21, TSK-22. Changed: IMP-12, TSK-18, RAD-17, CUR-21, PHS-0
 | Each bug and carried item has a test that fails on the previous code | PASS, except the visual-only B6 |
 | No persisted format change without a migration test | PASS (`dataset_exists` and `amendments` are read-time fields; nothing new is stored) |
 | Deep links and saved layouts unchanged | PASS (UI-31 snapshot unchanged) |
-| Full gate green in CI | §G |
+| Full gate green in CI | PASS (§G) |
 
 ## E. Not done, carried forward
 
@@ -62,4 +62,4 @@ W4-IA activity bar, W4-INS Inspector, W4-SET Settings editor and per-project plu
 
 ## G. CI
 
-Pull request 15 checks are the record; the result is added when they finish. The HPC integration (pull request 13) is green on all four checks and stays a draft for owner review.
+Pull request 15: the first run failed one Firefox check, the two-reviewer spec waiting for the curation panel at the default 5 s (CI Firefox renders WebGL in software, as found in Wave 1); `82cf0e2` gives that step the 15 s the spec's later checks already allow. The second run passed verify, Chromium, Firefox and image; merged as `63b51a3`. The quick wins and this report follow in their own pull request. The HPC integration (pull request 13) is green on all four checks and stays a draft for owner review.
