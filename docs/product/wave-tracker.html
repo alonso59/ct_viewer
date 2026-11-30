@@ -46,6 +46,7 @@ header { display: grid; gap: 10px; }
 section { display: grid; gap: 14px; }
 .pill { display: inline-block; font-family: var(--f-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
 .PASS, .DONE { color: var(--pass); background: var(--pass-bg); }
+.MOVED { color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .FAIL { color: var(--fail); background: var(--fail-bg); }
 .BLOCKED, .OPEN { color: var(--block); background: var(--block-bg); }
 .NOT-RUN, .TODO, .DEFERRED { color: var(--todo); background: var(--todo-bg); }
@@ -102,6 +103,20 @@ footer { color: var(--muted); font-size: 12.5px; }
 .card-f button { font: inherit; font-size: 13.5px; font-weight: 500; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--panel); cursor: pointer; }
 .card-f button:disabled { opacity: 0.5; cursor: default; }
 .card-f .state { font-size: 12.5px; color: var(--muted); }
+.bar { height: 8px; border-radius: 4px; background: var(--todo-bg); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--pass); border-radius: 4px; }
+.pct { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pct b { color: var(--fg); font-family: var(--f-display); font-size: 15px; font-weight: 600; }
+.gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.gap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.gap.full { border-color: color-mix(in srgb, var(--pass) 45%, var(--line)); }
+.gap h3 { display: grid; gap: 2px; }
+.gap h3 small { font-family: var(--f-body); font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.gap h4 { margin: 0; font-size: 11px; font-family: var(--f-mono); font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.gap h4.you { color: var(--block); }
+.gap ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
+.gap li small { color: var(--muted); }
+.gap p.ok { color: var(--pass); font-size: 13.5px; }
 @media (max-width: 560px) {
   .card-h { grid-template-columns: 44px 1fr; } .card-h .pill { grid-column: 2; justify-self: start; }
   .card .why, .opts, .card-f { padding-left: 0; }
@@ -119,6 +134,11 @@ footer { color: var(--muted); font-size: 12.5px; }
   </header>
 
   <div class="strip" id="strip"></div>
+
+  <section aria-labelledby="left-h">
+    <h2 id="left-h">What is left per wave <small>done work items and passed criteria, out of everything that stays in the wave; items moved to a later wave count there</small></h2>
+    <div class="gaps" id="gaps"></div>
+  </section>
 
   <section aria-labelledby="decide-h">
     <h2 id="decide-h">Decide <small>open owner decisions; pick an option and save. The recommended option is first. Your choices are kept with this page and Claude reads them back.</small></h2>
@@ -178,8 +198,8 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-11-30 (Wave 5 planned)",
-  branch: "main 15a59e2: Waves 0-4 merged (pull requests 10-12, 14-23; CI green). wave5/plan: the Wave 5 plan for your review. hpc/integration draft (pull request 13): green, behind main, waits for owner review",
+  updated: "2026-11-30 (Wave 5 started)",
+  branch: "main 15a59e2: Waves 0-4 merged (pull requests 10-12, 14-23). Wave 5: plan in pull request 24; hpc/integration has main merged again and its local gate is running (pull request 13)",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -188,7 +208,7 @@ const DATA = {
     ["Frontend tsc passes with every plugin removed, required in make check and CI", "PASS", "scripts/zero-plugin-check.mjs in make typecheck, 10 plugin folders removed (PLG-16)"],
     ["The core imports no extension module", "PASS", "KNOWN_EXTENSION_IMPORTS empty: DICOM task and VOI engine reached through their manifest entries (PLG-11)"],
     ["Deep links and saved layouts unchanged", "PASS", "urls.test.ts inline snapshot unchanged since the safety net (UI-31); ids golden after import and reindex (TST-28)"],
-    ["HPC branch integrated with its gates green", "IN-PROGRESS", "hpc/integration: local gates green; first CI run failed on two HPC bugs never run in CI before (uid without passwd entry, rw.env.example missing from the CI image), both fixed with a test; owner review pending (draft pull request 13)"],
+    ["HPC branch integrated with its gates green", "MOVED", "hpc/integration: local gates green; first CI run failed on two HPC bugs never run in CI before (uid without passwd entry, rw.env.example missing from the CI image), both fixed with a test. Moved to Wave 5 step 1: owner review of pull request 13"],
     ["Each carried item closed with a test that fails on the previous code", "PASS", "SSE first connection, analyzer cancel (TSK-20), hashing after index (IMP-17), provenance (RAD-17), phase priority (PHS-10), badge (CUR-20), journal (CUR-21); the rest carried to Wave 4"],
     ["Full gate green in CI", "PASS", "Pull request 14: verify, chromium, firefox, image green; merged as 1a8f5e0. An earlier run failed one Firefox spec that raced the automatic hash job (fixed in 06f2ee0)"],
   ],
@@ -215,28 +235,32 @@ const DATA = {
     ["Consistent decision register and revised roadmap", "PASS", "PLATFORM.md §Decision register, §Waves; ROADMAP phase PX; make reqs: 0 errors"],
     ["Baseline verification report", "PASS", "Pristine d091ebd and branch head 73b2729: make -k check FULL_TESTS=1 PASS with the CI lock. Local only, not CI"],
     ["Release-critical CI weaknesses addressed or named as blockers", "PASS", "Branch green in CI including both browsers (https://github.com/alonso59/ct_viewer/actions/runs/46266260031); main still has no branch protection (admin, O-6)"],
-    ["Architecture-critical workflows have characterization tests", "FAIL", "Added: manifest hashes, zero-plugin import, 4 integrity xfails. Existing: DICOM golden, runner safety. Missing: CT-01..CT-14 id, URL, event, API, radiomics goldens"],
+    ["Architecture-critical workflows have characterization tests", "FAIL", "Added: manifest hashes, zero-plugin import, integrity tests, id golden and URL snapshot (Wave 3). Missing: event, API surface and radiomics table goldens"],
     ["Source-operations defect: regression test and verified fix", "PASS", "test_source_operations_stale_project.py failed (404) before, passes after; dev UI polling 200"],
     ["Critical security findings: fix, containment or explicit blocking status", "PASS", "RB2 fixed (NFR-19), RB3 empty roots fixed, S6 discovery fixed; RB9 and S6 environment disclosed as open with their milestone"],
-    ["Existing project compatibility evaluated", "FAIL", "Only synthesized migration tests exist; no stored old-format corpus (RB7). Wave 1 step 9"],
+    ["Existing project compatibility evaluated", "PASS", "Wave 1: stored format corpus v3.1.4 to v3.7.1 opened by HEAD (TST-27); was FAIL at the end of Wave 0"],
     ["HPC branch preserved, verification requirements documented", "PASS", "Both refs untouched; trial merge (13 conflicts) recorded; runner gate 155 and backend 1600 passed; cluster needs in PLATFORM.md §HPC branch"],
     ["Scientific integrity defects: reproducible evidence and priorities", "PASS", "test_integrity_characterization.py: 4 strict xfails fail on the asserted property (--runxfail)"],
     ["No unapproved destructive migration or production change", "PASS", "Worktree only; production :5180 and its config only read; no data migration"],
     ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
   ],
   wps: [
-    { id: "W5.0", t: "Wave 5 plan (PLATFORM.md §Wave 5 plan)", s: "IN-PROGRESS", items: [
-      ["DONE", "Plan written: 13 steps, HPC branch first because X6, the protocol definition and H3 touch its files"],
-      ["TODO", "1 HPC integration: merge main into pull request 13, gates, owner review, merge (W5-HPC)"],
+    { id: "W5.0", t: "Wave 5: deployment portability, security completion, HPC validation", s: "IN-PROGRESS", items: [
+      ["DONE", "Plan in PLATFORM.md §Wave 5 plan; owner decisions taken 2026-11-30"],
+      ["IN-PROGRESS", "1 HPC integration: main merged into the branch again (Waves 4a, 4b); gates, CI, then your review of pull request 13", "you"],
       ["TODO", "2 Roots: refuse a root holding the workspace or derived root; dot-directory rule keeping .workbench; release check (W5-ROOTS)"],
       ["TODO", "3 SEC2: opening a project writes nothing; the app reports the open"],
       ["TODO", "4 SEC3, SEC3b: /roots through the path guard; shadowing scripts badged and opt-in; imported view token cleared"],
-      ["TODO", "5 SEC5: allowlisted runner environment plus a declared pass-through list; access-log scrub (W5-ENV)"],
-      ["TODO", "6 D16: characterize, then a Content Security Policy and frame-ancestors (W5-CSP)"],
-      ["TODO", "7 X6: readiness from advertised tasks, lock comparison, release tree, rollback active-work check"],
+      ["TODO", "5 SEC5: allowlisted runner environment plus the deployment file's pass-through list; access-log scrub (W5-ENV)"],
+      ["TODO", "6 D16: characterize, then enforce a Content Security Policy and frame-ancestors (W5-CSP)"],
+      ["TODO", "7 X6: readiness from advertised tasks, lock comparison, release tree, rollback active-work check, CI-green release rule"],
       ["TODO", "8 I6: schema_version on tolerant namespaces; workspace.json migration and .bak rollback"],
-      ["TODO", "9 One run-protocol definition; 10 H3 remainder (gpus limit, one start per poll, pause deadline)"],
-      ["TODO", "11 GPU sandbox D-Bus escape (W5-GPU); 12 peer-UID check (W5-UID); 13 real SLURM acceptance (W5-SLURM)"],
+      ["TODO", "9 One run-protocol definition (after step 1)"],
+      ["TODO", "10 H3 remainder: gpus limit, one start() per poll, pause deadline (after step 1)"],
+      ["TODO", "11 GPU sandbox: contain the user D-Bus escape (W5-GPU)"],
+      ["TODO", "12 Peer-UID check recorded as not run: no second account (W5-UID)"],
+      ["TODO", "13 Real SLURM acceptance (M3, M4, M7, M8, M18) in a cluster window: dates not given yet (W5-SLURM)", "you"],
+      ["TODO", "14 Collaborative laboratory server profile (O-5)"],
     ]},
     { id: "W4.1", t: "UX audit bugs and S15", s: "DONE", items: [
       ["DONE", "B2 Home lists only conversions whose dataset folder exists; B3 phase codes without a name show the code"],
@@ -254,7 +278,7 @@ const DATA = {
     { id: "W4.3", t: "UX quick wins (audit §8 wave 1)", s: "DONE", items: [
       ["DONE", "Slice bar: filled track in the plane colour, editable slice number (mm on hover left for 4b)"],
       ["DONE", "Folder browser: editable path bar; a pasted file opens its folder with the file selected"],
-      ["TODO", "One curation form, system events in History, glossary labels: need the 4b decisions"],
+      ["DONE", "One curation form and system events in History: built in Wave 4b (W4.4)"],
     ]},
     { id: "W4.4", t: "Wave 4b: information architecture and review model", s: "DONE", items: [
       ["DONE", "Slice 1: synthetic sample CT from the home; imports and scripts in History, agents marked (SRC-21, CUR-22)"],
@@ -263,15 +287,18 @@ const DATA = {
       ["DONE", "Slice 4: data browser tab: subjects, studies, series (UI-32)"],
       ["DONE", "Slice 5: plugin settings, details tab, per-project switch (ADR-0071, PLG-10)"],
       ["DONE", "Slice 6: comment threads with pins, blind review, assignments, agreement (ADR-0072, CUR-23..26)"],
-      ["TODO", "Not done: slice-bar mm and mask ticks, searchable settings editor, drag and drop, pack glossary labels"],
+      ["TODO", "Slice bar: position in mm on hover and mask ticks", "unscheduled"],
+      ["TODO", "Searchable settings editor with scope badges and reset", "unscheduled"],
+      ["TODO", "Drag and drop of cases and files", "unscheduled"],
+      ["TODO", "Glossary labels from packs", "unscheduled"],
     ]},
-    { id: "W3.0", t: "HPC integration (O-2)", s: "IN-PROGRESS", items: [
+    { id: "W3.0", t: "HPC integration (O-2)", s: "MOVED", items: [
       ["DONE", "hpc/integration: one merge of main (a rebase replays the branch's own merges); original branch untouched"],
       ["DONE", "HPC ADRs 0063-0066, API rows 87-89; main's guard before the sign-in gate; job adds its node name to ALLOWED_HOSTS"],
       ["DONE", "Runner gate 157, backend 1735, frontend 687 locally; draft pull request 13"],
       ["DONE", "First CI run: discovery crashed for a uid without a passwd entry; rw.env.example missing from the CI image. Both fixed"],
-      ["TODO", "Owner review; nnU-Net runs interrupted before the deploy are refused on resume (manifest hash changed)"],
-      ["TODO", "Real SLURM acceptance (Wave 5, needs a cluster)"],
+      ["MOVED", "Owner review and merge; nnU-Net runs interrupted before the deploy are refused on resume (manifest hash changed)", "Wave 5 step 1"],
+      ["MOVED", "Real SLURM acceptance (needs a cluster)", "Wave 5 step 13"],
     ]},
     { id: "W3.1", t: "Safety net, P4, P5", s: "DONE", items: [
       ["DONE", "Item and case id golden after import and reindex; URL table snapshot (TST-28, UI-31)"],
@@ -287,13 +314,13 @@ const DATA = {
       ["DONE", "Analyzer tasks honour cancel (TSK-20); full hashing after every index (IMP-17)"],
       ["DONE", "Provenance for radiomics and workspace runs (RAD-17); earlier-content badge (CUR-20); recycle journal (CUR-21)"],
       ["DONE", "Scan picking by the project's phase priority (PHS-10); kidney window kept as a preset, never a default"],
-      ["TODO", "Wave 4: I4 verifier, effective counts in run views, resume UI with the radiomics refusal, prompt cancel, open-vocabulary phases"],
+      ["DONE", "Carried to Wave 4 and closed there: verifier, effective counts, resume button, prompt cancel, open vocabulary (W4.2)"],
     ]},
     { id: "W2.1", t: "Backend boot hygiene (X1, P6, P3)", s: "DONE", items: [
       ["DONE", "Package cycle of 12 cut to ingest and sources; review records in app/review; services never read the AppContext"],
       ["DONE", "Plugin boundary: core libraries rw_dicom, plugins.protocol, plugins.runner; three listed extension imports may only shrink"],
       ["DONE", "Run-protocol names pinned equal on both sides"],
-      ["TODO", "Single protocol definition: needs plugins/ on the production import path (Wave 5, HPC-contested files)"],
+      ["MOVED", "Single protocol definition: needs plugins/ on the production import path", "Wave 5 step 9"],
     ]},
     { id: "W2.2", t: "Packs and degraded modes (P1, P2, X2, X5)", s: "DONE", items: [
       ["DONE", "No ccRCC default in the core; packs only through the plugin registry; missing pack reported (PLG-12)"],
@@ -309,37 +336,37 @@ const DATA = {
     { id: "W2.4", t: "Frontend vocabulary (X4)", s: "DONE", items: [
       ["DONE", "Every phase picker, filter and palette command offers the whole project vocabulary (PHS-09)"],
       ["DONE", "Other frontend domain constants: scan and thumbnail by phase priority, labels text (Wave 3, PHS-10)"],
-      ["TODO", "Open-vocabulary suggestions until the index lists the phases in use (Wave 4)"],
+      ["DONE", "The index lists the phases in use; pickers offer them (Wave 4, PHS-09)"],
     ]},
     { id: "W1.1", t: "Recoverable execution (H2, B1, H3 part)", s: "DONE", items: [
       ["DONE", "Killed worker: new pool, only its job fails (test fails on the old manager)"],
       ["DONE", "Cancelled builtin run shows cancelling and stays exclusive until its entry returns"],
       ["DONE", "Runner signals the task's process group; grandchildren no longer survive cancel"],
-      ["TODO", "H3 rest: gpus > MAX_GPUS refusal, one start() per poll, pause deadline (contested HPC files)"],
-      ["TODO", "Analyzer builtin entries poll cancel; cancel HTTP returns before the worker stops"],
+      ["MOVED", "H3 rest: gpus > MAX_GPUS refusal, one start() per poll, pause deadline", "Wave 5 step 10"],
+      ["DONE", "Analyzer entries poll cancel (Wave 3, TSK-20); cancel answers before the worker stops (Wave 4, TSK-21)"],
     ]},
     { id: "W1.2", t: "Review binding and actor kind (E1, B3, B4)", s: "DONE", items: [
       ["DONE", "Decision stamps the decided set's fingerprint, revision and mask digest; client stamps dropped (CUR-18)"],
       ["DONE", "Server-recorded advisory actor kind: human only for browser requests without X-Client"],
       ["DONE", "Read rule and dry-run report: current / earlier-content / legacy-unverified (CUR-19, API-86)"],
-      ["TODO", "Acting on earlier-content decisions (owner decision D9)"],
+      ["DONE", "D9 decided: decisions on earlier content stay annotated only, counts unchanged"],
     ]},
     { id: "W1.3", t: "Provenance and resume policy (B2, S20)", s: "DONE", items: [
       ["DONE", "provenance.json rw-provenance/1 per attempt: code digest, manifest hash, release, lock, host, inputs digest"],
       ["DONE", "Resume across a code, manifest or release change refused unless accepted; exception recorded"],
       ["DONE", "Imported dataset runs keep the conversion settings hash and run id"],
-      ["TODO", "UI action for resuming with accepted changes (API and CTFlow have it)"],
+      ["DONE", "Resume with the changes is a button in run views (Wave 4)"],
     ]},
     { id: "W1.4", t: "Compatibility, data protection, determinism", s: "DONE", items: [
       ["DONE", "Format corpus v3.1.4, v3.5.2, v3.6.1, v3.7.1 opened by HEAD (TST-27)"],
       ["DONE", "Patient folder names removed from source-operation and task-run responses (S3)"],
       ["DONE", "VOI outputs independent of worker completion order (I3)"],
-      ["TODO", "workspace.json migration and .bak rollback check (Wave 5)"],
+      ["MOVED", "workspace.json migration and .bak rollback check", "Wave 5 step 8"],
     ]},
     { id: "W1.5", t: "Integrity layers and measurement (I1, I4, step 2, step 11)", s: "DONE", items: [
       ["DONE", "Measured on synthetic data: decision 4.4 ms median; binding report over 9,040 decisions 119-188 ms"],
       ["DONE", "I1 amendments journal for recycle and restore (Wave 3, CUR-21)"],
-      ["TODO", "I4 read-only verifier (Wave 4)"],
+      ["DONE", "I4 read-only verifier (Wave 4, TSK-22)"],
       ["DONE", "Full image hashing after every index (Wave 3, IMP-17; measured minutes on the largest dataset)"],
     ]},
     { id: "W0.0", t: "Baseline and isolated environment", s: "DONE", items: [
@@ -354,17 +381,18 @@ const DATA = {
       ["DONE", "Decision register and finding → requirement → ADR → work → test map"],
       ["DONE", "ROADMAP phase PX, INDEX route, AP- prefix in SRS"],
     ]},
-    { id: "W0.2", t: "CI restoration", s: "IN-PROGRESS", items: [
+    { id: "W0.2", t: "CI restoration", s: "DONE", items: [
       ["DONE", "Inventory: browser lane red on 6d5fec3 and 96b93da; main unprotected; release tool ignores CI; HPC never ran CI"],
       ["DONE", "g4-radiomics: stale /run/ URL and generic tab title fixed (Chromium and Firefox pass locally)"],
       ["DONE", "a11y skip link: Firefox race reproduced (2/3 fail) and fixed (5/5 pass)"],
-      ["TODO", "Push the branch and get a real CI run (needs owner OK)"],
-      ["TODO", "Branch protection and CI-green rule in rw-native.py (admin / owner, O-6)"],
+      ["DONE", "Every wave runs in CI on a pushed branch; main protected: verify, both browsers and image required (O-6)"],
+      ["MOVED", "CI-green rule in the release script", "Wave 5 step 7"],
     ]},
     { id: "W0.3", t: "Characterization tests", s: "IN-PROGRESS", items: [
       ["DONE", "Pinned manifest hashes of all 9 shipped tasks"],
       ["DONE", "Zero-plugin: empty plugin folder boots; import without rw_dicom fails (strict xfail)"],
-      ["TODO", "CT-01..CT-14 goldens (ids, URLs, events, API surface, radiomics table)"],
+      ["DONE", "Item and case id golden and URL table snapshot (Wave 3, TST-28, UI-31)"],
+      ["TODO", "Remaining goldens: event records, API surface, radiomics table", "unscheduled"],
     ]},
     { id: "W0.4", t: "Source-operations stale-project hotfix (RB4, H1)", s: "DONE", items: [
       ["DONE", "Regression tests: archived, unregistered, prune on start, one unreadable row"],
@@ -376,7 +404,8 @@ const DATA = {
       ["DONE", "Production entry point refuses empty ALLOWED_DATA_ROOTS in native mode"],
       ["DONE", "Runner: plugin.json contribution required (env allowlist withdrawn: broke operator-configured nnU-Net)"],
       ["DONE", "GPU sandbox D-Bus escape documented as not contained"],
-      ["TODO", "Root containing its workspace, dot-directory rule (needs O-3); S3 folder names in payloads (Wave 1 API change)"],
+      ["DONE", "Patient folder names removed from payloads (Wave 1, S3)"],
+      ["MOVED", "Root containing its workspace, dot-directory rule (owner roots chosen, O-3)", "Wave 5 step 2"],
     ]},
     { id: "W0.6", t: "HPC preservation and verification baseline", s: "DONE", items: [
       ["DONE", "Both refs preserved; origin is 30 ahead / 13 behind main"],
@@ -509,7 +538,7 @@ $("exit").innerHTML = criteria(DATA.exit);
 
 $("wps").innerHTML = DATA.wps.map((w) =>
   `<details${w.s === "IN-PROGRESS" ? " open" : ""}><summary><span class="id">${w.id}</span><span class="t">${esc(w.t)}</span>${pill(w.s)}</summary>
-   <div class="wp-body"><ul>${w.items.map(([s, t]) => `<li>${pill(s)}<span>${esc(t)}</span></li>`).join("")}</ul></div></details>`).join("");
+   <div class="wp-body"><ul>${w.items.map(([s, t, by]) => `<li>${pill(s)}<span>${esc(t)}${s === "MOVED" ? ` <small>(${esc(by)})</small>` : ""}</span></li>`).join("")}</ul></div></details>`).join("");
 
 $("dec").innerHTML = DATA.decisions.filter((d) => d[3] !== "OPEN").map(([id, d, def, s, n]) =>
   `<tr><td class="num">${id}</td><td>${esc(d)}${n ? `<div class="ev">${esc(n)}</div>` : ""}</td><td>${esc(def)}</td><td>${pill(s)}</td></tr>`).join("");
@@ -517,10 +546,49 @@ $("dec").innerHTML = DATA.decisions.filter((d) => d[3] !== "OPEN").map(([id, d, 
 $("find").innerHTML = DATA.findings.map(([id, f, c]) =>
   `<tr><td class="num">${id}</td><td>${esc(f)}</td><td>${esc(c)}</td></tr>`).join("");
 
-$("waves").innerHTML = DATA.waves.map(([k, t, now]) =>
-  `<div class="wave${now ? " now" : ""}"><span class="k">${k}${now ? " · current" : ""}</span><p>${esc(t)}</p></div>`).join("");
+// Criteria tables per wave; work packages belong to the wave of their id (W3.1 -> Wave 3).
+const CRITERIA = { 0: DATA.exit, 1: DATA.acceptance1, 2: DATA.acceptance2, 3: DATA.acceptance };
+const BY = { you: "Waiting for you", unscheduled: "Left over, in no wave plan yet" };
+function progress(n) {
+  const its = DATA.wps.filter((w) => w.id.startsWith(`W${n}.`)).flatMap((w) => w.items);
+  const crit = CRITERIA[n] || [];
+  const kept = its.filter((i) => i[0] !== "MOVED");
+  const keptCrit = crit.filter((c) => c[1] !== "MOVED");
+  const done = count(kept, (i) => i[0] === "DONE") + count(keptCrit, (c) => c[1] === "PASS");
+  const total = kept.length + keptCrit.length;
+  return {
+    done, total, pct: total ? Math.round((100 * done) / total) : 0,
+    open: kept.filter((i) => i[0] !== "DONE"),
+    unmet: keptCrit.filter((c) => c[1] !== "PASS"),
+    moved: [...its.filter((i) => i[0] === "MOVED").map((i) => [i[1], i[2]]), ...crit.filter((c) => c[1] === "MOVED").map((c) => [c[0], "Wave 5"])],
+  };
+}
+const bar = (p) => `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}" aria-label="${p.pct}% done"><i style="width:${p.pct}%"></i></div>`;
+const WAVES = DATA.waves.map(([k, t, now]) => ({ k, t, now, n: /^Wave (\d)$/.exec(k)?.[1] }));
+const list = (rows) => `<ul>${rows.join("")}</ul>`;
+$("gaps").innerHTML = WAVES.filter((w) => w.n !== undefined).map((w) => {
+  const p = progress(+w.n);
+  const groups = { you: [], unscheduled: [], work: [] };
+  p.open.forEach(([s, t, by]) => groups[BY[by] ? by : "work"].push(`<li>${esc(t)}${s === "IN-PROGRESS" ? " <small>(in progress)</small>" : ""}</li>`));
+  const parts = [];
+  if (groups.you.length) parts.push(`<h4 class="you">${BY.you}</h4>${list(groups.you)}`);
+  if (p.unmet.length) parts.push(`<h4>Criteria not met</h4>${list(p.unmet.map(([c, s]) => `<li>${esc(c)} ${pill(s)}</li>`))}`);
+  if (groups.work.length) parts.push(`<h4>Planned work</h4>${list(groups.work)}`);
+  if (groups.unscheduled.length) parts.push(`<h4>${BY.unscheduled}</h4>${list(groups.unscheduled)}`);
+  if (!parts.length) parts.push(`<p class="ok">Nothing left in this wave.</p>`);
+  if (p.moved.length) parts.push(`<h4>Moved to a later wave</h4>${list(p.moved.map(([t, to]) => `<li>${esc(t)} <small>(${esc(to)})</small></li>`))}`);
+  return `<article class="gap${p.pct === 100 ? " full" : ""}">
+    <h3>${esc(w.k)}${w.now ? " · current" : ""} <small>${esc(w.t)}</small></h3>
+    <div class="pct"><span><b>${p.pct}%</b></span><span>${p.done} of ${p.total} done</span></div>${bar(p)}
+    ${parts.join("")}</article>`;
+}).join("");
 
-$("foot").textContent = "Status values: PASS, FAIL, BLOCKED, NOT RUN for exit criteria; DONE, IN PROGRESS, TODO for work items. Research use only; no clinical claim.";
+$("waves").innerHTML = WAVES.map((w) => {
+  const p = w.n !== undefined ? progress(+w.n) : null;
+  return `<div class="wave${w.now ? " now" : ""}"><span class="k">${w.k}${w.now ? " · current" : ""}</span><p>${esc(w.t)}</p>${p ? `<div class="pct"><span><b>${p.pct}%</b></span><span>${p.done} of ${p.total}</span></div>${bar(p)}` : ""}</div>`;
+}).join("");
+
+$("foot").textContent = "Status values: PASS, FAIL, BLOCKED, NOT RUN for exit criteria; DONE, IN PROGRESS, TODO, MOVED (to a later wave) for work items. Research use only; no clinical claim.";
 
 // Decide: one document per decision in the artifact's store (`decisions/{id}`), written only by
 // the owner; the page renders from the saved choices and works read-only without the store.
