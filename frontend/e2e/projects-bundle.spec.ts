@@ -1,4 +1,4 @@
-// Step 3b project actions on the real backend: full hashes (API-15, IMP-09) through the jobs UI,
+// Step 3b project actions on the real backend: full hashes (API-15, IMP-09, IMP-17) through the jobs UI,
 // bundle export (PRJ-08) and import with its resolve report (PRJ-09, API-06).
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
-import { api, DATASET, importedProject } from './helpers'
+import { api, DATASET, importedProject, importWhileOpen } from './helpers'
 
 let pid = ''
 let name = ''
@@ -21,26 +21,21 @@ test.beforeAll(async () => {
     .toBe('ready')
 })
 
-test('compute full hashes: job in the Jobs panel, then up to date', async ({ page }) => {
+// IMP-17: indexing starts the full-hash job; it shows in the Jobs panel and the Log while the
+// project is open, and the action then has nothing left to do.
+test('full hashes run after indexing: job in the Jobs panel, then up to date', async ({ page }) => {
   test.setTimeout(120_000)
-  await page.goto(`/p/${pid}`)
-  const action = page.getByRole('button', { name: /Compute full hashes/ })
-  await action.click()
-  await expect(page.getByRole('status').filter({ hasText: /Hashing \d+ files/ })).toBeVisible()
-  const jobs = page.getByRole('tabpanel').filter({ has: page.getByRole('columnheader', { name: 'Job' }) })
-  const row = jobs.getByRole('row').filter({ hasText: 'Full hash' }).first()
-  await expect(row).toBeVisible()
+  const fresh = await importWhileOpen(page, `Hash ${Date.now()}`)
   // FE-09 / UI-29: Log › Activity stays mounted while the job's events arrive
   await page.getByRole('tab', { name: 'Log', exact: true }).click()
   await expect(page.getByText(/\[job\] Full hash: Completed/)).toBeVisible({ timeout: 90_000 })
-  await expect(page.getByRole('tree', { name: 'Explorer' })).toBeVisible()
   await page.getByRole('tab', { name: /^Jobs/ }).click()
-  await expect(row).toContainText('Completed', { timeout: 90_000 }) // one run-state vocabulary (AUD-A3-10)
+  const jobs = page.getByRole('tabpanel').filter({ has: page.getByRole('columnheader', { name: 'Job' }) })
+  await expect(jobs.getByRole('row').filter({ hasText: 'Full hash' }).first()).toContainText('Completed') // one run-state vocabulary (AUD-A3-10)
   // Results land on the item records (API-21/22)
-  const item = await api<{ image: { sha256?: string | null } | null }>('GET', `/projects/${pid}/items/${encodeURIComponent('case_00001.01.complete.-')}`)
+  const item = await api<{ image: { sha256?: string | null } | null }>('GET', `/projects/${fresh}/items/${encodeURIComponent('case_00001.01.complete.-')}`)
   expect(item.image?.sha256).toMatch(/^[0-9a-f]{64}$/)
-  // A second run has nothing to do
-  await action.click()
+  await page.getByRole('button', { name: /Compute full hashes/ }).click()
   await expect(page.getByRole('status').filter({ hasText: /Full hashes are up to date/ })).toBeVisible()
 })
 

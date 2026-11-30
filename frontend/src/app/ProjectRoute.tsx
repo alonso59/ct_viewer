@@ -6,7 +6,6 @@ import { Link, useParams } from 'react-router'
 
 import { isViewPid, ProblemError, useProject, useProjectEvents, useProjectSync, type ServerEvent } from '../api'
 import { usePhaseRuntime } from '../features/phase'
-import { useCurationRuntime } from '../plugins'
 import { ImportWizard } from '../features/import'
 import { logEvent } from '../features/jobs'
 import { ProjectSwitcher, RelinkDialog, ShareMenu, useProjectDialogs, useRootsCheck } from '../features/projects'
@@ -75,7 +74,6 @@ export function ProjectRoute() {
     displayed.current = pid
     applyProjectDisplay(project.data, first && !new URLSearchParams(location.search).has('layout'))
   }, [project.data, pid])
-  useCurationRuntime(pid)
   usePhaseRuntime(pid)
   useProjectEvents(pid, useCallback((e: ServerEvent) => logEvent(e), []))
   if (project.error instanceof ProblemError && project.error.status === 404)
@@ -84,6 +82,9 @@ export function ProjectRoute() {
   return (
     <>
       <ProjectTitle pid={pid} name={project.data?.name} />
+      {registry.runtimes.map(({ id, component: Runtime }) => (
+        <Runtime key={id} pid={pid} />
+      ))}
       <Workbench pid={pid} brand={readOnly ? <ViewOnlyBrand name={project.data?.name ?? ''} /> : <ProjectSwitcher pid={pid} />} share={<ShareMenu pid={pid} />} />
       {readOnly ? null : <ImportWizard />}
       {readOnly ? null : <TaskCommands />}

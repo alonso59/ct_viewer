@@ -404,6 +404,10 @@ def test_api_resume_reuses_run_and_output_and_keeps_completed_series(
             assert (dataset / "dataset.json").is_file()
             assert sorted(p.name for p in (output / "_datasets").iterdir()) == ["resume-demo"]
         assert client.post(prefix + "/task-runs/" + rid + "/resume").status_code == 409
+        # TSK-18: both attempts are in the run's provenance record, workspace runs included
+        [record] = list(settings.workspace_root.rglob(f"{rid}/provenance.json"))
+        attempts = read_json(record)["attempt_log"]
+        assert [a["attempt"] for a in attempts] == [1, 2] and attempts[0]["code_sha256"]
 
 
 def test_fresh_pinned_conversion_hashes_sources_twice_and_reuses_outputs(

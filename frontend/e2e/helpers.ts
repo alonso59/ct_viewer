@@ -34,6 +34,17 @@ export async function importedProject(name: string, { packs = ['ccrcc'], root = 
   return pid
 }
 
+/** Opens a new project, then imports into it, so the jobs indexing starts (the full hash) reach an open event stream. */
+export async function importWhileOpen(page: Page, name: string): Promise<string> {
+  const { project_id: pid } = await api<{ project_id: string }>('POST', '/projects', { name, packs: ['ccrcc'] })
+  const pv = await api<{ preview_id: string }>('POST', `/projects/${pid}/imports/preview`, { root: DATASET, alias: 'DATA', detect: true })
+  const stream = page.waitForResponse((r) => r.url().includes(`/projects/${pid}/events`))
+  await page.goto(`/p/${pid}`)
+  await stream
+  await api('POST', `/projects/${pid}/imports`, { preview_id: pv.preview_id })
+  return pid
+}
+
 // The overlay suggests the last destination used in this browser, else the folder holding the source.
 export async function converterDestination(target: Page | BrowserContext, folder = process.env.E2E_DATASETS!): Promise<void> {
   await target.addInitScript((path) => localStorage.setItem('rw.converter.destination', path), folder)

@@ -15,6 +15,9 @@
       "phase",
       "target",
       "readiness"
+    ],
+    "commands": [
+      "analyzers.phase"
     ]
   }
 }

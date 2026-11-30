@@ -30,9 +30,15 @@ export const meshUrlOf = (pid: string, iid: string, seg?: string) => (label: num
 /** Warning codes that mean the image cannot be opened at all */
 export const FATAL_CODES = ['missing_path', 'unreadable_file', 'outside_root']
 
-export function defaultItem(items: ItemRecord[]): ItemRecord | undefined {
+/** The scan a case opens on: the first active full scan in the project's phase priority */
+export function defaultItem(items: ItemRecord[], priority: readonly string[] = []): ItemRecord | undefined {
   const complete = items.filter((i) => i.scope === 'complete' && i.status !== 'excluded_upstream')
-  return complete.find((i) => i.phase.canonical === 'NP' && i.status === 'active') ?? complete.find((i) => i.status === 'active') ?? items[0]
+  const rank = (i: ItemRecord) => {
+    const k = priority.indexOf(i.phase.canonical)
+    return k < 0 ? priority.length : k
+  }
+  const active = complete.filter((i) => i.status === 'active')
+  return [...active].sort((a, b) => rank(a) - rank(b))[0] ?? items[0]
 }
 
 /** "Outliers 3/22 ›" while the case came from a list; × falls back to Explorer order */
@@ -64,7 +70,7 @@ export function CaseEditor({ params, panelId, active }: EditorProps<CaseParams>)
   const loaded = useLoadBudget(panelId, active)
 
   const items = useMemo(() => data?.items ?? [], [data])
-  const current = items.find((i) => i.item_id === params.itemId) ?? defaultItem(items)
+  const current = items.find((i) => i.item_id === params.itemId) ?? defaultItem(items, project.data?.phase_priority)
   const iid = current?.item_id ?? ''
   const scope = current?.scope ?? 'complete'
   const storedChoice = useViewerSync((s) => segChoiceFor(s.segChoice, pid, scope, !!current?.masks.imported))

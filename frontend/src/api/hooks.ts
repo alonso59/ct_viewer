@@ -81,6 +81,8 @@ export const usePhaseEvents = (pid: string, cid: string | null, scan: string | n
   useQuery({ queryKey: keys.phaseEvents(pid, cid ?? '', scan ?? ''), queryFn: () => api.phaseEvents(pid, { case_id: cid ?? '', scan_idx: scan ?? '' }), enabled: enabled(pid, cid, scan) })
 export const useCurationState = (pid: string) =>
   useQuery({ queryKey: keys.curationState(pid), queryFn: () => api.curationState(pid), enabled: enabled(pid) })
+export const useCurationBinding = (pid: string) =>
+  useQuery({ queryKey: keys.curationBinding(pid), queryFn: () => api.curationBinding(pid), enabled: enabled(pid) })
 export const useQueue = (pid: string) =>
   useQuery({ queryKey: keys.queue(pid), queryFn: () => api.queue(pid), enabled: enabled(pid) })
 export const useRuns = (pid: string) =>
@@ -227,7 +229,7 @@ export function useAttachOpen(sid: string) {
 }
 
 /** Complete item that represents a case in lists: the summary's, else derived from the case detail */
-export function pickThumbItem(items: ItemRecord[], priority: string[] = ['NP', 'CMP', 'NC', 'EP', 'UNK']): ItemRecord | null {
+export function pickThumbItem(items: ItemRecord[], priority: readonly string[] = []): ItemRecord | null {
   const ok = items.filter((i) => i.scope === 'complete' && i.status === 'active' && i.image)
   const rank = (i: ItemRecord) => {
     const k = priority.indexOf(i.phase.canonical)
@@ -765,6 +767,11 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     // `waiting_for_runner` ↔ `running`
     qc.setQueryData(keys.jobs(pid), (old: Job[] | undefined) => old?.map((j) => (j.job_id === e.data.job_id ? { ...j, status: e.data.status } : j)))
     void qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
+  }
+  // Data loaded before the stream first went live may be older than an event it never saw
+  if (e.event === 'opened') {
+    for (const q of qc.getQueryCache().findAll({ queryKey: keys.project(pid) }))
+      if (q.state.dataUpdatedAt && q.state.dataUpdatedAt < e.data.at) void qc.invalidateQueries({ queryKey: q.queryKey, exact: true })
   }
   // Events were missed (server replay gap, or the stream reopened after an error)
   if (e.event === 'reset') {

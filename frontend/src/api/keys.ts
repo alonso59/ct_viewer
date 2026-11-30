@@ -33,6 +33,7 @@ export const keys = {
   events: (pid: string, f: { item_id?: string; case_id?: string } = {}) => ['project', pid, 'events', f] as const,
   phaseEvents: (pid: string, cid: string, scan: string) => ['project', pid, 'phase', 'events', cid, scan] as const,
   curationState: (pid: string) => ['project', pid, 'curation', 'state'] as const,
+  curationBinding: (pid: string) => ['project', pid, 'curation', 'binding'] as const,
   queue: (pid: string) => ['project', pid, 'curation', 'queue'] as const,
   runs: (pid: string) => ['project', pid, 'runs'] as const,
   run: (pid: string, rid: string) => ['project', pid, 'run', rid] as const,

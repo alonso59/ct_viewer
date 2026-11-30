@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { createElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, keys, useCohortBalance, useCohortRows, useCohortSummary, useCohortTimeline, useLabelTables, useVariables, type CohortCaseRow, type CohortScanRow, type Variable } from '../../api'
-import { ContingencyMap, EventTimeline, ValueSummary } from '../../plugins/dashboard'
+import { COHORT_WIDGETS, type ContingencyProps, type TimelineProps, type ValueSummaryProps } from '../../lib/cohortWidgets'
 import { registry, toastProblem, useWorkbench } from '../../shell'
 import { requireReviewer } from '../../state'
 import { Icon, codicon } from '../../theme'
@@ -34,7 +34,7 @@ export function SummaryPanel({ column }: { column: string }) {
   return (
     <section className="cohort-panel" aria-label={t('cohort.summary.title', { name: column })}>
       <PanelHead title={t('cohort.summary.title', { name: column })} onClose={() => setSummary(null)} />
-      <ValueSummary name={column} summary={query.data} query={query} onPick={(value) => addVarValue(column, value)} />
+      <Widget<ValueSummaryProps> slot={COHORT_WIDGETS.valueSummary} props={{ name: column, summary: query.data, query, onPick: (value) => addVarValue(column, value) }} />
     </section>
   )
 }
@@ -155,7 +155,7 @@ export function BalancePanel({ a, b }: { a: string; b: string }) {
         {pick('a', t('cohort.balance.rows'))}
         {pick('b', t('cohort.balance.cols'))}
       </div>
-      {a && b && a !== b ? <ContingencyMap name={`${a}-by-${b}`} balance={query.data} query={query} /> : <div className="empty">{t('cohort.balance.pick')}</div>}
+      {a && b && a !== b ? <Widget<ContingencyProps> slot={COHORT_WIDGETS.contingency} props={{ name: `${a}-by-${b}`, balance: query.data, query }} /> : <div className="empty">{t('cohort.balance.pick')}</div>}
     </section>
   )
 }
@@ -206,7 +206,7 @@ export function TimelinePanel({ caseId }: { caseId: string }) {
   return (
     <section className="cohort-panel" aria-label={title}>
       <PanelHead title={title} onClose={() => setTimeline(null)} />
-      {timeline.data ? <EventTimeline timeline={timeline.data} /> : <div className="empty">{timeline.isError ? t('cohort.timeline.failed') : t('common.loading')}</div>}
+      {timeline.data ? <Widget<TimelineProps> slot={COHORT_WIDGETS.timeline} props={{ timeline: timeline.data }} /> : <div className="empty">{timeline.isError ? t('cohort.timeline.failed') : t('common.loading')}</div>}
       <ul className="cohort-events" aria-label={t('cohort.timeline.events')}>
         {(timeline.data?.events ?? []).map((e) => (
           <li key={e.target}>
@@ -237,4 +237,11 @@ export function TimelinePanel({ caseId }: { caseId: string }) {
       )}
     </section>
   )
+}
+
+/** A chart a plugin lends the cohort; without that plugin, a notice instead of nothing */
+function Widget<P extends object>({ slot, props }: { slot: string; props: P }) {
+  const { t } = useTranslation()
+  const C = registry.getWidget<P>(slot)
+  return C ? createElement(C, props) : <div className="empty">{t('cohort.chartUnavailable')}</div>
 }

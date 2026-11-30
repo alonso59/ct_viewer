@@ -20,8 +20,9 @@ from app.core.fsio import append_jsonl, atomic_write_json, iter_jsonl, read_json
 from app.core.ids import new_ulid, utc_now
 from app.ingest.models import Item
 from app.ingest.segsets import record_masks
+from app.jobs import provenance
 from app.jobs.types import JobHandle, JobInfo, JobSpec
-from app.tasks import control, protocol, provenance, registry
+from app.tasks import control, protocol, registry
 from app.tasks.builtin import run_entry
 from app.tasks.dicom_bytes import progress_fields
 from app.tasks.dicom_execution import (
@@ -288,7 +289,10 @@ class DriverBase(RegistrationBase):
                 rec = self.runs.read(run_dir)
                 provenance.record_attempt(
                     run_dir,
-                    rec,
+                    task={"id": rec.task.id, "version": rec.task.version},
+                    settings_hash=rec.settings_hash,
+                    seg_id=rec.selection.seg_id,
+                    inputs=[i.model_dump(mode="json") for i in rec.inputs],
                     job_id=job_id,
                     attempt=rec.attempts,
                     current=provenance.identity(rec.task.manifest_hash, self.code_sha256(m.id)),

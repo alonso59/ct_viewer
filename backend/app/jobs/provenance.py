@@ -19,7 +19,6 @@ from typing import Any, Final
 from app import __version__
 from app.core.fsio import atomic_write_json
 from app.core.ids import utc_now
-from app.tasks.models import TaskRunRecord
 
 FORMAT: Final = "rw-provenance/1"
 FILE: Final = "provenance.json"
@@ -82,6 +81,17 @@ def read(run_dir: Path) -> dict[str, Any] | None:
     return json.loads(path.read_text()) if path.is_file() else None
 
 
+def attempts(run_dir: Path) -> int:
+    """How many attempts the record holds (0 without one)."""
+    doc = read(run_dir)
+    return len(doc["attempt_log"]) if doc else 0
+
+
+def file_digest(path: Path) -> str:
+    """The digest a manifest is identified by (the task registry's manifest hash)."""
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def identity(manifest_hash: str, code_sha256: str | None) -> dict[str, Any]:
     """What a resume must match: task code and manifest, and the release environment."""
     return {
@@ -112,27 +122,31 @@ def drift(run_dir: Path, current: dict[str, Any], recorded_manifest_hash: str) -
 
 def record_attempt(
     run_dir: Path,
-    rec: TaskRunRecord,
     *,
+    task: dict[str, str],
+    settings_hash: str,
+    seg_id: str | None,
+    inputs: list[dict[str, Any]],
     job_id: str,
     attempt: int,
     current: dict[str, Any],
     exception: list[str] | None = None,
 ) -> None:
-    """Append this attempt's entry; earlier entries are kept as written."""
-    doc = read(run_dir) or {"format": FORMAT, "run_id": rec.run_id, "attempt_log": []}
-    inputs = json.dumps([i.model_dump(mode="json") for i in rec.inputs], sort_keys=True)
+    """Append this attempt's entry; earlier entries are kept as written. `task` is
+    `{id, version}`; `inputs` the run's input records (digested, not copied)."""
+    doc = read(run_dir) or {"format": FORMAT, "run_id": run_dir.name, "attempt_log": []}
+    blob = json.dumps(inputs, sort_keys=True)
     entry: dict[str, Any] = {
         "attempt": attempt,
         "job_id": job_id,
         "at": utc_now(),
-        "task": {"id": rec.task.id, "version": rec.task.version},
+        "task": task,
         **current,
-        "settings_hash": rec.settings_hash,
+        "settings_hash": settings_hash,
         "inputs": {
-            "seg_id": rec.selection.seg_id,
-            "n": len(rec.inputs),
-            "sha256": "sha256:" + hashlib.sha256(inputs.encode()).hexdigest(),
+            "seg_id": seg_id,
+            "n": len(inputs),
+            "sha256": "sha256:" + hashlib.sha256(blob.encode()).hexdigest(),
         },
         "host": _host(),
     }

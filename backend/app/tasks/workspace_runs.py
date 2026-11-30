@@ -33,6 +33,7 @@ from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.core.paths import MANAGED_DIRS, PathGuard, is_within, realpath
 from app.core.reviewer import Origin
+from app.jobs import provenance
 from app.jobs.manager import JobManager
 from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import dry_run, protocol
@@ -246,7 +247,7 @@ class WorkspaceTasks:
         self, m: TaskManifest, settings: dict[str, Any], source: Path, out: Path
     ) -> dict[str, Any]:
         return {
-            "task": {"id": m.id, "version": m.version},
+            "task": {"id": m.id, "version": m.version, "entry": m.runtime.entry},
             "settings": settings,
             "context": {
                 "phase_vocabulary": [],  # no project: open vocabulary
@@ -446,7 +447,25 @@ class WorkspaceTasks:
                 detach_on_shutdown=m.runtime.type == "external",
             )
         )  # fmt: skip
+        self._record(run_dir, run, job_id)
         return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
+
+    def _record(self, run_dir: Path, run: WorkspaceRun, job_id: str) -> None:
+        """This attempt in the run's provenance record (the source folder is digested, not
+        copied)."""
+        folder = self.registry.plugin_dir(run.task.id)
+        provenance.record_attempt(
+            run_dir,
+            task={"id": run.task.id, "version": run.task.version},
+            settings_hash=run.settings_hash,
+            seg_id=None,
+            inputs=[{"source": run.source}],
+            job_id=job_id,
+            attempt=run.attempts,
+            current=provenance.identity(
+                run.task.manifest_hash, provenance.code_digest(folder) if folder else None
+            ),
+        )
 
     async def _drive(self, h: JobHandle, m: TaskManifest, run_dir: Path, job_dir: Path) -> None:
         run = self._read(run_dir)
@@ -824,6 +843,7 @@ class WorkspaceTasks:
                 detach_on_shutdown=manifest.runtime.type == "external",
             )
         )
+        self._record(run_dir, run, job_id)
         return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
 
     async def cancel(self, rid: str, *, expected_attempt: int | None = None) -> WorkspaceRun:

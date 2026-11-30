@@ -11,7 +11,13 @@
       "dicom.convert"
     ],
     "commands": [
+      "sources.dismissBackground",
+      "sources.minimizeBackground",
+      "sources.openBackground",
       "tasks.convertDicom"
+    ],
+    "overlays": [
+      "dicom.converter"
     ]
   },
   "requires": {

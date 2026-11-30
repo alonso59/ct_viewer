@@ -25,6 +25,7 @@ from app.core.logs import configure
 from app.core.same_origin import SameOriginGuard, allowed_hosts
 from app.ctflow.service import Console
 from app.imaging import thumbnails
+from app.ingest import hashing
 from app.ingest.recycle import RecycleService
 from app.session import SessionGate, read_credential
 from app.tasks import source_recovery
@@ -50,6 +51,9 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             initialize_dicom_resources(s)
             RecycleService(ctx.workspace, ctx.index, ctx.jobs, ctx.bus).recover()
             ctx.after_index.append(thumbnails.after_index_hook(ctx.workspace, ctx.index, ctx.jobs))
+            ctx.after_index.append(
+                hashing.after_index_hook(ctx.workspace, ctx.index, ctx.jobs, ctx.locks)
+            )
             ctx.source_operations.ingest.after_index = ctx.after_index
             ctx.jobs.on_finished.append(
                 lambda info: ctx.cache_budget.request() if info.kind in CACHE_WRITERS else None

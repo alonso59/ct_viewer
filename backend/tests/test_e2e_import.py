@@ -81,6 +81,18 @@ def wait_job(c: TestClient, job_id: str, timeout: float = 60) -> dict[str, Any]:
     raise AssertionError(f"job {job_id} did not finish")
 
 
+def wait_hashed(c: TestClient, pid: str, timeout: float = 60) -> None:
+    """Until the hash job an index starts (IMP-17) has run: `hashes.json` written, none active."""
+    ctx = c.app.state.ctx  # type: ignore[attr-defined]
+    hashes = ctx.workspace.project_dir(pid) / "index" / "hashes.json"
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if hashes.is_file() and ctx.jobs.active(pid, "hash") is None:
+            return
+        time.sleep(0.05)
+    raise AssertionError("the index's hash job did not finish")
+
+
 def import_root(c: TestClient, pid: str, root: Path) -> dict[str, Any]:
     r = c.post(f"{API}/projects/{pid}/imports/preview", json={"root": str(root), "detect": True})
     assert r.status_code == 200, r.text

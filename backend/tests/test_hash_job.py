@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.ingest.hashing import HASHES
 from tests.test_contract import assert_problem
-from tests.test_e2e_import import import_root, sha_tree, wait_job
+from tests.test_e2e_import import import_root, sha_tree, wait_hashed, wait_job
 from tests.test_imaging import forbid_source_writes
 
 API = "/api/v1"
@@ -19,24 +19,30 @@ ITEM = "case_00001.01.complete.-"
 
 
 def _project(client: TestClient, data_root: Path) -> str:
+    """An imported project, once the hash job every index starts (IMP-17) has finished."""
     pid: str = client.post(f"{API}/projects", json={"name": "hash", "packs": ["ccrcc"]}).json()[
         "project_id"
     ]
     import_root(client, pid, data_root)
+    wait_hashed(client, pid)
     return pid
 
 
 def test_hash_job_hashes_every_source_file_read_only(
     client: TestClient, data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pid = _project(client, data_root)
     before = sha_tree(data_root)
     forbid_source_writes(monkeypatch, data_root)  # BE-03: any write-mode open fails the job
+    pid = _project(client, data_root)
+    pdir = client.app.state.ctx.workspace.project_dir(pid)  # type: ignore[attr-defined]
+    hashed = json.loads((pdir / "index" / HASHES).read_text())["files"]
+    assert hashed  # IMP-17: the index already started a full hash of its files
 
-    r = client.post(f"{API}/projects/{pid}/hash-jobs")
+    # the manual action hashes again on request (force) and skips what is current otherwise
+    r = client.post(f"{API}/projects/{pid}/hash-jobs", json={"force": True})
     assert r.status_code == 202, r.text
     started = r.json()
-    assert started["n_files"] > 0 and started["n_skipped"] == 0
+    assert started["n_files"] == len(hashed) and started["n_skipped"] == 0
     job = wait_job(client, started["job_id"])
     assert (job["status"], job["kind"], job["done"]) == ("succeeded", "hash", started["n_files"])
 
@@ -47,7 +53,6 @@ def test_hash_job_hashes_every_source_file_read_only(
     assert {ev for ev, _ in mine} == {"job.progress", "job.finished"}
     assert mine[-1] == ("job.finished", {**mine[-1][1], "kind": "hash", "status": "succeeded"})
 
-    pdir = client.app.state.ctx.workspace.project_dir(pid)  # type: ignore[attr-defined]
     stored = json.loads((pdir / "index" / HASHES).read_text())["files"]
     assert len(stored) == started["n_files"]
     item = client.get(f"{API}/projects/{pid}/items/{ITEM}").json()
@@ -62,16 +67,12 @@ def test_hash_job_hashes_every_source_file_read_only(
     again = client.post(f"{API}/projects/{pid}/hash-jobs", json={}).json()
     assert (again["n_files"], again["n_skipped"]) == (0, started["n_files"])
     assert wait_job(client, again["job_id"])["status"] == "succeeded"
-    forced = client.post(f"{API}/projects/{pid}/hash-jobs", json={"force": True}).json()
-    assert forced["n_files"] == started["n_files"]
-    assert wait_job(client, forced["job_id"])["status"] == "succeeded"
 
     assert sha_tree(data_root) == before  # R1 / TST-07
 
 
 def test_changed_file_loses_its_hash_until_reindexed(client: TestClient, data_root: Path) -> None:
     pid = _project(client, data_root)
-    wait_job(client, client.post(f"{API}/projects/{pid}/hash-jobs").json()["job_id"])
     item = client.get(f"{API}/projects/{pid}/items/{ITEM}").json()
     img = data_root / item["image"]["ref"].split(":", 1)[1]
     img.write_bytes(img.read_bytes() + b"\0")  # the test's own copy changes upstream

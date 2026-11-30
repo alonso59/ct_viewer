@@ -170,8 +170,17 @@ function upsert<T extends { id: string; order?: number }>(list: T[], item: T) {
   list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
 }
 
+/** Mounted once per open project (event listeners, trackers); renders nothing */
+export interface RuntimeContribution {
+  id: string
+  component: ComponentType<{ pid: string }>
+}
+
 class Registry {
   readonly views: ViewContribution[] = []
+  readonly runtimes: RuntimeContribution[] = []
+  /** Components a plugin lends to core views by slot name (a chart in the cohort, say) */
+  readonly widgets = new Map<string, ComponentType<never>>()
   readonly editors = new Map<string, EditorContribution<never>>()
   readonly panelTabs: PanelTabContribution[] = []
   readonly commands = new Map<string, Command>()
@@ -211,6 +220,15 @@ class Registry {
 
   view(v: ViewContribution) {
     upsert(this.views, v)
+  }
+  runtime(r: RuntimeContribution) {
+    upsert(this.runtimes, r)
+  }
+  widget<P>(slot: string, component: ComponentType<P>) {
+    this.widgets.set(slot, component as unknown as ComponentType<never>)
+  }
+  getWidget<P>(slot: string): ComponentType<P> | undefined {
+    return this.widgets.get(slot) as unknown as ComponentType<P> | undefined
   }
   editor<P extends object>(e: EditorContribution<P>) {
     this.editors.set(e.type, e as unknown as EditorContribution<never>)

@@ -8,6 +8,7 @@ in the API process on every request because they are arithmetic on the cached bo
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -29,15 +30,15 @@ if TYPE_CHECKING:
 ENGINE_REV = "9"  # bump when `engine.analyze` output changes, so stale cache entries are not read
 
 
-def _engine() -> ModuleType:
-    """`plugins` is importable once the task registry has loaded (`ensure_importable`)."""
-    from plugins.voi import engine
+def extension(entry: str, module: str) -> ModuleType:
+    """A module of the VOI extension, next to its task entry (`<package>.task:run`): the core
+    reaches the engine and the profile through the manifest, never by import."""
+    package = entry.partition(":")[0].rpartition(".")[0]
+    return importlib.import_module(f"{package}.{module}")
 
-    return engine
 
-
-def regions() -> list[VoiRegion]:
-    engine = _engine()
+def regions(entry: str) -> list[VoiRegion]:
+    engine = extension(entry, "engine")
     return [VoiRegion(id=k, **v) for k, v in engine.REGIONS.items()]
 
 
@@ -50,6 +51,7 @@ def _cache(project_dir: Path, name: str) -> Path:
 
 
 def analyze_worker(
+    entry: str,
     image: str,
     mask: str,
     values: list[int],
@@ -61,7 +63,7 @@ def analyze_worker(
 ) -> str | None:
     """Worker: write the `engine.analyze` JSON. Returns None on success or an error string."""
     try:
-        engine = _engine()
+        engine = extension(entry, "engine")
         result = engine.analyze(image, mask, values, protect, region, hints, anatomy)
         atomic_write_cache(Path(out), json.dumps(result).encode())
     except Exception as exc:
@@ -69,9 +71,9 @@ def analyze_worker(
     return None
 
 
-def preview_worker(spec_path: str, out: str) -> str | None:
+def preview_worker(entry: str, spec_path: str, out: str) -> str | None:
     try:
-        engine = _engine()
+        engine = extension(entry, "engine")
         spec = json.loads(Path(spec_path).read_text())
         data = engine.render_preview(spec["image"], engine.Candidate.from_json(spec["candidate"]))
         atomic_write_cache(Path(out), data)
@@ -80,18 +82,20 @@ def preview_worker(spec_path: str, out: str) -> str | None:
     return None
 
 
-def result_worker(image: str, mask: str, values: list[int], out: str) -> str | None:
+def result_worker(entry: str, image: str, mask: str, values: list[int], out: str) -> str | None:
     try:
-        atomic_write_cache(Path(out), _engine().render_result(image, mask, values))
+        engine = extension(entry, "engine")
+        atomic_write_cache(Path(out), engine.render_result(image, mask, values))
     except Exception as exc:
         return f"{type(exc).__name__}: {exc}"
     return None
 
 
 class VoiService:
-    def __init__(self, jobs: WorkerRunner, project_dir: Path) -> None:
+    def __init__(self, jobs: WorkerRunner, project_dir: Path, entry: str) -> None:
         self.jobs = jobs
         self.project_dir = project_dir
+        self.entry = entry  # the voi.extract task's builtin entry
 
     async def candidates(
         self,
@@ -104,7 +108,7 @@ class VoiService:
         mapping: dict[str, int],
     ) -> tuple[VoiCandidates, bool]:
         """Candidates plus whether a cache entry was written (the caller asks for a sweep)."""
-        engine = _engine()
+        engine = extension(self.entry, "engine")
         preset = engine.REGIONS[req.region]
         names = req.labels or list(preset["labels"])
         if not names:
@@ -155,6 +159,7 @@ class VoiService:
         if not path.is_file():
             err = await self.jobs.run_in_worker(
                 analyze_worker,
+                self.entry,
                 str(image[0]),
                 str(mask[0]),
                 values,
@@ -201,7 +206,7 @@ class VoiService:
         spec = _cache(self.project_dir, f"{token}.spec.json")
         if not spec.is_file():
             raise NotFound("preview expired; reload the candidates")
-        err = await self.jobs.run_in_worker(preview_worker, str(spec), str(out))
+        err = await self.jobs.run_in_worker(preview_worker, self.entry, str(spec), str(out))
         if err:
             raise ValidationProblem(f"Cannot render the preview: {err}")
         return out
@@ -220,7 +225,7 @@ class VoiService:
             raise NotFound("the VOI files are missing from the run's folder")
         values = [int(v) for v in row.get("label_values") or []]
         err = await self.jobs.run_in_worker(
-            result_worker, str(files[0]), str(files[1]), values, str(out)
+            result_worker, self.entry, str(files[0]), str(files[1]), values, str(out)
         )
         if err:
             raise ValidationProblem(f"Cannot render the VOI: {err}")

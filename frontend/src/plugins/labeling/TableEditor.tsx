@@ -13,7 +13,7 @@ import { registry, toast, useWorkbench, type EditorProps, toastProblem } from '.
 import { requireReviewer } from '../../state'
 import { Icon, codicon } from '../../theme'
 import { display, fillCells, filterRows, move, parseTsv, pasteCells, rect, sortRows, type Pos } from './model'
-import { CellEditor } from './CellEditor'
+import { CellEditor } from '../../lib/CellEditor'
 import { ColumnsForm, empty, toColumns, useRefOptions, type Draft } from './NewTableDialog'
 import { ColumnMenu, TableMenu } from './TableActions'
 import './labeling.css'
