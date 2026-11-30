@@ -373,6 +373,10 @@
     "queued": "Added to correction queue",
     "scope": "History scope",
     "v2Import": "v2 import",
+    "actor": {
+      "agent": "Agent",
+      "system": "System"
+    },
     "viewer": "{{axis}} slice {{slice}}"
   },
   "curation": {

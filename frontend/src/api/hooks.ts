@@ -137,6 +137,14 @@ export const useFsList = (path: string | null, role: RootRole = 'source') =>
 export const useStartOpen = () => useMutation({
   mutationFn: ({ path, key }: { path: string; key: string }) => api.startSourceOperation({ path, purpose: 'open', prepare_plan: false, idempotency_key: key }),
 })
+/** Opens the sample CT; its session is cached so its page shows at once */
+export function useOpenSample() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.openSample(),
+    onSuccess: (s) => qc.setQueryData(keys.open(s.sid), s),
+  })
+}
 /** `not-found` once the session is closed or after a server restart */
 export const useOpenSession = (sid: string | null) =>
   useQuery({ queryKey: keys.open(sid ?? ''), queryFn: () => api.getOpen(sid ?? ''), enabled: enabled(sid), staleTime: Infinity, retry: false })

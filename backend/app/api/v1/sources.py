@@ -64,6 +64,11 @@ async def open_path(ctx: Ctx, body: PathBody) -> open_mode.OpenSession:
     return await svc(ctx).open(body.path)
 
 
+@router.post("/open/sample", response_model=open_mode.OpenSession, status_code=201)
+async def open_sample(ctx: Ctx) -> open_mode.OpenSession:
+    return await svc(ctx).open_sample()
+
+
 @router.get("/open/{sid}", response_model=open_mode.OpenSession)
 def get_open(
     ctx: Ctx, sid: str, item: Annotated[int | None, Query(ge=0)] = None

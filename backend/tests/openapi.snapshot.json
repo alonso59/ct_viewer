@@ -19608,6 +19608,27 @@
     ]
    }
   },
+  "/api/v1/open/sample": {
+   "post": {
+    "operationId": "open_sample_api_v1_open_sample_post",
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OpenSession"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Open Sample",
+    "tags": [
+     "sources"
+    ]
+   }
+  },
   "/api/v1/open/{sid}": {
    "delete": {
     "operationId": "close_open_api_v1_open__sid__delete",
