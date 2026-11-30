@@ -46,6 +46,8 @@ export interface Api {
   /** 409 `job-conflict` while a job of the project runs */
   archiveProject(pid: string): Promise<ProjectSummary>
   unarchiveProject(pid: string): Promise<Project>
+  /** Stamps the list's "last opened"; reading a project writes nothing */
+  projectOpened(pid: string): Promise<void>
   getProject(pid: string): Promise<Project>
   openDataset(path: string): Promise<Project[]>
   createProject(p: { name: string; description?: string; default_modality?: ProjectModality; dataset_root?: string }): Promise<Project>

@@ -407,6 +407,9 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     },
     archiveProject: async (pid) => (await unwrap(client.POST('/api/v1/projects/{pid}/archive', { params: { path: { pid } } }))) as ProjectSummary,
     unarchiveProject: async (pid) => normalizeProject(await unwrap(client.POST('/api/v1/projects/{pid}/unarchive', { params: { path: { pid } } }))),
+    async projectOpened(pid) {
+      await unwrap(client.POST('/api/v1/projects/{pid}/opened', { params: { path: { pid } } }))
+    },
     getProject: async (pid) => normalizeProject(await unwrap(client.GET('/api/v1/projects/{pid}', { params: { path: { pid } } }))),
     openDataset: async (dataset_root) => (await unwrap(client.POST('/api/v1/projects/open', { body: { dataset_root } }))).map(normalizeProject),
     createProject({ name, description = '', default_modality = 'CT', dataset_root }) {

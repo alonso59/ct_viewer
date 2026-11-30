@@ -27052,6 +27052,42 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/opened": {
+   "post": {
+    "description": "The app reports an open, so reads stay free of side effects.",
+    "operationId": "project_opened_api_v1_projects__pid__opened_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Project Opened",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/packs": {
    "post": {
     "description": "Never deletes data; the index is rebuilt with the new phase rules.",

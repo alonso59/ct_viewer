@@ -126,7 +126,8 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
     call("POST", f"{P}/imports", {"preview_id": pv["preview_id"]})
     wait_jobs(c, pid)
 
-    # A stale settings write (412), a fresh one, a view link created and revoked
+    # The app reports the open; a stale settings write (412), a fresh one, a view link
+    call("POST", f"{P}/opened")
     etag = get(P)["etag"]
     call("PATCH", P, {"description": "stale"}, {"If-Match": '"stale"'}, ok=(412,))
     call("PATCH", P, {"description": "Synthetic demo dataset"}, {"If-Match": etag})
