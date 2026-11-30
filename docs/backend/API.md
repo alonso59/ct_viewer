@@ -67,8 +67,9 @@ Depends: domain/DATA_MODEL.md, backend/ARCHITECTURE.md.
 | API-47 | `GET …/task-runs/{rid}/errors` · `GET …/task-runs/{rid}/outputs` | Per-item failures / registered outputs | TSK-09, RAD-07 |
 | API-48 | `GET /projects/{pid}/annotations?field=&run=&item_id=` · `GET …/annotation-sources` · `PUT …/annotation-sources/{field}` | Annotations with confidence/evidence and `active` / active runs / activate a run (`{run_id\|null}` → `{annotation_sources, job_id}`, the reindex job) | ANZ-01/04 |
 | API-49 | `GET /plugins` · `GET /plugins/{id}` | Plugin Library: installed first-party plugins, contributions, status (`ready`, `needs runner`, `needs derived root`, `needs segmentation`, `pending`) with the reason | PLG-05/06 |
-| API-50 | `GET·POST /projects/{pid}/curation/events` | History (filter by `item_id`/`case_id`) / append (`X-Reviewer`, optional `X-Session-Id`). For `target=scan`, send any member `item_id`. The event stores `case_id` and `scan_idx` with a null `item_id`. Item history includes the parent scan’s decisions. | CUR-02/03/14 |
+| API-50 | `GET·POST /projects/{pid}/curation/events` | History (filter by `item_id`/`case_id`) / append (`X-Reviewer`, optional `X-Session-Id`; automated clients send `X-Client: agent` or `script`). The server writes the CUR-18 stamps and drops client values for them. For `target=scan`, send any member `item_id`. The event stores `case_id` and `scan_idx` with a null `item_id`. Item history includes the parent scan’s decisions. | CUR-02/03/14/18 |
 | API-51 | `GET /projects/{pid}/curation/state` | Derived latest state; scan targets appear in the case’s targets with `scan_idx` | CUR-08 |
+| API-86 | `GET /projects/{pid}/curation/binding` | Read-only binding report (CUR-19): counts of the latest mask decisions per class and per recorded actor kind, and the rows read as `earlier-content`. Writes nothing. | CUR-19 |
 | API-52 | `GET /projects/{pid}/curation/queue?format=json\|csv&status=` | Correction queue; `status` keeps only the rows with that status | CUR-09 |
 | API-53 | `POST /projects/{pid}/curation/exports` | Write CUR-10 files to `exports/` | CUR-10 |
 | API-54 | `POST /projects/{pid}/curation/import-v2` | Import `curation_review.csv` → `201 {n_rows, imported, phase_events, skipped[]}`; `phase_issue` rows become phase events (PHS-08) | CUR-13 |
@@ -143,7 +144,7 @@ After the first native attempt, missing or stale run fences return 409.
 A native `resume_request_id` proves its attempt belongs to that command, including after restart.
 Duplicate acknowledged commands return current state without creating another attempt.
 Native API-46/47 DICOM controls and operation controls share the run lock.
-API-45 list rows include `attempts`. API-46/62 cancel/resume accept an optional `{expected_attempt}` body; it is required for the linked phase run and stale attempts return 409. Other task runtimes retain their existing controls.
+API-45 list rows include `attempts`. API-46/62 cancel/resume accept an optional `{expected_attempt}` body; API-46 resume and `retry-failed` also accept `accept_changes` (TSK-18); it is required for the linked phase run and stale attempts return 409. Other task runtimes retain their existing controls.
 Conversion details expose `phase_run_id`; API-69 `phase_run` projects the child's API-45/62 record. Phase retry uses the child's control endpoint and returns its new job; repeating the same retry fence returns that attempt without launching another worker. Phase and conversion outcomes remain independent (ANZ-02/04).
 `retry-failed` delegates to the linked API-46/62 conversion run and always requires
 `expected_run_attempt`. API-62 also exposes `POST /task-runs/{rid}/retry-failed`

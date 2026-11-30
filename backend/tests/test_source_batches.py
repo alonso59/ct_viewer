@@ -19,6 +19,7 @@ from app.core.errors import JobConflict
 from app.main import create_app
 from app.tasks import source_operations
 from app.tasks.source_inventory import SourceInventory
+from tests.test_api_ingest import ctx_of
 from tests.test_source_operations_api import API, wait_operation
 from tools.dicom_fixtures import write_series
 
@@ -177,7 +178,13 @@ def test_operation_with_folders_discovers_and_converts_only_that_scope(tmp_path:
         ready = wait_operation(client, first.json()["operation_id"])
         assert ready["stage"] == "ready" and ready["summary"]["dicom"] == 28
         assert ready["estimate"]["n_units"] == 2
-        assert ready["settings"]["patient_folders"] == ["a", "c"]
+        # ADR-0040 §8: the scope is stored with the operation and never sent back (R07-F13).
+        oid = first.json()["operation_id"]
+        stored = ctx_of(client).source_operations.get(oid)
+        assert stored.settings["patient_folders"] == ["a", "c"] and stored.folders == ["a", "c"]
+        for response in (first, client.get(f"{API}/{oid}"), client.get(API)):
+            assert "patient_folders" not in response.text and '"folders":[' not in response.text
+        assert "patient_folders" not in ready["settings"] and "folders" not in ready
         replay = client.post(
             API, json={**body, "idempotency_key": "scope-one", "folders": ["c", "a"]}
         )

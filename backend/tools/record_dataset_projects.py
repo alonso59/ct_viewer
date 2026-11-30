@@ -30,7 +30,9 @@ def main() -> None:
             plugins_root=plugins,
             _env_file=None,
         )  # type: ignore[call-arg]
-        with TestClient(create_app(settings, inline_jobs=True)) as client:
+        with TestClient(
+            create_app(settings, inline_jobs=True), base_url="http://localhost"
+        ) as client:
             rec = Recorder(client)
             root = str(data / "Dataset900")
             result = rec.call(

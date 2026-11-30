@@ -1,0 +1,159 @@
+{
+  "run_id": "01M8K72CJ5RD3E2B0M6P0VKSHM",
+  "task": {
+    "id": "segment.threshold",
+    "version": "0.1.0",
+    "manifest_hash": "sha256:8570e7b278482d7fb1cee1beb6e71bfab75c5e9a81941d5775509d7cfd348116"
+  },
+  "name": "Threshold segmentation (test) 2026-11-29T08:34:42Z",
+  "status": "completed",
+  "created_at": "2026-11-29T08:34:42Z",
+  "started_at": "2026-11-29T08:34:42Z",
+  "finished_at": "2026-11-29T08:34:42Z",
+  "reviewer": null,
+  "origin": {
+    "client": "gui",
+    "session": null,
+    "script_run_id": null,
+    "step": null
+  },
+  "job_id": "01M8K72CJPJ6A35MPTFK7QB20J",
+  "counts": {
+    "items": 1,
+    "ok": 1,
+    "failed": 0,
+    "skipped": 0,
+    "pending": 0
+  },
+  "attempts": 1,
+  "error": null,
+  "supervised": false,
+  "archived": false,
+  "execution": null,
+  "control": null,
+  "runtime": "builtin",
+  "settings": {
+    "threshold": 100,
+    "label": 1,
+    "delay_s": 0
+  },
+  "settings_hash": "sha256:8ef9a2fd88d2ea6fd9d418901011d0a53c9466fc122307f2d3b84a36c8f7bbc9",
+  "selection": {
+    "item_ids": [
+      "case_00001.01.complete.-"
+    ],
+    "filter": null,
+    "scope": null,
+    "seg_id": null,
+    "labels": [],
+    "source": null
+  },
+  "item_ids": [
+    "case_00001.01.complete.-"
+  ],
+  "inputs": [
+    {
+      "item_id": "case_00001.01.complete.-",
+      "image_fp": "220545-dd8b5c7b1a116c290c7f0f4afa6c14bb",
+      "seg_id": null,
+      "mask_fp": null,
+      "removed_labels": []
+    }
+  ],
+  "versions": {
+    "segment.threshold": "0.1.0",
+    "numpy": "2.5.4",
+    "nibabel": "5.4.2"
+  },
+  "provenance": {},
+  "phase_run_id": null,
+  "identity": {},
+  "manifest_snapshot": {
+    "manifest": 1,
+    "id": "segment.threshold",
+    "version": "0.1.0",
+    "title": "Threshold segmentation (test)",
+    "description": "Fake segmentation for CI: voxels above a threshold become one label.",
+    "kind": "segmentation",
+    "input": "items",
+    "outputs": [
+      "masks"
+    ],
+    "requires": {
+      "modality": [
+        "CT"
+      ],
+      "channels": null,
+      "seg": null
+    },
+    "settings_schema": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "type": "number",
+          "default": 0,
+          "x-help": "HU; voxels above become the label"
+        },
+        "label": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255,
+          "default": 1
+        },
+        "seg_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "delay_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30,
+          "default": 0,
+          "x-advanced": true
+        }
+      }
+    },
+    "defaults": {},
+    "runtime": {
+      "type": "builtin",
+      "entry": "plugins.threshold.run:run",
+      "command": null,
+      "env_hint": "any Python with numpy + nibabel"
+    },
+    "resources": {
+      "gpu": "none",
+      "max_batch": null,
+      "seconds_per_item": 1.0
+    },
+    "labels": {
+      "names": {
+        "1": "foreground"
+      }
+    },
+    "test_only": true,
+    "scope": "project",
+    "command": null
+  },
+  "output_dir": "@DERIVED_ROOT@/01M8K72BSDV2NTKD2X7PY12WCX/segment.threshold/runs/01M8K72CJ5RD3E2B0M6P0VKSHM",
+  "outputs": [
+    {
+      "kind": "mask",
+      "item_id": "case_00001.01.complete.-",
+      "ref": "DERIVED:01M8K72BSDV2NTKD2X7PY12WCX/segment.threshold/runs/01M8K72CJ5RD3E2B0M6P0VKSHM/case_00001.01.complete.-.nii.gz",
+      "seg_id": "threshold-01m8k72c",
+      "sha256": "7a61f2c69714ee1e1cd49b1d38720f1b6027c2ec8d290bfc6ed4b44ffdf483cd",
+      "detail": null
+    },
+    {
+      "kind": "segmentation_set",
+      "item_id": null,
+      "ref": null,
+      "seg_id": "threshold-01m8k72c",
+      "sha256": null,
+      "detail": null
+    }
+  ],
+  "resume_request_id": null,
+  "progress_cursor": 0,
+  "progress_done": 0
+}

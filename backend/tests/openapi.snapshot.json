@@ -831,6 +831,123 @@
     "title": "BinDef",
     "type": "object"
    },
+   "BindingReport": {
+    "description": "Read-only: the latest mask decisions classified against today's content; counts and\nstate are unchanged by it.",
+    "properties": {
+     "by_actor": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "By Actor",
+      "type": "object"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "enum": [
+        "current",
+        "earlier-content",
+        "legacy-unverified"
+       ]
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "earlier_content": {
+      "items": {
+       "$ref": "#/components/schemas/BindingRow"
+      },
+      "title": "Earlier Content",
+      "type": "array"
+     },
+     "n_decisions": {
+      "title": "N Decisions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n_decisions",
+     "counts",
+     "by_actor",
+     "earlier_content"
+    ],
+    "title": "BindingReport",
+    "type": "object"
+   },
+   "BindingRow": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "case_id": {
+      "title": "Case Id",
+      "type": "string"
+     },
+     "event_id": {
+      "title": "Event Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "status": {
+      "enum": [
+       "rejected",
+       "needs_major_correction",
+       "wrong_side_suspected",
+       "needs_minor_correction",
+       "missing",
+       "cannot_assess",
+       "accepted",
+       "not_reviewed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "case_id",
+     "item_id",
+     "target",
+     "seg_id",
+     "status",
+     "reviewer",
+     "at",
+     "event_id"
+    ],
+    "title": "BindingRow",
+    "type": "object"
+   },
    "Body_import_bundle_api_v1_projects_import_bundle_post": {
     "properties": {
      "bundle": {
@@ -11134,6 +11251,31 @@
      "total"
     ],
     "title": "RunProgress",
+    "type": "object"
+   },
+   "RunResume": {
+    "additionalProperties": false,
+    "properties": {
+     "accept_changes": {
+      "default": false,
+      "description": "Resume although the task code, manifest or app release changed since the last attempt; the exception is recorded in the run's provenance",
+      "title": "Accept Changes",
+      "type": "boolean"
+     },
+     "expected_attempt": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Attempt"
+     }
+    },
+    "title": "RunResume",
     "type": "object"
    },
    "RunSelection": {
@@ -22787,6 +22929,49 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/curation/binding": {
+   "get": {
+    "description": "Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`\n(the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before\ndecisions were bound), with counts by recorded actor kind. Nothing is written.",
+    "operationId": "binding_report_api_v1_projects__pid__curation_binding_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BindingReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Binding Report",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/curation/events": {
    "get": {
     "description": "History, newest first; every event is kept.",
@@ -22892,7 +23077,7 @@
     ]
    },
    "post": {
-    "description": "Append one decision; pushes `curation.appended`.\n\n428 `reviewer-required` without `X-Reviewer`.",
+    "description": "Append one decision; pushes `curation.appended`.\n\nThe server stamps the decided set's revision and content digests and the actor kind; client\nvalues for those context keys are dropped. 428 `reviewer-required` without `X-Reviewer`.",
     "operationId": "append_event_api_v1_projects__pid__curation_events_post",
     "parameters": [
      {
@@ -22938,6 +23123,28 @@
        ],
        "description": "Per-tab id for audit",
        "title": "X-Session-Id"
+      }
+     },
+     {
+      "description": "Set by automated clients; their decisions never count as human",
+      "in": "header",
+      "name": "x-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "agent",
+          "script"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Set by automated clients; their decisions never count as human",
+       "title": "X-Client"
       }
      }
     ],
@@ -27473,6 +27680,7 @@
   },
   "/api/v1/projects/{pid}/task-runs/{rid}/resume": {
    "post": {
+    "description": "409 when the task code, manifest or app release changed since the last attempt, unless\n`accept_changes`.",
     "operationId": "resume_run_api_v1_projects__pid__task_runs__rid__resume_post",
     "parameters": [
      {
@@ -27500,7 +27708,7 @@
        "schema": {
         "anyOf": [
          {
-          "$ref": "#/components/schemas/RunAttemptControl"
+          "$ref": "#/components/schemas/RunResume"
          },
          {
           "type": "null"
@@ -27566,7 +27774,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RunAttemptControl"
+        "$ref": "#/components/schemas/RunResume"
        }
       }
      },

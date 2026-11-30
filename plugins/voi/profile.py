@@ -62,11 +62,14 @@ def _percentiles(values: Sequence[float], ps: Sequence[float]) -> dict[str, floa
 
 
 def latest_rows(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One catalog row per VOI: a VOI extracted again (a resumed item) keeps its last row."""
+    """One catalog row per VOI: a VOI extracted again (a resumed item) keeps its last row.
+
+    Sorted by `(item_id, candidate)`: the catalog is appended in worker completion order, and the
+    files and table built from it must not depend on that order."""
     out: dict[tuple[str, str], dict[str, Any]] = {}
     for row in rows:
         out[(str(row["item_id"]), str(row.get("candidate")))] = row
-    return list(out.values())
+    return [out[key] for key in sorted(out)]
 
 
 def lesion_rows(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:

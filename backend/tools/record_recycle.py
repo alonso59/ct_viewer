@@ -33,7 +33,9 @@ def main() -> None:
             plugins_root=plugins,
             _env_file=None,
         )  # type: ignore[call-arg]
-        with TestClient(create_app(settings, inline_jobs=True)) as client:
+        with TestClient(
+            create_app(settings, inline_jobs=True), base_url="http://localhost"
+        ) as client:
             pid = client.post(
                 f"{API}/projects", json={"name": "Recycle demo", "packs": ["ccrcc"]}
             ).json()["project_id"]

@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from app.api.v1.deps import Ctx, Reviewer
+from app.api.v1.folder_redaction import FolderRedactingRoute
 from app.api.v1.paging import Page, Paging, paginate
 from app.core.errors import NotFound
 from app.sources import open as open_mode
@@ -25,7 +26,7 @@ from app.tasks.source_models import (
 )
 from app.tasks.source_plans import SourcePlanPage
 
-router = APIRouter(tags=["source-operations"])
+router = APIRouter(tags=["source-operations"], route_class=FolderRedactingRoute)
 
 
 @router.post("/source-operations/{oid}/import-draft", response_model=SourceOperation)

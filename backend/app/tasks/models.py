@@ -439,6 +439,14 @@ class RunAttemptControl(BaseModel):
     expected_attempt: int | None = Field(default=None, ge=0)
 
 
+class RunResume(RunAttemptControl):
+    accept_changes: bool = Field(
+        default=False,
+        description="Resume although the task code, manifest or app release changed since the "
+        "last attempt; the exception is recorded in the run's provenance",
+    )
+
+
 class TaskItemError(BaseModel):
     item_id: str
     status: ItemState

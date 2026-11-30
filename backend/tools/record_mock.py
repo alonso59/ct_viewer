@@ -534,7 +534,9 @@ def main() -> None:
             job_workers=2,
             _env_file=None,  # type: ignore[call-arg]
         )
-        with TestClient(create_app(settings, inline_jobs=True)) as client:
+        with TestClient(
+            create_app(settings, inline_jobs=True), base_url="http://localhost"
+        ) as client:
             rec = Recorder(client)
             scenario(rec, FIXTURES.resolve(), derived.resolve())
             pid = next(

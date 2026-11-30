@@ -21,7 +21,7 @@ from app.core.ids import new_ulid, utc_now
 from app.ingest.models import Item
 from app.ingest.segsets import record_masks
 from app.jobs.types import JobHandle, JobInfo, JobSpec
-from app.tasks import control, protocol, registry
+from app.tasks import control, protocol, provenance, registry
 from app.tasks.builtin import run_entry
 from app.tasks.dicom_bytes import progress_fields
 from app.tasks.dicom_execution import attempt_cleaned, run_dicom_job
@@ -59,6 +59,10 @@ RUNNER_LOST_S: Final = 60.0  # a claimed job whose runner has no fresh heartbeat
 class DriverBase(RegistrationBase):
     """One attempt of a run: builtin worker or external runner, then `_finish`."""
 
+    def code_sha256(self, task_id: str) -> str | None:
+        folder = self.registry.plugin_dir(task_id)
+        return provenance.code_digest(folder) if folder is not None else None
+
     def _check_conflict(self, pid: str, task_id: str) -> None:
         cur = self.jobs.active(pid, "task", task_id)
         if cur is not None:
@@ -76,6 +80,7 @@ class DriverBase(RegistrationBase):
         recover: bool = False,
         resume_request_id: str | None = None,
         retry_item_ids: list[str] | None = None,
+        accepted_changes: list[str] | None = None,
     ) -> TaskRunStarted:
         rid = run_dir.name
         rec = self.runs.read(run_dir)
@@ -205,7 +210,8 @@ class DriverBase(RegistrationBase):
             project_id=pid,
             kind="task",
             units=[],
-            drain_workers=preparing_masks,
+            drain_workers=preparing_masks
+            or (m.runtime.type == "builtin" and m.id != DICOM_CONVERT),
             driver=driver,
             on_finish=on_finish,
             ref=rid,
@@ -250,6 +256,16 @@ class DriverBase(RegistrationBase):
                 prepare=prepare,
                 on_error=lambda: shutil.rmtree(job_dir, ignore_errors=True),
             )
+            async with self.locks(pid):
+                rec = self.runs.read(run_dir)
+                provenance.record_attempt(
+                    run_dir,
+                    rec,
+                    job_id=job_id,
+                    attempt=rec.attempts,
+                    current=provenance.identity(rec.task.manifest_hash, self.code_sha256(m.id)),
+                    exception=accepted_changes,
+                )
         if m.id == DICOM_CONVERT:
             async with self.locks(pid):
                 self.phase_runs.prepare(pid, self.runs.read(run_dir))
@@ -315,24 +331,19 @@ class DriverBase(RegistrationBase):
             if dicom
             else h.run_in_worker(run_entry, live.manifest.runtime.entry, str(live.job_dir))
         )
-        stop_at: float | None = None
         try:
+            # A cancelled entry is waited for, never abandoned: it holds a pool slot and its
+            # scratch folder until it returns, so the run stays exclusive until then.
             while True:
                 await self._on_lines(live, tail.read())
                 h.set_done(live.done)
                 if fut.done():
                     break
-                if h.stopped:
-                    if not live.cancel_sent:
-                        protocol.request_cancel(live.job_dir)
-                        live.cancel_sent = True
-                        stop_at = time.monotonic()
-                    elif (
-                        not dicom
-                        and stop_at is not None
-                        and time.monotonic() - stop_at > CANCEL_GRACE_S
-                    ):
-                        break
+                if h.stopped and not live.cancel_sent:
+                    protocol.request_cancel(live.job_dir)
+                    live.cancel_sent = True
+                    if not dicom:
+                        await self._set_status(live, "cancelling")
                 await asyncio.sleep(POLL_S)
         finally:
             if dicom and not fut.done():

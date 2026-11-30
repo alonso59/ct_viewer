@@ -734,7 +734,10 @@ def dataset_annotations(
 
 
 def write_imported_run(run_dir: Path, meta: dict[str, Any], rows: list[dict[str, Any]]) -> None:
-    """The dataset's annotations as a completed task run of the project."""
+    """The dataset's annotations as a completed task run of the project.
+
+    Its identity is the conversion's, copied from the dataset manifest; the converter records
+    no manifest hash, so none is written."""
     task = meta.get("task") or {}
     now = utc_now()
     rec = TaskRunRecord(
@@ -747,10 +750,11 @@ def write_imported_run(run_dir: Path, meta: dict[str, Any], rows: list[dict[str,
         finished_at=now,
         runtime="builtin",
         settings=meta.get("settings") or {},
-        settings_hash="",
+        settings_hash=str(meta.get("settings_hash") or ""),
         selection=TaskSelection(source=str(meta.get("source") or "")),
         provenance={"dataset_complete": meta.get("complete", True) is not False,
-                    "units_by_versions": meta.get("units_by_versions") or {}},
+                    "units_by_versions": meta.get("units_by_versions") or {},
+                    "conversion_run_id": meta.get("run_id")},
     )  # fmt: skip
     run_dir.mkdir(parents=True, exist_ok=True)
     write_jsonl_atomic(run_dir / ANNOTATIONS, rows)

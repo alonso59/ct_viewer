@@ -86,12 +86,17 @@ footer { color: var(--muted); font-size: 12.5px; }
 <div class="wrap">
   <header>
     <div class="eyebrow">Radiology Workbench · platform programme</div>
-    <h1>Wave 0 · Platform hardening and safety nets</h1>
+    <h1>Wave 1 · Integrity, provenance and recoverable execution</h1>
     <p>Tracks the waves, work packages, exit criteria and owner decisions of the platform programme, so nothing approved is forgotten between sessions. The owning documents are <code>docs/product/ROADMAP.md</code> (phase and exit gates) and <code>docs/adr/</code> (decisions); this page only shows their state.</p>
     <div class="meta" id="meta"></div>
   </header>
 
   <div class="strip" id="strip"></div>
+
+  <section>
+    <h2>Wave 1 acceptance <small>from PLATFORM.md §Wave 1 plan</small></h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc"></tbody></table></div>
+  </section>
 
   <section>
     <h2>Wave 0 exit criteria <small>PASS needs evidence; documentation alone is not evidence</small></h2>
@@ -109,7 +114,7 @@ footer { color: var(--muted); font-size: 12.5px; }
   </section>
 
   <section>
-    <h2>Findings made during Wave 0 <small>new facts that change the plan</small></h2>
+    <h2>Findings made during the waves <small>new facts that change the plan</small></h2>
     <div class="tbl"><table><thead><tr><th>Id</th><th>Finding</th><th>Consequence</th></tr></thead><tbody id="find"></tbody></table></div>
   </section>
 
@@ -125,10 +130,18 @@ footer { color: var(--muted); font-size: 12.5px; }
 <script>
 const DATA = {
   updated: "2026-11-29",
-  branch: "wave0/platform-hardening (11 commits, not pushed)",
+  branch: "wave1/integrity-recoverability (9 commits on top of wave0/platform-hardening; neither pushed)",
   baseline: "d091ebd (local main; origin/main is 96b93da, 2 commits behind)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
+  acceptance: [
+    ["The four integrity strict xfails pass", "PASS", "test_integrity_characterization.py; markers removed"],
+    ["A decision on a re-imported set reports earlier-content", "PASS", "GET /curation/binding (CUR-19); curation state unchanged"],
+    ["A resume after a code change is refused unless excepted", "PASS", "409 by default; accept_changes recorded in provenance.json (TSK-18)"],
+    ["The previous release opens every new file", "PASS", "v3.7.1 format_corpus.py check on a HEAD workspace: bound decision, provenance.json, run.json"],
+    ["The H2 crash experiment leaves later jobs working", "PASS", "test_a_killed_worker_fails_only_its_job (real spawn pool, SIGKILL)"],
+    ["Full gate green in CI", "BLOCKED", "Local make -k check FULL_TESTS=1 PASS (backend 1615 + 1 xfail, frontend 666, runner 144, reqs clean); e2e Chromium 72/72 (3 needed the CI-lock venv for radiomics); no CI run until the branches are pushed (O-6)"],
+  ],
   exit: [
     ["Approved product direction is in the architecture documentation", "PASS", "PLATFORM.md §Direction, VISION.md pointer, ADR-0067 (commit 6bbedde)"],
     ["C1–C6 reconciled with existing ADRs", "PASS", "ADR-0067 (C1, C3), 0068 (C2, C6), 0069 (C4), 0070 (C5); 0004 amended, 0018 extended; owner overrides of assessment defaults recorded"],
@@ -145,6 +158,37 @@ const DATA = {
     ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
   ],
   wps: [
+    { id: "W1.1", t: "Recoverable execution (H2, B1, H3 part)", s: "DONE", items: [
+      ["DONE", "Killed worker: new pool, only its job fails (test fails on the old manager)"],
+      ["DONE", "Cancelled builtin run shows cancelling and stays exclusive until its entry returns"],
+      ["DONE", "Runner signals the task's process group; grandchildren no longer survive cancel"],
+      ["TODO", "H3 rest: gpus > MAX_GPUS refusal, one start() per poll, pause deadline (contested HPC files)"],
+      ["TODO", "Analyzer builtin entries poll cancel; cancel HTTP returns before the worker stops"],
+    ]},
+    { id: "W1.2", t: "Review binding and actor kind (E1, B3, B4)", s: "DONE", items: [
+      ["DONE", "Decision stamps the decided set's fingerprint, revision and mask digest; client stamps dropped (CUR-18)"],
+      ["DONE", "Server-recorded advisory actor kind: human only for browser requests without X-Client"],
+      ["DONE", "Read rule and dry-run report: current / earlier-content / legacy-unverified (CUR-19, API-86)"],
+      ["TODO", "Acting on earlier-content decisions (owner decision D9)"],
+    ]},
+    { id: "W1.3", t: "Provenance and resume policy (B2, S20)", s: "DONE", items: [
+      ["DONE", "provenance.json rw-provenance/1 per attempt: code digest, manifest hash, release, lock, host, inputs digest"],
+      ["DONE", "Resume across a code, manifest or release change refused unless accepted; exception recorded"],
+      ["DONE", "Imported dataset runs keep the conversion settings hash and run id"],
+      ["TODO", "UI action for resuming with accepted changes (API and CTFlow have it)"],
+    ]},
+    { id: "W1.4", t: "Compatibility, data protection, determinism", s: "DONE", items: [
+      ["DONE", "Format corpus v3.1.4, v3.5.2, v3.6.1, v3.7.1 opened by HEAD (TST-27)"],
+      ["DONE", "Patient folder names removed from source-operation and task-run responses (S3)"],
+      ["DONE", "VOI outputs independent of worker completion order (I3)"],
+      ["TODO", "workspace.json migration and .bak rollback check (Wave 5)"],
+    ]},
+    { id: "W1.5", t: "Integrity layers and measurement (I1, I4, step 2, step 11)", s: "IN-PROGRESS", items: [
+      ["DONE", "Measured on synthetic data: decision 4.4 ms median; binding report over 9,040 decisions 119-188 ms"],
+      ["TODO", "I1 amendments journal for recycle and restore"],
+      ["TODO", "I4 read-only verifier"],
+      ["TODO", "Default-on full image hashing after a PanTS-scale budget (needs owner data)"],
+    ]},
     { id: "W0.0", t: "Baseline and isolated environment", s: "DONE", items: [
       ["DONE", "Worktree .claude/worktrees/wave0 on wave0/platform-hardening from d091ebd; main checkout's uncommitted MCP changes untouched"],
       ["DONE", "Dev environment on :8020 / :5190 with synthetic fixtures"],
@@ -212,7 +256,9 @@ const DATA = {
     ["O-4", "Assessment folder into git", "Only after a hygiene scan (it names case ids and paths)", "OPEN", ""],
     ["O-5", "Collaborative server as a supported M2 mode", "Decide before Wave 5", "OPEN", "No accounts (R2)"],
     ["D16", "frame-ancestors vs VS Code Simple Browser", "Test first; fall back to 'self'", "OPEN", ""],
-    ["D9", "Earlier decisions on changed content", "Annotate-only with a dry-run report", "OPEN", "Wave 1"],
+    ["D9", "Earlier decisions on changed content", "Keep annotate-only; decide after reading the binding report", "OPEN", "The report exists (CUR-19); acting on it is yours"],
+    ["W1-R", "Accept the Wave 1 record formats CUR-18, CUR-19, TSK-18", "Accept as implemented", "OPEN", "ADR-0068 status line says owner review pending"],
+    ["W1-P", "Large anonymized project for the image-hashing budget", "Provide one, or approve a PanTS-scale synthetic run", "OPEN", "Blocks default-on full hashing (step 2)"],
   ],
   findings: [
     ["F-W0-01", "origin/hpc-slurm-app (78d15bc) is 30 ahead / 13 behind main; the assessment measured the stale local ref. It renames main's accepted ADR-0055/0056 to 0059/0060, numbers main has since reused.", "HPC ADRs become 0063–0066 at rebase; main's numbers stay."],
@@ -220,11 +266,14 @@ const DATA = {
     ["F-W0-03", "The core boots with an empty plugin folder while rw_dicom is installed; only removing the library reproduces RP1.", "Zero-plugin target narrowed to the import seam in app.tasks.schema."],
     ["F-W0-04", "Both CI-red specs were test drift or a race, plus one real UI defect: the dashboard tab kept the title 'Dashboard'.", "Fixed; no assertion weakened."],
     ["F-W0-06", "The runner environment allowlist broke the documented nnU-Net configuration (env_hint: nnUNet_results in the runner env); found by the full gate.", "Withdrawn; returns in Wave 5 with a declared pass-through list."],
+    ["F-W1-01", "The Wave 0 Host guard broke make record-mock and five other test-client tools (Host: testserver).", "Tools now use localhost; found when the mock had to be re-recorded."],
+    ["F-W1-02", "Resume compared only the task version; a changed task.json or code under the same version resumed silently.", "Now refused unless accepted (TSK-18)."],
+    ["F-W1-03", "Task tables already record a sha256 at registration; the I3 gap was row order, not missing digests.", "I3 reduced to sorting; radiomics tables unchanged."],
     ["F-W0-05", "Local Firefox and Chromium cannot render the WebGL viewer without xvfb, and Docker is not installed here.", "Viewer-dependent browser specs can only be verified in CI."],
   ],
   waves: [
-    ["Wave 0", "Governance, CI, safety nets, characterization tests, critical containment", true],
-    ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", false],
+    ["Wave 0", "Governance, CI, safety nets, characterization tests, critical containment", false],
+    ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", true],
     ["Wave 2", "Domain-independent Scientific Core and generic data model", false],
     ["Wave 3", "Internal extension architecture and optional capability registration", false],
     ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
@@ -245,14 +294,17 @@ $("meta").innerHTML = [["Branch", DATA.branch], ["Baseline", DATA.baseline], ["D
 const count = (arr, f) => arr.filter(f).length;
 const items = DATA.wps.flatMap((w) => w.items);
 $("strip").innerHTML = [
-  [count(DATA.exit, (e) => e[1] === "PASS") + " / " + DATA.exit.length, "exit criteria passed"],
+  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 1 acceptance passed"],
+  [count(DATA.exit, (e) => e[1] === "PASS") + " / " + DATA.exit.length, "Wave 0 exit criteria passed"],
   [count(items, (i) => i[0] === "DONE") + " / " + items.length, "work items done"],
   [count(DATA.decisions, (d) => d[3] === "OPEN"), "owner decisions open"],
-  [DATA.findings.length, "new findings in Wave 0"],
+  [DATA.findings.length, "findings recorded"],
 ].map(([n, l]) => `<div><span class="n">${n}</span><span class="l">${l}</span></div>`).join("");
 
-$("exit").innerHTML = DATA.exit.map(([c, s, ev], i) =>
+const criteria = (rows) => rows.map(([c, s, ev], i) =>
   `<tr><td class="num">${i + 1}</td><td>${esc(c)}${ev ? `<div class="ev">${esc(ev)}</div>` : ""}</td><td>${pill(s)}</td></tr>`).join("");
+$("acc").innerHTML = criteria(DATA.acceptance);
+$("exit").innerHTML = criteria(DATA.exit);
 
 $("wps").innerHTML = DATA.wps.map((w) =>
   `<details${w.s === "IN-PROGRESS" ? " open" : ""}><summary><span class="id">${w.id}</span><span class="t">${esc(w.t)}</span>${pill(w.s)}</summary>
