@@ -154,7 +154,7 @@ export function useAttachOpen(sid: string) {
 }
 
 /** Complete item that represents a case in lists: the summary's, else derived from the case detail */
-export function pickThumbItem(items: ItemRecord[], priority: string[] = ['NP', 'CMP', 'NC', 'EP', 'UNK']): ItemRecord | null {
+export function pickThumbItem(items: ItemRecord[], priority: readonly string[] = []): ItemRecord | null {
   const ok = items.filter((i) => i.scope === 'complete' && i.status === 'active' && i.image)
   const rank = (i: ItemRecord) => {
     const k = priority.indexOf(i.phase.canonical)

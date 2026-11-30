@@ -346,7 +346,7 @@
     "home": "Workspace home",
     "meta": "{{cases}} cases · opened {{ago}}",
     "name": "Project name",
-    "namePlaceholder": "e.g. ccRCC Dataset820",
+    "namePlaceholder": "e.g. Dataset820",
     "newHelp": "The project folder holds curation, radiomics and exports. Source data stays read-only.",
     "newPath": "New root path",
     "newPathPlaceholder": "/data/Dataset820",
@@ -671,7 +671,7 @@
   },
   "labels": {
     "color": "{{name}} color",
-    "defaultsNote": "Seeded with the ccRCC defaults. Changes apply to everyone on this project.",
+    "defaultsNote": "Seeded from the project's study pack, or named after the mask values when none applies. Changes apply to everyone on this project.",
     "help": "Label map for this project. Keys 1–9 toggle visibility in the viewer.",
     "conflict": "The label map was changed by someone else. Reload it and apply your edits again, or discard them.",
     "discard": "Discard my edits",
