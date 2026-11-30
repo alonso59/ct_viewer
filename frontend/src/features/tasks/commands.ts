@@ -12,9 +12,10 @@ export function openTask(taskId: string) {
   else openEditor('task', { taskId })
 }
 
-/** The tasks the Tasks view lists get a command; tasks no longer listed lose theirs */
+/** The tasks the Tasks view lists get a command, unless a plugin's own command starts them; tasks no longer listed lose theirs */
 export function syncTaskCommands(tasks: TaskInfo[]) {
-  const visible = tasks.filter((x) => !x.manifest.test_only || x.runner_online)
+  const own = new Set([...registry.commands.values()].map((c) => c.task))
+  const visible = tasks.filter((x) => (!x.manifest.test_only || x.runner_online) && !own.has(x.manifest.id))
   const ids = new Set(visible.map((x) => taskCommandId(x.manifest.id)))
   for (const id of [...registry.commands.keys()]) if (id.startsWith(PREFIX) && !ids.has(id)) registry.commands.delete(id)
   for (const x of visible)

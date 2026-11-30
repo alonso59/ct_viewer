@@ -117,6 +117,8 @@ export interface Command {
   run: (arg?: string) => void
   /** Changes data: hidden and disabled on a view-only link */
   writes?: boolean
+  /** The task it starts; that task then gets no generic "Run …" command */
+  task?: string
 }
 
 export interface ItemContribution {

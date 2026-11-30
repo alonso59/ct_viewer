@@ -40,14 +40,19 @@ test('every view, panel tab and task has a palette command', async () => {
   syncTaskCommands(list.tasks)
   const visible = list.tasks.filter((x) => !x.manifest.test_only || x.runner_online)
   expect(visible.length).toBeGreaterThan(0)
+  // Each listed task is started by one Tasks command: its plugin's own, else the generic one
+  const own = [...registry.commands.values()].filter((c) => c.task)
+  expect(own.map((c) => c.task).sort()).toEqual(['analyzer.phase', 'dicom.convert', 'radiomics.pyradiomics'])
   for (const x of visible) {
-    const c = registry.commands.get(taskCommandId(x.manifest.id))
-    expect(c, x.manifest.id).toBeDefined()
-    expect(c?.category).toBe('cat.tasks')
+    const starters = [...registry.commands.values()].filter((c) => c.task === x.manifest.id || c.id === taskCommandId(x.manifest.id))
+    expect(starters, x.manifest.id).toHaveLength(1)
+    expect(starters[0]?.category).toBe('cat.tasks')
   }
   // A task that leaves the list loses its command
-  syncTaskCommands(list.tasks.slice(1))
-  expect(registry.commands.has(taskCommandId(list.tasks[0]?.manifest.id ?? ''))).toBe(false)
+  const generic = visible.find((x) => !own.some((c) => c.task === x.manifest.id))!
+  expect(registry.commands.has(taskCommandId(generic.manifest.id))).toBe(true)
+  syncTaskCommands(list.tasks.filter((x) => x !== generic))
+  expect(registry.commands.has(taskCommandId(generic.manifest.id))).toBe(false)
   syncTaskCommands(list.tasks)
 })
 
