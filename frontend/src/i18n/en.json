@@ -874,6 +874,7 @@
     "errorCode": "HTTP {{status}} · {{code}}",
     "noWebgl": "This viewer needs WebGL2, which this browser does not provide.",
     "slice": "Slice {{index}} of {{total}}",
+    "sliceGo": "Slice number (1 to {{total}})",
     "linkZoom": "Link zoom across views",
     "unloaded": "Unloaded to save memory; it reloads when the tab is shown",
     "render": {
