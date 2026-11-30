@@ -142,6 +142,8 @@ def test_CUR16_CUR17_recycle_and_restore_only_one_voi(client: TestClient, data_r
     job = client.portal.call(ingest_service(ctx).reindex, pid)  # type: ignore[union-attr]
     assert job and wait(client, job).status == "succeeded"
     assert left not in ctx.index.load(pid).by_id
+    for queued in ctx.jobs.list():  # the index's hash pass rewrites a file the restore token covers
+        wait(client, queued.job_id)
 
     [entry] = client.get(f"{API}/projects/{other}/recycle-bin").json()
     assert entry["scope"] == "voi" and entry["item_ids"] == [left]
