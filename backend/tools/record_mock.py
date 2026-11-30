@@ -81,11 +81,14 @@ class Recorder:
 def wait_jobs(c: Any, pid: str | None = None, timeout: float = 240) -> None:
     deadline = time.monotonic() + timeout
     q = f"?project={pid}" if pid else ""
+    idle = 0
     while time.monotonic() < deadline:
         jobs = c.get(f"{API}/jobs{q}").json()
-        if all(j["status"] not in ("queued", "running") for j in jobs):
+        # twice idle in a row: an index starts its hash and thumbnail jobs as it ends
+        idle = idle + 1 if all(j["status"] not in ("queued", "running") for j in jobs) else 0
+        if idle == 2:
             return
-        time.sleep(0.1)
+        time.sleep(0.3)
     raise SystemExit("record-mock: jobs did not finish in time")
 
 

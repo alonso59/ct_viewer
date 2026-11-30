@@ -658,7 +658,7 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     for (const k of ['labeling', 'cohort', 'variables'] as const) void refreshQueries(qc, ['project', pid, k])
   // A selection here or in another browser (imports announce `project.updated` with `phase`)
   if (e.event === 'phase.appended' || (e.event === 'project.updated' && e.data.fields.includes('phase'))) invalidatePhase(qc, pid)
-  if (e.event === 'comments.appended') void qc.invalidateQueries({ queryKey: ['project', pid, 'curation', 'threads'] })
+  if (e.event === 'comments.appended') void qc.invalidateQueries({ queryKey: keys.allThreads(pid) })
   if (e.event === 'assignments.appended') void qc.invalidateQueries({ queryKey: keys.assignments(pid) })
   if (e.event === 'curation.appended') {
     // Show the decision at once from the event (server order = last-writer-wins);

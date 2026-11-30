@@ -11,6 +11,5 @@ export {
   type ViewerDisplay,
   type ViewportId,
   type CursorReadout,
-  type SlicePlane,
 } from './viewerSync'
 export { useNavContext, navPosition, uniqueEntries, type NavEntry } from './navContext'

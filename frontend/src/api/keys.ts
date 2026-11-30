@@ -34,6 +34,7 @@ export const keys = {
   phaseEvents: (pid: string, cid: string, scan: string) => ['project', pid, 'phase', 'events', cid, scan] as const,
   curationState: (pid: string) => ['project', pid, 'curation', 'state'] as const,
   curationBinding: (pid: string) => ['project', pid, 'curation', 'binding'] as const,
+  allThreads: (pid: string) => ['project', pid, 'curation', 'threads'] as const,
   threads: (pid: string, caseId: string) => ['project', pid, 'curation', 'threads', caseId] as const,
   assignments: (pid: string) => ['project', pid, 'curation', 'assignments'] as const,
   agreement: (pid: string, reviewers: readonly string[]) => ['project', pid, 'curation', 'agreement', reviewers] as const,
