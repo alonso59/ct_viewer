@@ -138,6 +138,10 @@ def prepare(args: argparse.Namespace) -> int:
     commit = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
+    # main accepts only pull requests whose CI passed, so a commit on origin/main passed CI
+    merged = subprocess.run(["git", "-C", str(REPO), "merge-base", "--is-ancestor", commit, "origin/main"], check=False)
+    if merged.returncode != 0:
+        raise SystemExit(f"{commit[:7]} is not on origin/main: merge it through a pull request (CI green), then fetch")
     day = datetime.datetime.now(UTC).strftime("%Y%m%d")
     tag = f"native-{day}-{commit[:7]}"
     release = state / "releases" / tag
