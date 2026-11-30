@@ -63,3 +63,22 @@ W4-IA activity bar, W4-INS Inspector, W4-SET Settings editor and per-project plu
 ## G. CI
 
 Pull request 15: the first run failed one Firefox check, the two-reviewer spec waiting for the curation panel at the default 5 s (CI Firefox renders WebGL in software, as found in Wave 1); `82cf0e2` gives that step the 15 s the spec's later checks already allow. The second run passed verify, Chromium, Firefox and image; merged as `63b51a3`. The quick wins and this report follow in their own pull request. The HPC integration (pull request 13) is green on all four checks and stays a draft for owner review.
+
+## H. Wave 4b (owner decisions 2026-11-30)
+
+The owner chose the recommended option of all seven Wave 4b decisions (W4-IA merge, W4-INS accept, W4-SET full, W4-DB accept, W4-OBS full, W4-CMT full, W4-SAMPLE synthetic). Six slices, one pull request each, stacked and merged in order (18 to 23).
+
+| Slice | Change | Decision, requirements |
+|---|---|---|
+| 1 (#18) | A synthetic sample CT with its mask opens from the home (generated into the app state, the only Open path outside the data roots); imports and scripts leave Comments for History; agents are marked | W4-SAMPLE, W4-CMT; SRC-21, CUR-22 |
+| 2 (#19) | Inspector sections follow the active tab and the Inspector hides when none applies; one curation form, in the Inspector; the Image block becomes the Inspector's Info section | W4-INS; UI-13 |
+| 3 (#20) | Seven activity-bar entries; grouped views are side-bar tabs; ids, commands and saved layouts unchanged | W4-IA; UI-02 |
+| 4 (#21) | Data browser tab: subjects, studies, series; picked series become the Explorer selection | W4-DB; UI-32 |
+| 5 (#22) | ADR-0071 and ADR-0072; plugin settings from the manifest, a details tab per plugin, a per-project switch for extensions (tasks refused, routes 404, contributions hidden); VOI declares its defaults | W4-SET; PLG-10 (C → M) |
+| 6 (#23) | Comment threads with slice pins, resolve and reopen; blind review; assignments and per-reviewer progress; agreement with Cohen's or Fleiss' kappa | W4-OBS, W4-CMT; CUR-23..26 |
+
+Decisions taken inside the approved direction: the sample is view-only (a project cannot be made from it); plugin settings live on each plugin's details tab (no single searchable settings editor); a plugin setting that names a task setting is the task form's starting value; blind review covers the events, state and threads APIs, not the rollup badges of lists; pins are axial; reads name the reviewer so blind review answers per reviewer.
+
+Not done: mm on hover and per-label mask ticks on the slice bar; a searchable settings editor; drag and drop of local files; glossary labels from the pack vocabulary (packs carry codes only).
+
+Verification: each slice ran the local full gate (backend 1656 to 1664 passed, frontend 699 to 708) and the affected browser specs; slice 3 ran the whole Chromium suite (72 passed). Failures found by those gates were fixed before the push: lint and types of the sample generator, an unused string, an event-store namespace test, an unused export, a literal query key and a racy mock recorder. CI is recorded on each pull request.
