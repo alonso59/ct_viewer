@@ -2,7 +2,7 @@
 // (TST-11 variables cohort). The project is created and imported through the API to save time.
 import { expect, test, type Page } from '@playwright/test'
 
-import { importedProject } from './helpers'
+import { importedProject, showView } from './helpers'
 
 const section = (page: Page, name: string) => page.getByRole('listitem', { name })
 const row = (page: Page, name: string) => page.locator('.var-item').filter({ has: page.locator('.var-name .mono', { hasText: new RegExp(`^${name}$`) }) })
@@ -13,7 +13,7 @@ test('variables view on the real API: review, overrides, derived, external', asy
   const pid = await importedProject(`E2E variables ${browserName} ${Date.now()}`)
 
   await page.goto(`/p/${pid}`)
-  await page.getByRole('navigation', { name: /Activity bar/i }).getByRole('button', { name: 'Variables' }).click()
+  await showView(page, 'Variables')
 
   // VAR-04: study labels surface without the app knowing their names; no `group`; Acquisition collapsed
   const study = section(page, 'Study')

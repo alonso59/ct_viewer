@@ -3,23 +3,27 @@ import { useTranslation } from 'react-i18next'
 import { Tooltip } from '../lib'
 import { useLayout } from '../state'
 import { Icon } from '../theme'
-import { registry, type ViewContribution } from './registry'
+import { registry, type ActivityEntry, type ViewContribution } from './registry'
 
-function Item({ v }: { v: ViewContribution }) {
+const badgeOf = (views: ViewContribution[]) => views.reduce((sum, v) => sum + (v.useBadge?.() ?? 0), 0) || null
+
+function Item({ entry }: { entry: ActivityEntry }) {
   const { t } = useTranslation()
   const { activeView, sidebarVisible, showView } = useLayout()
-  const badge = v.useBadge?.() ?? null
-  const current = activeView === v.id && sidebarVisible
+  const views = entry.kind === 'view' ? [entry.view] : entry.views
+  const { title, icon } = entry.kind === 'view' ? entry.view : entry.group
+  const badge = badgeOf(views)
+  const shown = views.find((v) => v.id === activeView)
   return (
-    <Tooltip label={t(v.title)} side="right">
+    <Tooltip label={t(title)} side="right">
       <button
         type="button"
         className="activitybar-item"
-        aria-label={t(v.title)}
-        aria-current={current}
-        onClick={() => showView(v.id)}
+        aria-label={t(title)}
+        aria-current={!!shown && sidebarVisible}
+        onClick={() => showView(shown ? shown.id : views[0]!.id)}
       >
-        <Icon spec={v.icon} size={24} />
+        <Icon spec={icon} size={24} />
         {badge ? <span className="activitybar-badge">{badge}</span> : null}
       </button>
     </Tooltip>
@@ -29,16 +33,15 @@ function Item({ v }: { v: ViewContribution }) {
 // Hooks inside items need a stable list; views register once at bootstrap.
 export function ActivityBar() {
   const { t } = useTranslation()
-  const top = registry.views.filter((v) => v.position !== 'bottom' && registry.allowed(v))
-  const bottom = registry.views.filter((v) => v.position === 'bottom' && registry.allowed(v))
+  const key = (e: ActivityEntry) => (e.kind === 'view' ? e.view.id : `group:${e.group.id}`)
   return (
     <nav className="activitybar" aria-label={t('shell.activityBar')}>
-      {top.map((v) => (
-        <Item key={v.id} v={v} />
+      {registry.activityEntries('top').map((e) => (
+        <Item key={key(e)} entry={e} />
       ))}
       <div className="activitybar-spacer" />
-      {bottom.map((v) => (
-        <Item key={v.id} v={v} />
+      {registry.activityEntries('bottom').map((e) => (
+        <Item key={key(e)} entry={e} />
       ))}
     </nav>
   )

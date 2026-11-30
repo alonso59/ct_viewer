@@ -265,6 +265,27 @@
   color: var(--fg-muted);
   flex: none;
 }
+/* A grouped view: its group's views as tabs in the header */
+.sidebar-tabs {
+  display: flex;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow-x: auto;
+}
+.sidebar-tabs [role='tab'] {
+  padding: 2px var(--sp-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.sidebar-tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+}
 .sidebar-header-actions {
   display: flex;
   margin-left: auto;

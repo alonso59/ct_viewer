@@ -101,7 +101,6 @@ export function registerViewer() {
   registry.tool({ id: 'viewer.header', order: 85, component: lazyTool((m) => m.HeaderInfo) })
   registry.tool({ id: 'viewer.reset', order: 90, component: () => createElement(ResetAndSnapshot) })
 
-  registry.view({ id: 'image', title: 'view.image', icon: codicon('info'), order: 20, component: ImageSection })
   registry.inspector({ id: 'viewer.layers', title: 'inspector.layers', order: 20, component: LayersSection, editors: ['case'] })
   registry.inspector({ id: 'viewer.wl', title: 'inspector.window', order: 30, component: WindowSection, editors: ['case'] })
   registry.inspector({ id: 'viewer.info', title: 'inspector.info', order: 40, component: ImageSection, editors: ['case'] })

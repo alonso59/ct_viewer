@@ -24,7 +24,20 @@ export interface ViewContribution {
   useBadge?: () => number | null
   /** Needs write routes: hidden on a view-only link */
   writes?: boolean
+  /** The activity-bar group it is a tab of (e.g. `review`); alone, it has its own icon */
+  group?: string
 }
+
+/** One activity-bar icon for several views, shown as tabs at the top of the side bar */
+export interface ViewGroupContribution {
+  id: string
+  title: string
+  icon: IconSpec
+  order: number
+}
+
+/** An activity-bar entry: a view of its own, or a group with its views in order */
+export type ActivityEntry = { kind: 'view'; view: ViewContribution } | { kind: 'group'; group: ViewGroupContribution; views: ViewContribution[] }
 
 export interface EditorProps<P> {
   params: P
@@ -180,6 +193,7 @@ export interface RuntimeContribution {
 
 class Registry {
   readonly views: ViewContribution[] = []
+  readonly viewGroups: ViewGroupContribution[] = []
   readonly runtimes: RuntimeContribution[] = []
   /** Components a plugin lends to core views by slot name (a chart in the cohort, say) */
   readonly widgets = new Map<string, ComponentType<never>>()
@@ -221,6 +235,22 @@ class Registry {
 
   view(v: ViewContribution) {
     upsert(this.views, v)
+  }
+  viewGroup(g: ViewGroupContribution) {
+    upsert(this.viewGroups, g)
+  }
+  /** The views of `position` as activity-bar entries; a group without an allowed view is left out */
+  activityEntries(position: 'top' | 'bottom'): ActivityEntry[] {
+    const views = this.views.filter((v) => (v.position ?? 'top') === position && this.allowed(v))
+    const entries: ActivityEntry[] = views
+      .filter((v) => !v.group || !this.viewGroups.some((g) => g.id === v.group))
+      .map((view) => ({ kind: 'view', view }))
+    for (const group of this.viewGroups) {
+      const members = views.filter((v) => v.group === group.id)
+      if (members.length) entries.push({ kind: 'group', group, views: members })
+    }
+    const order = (e: ActivityEntry) => (e.kind === 'view' ? e.view.order : e.group.order)
+    return entries.sort((a, b) => order(a) - order(b))
   }
   runtime(r: RuntimeContribution) {
     upsert(this.runtimes, r)

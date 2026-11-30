@@ -13,11 +13,22 @@ export function SideBar() {
   const view = views.find((v) => v.id === layout.activeView) ?? views[0]
   if (!layout.sidebarVisible || !view) return null
   const { component: View, actions: Actions } = view
+  const siblings = view.group ? views.filter((v) => v.group === view.group) : []
   return (
     <>
       <aside className="sidebar" style={{ width: layout.sidebarWidth }} aria-label={t(view.title)}>
         <div className="sidebar-header">
-          <span>{t(view.title)}</span>
+          {siblings.length > 1 ? (
+            <div className="sidebar-tabs" role="tablist" aria-label={t('shell.viewTabs')}>
+              {siblings.map((v) => (
+                <button key={v.id} type="button" role="tab" aria-selected={v.id === view.id} onClick={() => layout.set({ activeView: v.id })}>
+                  {t(v.title)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span>{t(view.title)}</span>
+          )}
           <div className="sidebar-header-actions">{Actions ? <Actions /> : null}</div>
         </div>
         <div className="sidebar-body">

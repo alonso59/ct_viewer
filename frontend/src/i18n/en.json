@@ -107,6 +107,7 @@
     "dismiss": "Dismiss",
     "goToCase": "Go to case…",
     "inspector": "Inspector",
+    "viewTabs": "Views of this group",
     "maximizePanel": "Maximize panel",
     "menus": "Application menu",
     "panel": "Panel",
@@ -153,7 +154,6 @@
     "curation": "Curation",
     "dashboards": "Dashboards",
     "history": "History",
-    "image": "Image",
     "labels": "Labels",
     "project": "Explorer",
     "radiomics": "Radiomics",
@@ -162,7 +162,13 @@
     "variables": "Variables",
     "tasks": "Tasks",
     "library": "Plugin Library",
-    "labeling": "Labeling"
+    "labeling": "Labeling",
+    "group": {
+      "explorer": "Explorer",
+      "review": "Review",
+      "data": "Data",
+      "results": "Results"
+    }
   },
   "panel": {
     "history": "History",
