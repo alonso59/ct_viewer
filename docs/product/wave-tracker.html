@@ -113,7 +113,7 @@ footer { color: var(--muted); font-size: 12.5px; }
 <div class="wrap">
   <header>
     <div class="eyebrow">Radiology Workbench · platform programme</div>
-    <h1>Wave 2 · Domain-independent core and generic data model</h1>
+    <h1>Wave 5 · Deployment portability, security completion, HPC validation</h1>
     <p>Tracks the waves, work packages, exit criteria and owner decisions of the platform programme, so nothing approved is forgotten between sessions. The owning documents are <code>docs/product/ROADMAP.md</code> (phase and exit gates) and <code>docs/adr/</code> (decisions); this page only shows their state.</p>
     <div class="meta" id="meta"></div>
   </header>
@@ -178,8 +178,8 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-11-30 (Wave 4a merged)",
-  branch: "main ed967c2: Waves 0-3 and 4a merged (pull requests 10-12, 14-16; CI green). hpc/integration draft (pull request 13): green, one wave behind main, waits for owner review",
+  updated: "2026-11-30 (Wave 5 planned)",
+  branch: "main 15a59e2: Waves 0-4 merged (pull requests 10-12, 14-23; CI green). wave5/plan: the Wave 5 plan for your review. hpc/integration draft (pull request 13): green, behind main, waits for owner review",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -225,6 +225,19 @@ const DATA = {
     ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
   ],
   wps: [
+    { id: "W5.0", t: "Wave 5 plan (PLATFORM.md §Wave 5 plan)", s: "IN-PROGRESS", items: [
+      ["DONE", "Plan written: 13 steps, HPC branch first because X6, the protocol definition and H3 touch its files"],
+      ["TODO", "1 HPC integration: merge main into pull request 13, gates, owner review, merge (W5-HPC)"],
+      ["TODO", "2 Roots: refuse a root holding the workspace or derived root; dot-directory rule keeping .workbench; release check (W5-ROOTS)"],
+      ["TODO", "3 SEC2: opening a project writes nothing; the app reports the open"],
+      ["TODO", "4 SEC3, SEC3b: /roots through the path guard; shadowing scripts badged and opt-in; imported view token cleared"],
+      ["TODO", "5 SEC5: allowlisted runner environment plus a declared pass-through list; access-log scrub (W5-ENV)"],
+      ["TODO", "6 D16: characterize, then a Content Security Policy and frame-ancestors (W5-CSP)"],
+      ["TODO", "7 X6: readiness from advertised tasks, lock comparison, release tree, rollback active-work check"],
+      ["TODO", "8 I6: schema_version on tolerant namespaces; workspace.json migration and .bak rollback"],
+      ["TODO", "9 One run-protocol definition; 10 H3 remainder (gpus limit, one start per poll, pause deadline)"],
+      ["TODO", "11 GPU sandbox D-Bus escape (W5-GPU); 12 peer-UID check (W5-UID); 13 real SLURM acceptance (W5-SLURM)"],
+    ]},
     { id: "W4.1", t: "UX audit bugs and S15", s: "DONE", items: [
       ["DONE", "B2 Home lists only conversions whose dataset folder exists; B3 phase codes without a name show the code"],
       ["DONE", "B4 each task once in the Tasks menu; B5 VOI extraction is its own task kind; B6 scatter legend clear of the axis name"],
@@ -403,30 +416,34 @@ const DATA = {
     ["W2-R", "Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09", "Accept as implemented", "RESOLVED", "Owner, 2026-11-29 (tracker)"],
     ["W1-P", "Budget for full image hashing", "Measured on the largest dataset, read-only; on after every index since Wave 3", "RESOLVED", "Owner, 2026-11-29; IMP-17"],
     ["W1-R, W2-D, W2-G, O-1..O-7, D9, D16, D18", "Wave 0 to 3 owner decisions", "All answered with the recommended option", "RESOLVED", "Owner, 2026-11-29 and 2026-11-30 (tracker)"],
+    ["W4-IA, W4-INS, W4-SET, W4-DB, W4-OBS, W4-CMT, W4-SAMPLE", "Wave 4b owner decisions", "All answered with the recommended option", "RESOLVED", "Owner, 2026-11-30 (tracker); built in pull requests 18-23"],
   ],
   // Open owner decisions; the first option is the recommendation.
   choices: [
-    { id: "W4-IA", t: "Activity bar: merge the 14 views into about seven (UX audit §4.2)",
-      why: "Explorer absorbs Search; Review joins Curation and History; Results joins Dashboards and Radiomics; Data joins Cohort, Variables and label tables as full-width tabs; Extensions is the Plugin Library. Deep links and saved layouts must keep working (UI-31).",
-      opts: [["merge", "Merge as proposed, with labels on hover"], ["labels", "Keep the 14 views; add labels and group them"], ["later", "Not before M1"]] },
-    { id: "W4-INS", t: "Context-aware Inspector: its sections follow the active tab",
-      why: "Case tab: Review, Layers, W/L, Info. Task tab: run details. Dashboard: selection. Settings: hidden. Removes the duplicated curation form and moves the Image section into an Info tab.",
-      opts: [["accept", "Build it in Wave 4b"], ["form-only", "Only remove the duplicated curation form"], ["later", "Not before M1"]] },
-    { id: "W4-SET", t: "Settings editor with one section per plugin, generated from plugin.json",
-      why: "A JSON-Schema block in plugin.json renders as a settings page (as VS Code and napari do), with search, scope badges and reset. With it, a per-project plugin switch (PLG-10 from C to M) and an extension details page.",
-      opts: [["full", "Settings editor, extension details and per-project switch"], ["editor", "Settings editor only"], ["later", "Not before M1"]] },
-    { id: "W4-DB", t: "Data browser tab: Subject, Study and Series tables with configurable columns",
-      why: "Slicer-style linked tables with multi-select and bulk actions (run task, set status, queue); the sidebar tree stays for navigation. No identifier changes.",
-      opts: [["accept", "Build it in Wave 4b"], ["later", "Not before M1"]] },
-    { id: "W4-OBS", t: "Several observers: blind review, assignments, per-observer progress, agreement (kappa)",
-      why: "Underpins a multi-reader claim in a paper. Blind review hides others' decisions until you submit; agreement is computed per target and status. New append-only events, no change to existing ones.",
-      opts: [["full", "All four"], ["blind", "Blind review and agreement only"], ["later", "Not before M1"]] },
-    { id: "W4-CMT", t: "Comments: system events move to History; anchored pins and threads",
-      why: "Resets and imports stop appearing as reviewer comments. Pins store view, slice and mm and show on the slice bar; threads with Resolve and Reopen are new append-only events.",
-      opts: [["full", "History move, pins and threads"], ["history", "History move only"], ["later", "Not before M1"]] },
-    { id: "W4-SAMPLE", t: "Sample data in core for first use",
-      why: "A small CT with a mask, openable from Home and empty states. A synthetic volume needs no licence; a public case needs one compatible with the app's future licence (O-1).",
-      opts: [["synthetic", "A generated synthetic CT and mask"], ["public", "A public case", "Name the case and its licence in the note"], ["none", "No sample data"]] },
+    { id: "W5-HPC", t: "HPC branch (pull request 13): review and merge before the rest of Wave 5",
+      why: "X6, the single run-protocol definition and H3 change the same runner and deployment files; doing them first would mean a second large conflict merge. Deploy effect: interrupted nnU-Net runs are refused on resume until the changes are accepted.",
+      opts: [["first", "Review it now; merge it as step 1"], ["after", "Merge after the security steps", "Steps 7, 9 and 10 wait until then"], ["separate", "Keep it separate this wave", "Steps 7, 9, 10 and 13 move to the next wave"]] },
+    { id: "W5-ROOTS", t: "Stricter root rules with the six source folders",
+      why: "A root that contains the workspace or the derived root is refused, dot-directories are denied except each dataset's .workbench, and the deploy refuses a root list that leaves a project out. The six folders replace $HOME at your next deploy; they stay read-only.",
+      opts: [["enforce", "Refuse at start and in the release check"], ["warn", "Warn for one release, then refuse"]] },
+    { id: "W5-ENV", t: "Runner environment: what passes through to tasks",
+      why: "A blanket allowlist broke operator-configured nnU-Net in Wave 0. The proposal: a fixed allowlist plus variables named in the deployment file (for example the nnU-Net paths), so a site adds what it needs without code changes.",
+      opts: [["deploy", "Allowlist plus a pass-through list in the deployment file"], ["manifest", "Each task's plugin.json declares the variables it needs"], ["later", "Keep the full environment, documented as open"]] },
+    { id: "W5-CSP", t: "Framing and content policy (D16)",
+      why: "frame-ancestors 'none' stops other sites from framing the app; a Content Security Policy limits scripts to the app's own files (no CDN, R5). VS Code Simple Browser is tested first; the fallback is 'self'.",
+      opts: [["enforce", "Enforce once the characterization passes"], ["report", "Report-only for one release, then enforce"]] },
+    { id: "W5-GPU", t: "GPU sandbox: the user D-Bus escape (RB9)",
+      why: "GPU tasks can reach the user's session bus, so a task could ask desktop services to act outside its sandbox. Containing it means no session bus inside the sandbox; a task that needs one would fail with a clear message.",
+      opts: [["contain", "Contain it in Wave 5"], ["disclose", "Keep it disclosed until M2", "Only first-party tasks run until then"]] },
+    { id: "W5-UID", t: "Peer-UID check (I7): a second local account",
+      why: "Confirms that a second user on the same machine cannot use your running app. It needs a second account that you create (Claude does no system installs or sudo, R4); the test only reads.",
+      opts: [["account", "I will create a test account", "Name it in the note"], ["document", "No account: document the check as not run"]] },
+    { id: "W5-SLURM", t: "Real SLURM acceptance on the reference cluster",
+      why: "The open Marvin items (M3, M4, M7, M8, M18) need a cluster window with GPU nodes. Without one, Wave 5 closes with these items named as open.",
+      opts: [["window", "I will arrange a window", "Dates and partition in the note"], ["open", "Close Wave 5 with them open"]] },
+    { id: "O-5", t: "Collaborative server as a supported M2 mode",
+      why: "Several reviewers already work through one shared project (comments, blind review, assignments). A supported collaborative server would need a network deployment profile; no accounts either way (R2).",
+      opts: [["shared", "One server per user; collaboration through shared project folders"], ["server", "Support one shared server on a trusted network", "Adds a deployment profile and its tests"]] },
   ],
   findings: [
     ["F-W4-01", "Open mode: after Close and Back, Chromium CI once showed the image's 404 card instead of 'This Open session has ended' (rerun green). The page kept the closed session's data from its cache.", "Fixed: a session closed in this tab is remembered as ended, so its URL shows the ended card with no request and no cached copy; a unit test recreates the race and fails on the old code."],
@@ -458,8 +475,8 @@ const DATA = {
     ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", false],
     ["Wave 2", "Domain-independent Scientific Core and generic data model", false],
     ["Wave 3", "Internal extension architecture and optional capability registration", false],
-    ["Wave 4", "Research workbench UX, collaboration and onboarding", true],
-    ["Wave 5", "Deployment portability, security completion, HPC validation", false],
+    ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
+    ["Wave 5", "Deployment portability, security completion, HPC validation", true],
     ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false],
     ["M2", "Open-source research workbench: domain-independent core, extension boundaries, licence", false],
     ["M3", "Open imaging research platform: public extension contracts, third-party trust", false],
