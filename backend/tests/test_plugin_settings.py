@@ -1,4 +1,4 @@
-"""PLG-10 (ADR-0071): plugin settings fit the manifest's schema; extensions switch off per project."""
+"""PLG-10 (ADR-0071): plugin settings fit the schema; extensions switch off per project."""
 
 from __future__ import annotations
 
