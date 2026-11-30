@@ -52,7 +52,9 @@ test('live sync and last-writer-wins between two reviewers', async ({ browser })
   // CUR-11: A accepts the segmentation; B gets the toast and the new state without reloading
   await quick(a, /^Accept/).click()
   await expect(segRow(a)).toContainText('Accepted')
-  await expect(b.getByRole('status').filter({ hasText: `${CASE} updated by Dr. A: Accepted` })).toBeVisible()
+  // CI Firefox renders WebGL in software ("WebGL context was lost"): the two viewers keep the main
+  // thread busy and the event is handled late, so the toast gets the same 15 s as the row below
+  await expect(b.getByRole('status').filter({ hasText: `${CASE} updated by Dr. A: Accepted` })).toBeVisible({ timeout: 15_000 })
   // The toast proves the SSE event arrived; the row follows B's refetch, which can queue behind
   // the thumbnail job right after indexing. An event during B's first state load restarts that load
   // (AUD-A0-02, unit-tested in api/liveState.test.ts)
