@@ -356,6 +356,7 @@ export type PhaseEvent = S['PhaseEvent']
 /** POST body; the client adds the session id */
 export type NewPhaseEvent = Omit<S['PhaseIn'], 'session_id'>
 export type PhaseExport = S['PhaseExportResult']
+export type BindingReport = S['BindingReport']
 
 export type ServerEvent =
   | { event: 'curation.appended'; data: CurationEvent }

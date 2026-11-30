@@ -76,6 +76,8 @@ export const usePhaseEvents = (pid: string, cid: string | null, scan: string | n
   useQuery({ queryKey: keys.phaseEvents(pid, cid ?? '', scan ?? ''), queryFn: () => api.phaseEvents(pid, { case_id: cid ?? '', scan_idx: scan ?? '' }), enabled: enabled(pid, cid, scan) })
 export const useCurationState = (pid: string) =>
   useQuery({ queryKey: keys.curationState(pid), queryFn: () => api.curationState(pid), enabled: enabled(pid) })
+export const useCurationBinding = (pid: string) =>
+  useQuery({ queryKey: keys.curationBinding(pid), queryFn: () => api.curationBinding(pid), enabled: enabled(pid) })
 export const useQueue = (pid: string) =>
   useQuery({ queryKey: keys.queue(pid), queryFn: () => api.queue(pid), enabled: enabled(pid) })
 export const useRuns = (pid: string) =>

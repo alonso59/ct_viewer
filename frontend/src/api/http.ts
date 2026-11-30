@@ -568,6 +568,7 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
         ),
       ),
     curationState: async (pid) => stateRows(await unwrap(client.GET('/api/v1/projects/{pid}/curation/state', { params: { path: { pid } } }))),
+    curationBinding: async (pid) => unwrap(client.GET('/api/v1/projects/{pid}/curation/binding', { params: { path: { pid } } })),
     queue: async (pid) =>
       ((await unwrap(client.GET('/api/v1/projects/{pid}/curation/queue', { params: { path: { pid }, query: { format: 'json' } } }))) as Schemas['QueueRow'][]).map((r) => ({
         scope: null,

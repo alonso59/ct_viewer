@@ -443,6 +443,7 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
     get(f"{P}/layers")
     get(f"{P}/annotations")
     get(f"{P}/curation/state")
+    get(f"{P}/curation/binding")
     get(f"{P}/curation/queue?format=json")
     get(f"{P}/curation/events", paged=True)
     get(f"{P}/phase/events?limit=500")
