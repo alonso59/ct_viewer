@@ -123,6 +123,8 @@ const normalizeProject = (p: Schemas['ProjectDetail']): Project => ({
   dataset_root: null,
   path_roots: [],
   phase_vocabulary: [],
+  plugin_settings: {},
+  disabled_plugins: [],
   phases_in_use: [],
   phase_priority: [],
   segmentations: [],

@@ -23,7 +23,7 @@ import {
   type ProjectPatch,
 } from '../../../api'
 import { ConfirmInline, NumberInput, ProblemCard } from '../../../lib'
-import { runCommand, toast, toastProblem, useWorkbench, type EditorProps } from '../../../shell'
+import { openEditor, runCommand, toast, toastProblem, useWorkbench, type EditorProps } from '../../../shell'
 import { useLayout } from '../../../state'
 import { Icon, autoLabelColor, codicon } from '../../../theme'
 import { useImportWizard } from '../../import'
@@ -392,6 +392,11 @@ function Plugins({ pid, project }: { pid: string; project: Project }) {
             <span>{p.manifest.title}</span>
             <span className="muted num">{p.manifest.version}</span>
             <span className="badge">{t(`library.status.${p.status}`)}</span>
+            {project.disabled_plugins.includes(p.manifest.id) ? <span className="badge" data-tone="warn">{t('psettings.switchedOff')}</span> : null}
+            {/* the switch and the plugin's settings are on its details tab (ADR-0071) */}
+            <button type="button" className="btn btn-sm ml-auto" onClick={() => openEditor('extension', { pluginId: p.manifest.id })} aria-label={t('library.detailsNamed', { name: p.manifest.title })}>
+              {t('common.details')}
+            </button>
           </li>
         ))}
       </ul>

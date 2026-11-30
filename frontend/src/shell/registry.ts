@@ -178,7 +178,12 @@ export interface QuickOpenProvider {
 }
 
 /** Replace the entry with the same id (or append), then keep the list ordered by `order` (stable) */
+/** The plugin that registered a contribution (set while its `activate` runs) */
+const owners = new WeakMap<object, string>()
+let activating: string | null = null
+
 function upsert<T extends { id: string; order?: number }>(list: T[], item: T) {
+  if (activating) owners.set(item, activating)
   const i = list.findIndex((x) => x.id === item.id)
   if (i >= 0) list[i] = item
   else list.push(item)
@@ -211,12 +216,30 @@ class Registry {
   /** Set by the workbench of a view-only link; contributions with `writes` are hidden */
   readOnly = false
 
+  /** Plugins switched off in the open project: what they registered is hidden */
+  disabled: ReadonlySet<string> = new Set()
+  setDisabled(ids: readonly string[]) {
+    this.disabled = new Set(ids)
+  }
+  /** Registers `activate`'s contributions as `plugin`'s */
+  as(plugin: string, activate: () => void) {
+    activating = plugin
+    try {
+      activate()
+    } finally {
+      activating = null
+    }
+  }
+  ownerOf(c: object): string | undefined {
+    return owners.get(c)
+  }
   setReadOnly(on: boolean) {
     this.readOnly = on
   }
 
   allowed(c: { writes?: boolean }): boolean {
-    return !(this.readOnly && c.writes)
+    const owner = owners.get(c)
+    return !(this.readOnly && c.writes) && !(owner && this.disabled.has(owner))
   }
 
   /** Allowed and offered on the current route */
@@ -262,6 +285,7 @@ class Registry {
     return this.widgets.get(slot) as unknown as ComponentType<P> | undefined
   }
   editor<P extends object>(e: EditorContribution<P>) {
+    if (activating) owners.set(e, activating)
     this.editors.set(e.type, e as unknown as EditorContribution<never>)
   }
   readonly taskExtensions = new Map<string, TaskExtension>()
@@ -272,6 +296,7 @@ class Registry {
     upsert(this.panelTabs, p)
   }
   command(c: Command) {
+    if (activating) owners.set(c, activating)
     this.commands.set(c.id, c)
   }
   tool(t: ItemContribution) {

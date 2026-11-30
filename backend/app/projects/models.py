@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -141,6 +141,9 @@ class ProjectConfig(BaseModel):
     default_seg: str = IMPORTED_SEG
     # Active analyzer run per field; null = none active.
     annotation_sources: dict[str, str | None] = Field(default_factory=dict)
+    # Plugin id → its settings (the plugin's `configuration`); plugins switched off here
+    plugin_settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    disabled_plugins: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _segmentations(self) -> ProjectConfig:
@@ -178,6 +181,8 @@ class ProjectPatch(BaseModel):
     default_modality: Modality | None = None
     display: Display | None = None
     default_seg: str | None = None  # must name an existing segmentation set
+    plugin_settings: dict[str, dict[str, Any]] | None = None  # checked against each plugin's schema
+    disabled_plugins: list[str] | None = None  # never a core plugin
 
 
 class WorkspaceEntry(BaseModel):

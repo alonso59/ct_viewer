@@ -72,5 +72,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0068 | Artifact revisions, review validity and scientific provenance, added beside existing identifiers | Accepted (direction; record formats Proposed for Wave 1) |
 | 0069 | Keep the working execution mechanisms; converge on contracts, not on one runtime | Accepted (direction; extends 0016, 0034) |
 | 0070 | Workspace trust profiles and a browser request guard | Accepted (amends 0004) |
+| 0071 | Plugin settings from the manifest, extension details and a per-project switch | Accepted (extends 0067; raises PLG-10 to M) |
+| 0072 | Anchored comments, threads and several observers in review | Accepted (extends 0068) |
 
 Numbers 0063 to 0066 are reserved for the four ADRs of the unmerged `hpc-slurm-app` branch, which uses 0055 to 0058 there and renames this list's 0055 and 0056 to 0059 and 0060. When that branch is rebased, its ADRs take 0063 (app as a SLURM job), 0064 (storage locations), 0065 (one settings file) and 0066 (CPU tasks as scheduler jobs), and this list's numbers stay unchanged (PLATFORM.md §HPC branch).

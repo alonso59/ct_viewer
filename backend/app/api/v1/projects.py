@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from app.api.v1.deps import Ctx
+from app.api.v1.deps import Ctx, check_plugin_patch
 from app.api.v1.imports import ingest_service
 from app.context import AppContext
 from app.core.errors import JobConflict
@@ -132,6 +132,7 @@ async def patch_project(
     if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> ProjectDetail:
     ctx.workspace.check_etag(pid, if_match)
+    check_plugin_patch(ctx, patch)
     before = ctx.workspace.get(pid)
     after = await ctx.workspace.update(pid, patch, expected_etag=if_match)
     fields = [f for f in sorted(patch.model_fields_set) if getattr(before, f) != getattr(after, f)]

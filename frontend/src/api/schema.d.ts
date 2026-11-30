@@ -4248,6 +4248,22 @@ export interface components {
             /** Import Id */
             import_id: string;
         };
+        /**
+         * Configuration
+         * @description `contributes.configuration`: the plugin's project settings.
+         */
+        Configuration: {
+            /**
+             * Type
+             * @default object
+             * @constant
+             */
+            type: "object";
+            /** Properties */
+            properties?: {
+                [key: string]: components["schemas"]["SettingSpec"];
+            };
+        };
         /** ConsistencyRequest */
         ConsistencyRequest: {
             filters?: components["schemas"]["GlobalFilters"];
@@ -4361,6 +4377,7 @@ export interface components {
          * @description Contribution points. Values are ids.
          */
         Contributes: {
+            configuration?: components["schemas"]["Configuration"] | null;
             /** Tasks */
             tasks?: string[];
             /** Views */
@@ -6586,6 +6603,11 @@ export interface components {
             reason?: string | null;
             /** Actions */
             actions?: string[];
+            /**
+             * Switchable
+             * @default false
+             */
+            switchable: boolean;
         };
         /** PluginList */
         PluginList: {
@@ -6805,6 +6827,14 @@ export interface components {
             annotation_sources?: {
                 [key: string]: string | null;
             };
+            /** Plugin Settings */
+            plugin_settings?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Disabled Plugins */
+            disabled_plugins?: string[];
             /** Share Url */
             share_url: string;
             /** Etag */
@@ -6843,6 +6873,14 @@ export interface components {
             display?: components["schemas"]["Display"] | null;
             /** Default Seg */
             default_seg?: string | null;
+            /** Plugin Settings */
+            plugin_settings?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            } | null;
+            /** Disabled Plugins */
+            disabled_plugins?: string[] | null;
         };
         /**
          * ProjectSummary
@@ -8021,6 +8059,35 @@ export interface components {
              * @default 0
              */
             bytes: number;
+        };
+        /**
+         * SettingSpec
+         * @description One plugin setting: a JSON-Schema subset; anything else refuses the manifest.
+         */
+        SettingSpec: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "string" | "number" | "integer" | "boolean";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Default */
+            default?: string | number | boolean | null;
+            /** Enum */
+            enum?: (string | number)[] | null;
+            /** Minimum */
+            minimum?: number | null;
+            /** Maximum */
+            maximum?: number | null;
         };
         /** SettingsIssue */
         SettingsIssue: {
