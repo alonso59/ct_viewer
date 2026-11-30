@@ -84,8 +84,9 @@ def discover() -> dict[str, Any]:
                     entry["gpu_types"].append(kind)
         found["partitions"] = sorted(partitions.values(), key=lambda entry: entry["name"])
     associations = answer(["sshare", "-U", "--noheader", "--parsable2", "--format=Account"])
-    if associations is None:
-        user = pwd.getpwuid(os.getuid()).pw_name
+    user = _user_name() if associations is None else None
+    if user:
+        # sacctmgr matches the name only; a numeric uid returns no association.
         associations = answer(
             ["sacctmgr", "--noheader", "--parsable2", "show", "assoc", f"user={user}", "format=account"]
         )
@@ -94,6 +95,14 @@ def discover() -> dict[str, Any]:
             {line.strip() for line in associations.splitlines() if re.fullmatch(NAME, line.strip())}
         )
     return found
+
+
+def _user_name() -> str:
+    """Containers may run a uid without a passwd entry; then the login variables are all there is."""
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        return os.environ.get("USER") or os.environ.get("LOGNAME") or ""
 
 
 def workspaces(timeout: float = 15) -> dict[str, Any] | None:

@@ -94,6 +94,25 @@ def test_a_silent_scheduler_is_unknown_not_guessed(
     assert verdict["status"] == "unchecked" and verdict["estimated_start"] is None
 
 
+def test_accounts_fall_back_to_the_login_name_when_the_uid_has_no_passwd_entry(
+    tools: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unknown(uid: int) -> None:
+        raise KeyError(f"getpwuid(): uid not found: {uid}")
+
+    (tools / "tools/sshare").unlink()  # sshare silent: the sacctmgr fallback needs a user name
+    (tools / "tools/sacctmgr").write_text(
+        f"#!{sys.executable}\nimport sys\nprint('lab' if 'user=alice' in sys.argv else '')\n"
+    )
+    (tools / "tools/sacctmgr").chmod(0o755)
+    monkeypatch.setattr(scheduler.pwd, "getpwuid", unknown)
+    monkeypatch.setenv("USER", "alice")
+    assert scheduler.discover()["accounts"] == ["lab"]
+    monkeypatch.delenv("USER")
+    monkeypatch.delenv("LOGNAME", raising=False)
+    assert scheduler.discover()["accounts"] is None
+
+
 def test_a_valid_profile_is_tested_by_the_scheduler_in_a_clean_environment(
     tools: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
