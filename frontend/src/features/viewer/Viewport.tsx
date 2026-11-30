@@ -78,10 +78,25 @@ export function Viewport({ id, active, plane, ras, hasMask, canSurface = false, 
             aria-label={t('vw.slice', { index: plane.index, total: plane.total })}
             onChange={(e) => onGoto(+e.target.value)}
           />
+          <SliceMarks plane={id} total={plane.total} onGoto={onGoto} />
           <SliceField index={plane.index} total={plane.total} onGoto={onGoto} />
         </div>
       ) : null}
     </section>
+  )
+}
+
+/** Marks on the slice bar (pinned comments): one button per marked slice */
+function SliceMarks({ plane, total, onGoto }: { plane: ViewportId; total: number; onGoto: (i: number) => void }) {
+  const { t } = useTranslation()
+  const marks = useViewerSync((s) => (isPlane(plane) ? s.sliceMarks[plane] : undefined))
+  if (!marks?.length) return null
+  return (
+    <div className="vp-slice-marks">
+      {marks.map((m) => (
+        <button key={m} type="button" className="vp-slice-mark" style={{ left: `${sliceFill(m, total)}%` }} aria-label={t('viewer.markAt', { slice: m })} title={t('viewer.markAt', { slice: m })} onClick={() => onGoto(m)} />
+      ))}
+    </div>
   )
 }
 

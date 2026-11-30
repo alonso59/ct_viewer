@@ -379,6 +379,41 @@
     },
     "viewer": "{{axis}} slice {{slice}}"
   },
+  "comments": {
+    "show": "Show threads",
+    "open": "Open",
+    "resolved": "Resolved",
+    "all": "All",
+    "list": "Comment threads",
+    "none": "No comments here.",
+    "new": "New comment",
+    "add": "Comment",
+    "reply": "Reply",
+    "send": "Send",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "pin": "Pin to axial slice {{slice}}",
+    "goTo": "Go to {{plane}} slice {{slice}}"
+  },
+  "observers": {
+    "assignments": "Assignments",
+    "mine": "Assigned to you: {{done}} of {{total}} cases decided",
+    "reviewer": "Reviewer to assign",
+    "assignFiltered_one": "Assign the Explorer's {{count}} case",
+    "assignFiltered_other": "Assign the Explorer's {{count}} cases",
+    "progress": "{{reviewer}}: {{done}} of {{total}} decided",
+    "agreement": "Reviewer agreement",
+    "reviewers": "Reviewers compared",
+    "target": "Target",
+    "n": "Targets",
+    "observed": "Observed agreement",
+    "kappa": "Kappa",
+    "all": "All targets",
+    "method": {
+      "cohen": "Cohen's kappa (two reviewers), on the targets both decided",
+      "fleiss": "Fleiss' kappa (three or more reviewers), on the targets all decided"
+    }
+  },
   "curation": {
     "segSet": "Segmentation set",
     "byAt": "{{reviewer}} · {{ago}}",
@@ -892,6 +927,8 @@
     "packApplied": "{{name}} applied",
     "installed": "Installed plugins",
     "switchedOff": "Off in this project",
+    "blindReview": "Blind review",
+    "blindReviewHelp": "Each reviewer sees the others' decisions and comments on a case only after deciding it. The reviewer name is not a sign-in, so this is a working agreement between reviewers.",
     "openLibrary": "Open the Plugin Library",
     "layers": "Metadata layers",
     "layersHelp": "Plugin data (analyzers, curation, labeling) added on top of the imported rows. The dataset table shows one column per layer.",

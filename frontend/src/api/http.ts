@@ -286,7 +286,7 @@ function featureRows(t: Schemas['FeaturesTable']): FeatureRow[] {
 }
 
 // One EventSource per project, shared by all subscribers
-const EVENT_TYPES: ServerEvent['event'][] = ['curation.appended', 'phase.appended', 'labeling.appended', 'job.progress', 'job.finished', 'job.status', 'index.rebuilt', 'project.updated', 'reset']
+const EVENT_TYPES: ServerEvent['event'][] = ['curation.appended', 'comments.appended', 'assignments.appended', 'phase.appended', 'labeling.appended', 'job.progress', 'job.finished', 'job.status', 'index.rebuilt', 'project.updated', 'reset']
 interface Stream {
   es: EventSource
   listeners: Set<(e: ServerEvent) => void>
@@ -545,9 +545,10 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     },
     thumbnailUrl: (pid, iid) => viewPath(`${V1}/projects/${enc(pid)}/items/${enc(iid)}/thumbnail`),
 
-    async listEvents(pid, f = {}) {
+    async listEvents(pid, f = {}, reviewer) {
+      const header = reviewer ? reviewerHeader(reviewer) : {}
       const out = (
-        await allPages((cursor) => unwrap(client.GET('/api/v1/projects/{pid}/curation/events', { params: { path: { pid }, query: { ...f, limit: PAGE, cursor } } })))
+        await allPages((cursor) => unwrap(client.GET('/api/v1/projects/{pid}/curation/events', { params: { path: { pid }, query: { ...f, limit: PAGE, cursor }, header } })))
       ).map(normalizeEvent)
       // The server pages in append order; the history shows newest first
       return out.sort((a, b) => b.at.localeCompare(a.at) || b.event_id.localeCompare(a.event_id))
@@ -571,7 +572,18 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
           }),
         ),
       ),
-    curationState: async (pid) => stateRows(await unwrap(client.GET('/api/v1/projects/{pid}/curation/state', { params: { path: { pid } } }))),
+    threads: async (pid, caseId, reviewer) =>
+      unwrap(client.GET('/api/v1/projects/{pid}/curation/threads', { params: { path: { pid }, query: { case_id: caseId }, header: reviewer ? { 'x-reviewer': reviewer } : {} } })),
+    addComment: async (pid, body, reviewer) =>
+      unwrap(client.POST('/api/v1/projects/{pid}/curation/comments', { params: { path: { pid }, header: { 'x-reviewer': reviewer } }, body })),
+    async setThreadState(pid, commentId, kind, reviewer) {
+      await unwrap(client.POST('/api/v1/projects/{pid}/curation/threads/{comment_id}/state', { params: { path: { pid, comment_id: commentId }, header: { 'x-reviewer': reviewer } }, body: { kind } }))
+    },
+    assignments: async (pid) => unwrap(client.GET('/api/v1/projects/{pid}/curation/assignments', { params: { path: { pid } } })),
+    assign: async (pid, body, by) => unwrap(client.POST('/api/v1/projects/{pid}/curation/assignments', { params: { path: { pid }, header: { 'x-reviewer': by } }, body })),
+    agreement: async (pid, reviewers) =>
+      unwrap(client.GET('/api/v1/projects/{pid}/curation/agreement', { params: { path: { pid }, query: reviewers.length ? { reviewers: [...reviewers] } : {} } })),
+    curationState: async (pid, reviewer) => stateRows(await unwrap(client.GET('/api/v1/projects/{pid}/curation/state', { params: { path: { pid }, header: reviewer ? reviewerHeader(reviewer) : {} } }))),
     curationBinding: async (pid) => unwrap(client.GET('/api/v1/projects/{pid}/curation/binding', { params: { path: { pid } } })),
     queue: async (pid) =>
       ((await unwrap(client.GET('/api/v1/projects/{pid}/curation/queue', { params: { path: { pid }, query: { format: 'json' } } }))) as Schemas['QueueRow'][]).map((r) => ({

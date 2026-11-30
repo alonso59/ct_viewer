@@ -144,6 +144,8 @@ class ProjectConfig(BaseModel):
     # Plugin id → its settings (the plugin's `configuration`); plugins switched off here
     plugin_settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
     disabled_plugins: list[str] = Field(default_factory=list)
+    # Blind review: a reviewer sees others' decisions and comments only after deciding themselves
+    blind_review: bool = False
 
     @model_validator(mode="after")
     def _segmentations(self) -> ProjectConfig:
@@ -183,6 +185,7 @@ class ProjectPatch(BaseModel):
     default_seg: str | None = None  # must name an existing segmentation set
     plugin_settings: dict[str, dict[str, Any]] | None = None  # checked against each plugin's schema
     disabled_plugins: list[str] | None = None  # never a core plugin
+    blind_review: bool | None = None
 
 
 class WorkspaceEntry(BaseModel):

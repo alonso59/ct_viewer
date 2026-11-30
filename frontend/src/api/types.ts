@@ -362,6 +362,8 @@ export type BindingReport = S['BindingReport']
 
 export type ServerEvent =
   | { event: 'curation.appended'; data: CurationEvent }
+  | { event: 'comments.appended'; data: { case_id?: string } }
+  | { event: 'assignments.appended'; data: Record<string, unknown> }
   | { event: 'phase.appended'; data: PhaseEvent }
   | { event: 'labeling.appended'; data: LabelCellEvent }
   | { event: 'job.progress'; data: JobProgress }
@@ -467,3 +469,11 @@ export type LabelCellRow = S['CellRow']
 export type LabelCellIn = S['CellIn']
 export type LabelCellEvent = S['CellEvent']
 export type LabelImportReport = S['ImportReport']
+
+// Review discussion and observers
+export type Thread = S['Thread']
+export type CommentRecord = S['Comment']
+export type CommentIn = S['CommentIn']
+export type Anchor = S['Anchor']
+export type Assignments = S['Assignments']
+export type AgreementReport = S['AgreementReport']
