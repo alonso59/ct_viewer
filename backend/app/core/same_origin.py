@@ -18,6 +18,22 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.core.errors import PROBLEM_MEDIA_TYPE, SLUGS
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Everything the app loads is its own: no inline or remote scripts. Decoders compile WebAssembly
+# embedded as data: URLs; viewer snapshots and downloads are data: and blob: URLs; no site frames
+# the app (clickjacking).
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])  # fmt: skip
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 WILDCARD_BINDS = {"", "0.0.0.0", "::"}
 
@@ -105,6 +121,7 @@ class SameOriginGuard:
                 response = MutableHeaders(scope=message)
                 response.setdefault("X-Content-Type-Options", "nosniff")
                 response.setdefault("Referrer-Policy", "same-origin")
+                response.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

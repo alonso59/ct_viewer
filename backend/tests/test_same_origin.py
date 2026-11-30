@@ -61,6 +61,8 @@ def test_configured_hosts_are_served_with_safety_headers(client: TestClient, hos
     assert response.status_code == 200
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["referrer-policy"] == "same-origin"
+    policy = response.headers["content-security-policy"]
+    assert "frame-ancestors 'none'" in policy and "script-src 'self' 'wasm-unsafe-eval'" in policy
 
 
 @pytest.mark.parametrize(
