@@ -2436,6 +2436,27 @@
     "title": "CommitResult",
     "type": "object"
    },
+   "Configuration": {
+    "additionalProperties": false,
+    "description": "`contributes.configuration`: the plugin's project settings.",
+    "properties": {
+     "properties": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/SettingSpec"
+      },
+      "title": "Properties",
+      "type": "object"
+     },
+     "type": {
+      "const": "object",
+      "default": "object",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "title": "Configuration",
+    "type": "object"
+   },
    "ConsistencyRequest": {
     "properties": {
      "feature": {
@@ -2792,6 +2813,16 @@
       },
       "title": "Commands",
       "type": "array"
+     },
+     "configuration": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Configuration"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "editors": {
       "items": {
@@ -9244,6 +9275,13 @@
       "title": "Description",
       "type": "string"
      },
+     "disabled_plugins": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Disabled Plugins",
+      "type": "array"
+     },
      "display": {
       "$ref": "#/components/schemas/Display"
      },
@@ -9316,6 +9354,14 @@
       },
       "title": "Phases In Use",
       "type": "array"
+     },
+     "plugin_settings": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Plugin Settings",
+      "type": "object"
      },
      "project_id": {
       "title": "Project Id",
@@ -9416,6 +9462,20 @@
       ],
       "title": "Description"
      },
+     "disabled_plugins": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabled Plugins"
+     },
      "display": {
       "anyOf": [
        {
@@ -9494,6 +9554,21 @@
        }
       ],
       "title": "Phase Vocabulary"
+     },
+     "plugin_settings": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plugin Settings"
      }
     },
     "title": "ProjectPatch",
@@ -12766,6 +12841,103 @@
      "action"
     ],
     "title": "SeriesPlan",
+    "type": "object"
+   },
+   "SettingSpec": {
+    "additionalProperties": false,
+    "description": "One plugin setting: a JSON-Schema subset; anything else refuses the manifest.",
+    "properties": {
+     "default": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "enum": {
+      "anyOf": [
+       {
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "integer"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enum"
+     },
+     "maximum": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Maximum"
+     },
+     "minimum": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minimum"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "string",
+       "number",
+       "integer",
+       "boolean"
+      ],
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "title": "SettingSpec",
     "type": "object"
    },
    "SettingsIssue": {

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,10 +11,60 @@ PluginStatus = Literal[
 ]
 
 
+class SettingSpec(BaseModel):
+    """One plugin setting: a JSON-Schema subset; anything else refuses the manifest."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["string", "number", "integer", "boolean"]
+    title: str = ""
+    description: str = ""
+    default: str | int | float | bool | None = None
+    enum: list[str | int | float] | None = None
+    minimum: float | None = None
+    maximum: float | None = None
+
+
+class Configuration(BaseModel):
+    """`contributes.configuration`: the plugin's project settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["object"] = "object"
+    properties: dict[str, SettingSpec] = Field(default_factory=dict)
+
+    def check(self, values: dict[str, Any]) -> list[str]:
+        """What is wrong with `values`; empty when they fit."""
+        out = []
+        kinds: dict[str, tuple[type, ...]] = {
+            "string": (str,), "number": (int, float), "integer": (int,), "boolean": (bool,),
+        }  # fmt: skip
+        for key, value in values.items():
+            spec = self.properties.get(key)
+            if spec is None:
+                out.append(f"{key}: not a setting of this plugin")
+            elif value is None:
+                continue
+            elif isinstance(value, bool) != (spec.type == "boolean") or not isinstance(
+                value, kinds[spec.type]
+            ):
+                out.append(f"{key}: expected {spec.type}")
+            elif spec.enum is not None and value not in spec.enum:
+                out.append(f"{key}: one of {spec.enum}")
+            elif isinstance(value, int | float) and (
+                (spec.minimum is not None and value < spec.minimum)
+                or (spec.maximum is not None and value > spec.maximum)
+            ):
+                out.append(f"{key}: between {spec.minimum} and {spec.maximum}")
+        return out
+
+
 class Contributes(BaseModel):
     """Contribution points. Values are ids."""
 
     model_config = ConfigDict(extra="forbid")
+
+    configuration: Configuration | None = None
 
     tasks: list[str] = Field(default_factory=list)
     views: list[str] = Field(default_factory=list)
