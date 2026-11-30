@@ -20,6 +20,9 @@ Not every core-adjacent feature is a plugin: phase selection (PHASE.md, ADR-0026
 | PLG-08 | New plugin HTTP routes mount under `/api/v1/plugins/{id}/`; existing first-party routes (radiomics, curation, analytics) keep their paths. | M |
 | PLG-09 | A plugin that is `pending` is listed in the Library with its description and requirements, but cannot be opened. | S |
 | PLG-10 | Per-project enable/disable, updates and plugin management. | C |
+| PLG-11 | Plugin code never imports the core (`app`), and `rw_dicom` imports neither the core nor other plugins. The core imports plugin code only from the core libraries `rw_dicom`, `plugins.protocol` and `plugins.runner`; its other imports of extension code are a listed set that may only shrink (`backend/tests/test_plugin_boundary.py`). | M |
+| PLG-12 | Study packs are read only through the plugin registry from `BUILTIN_PLUGINS_ROOT`; the core reads no pack at import time and names none (the format 2 migration's ccRCC meaning excepted). An invalid `pack.json` is listed as an invalid plugin entry. A pack applied to a project but not loaded is reported, never replaced by a default: a task whose settings schema has `target_profile` and whose run sets none is refused, and a format 2 file that needs the pack is not migrated. Project data copied from the pack (labels, phase rules) keeps working. | M |
+| PLG-13 | Routers owned by an extension plugin (radiomics, dashboards, VOI: `OWNERS` in `backend/app/api/v1/__init__.py`) answer every route with a 404 problem while that plugin is not loaded; their paths stay as PLG-08 states. Core routers (curation and labeling included) are never gated. | M |
 
 ## Contribution points
 
@@ -47,7 +50,7 @@ Not every core-adjacent feature is a plugin: phase selection (PHASE.md, ADR-0026
 ```
 
 - Loading: `app/plugins/registry.py` reads `{BUILTIN_PLUGINS_ROOT}/*/plugin.json`; unknown keys, an id that differs from its folder, an unknown capability or a missing required plugin make it invalid (listed in API-49 `invalid`). Backend-less plugins (curation, radiomics, dashboard) keep their code in `app/` and only declare themselves here.
-- Capabilities → status (first unmet wins, PLG-06): `derived_root` → `needs_derived_root` (no `ALLOWED_DERIVED_ROOTS`); `runner` → `needs_runner` (an external task with no fresh runner); `segmentation` → `needs_segmentation` (API-49 `?project=` given and no item has a mask); `event_store`, `features_run` are informative. API status values are snake_case (`needs_runner`, …).
+- Capabilities → status (first unmet wins, PLG-06): `derived_root` → `needs_derived_root` (no `ALLOWED_DERIVED_ROOTS`); `runner` → `needs_runner` (an external task with no fresh runner); `segmentation` → `needs_segmentation` (API-49 `?project=` given and no item has a mask); `event_store`, `analysis_table` are informative. API status values are snake_case (`needs_runner`, …).
 - Task ownership (TSK-01): every task id is contributed by one plugin (`TaskInfo.plugin`); a `PLUGINS_ROOT` manifest whose id no `plugin.json` contributes is invalid.
 - Frontend: `frontend/src/plugins/host.ts` (`FrontendPlugin {id, activate(ctx), open?}`); `plugins/index.ts` lists the shipped ones and bootstrap activates them all (PLG-04). `open` is the Library's Open; a plugin without one (pending) cannot be opened.
 
@@ -64,4 +67,5 @@ Not every core-adjacent feature is a plugin: phase selection (PHASE.md, ADR-0026
 | Study packs `ccrcc`, `generic-ct`, `ct-phases` | pack | project | — | shipped |
 | `segment.threshold` (`threshold`, `hidden`) | task (test only, hidden from the Library) | project | runner | done (CI) |
 | nnU-Net segmentation (`nnunet`) | task (external) | project | derived root, runner, GPU | **shipped** (P7e; ADR-0032) |
+| Tumor regions (`regions`) | task `regions.derive` in the generic task tab (RAD-15) | project | derived root, segmentation set | shipped (ADR-0059) |
 | VOI extractor (`voi`) | task `voi.extract` with its settings form, review step and run results in the task tab (VOI.md) | project | derived root, segmentation set | shipped (v3.2.0, ADR-0050) |

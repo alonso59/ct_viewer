@@ -71,7 +71,7 @@ The converter writes only core fields and DICOM facts (DCM-13, ADR-0020). Legacy
 |---|---|---|
 | `voi_id` | | Stable VOI ID if present |
 | `case_id`, `scan_idx` | ✓ | Link to parent scan |
-| `side` | ✓ | `L` / `R` (also accepts `sideL`/`sideR`, `_L`/`_R`) |
+| `side` | ✓ | `L` / `R` (also accepts `sideL`/`sideR`, `_L`/`_R`); `-` for an unpaired organ (VOI-17) |
 | `image_path`, `mask_path` | ✓ / | VOI image / mask, relative to data root |
 | `phase` | | Informational; phase is **never** inferred from folders. `{group}` path segments are ignored |
 | any metrics | | Kept in `extra` |
@@ -85,6 +85,7 @@ New catalogs use `image_path` and `mask_path`, with POSIX paths relative to **Da
 ```
 
 - Accept old `voi_image_path` / `voi_mask_path` when the corresponding canonical field is empty. Canonical fields take precedence and always resolve from DatasetID.
+- A row without canonical paths that lists both `voi_image_nii_path` and `voi_mask_nii_path` (NIfTI copies of `.npy` crops) uses that pair instead of the `.npy` fields: NIfTI carries its own geometry, and tasks that read masks need NIfTI. Half a pair falls back to the `.npy` fields.
 - For each legacy field, check exactly two locations: DatasetID + path, and DatasetID/voi + path. One existing file selects that location; two different existing files reject the row with an explicit-path action. No recursive filename search, parent-directory search, or pairing based on filenames. An absolute legacy path must already belong to DatasetID; a path already prefixed `voi/` is resolved once.
 - Both candidates pass the same alias-root, allowed-root and symlink guards as all source reads. Missing files keep their reference for indexing QC; paths that escape the root are rejected. Backslashes in legacy paths are accepted as separators.
 - Preview counts accepted rows; rows with parse errors or missing required fields are omitted, not indexed. Reindex repeats the normalization on the original snapshot. No source metadata or image bytes are rewritten.
@@ -108,6 +109,10 @@ Mapping ART→CMP and VEN→NP was clinically confirmed by the project owner (20
 `phase_source` records which field won. This resolution runs at index time only; a native phase selection (PHASE.md, PHS-03) never changes the index either — it joins on top at read time and wins when present.
 
 ## QC warning codes
+
+The live warning list and badges follow the effective item state. A known phase selected in the
+project resolves the import's phase ambiguity. An indexed mask resolves the missing imported
+segmentation warning. The underlying import warnings stay in the index snapshot.
 
 | Code | Severity | Meaning |
 |---|---|---|

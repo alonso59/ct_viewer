@@ -6,7 +6,10 @@ from fastapi import APIRouter, File, Header, Query, Response, UploadFile
 
 from app.api.v1.deps import Ctx
 from app.api.v1.paging import Page, Paging, paginate
-from app.curation.models import (
+from app.curation.binding import actor_kind
+from app.curation.service import CurationService
+from app.review.curation.models import (
+    BindingReport,
     CurationEvent,
     CurationState,
     EventIn,
@@ -15,7 +18,6 @@ from app.curation.models import (
     Status,
     V2ImportReport,
 )
-from app.curation.service import CurationService
 from app.variables.rebuild import schedule_variables_rebuild
 from app.variables.service import VariableService
 
@@ -57,14 +59,32 @@ async def append_event(
     ctx: Ctx,
     x_reviewer: Reviewer = None,
     x_session_id: Annotated[str | None, Header(description="Per-tab id for audit")] = None,
+    x_client: Annotated[
+        Literal["agent", "script"] | None,
+        Header(description="Set by automated clients; their decisions never count as human"),
+    ] = None,
+    sec_fetch_site: Annotated[str | None, Header(include_in_schema=False)] = None,
 ) -> CurationEvent:
     """Append one decision; pushes `curation.appended`.
 
-    428 `reviewer-required` without `X-Reviewer`.
+    The server stamps the decided set's revision and content digests and the actor kind; client
+    values for those context keys are dropped. 428 `reviewer-required` without `X-Reviewer`.
     """
     return await curation_service(ctx).append(
-        pid, body, reviewer=x_reviewer, session_id=x_session_id
+        pid,
+        body,
+        reviewer=x_reviewer,
+        session_id=x_session_id,
+        actor=actor_kind(sec_fetch_site, x_client),
     )
+
+
+@router.get("/projects/{pid}/curation/binding", response_model=BindingReport)
+def binding_report(pid: str, ctx: Ctx) -> BindingReport:
+    """Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`
+    (the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before
+    decisions were bound), with counts by recorded actor kind. Nothing is written."""
+    return curation_service(ctx).binding_report(pid)
 
 
 @router.get("/projects/{pid}/curation/state", response_model=CurationState)

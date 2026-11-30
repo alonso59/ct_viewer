@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // FE-11: every translation key used in the source exists in en.json (static keys + enum families).
-import { CASE_ROLLUPS, PHASES } from '../api/types'
+import { CASE_ROLLUPS } from '../api/types'
+import { phaseOptions } from '../lib/phases'
 import { JOB_KIND } from '../features/jobs/JobsPanel'
 import { RUN_STATES } from '../lib/badges'
 import { CONV_STATUS } from '../plugins/dicom/OperationProgress'
@@ -93,7 +94,7 @@ test('enum families are complete', () => {
   const families: [string, readonly string[]][] = [
     ['status', CASE_ROLLUPS],
     ['statusShort', CASE_ROLLUPS],
-    ['phase', PHASES],
+    ['phase', phaseOptions([])],
     ['warning', warnings],
     // AUD-A3-10 (UI-15): one run / job state vocabulary for every view
     ['runStatus', RUN_STATES],

@@ -14,7 +14,7 @@ import re
 import secrets
 import shutil
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import IO, Any, Final
 
@@ -41,10 +41,9 @@ from app.core.fsio import (
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import FileLock, LockHeldError, ProjectLocks
 from app.core.paths import MANAGED_DIRS, PathGuard, PathResolver, is_within, realpath
-from app.curation.state import case_reviews
-from app.ingest.counting import split_cases
 from app.projects.backups import Backup, Backups
 from app.projects.bundle import extract_bundle, write_bundle
+from app.projects.counting import split_cases
 from app.projects.migrations import check_version, migrate
 from app.projects.models import (
     FORMAT_VERSION,
@@ -59,8 +58,9 @@ from app.projects.models import (
     SegmentationSet,
     WorkspaceEntry,
 )
-from app.projects.presets import get_pack, pack_fields
+from app.projects.presets import Pack, pack_fields
 from app.projects.storage import Storage
+from app.review.curation.state import case_reviews
 
 WORKSPACE_FORMAT: Final = "radiology-workbench-workspace"
 WORKSPACE_FORMAT_VERSION: Final = 1
@@ -87,8 +87,11 @@ class Workspace:
         locks: ProjectLocks,
         derived_guard: PathGuard | None = None,
         storage: Storage | None = None,
+        *,
+        packs: Mapping[str, Pack],
     ) -> None:
         self.settings = settings
+        self.packs = packs  # study packs of the loaded plugins
         self.guard = guard
         self.storage = storage
         # ALLOWED_DERIVED_ROOTS; empty allows no derived root at all.
@@ -247,7 +250,12 @@ class Workspace:
         roots = [realpath(d) for d in self.settings.dataset_roots]
         for pid, entry in tuple(self._entries().items()):
             # an archived project is not `get`-able, but its task tree stays reserved
-            cfg = self.get(pid) if not entry.archived else self._load(self._folder(entry))
+            if not entry.archived:
+                cfg = self.get(pid)
+            elif (self._folder(entry) / PROJECT_FILE).is_file():
+                cfg = self._load(self._folder(entry))
+            else:
+                continue  # its folder is gone; nothing records its derived root
             root = cfg.derived_root()
             if root is not None:
                 roots.append(realpath(Path(root.path) / pid))
@@ -352,7 +360,7 @@ class Workspace:
         version = check_version(raw)
         if version < FORMAT_VERSION:
             shutil.copy2(path, path.with_name(f"{PROJECT_FILE}.v{version}.bak"))
-            raw = migrate(raw, version)
+            raw = migrate(raw, version, self.packs)
         try:
             cfg = ProjectConfig.model_validate(raw)
         except ValidationError as exc:
@@ -390,12 +398,12 @@ class Workspace:
                 default_modality=default_modality,
             )
             for pack_id in packs or []:
-                if get_pack(pack_id) is None:
+                if pack_id not in self.packs:
                     raise ValidationProblem(
                         f"Unknown study pack {pack_id!r}",
                         errors=[{"loc": ["body", "packs"], "msg": f"unknown pack {pack_id!r}"}],
                     )
-                cfg = with_pack(cfg, pack_id)
+                cfg = with_pack(cfg, self.packs, pack_id)
         except ValidationError as exc:
             raise ValidationProblem("Invalid project", errors=_errors(exc)) from None
         if dataset_root:
@@ -542,7 +550,7 @@ class Workspace:
         """Merge a pack's labels and phase rules; records it in `packs[]`."""
         async with self.locks(project_id):
             cur = self.get(project_id)
-            new = with_pack(cur, pack_id).model_copy(update={"updated_at": utc_now()})
+            new = with_pack(cur, self.packs, pack_id).model_copy(update={"updated_at": utc_now()})
             return self._save(new)
 
     async def set_view_token(self, project_id: str, create: bool) -> ProjectConfig:
@@ -796,7 +804,9 @@ class Workspace:
         self.staging_dir.mkdir(parents=True, exist_ok=True)
         staging = self.staging_dir / new_ulid()
         try:
-            cfg, original = await asyncio.to_thread(extract_bundle, fileobj, staging, taken)
+            cfg, original = await asyncio.to_thread(
+                extract_bundle, fileobj, staging, taken, self.packs
+            )
             if cfg.dataset_root is not None:
                 cfg = cfg.model_copy(update={"dataset_root": None})
                 self._write_config(staging, cfg)
@@ -893,10 +903,10 @@ def etag_of(cfg: ProjectConfig) -> str:
     return '"' + hashlib.sha256(raw).hexdigest()[:20] + '"'
 
 
-def with_pack(cfg: ProjectConfig, pack_id: str) -> ProjectConfig:
+def with_pack(cfg: ProjectConfig, packs: Mapping[str, Pack], pack_id: str) -> ProjectConfig:
     """Pack labels replace entries with the same value, others are kept; the phase vocabulary,
     priority and mapping become the pack's (mapping merged); nothing is deleted."""
-    pack = get_pack(pack_id)
+    pack = packs.get(pack_id)
     if pack is None:
         raise NotFound(f"Study pack {pack_id!r} not found")
     fields = pack_fields(pack)

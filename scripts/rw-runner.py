@@ -11,7 +11,8 @@ talks to the app only through files under `WORKSPACE_ROOT/queue/`:
 - Claims a job by creating `queue/{job_id}/claim` with O_EXCL, then runs the manifest's
   `runtime.command` in the plugin folder (`{python}` = this interpreter, `{job_dir}` = the job
   folder); stdout/stderr go to `task.log`, the exit code to `exit.json`.
-- A `cancel` file → SIGTERM, then SIGKILL after 30 s. A queued job with `pause` is never claimed.
+- A `cancel` file → SIGTERM to the task's process group, then SIGKILL after 30 s; whatever is left
+  of the group when the task exits is killed. A queued job with `pause` is never claimed.
 The backend writes only `job.json` and `cancel`; this runner and its tasks write the rest.
 """
 
@@ -42,6 +43,13 @@ HEARTBEAT_S = 10.0
 KILL_AFTER_S = 30.0
 
 
+def signal_group(proc: subprocess.Popen[bytes], sig: int) -> None:
+    try:
+        os.killpg(proc.pid, sig)
+    except ProcessLookupError:
+        pass
+
+
 def job_task_id(job_dir: Path) -> str | None:
     spec_path = job_dir / "job.json"
     if spec_path.is_symlink():
@@ -56,8 +64,19 @@ def job_task_id(job_dir: Path) -> str | None:
     return task_id if isinstance(task_id, str) else None
 
 
+def contributed_tasks(plugin_dir: Path) -> set[str]:
+    """Task ids the folder's `plugin.json` contributes; a folder without one runs nothing."""
+    try:
+        plugin = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
+        tasks = plugin["contributes"]["tasks"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+    return {t for t in tasks if isinstance(t, str)} if isinstance(tasks, list) else set()
+
+
 def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, Any], Path]]:
-    """External manifests under PLUGINS_ROOT (`*/task.json`), by task id."""
+    """External manifests under PLUGINS_ROOT (`*/task.json`) that their folder's `plugin.json`
+    contributes, by task id."""
     out: dict[str, tuple[dict[str, Any], Path]] = {}
     for path in sorted(plugins.glob("*/task.json")):
         try:
@@ -67,6 +86,9 @@ def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, A
         runtime = m.get("runtime") or {}
         tid = m.get("id")
         if not isinstance(tid, str) or runtime.get("type") != "external" or not runtime.get("command"):
+            continue
+        if tid not in contributed_tasks(path.parent):
+            print(f"[rw-runner] {tid}: no plugin.json in {path.parent.name} contributes it", file=sys.stderr)
             continue
         if only and tid not in only:
             continue
@@ -313,7 +335,9 @@ class Runner:
             fd = os.open(job_dir / "task.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
             log = os.fdopen(fd, "ab")
             env = {**os.environ, "RW_JOB_DIR": str(job_dir)}
-            proc = subprocess.Popen(argv, cwd=plugin_dir, stdout=log, stderr=subprocess.STDOUT, env=env)
+            proc = subprocess.Popen(
+                argv, cwd=plugin_dir, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True
+            )
         except OSError as exc:
             if log is not None:
                 log.close()
@@ -338,11 +362,12 @@ class Runner:
             if code is None:
                 if (r.job_dir / "cancel").exists():
                     if r.term_at is None:
-                        r.proc.send_signal(signal.SIGTERM)
+                        signal_group(r.proc, signal.SIGTERM)
                         r.term_at = time.monotonic()
                     elif time.monotonic() - r.term_at > KILL_AFTER_S:
-                        r.proc.kill()
+                        signal_group(r.proc, signal.SIGKILL)
                 continue
+            signal_group(r.proc, signal.SIGKILL)  # a leftover child must not keep writing the job folder
             r.log.close()
             write_json_atomic(
                 r.job_dir / "exit.json",
@@ -385,13 +410,13 @@ class Runner:
             self.supervisor.stop()
         for running in self.running.values():
             if running.proc.poll() is None:
-                running.proc.terminate()
+                signal_group(running.proc, signal.SIGTERM)
         deadline = time.monotonic() + KILL_AFTER_S
         while any(r.proc.poll() is None for r in self.running.values()) and time.monotonic() < deadline:
             time.sleep(0.05)
         for running in self.running.values():
             if running.proc.poll() is None:
-                running.proc.kill()
+                signal_group(running.proc, signal.SIGKILL)
             running.proc.wait(timeout=5)
         self.reap()
 

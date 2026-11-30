@@ -2,7 +2,7 @@
 
 Scope: where the application keeps its state and where project data lives, on a workstation or server and on a cluster.
 Read when: installing the app, adding a dataset folder, or working on Settings → Storage.
-Depends: DEPLOYMENT.md (§Config, OPS-04, OPS-11, OPS-12, OPS-15), ../domain/PROJECT_FORMAT.md (PRJ-19), ../adr/0056-storage-locations-local-and-managed-workspaces.md.
+Depends: DEPLOYMENT.md (§Config, OPS-04, OPS-11, OPS-12, OPS-15), ../domain/PROJECT_FORMAT.md (PRJ-19), ../adr/0064-storage-locations-local-and-managed-workspaces.md.
 
 No step here needs root, sudo or a change of file ownership or modes. Standalone needs no SLURM, Lustre or `ws_*` tool.
 
@@ -40,13 +40,13 @@ Validation that exists today:
 
 Compatibility: projects keep their absolute paths and aliases. Moving a dataset folder is handled by "Reopen from a dataset folder…" (PRJ-19) and relink (PRJ-05); nothing is moved or rewritten automatically.
 
-## In the app: Storage (ADR-0056)
+## In the app: Storage (ADR-0064)
 
 Open it from the home screen (Setup › Storage), the Settings view or the palette. Nothing here needs SLURM, Lustre or root, and nothing changes data on disk.
 
 | Action | What happens |
 |---|---|
-| Add a location | Pick a folder inside the operator's folders, read-write or read-only, with an optional name. Refused outside them, through a symlink that leaves them, inside the application state, when missing, or when your permissions do not allow the chosen access (API-83) |
+| Add a location | Pick a folder inside the operator's folders, read-write or read-only, with an optional name. Refused outside them, through a symlink that leaves them, inside the application state, when missing, or when your permissions do not allow the chosen access (API-88) |
 | Locations exist | The folder browser starts at them and stays inside them; adding a location still browses every allowed folder |
 | Test | Writes and removes one probe file where task outputs may go (`ALLOWED_DERIVED_ROOTS`); elsewhere it checks your permissions only, so a source is never written |
 | Use for new projects | The new-project dialog starts browsing there; changing it moves nothing |
@@ -59,7 +59,7 @@ The registry is `storage.json` in `WORKSPACE_ROOT`. Existing projects keep their
 
 ### Project-state backup
 
-Project settings › Data › Backups copies one dataset-local project's state (curation, labels, settings; never images, masks, outputs or caches) into `WORKSPACE_ROOT/backups/` as a project bundle, only when you ask (API-84).
+Project settings › Data › Backups copies one dataset-local project's state (curation, labels, settings; never images, masks, outputs or caches) into `WORKSPACE_ROOT/backups/` as a project bundle, only when you ask (API-89).
 It shows the estimated size and the space used, and refuses above `BACKUP_MAX_MB` (1 GiB) per backup or `BACKUP_TOTAL_MB` (2 GiB) for all of them; free space is shown but does not prove quota.
 A failed backup leaves the earlier ones untouched. To restore, download a backup and use Import bundle on the home screen.
 

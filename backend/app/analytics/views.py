@@ -15,9 +15,9 @@ import numpy as np
 from app.analytics import analysis as an
 from app.analytics import stats as st
 from app.analytics.data import (
-    VOLUME_KEY,
     Frame,
     Obj,
+    TableData,
     Unit,
     bad,
     build_unit,
@@ -59,6 +59,7 @@ from app.analytics.models import (
     OutliersRequest,
     OutliersResponse,
     PairPoint,
+    PairSpec,
     PhaseChange,
     RankedFeature,
     RunError,
@@ -69,6 +70,7 @@ from app.analytics.models import (
     UnitSummary,
 )
 from app.analytics.stats import F64, num
+from app.core.ids import scan_order
 
 MAX_POINTS = 50_000
 TOP_LOADINGS = 10
@@ -214,7 +216,7 @@ def run_overview(
         if rd.phase_at_run[i] != rd.phase[i]
     ]
     return RunOverviewResponse(
-        run_id=rd.run_id,
+        table_id=rd.table_id,
         name=str(run.get("name") or ""),
         status=str(run.get("status") or ""),
         created_at=run.get("created_at"),
@@ -230,7 +232,17 @@ def run_overview(
         n_errors=len(rows),
         errors=run_errors,
         phase_changed=changed,
+        n_instances=int((rd.instance != "").sum()),
+        n_cases_with_several=_cases_with_several(rd),
     )
+
+
+def _cases_with_several(rd: TableData) -> int:
+    """Cases with more than one instance of a label (in any scan, side or phase)."""
+    if not (rd.instance != "").any():
+        return 0
+    per = Counter(zip(rd.case_id.tolist(), rd.label.tolist(), strict=True))
+    return len({case for (case, _), n in per.items() if n > 1})
 
 
 def feature_distribution(
@@ -289,7 +301,7 @@ def feature_distribution(
 
 def missing_matrix(frame: Frame, req: MissingMatrixRequest) -> MissingMatrixResponse:
     """Feature x item NaN/inf/absent cells (sparse), worst items first."""
-    rd = select_features(frame.rd, None, req.feature_class)
+    rd = select_features(frame.rd, None, req.groups)
     nan = rd.present & np.isnan(rd.x)
     inf = rd.present & np.isinf(rd.x)
     absent = ~rd.present
@@ -299,7 +311,7 @@ def missing_matrix(frame: Frame, req: MissingMatrixRequest) -> MissingMatrixResp
     features = [
         MissingFeature(
             feature=f,
-            feature_class=rd.feature_class[j],
+            group=rd.group[j],
             n_nan=int(nan[:, j].sum()),
             n_inf=int(inf[:, j].sum()),
             n_absent=int(absent[:, j].sum()),
@@ -345,7 +357,7 @@ def _usable(x: F64) -> list[int]:
 
 def correlation(frame: Frame, req: CorrelationRequest) -> CorrelationResponse:
     """Spearman rho between features in clustered order + |rho| > threshold clusters."""
-    rd = select_features(frame.rd, None, req.feature_class)
+    rd = select_features(frame.rd, None, req.groups)
     keep = _usable(rd.x)
     truncated = len(keep) > req.max_features
     if truncated:  # keep the most complete, then most variable (robust spread) features
@@ -376,7 +388,7 @@ def correlation(frame: Frame, req: CorrelationRequest) -> CorrelationResponse:
 
 def embedding(frame: Frame, req: EmbeddingRequest) -> EmbeddingResponse:
     """PCA on z-scored features."""
-    rd = select_features(frame.rd, req.features, req.feature_class)
+    rd = select_features(frame.rd, req.features, req.groups)
     keep = _usable(rd.x)
     if len(keep) < 2 or rd.n < 3:
         raise bad(("body", "features"), "Embedding needs ≥ 2 varying features and ≥ 3 items")
@@ -414,7 +426,7 @@ def outliers(frame: Frame, req: OutliersRequest) -> OutliersResponse:
     |z| over the threshold. Flagged items rank by the number of features over the threshold, then
     by max |z|: one wild feature does not outrank a broadly abnormal item. Per-feature counts
     cover every item."""
-    rd = select_features(frame.rd, None, req.feature_class)
+    rd = select_features(frame.rd, None, req.groups)
     z = st.robust_z(rd.x)
     az = np.abs(np.nan_to_num(z, nan=0.0))
     over = az > req.threshold
@@ -457,11 +469,15 @@ def outliers(frame: Frame, req: OutliersRequest) -> OutliersResponse:
 
 
 def feature_vs_volume(frame: Frame, req: FeatureVsVolumeRequest) -> FeatureVsVolumeResponse:
-    """Scatter of a feature against shape MeshVolume, rho, and all features ranked by |rho|."""
+    """Scatter of a feature against the table's volume, rho, and all features ranked by |rho|."""
     rd = frame.rd
-    if VOLUME_KEY not in rd.features:
-        raise bad(("path", "view"), f"Run has no {VOLUME_KEY} (enable the shape class)")
-    vol = rd.col(VOLUME_KEY, ("path", "view"))
+    volume = rd.volume
+    if volume is None:
+        raise bad(
+            ("path", "view"),
+            "The table has no volume column (in a radiomics run, enable the shape class)",
+        )
+    vol = rd.col(volume, ("path", "view"))
     y = rd.col(req.feature)
     o = st.associate(vol, y, "auto")
     levels = frame.levels(req.color_by, ("body", "color_by"))
@@ -477,13 +493,13 @@ def feature_vs_volume(frame: Frame, req: FeatureVsVolumeRequest) -> FeatureVsVol
         (
             RankedFeature(feature=f, rho=num(rho[j]), n=int(n_pair[j]))
             for j, f in enumerate(rd.features)
-            if f != VOLUME_KEY
+            if f != volume
         ),
         key=lambda r: -abs(r.rho) if r.rho is not None else 1.0,
     )
     return FeatureVsVolumeResponse(
         feature=req.feature,
-        volume_feature=VOLUME_KEY,
+        volume_feature=volume,
         rho=num(o.effect),
         p=num(o.p),
         n=o.n,
@@ -496,7 +512,7 @@ def feature_vs_volume(frame: Frame, req: FeatureVsVolumeRequest) -> FeatureVsVol
 
 def _unit(frame: Frame, req: GroupComparisonRequest | AssociationRequest) -> Unit:
     frame = Frame(
-        select_features(frame.rd, req.features, req.feature_class),
+        select_features(frame.rd, req.features, req.groups),
         frame.status,
         frame.vars,
         frame.priority,
@@ -583,50 +599,78 @@ def balance(frame: Frame, req: BalanceRequest) -> BalanceResponse:
 def _pair_key(frame: Frame, i: int, kind: str) -> tuple[Any, ...]:
     rd = frame.rd
     if kind == "phase":
-        return (rd.case_id[i], rd.scope[i], rd.side[i], int(rd.label[i]))
-    return (rd.case_id[i], rd.scan_idx[i], int(rd.label[i]))
+        return (rd.case_id[i], rd.scope[i], rd.side[i], int(rd.label[i]), rd.instance[i])
+    if kind == "label":
+        return (rd.item_id[i], rd.instance[i])
+    return (rd.case_id[i], rd.scan_idx[i], int(rd.label[i]), rd.instance[i])
 
 
-def consistency(frame: Frame, req: ConsistencyRequest) -> ConsistencyResponse:
-    """Paired values of the same case across two phases or sides (Bland-Altman)."""
+def _pair_ends(frame: Frame, pair: PairSpec) -> tuple[Obj, str, str]:
+    """The paired attribute per row and the two values compared (defaults per kind)."""
     rd = frame.rd
-    y = rd.col(req.feature)
-    kind = req.pair.kind
-    attr: Obj = rd.phase if kind == "phase" else rd.side
-    if kind == "phase":
+    if pair.kind == "phase":
         present = {str(p) for p in rd.phase}
         ranked = [p for p in frame.priority if p in present] + sorted(present - set(frame.priority))
-        a = req.pair.a or (ranked[0] if ranked else "")
-        b = req.pair.b or next((p for p in ranked if p != a), "")
-    else:
-        a, b = req.pair.a or "L", req.pair.b or "R"
-    if not a or not b or a == b:
-        raise bad(("body", "pair"), "Pair needs two different phases/sides present in the run")
+        a = pair.a or (ranked[0] if ranked else "")
+        b = pair.b or next((p for p in ranked if p != a), "")
+        return rd.phase, a, b
+    if pair.kind == "label":
+        labels = sorted({int(v) for v in rd.label})
+        a = pair.a or (str(labels[0]) if labels else "")
+        b = pair.b or next((str(v) for v in labels if str(v) != a), "")
+        return rd.label.astype(str).astype(object), a, b
+    return rd.side, pair.a or "L", pair.b or "R"
+
+
+def _pairs(
+    frame: Frame, order: list[int], kind: str, attr: Obj, ends: tuple[str, str], y: F64
+) -> tuple[list[tuple[int, int]], int]:
+    """Row indices (a, b) of each pair with finite values, and how many rows were left out
+    because an earlier row in `order` held the same key and end (repeated scans of one phase)."""
+    a, b = ends
     first: dict[tuple[Any, ...], dict[str, int]] = {}
-    order = sorted(range(rd.n), key=lambda i: (str(rd.scan_idx[i]), str(rd.item_id[i])))
+    dropped = 0
     for i in order:
         s = str(attr[i])
         if s in (a, b) and math.isfinite(y[i]):
-            first.setdefault(_pair_key(frame, i, kind), {}).setdefault(s, i)
+            ends_of = first.setdefault(_pair_key(frame, i, kind), {})
+            if s in ends_of:
+                dropped += 1
+            else:
+                ends_of[s] = i
+    return [(d[a], d[b]) for d in first.values() if a in d and b in d], dropped
+
+
+def consistency(frame: Frame, req: ConsistencyRequest) -> ConsistencyResponse:
+    """Paired values of the same case across two phases or sides, or of the same item across
+    two labels (Bland-Altman), and a paired test of every feature."""
+    rd = frame.rd
+    y = rd.col(req.feature)
+    kind = req.pair.kind
+    attr, a, b = _pair_ends(frame, req.pair)
+    if not a or not b or a == b:
+        raise bad(
+            ("body", "pair"), "Pair needs two different phases, sides or labels present in the run"
+        )
+    order = sorted(range(rd.n), key=lambda i: (scan_order(str(rd.scan_idx[i])), str(rd.item_id[i])))
     points: list[PairPoint] = []
-    for d in first.values():
-        if a in d and b in d:
-            ia, ib = d[a], d[b]
-            va, vb = float(y[ia]), float(y[ib])
-            points.append(
-                PairPoint(
-                    case_id=str(rd.case_id[ia]),
-                    item_id_a=str(rd.item_id[ia]),
-                    item_id_b=str(rd.item_id[ib]),
-                    label=int(rd.label[ia]),
-                    status_a=str(frame.status[ia]),
-                    status_b=str(frame.status[ib]),
-                    a=va,
-                    b=vb,
-                    mean=(va + vb) / 2,
-                    diff=vb - va,
-                )
+    pairs, dropped = _pairs(frame, order, kind, attr, (a, b), y)
+    for ia, ib in pairs:
+        va, vb = float(y[ia]), float(y[ib])
+        points.append(
+            PairPoint(
+                case_id=str(rd.case_id[ia]),
+                item_id_a=str(rd.item_id[ia]),
+                item_id_b=str(rd.item_id[ib]),
+                label=int(rd.label[ia]),
+                status_a=str(frame.status[ia]),
+                status_b=str(frame.status[ib]),
+                a=va,
+                b=vb,
+                mean=(va + vb) / 2,
+                diff=vb - va,
             )
+        )
     points.sort(key=lambda p: (p.case_id, p.label))
     diffs = np.asarray([p.diff for p in points], dtype=np.float64)
     bias = float(diffs.mean()) if diffs.size else math.nan
@@ -637,16 +681,28 @@ def consistency(frame: Frame, req: ConsistencyRequest) -> ConsistencyResponse:
             np.asarray([p.a for p in points]), np.asarray([p.b for p in points]), "auto"
         )
         rho = o.effect
+    outcomes = {}
+    for f in rd.features:
+        col = rd.col(f)
+        each, _ = _pairs(frame, order, kind, attr, (a, b), col)
+        idx = np.asarray(each, dtype=np.intp).reshape(-1, 2)
+        outcomes[f] = st.paired(col[idx[:, 0]], col[idx[:, 1]], req.test)
+    tested = [f for f, o in outcomes.items() if o.test is not None]
+    q = dict(zip(tested, st.bh([outcomes[f].p for f in tested]), strict=True))
+    results = an.sort_rows([an.result_row(f, o, q.get(f, math.nan)) for f, o in outcomes.items()])
     return ConsistencyResponse(
         feature=req.feature,
         kind=kind,
         a=a,
         b=b,
         n_pairs=len(points),
+        n_dropped=dropped,
         bias=num(bias),
         sd_diff=num(sd),
         loa_low=num(bias - 1.96 * sd),
         loa_high=num(bias + 1.96 * sd),
         rho=num(rho),
         points=points[:MAX_POINTS],
+        selected=next(r for r in results if r.feature == req.feature),
+        results=results,
     )

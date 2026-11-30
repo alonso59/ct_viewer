@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.tasks.models import TaskManifest
+from app.tasks.models import Requires, TaskManifest
 from app.tasks.registry import manifest_hash, parse_manifest
 from app.tasks.schema import normalize
 from tests.test_api_ingest import ctx_of, do_import, wait
@@ -175,7 +175,9 @@ def test_preflight_and_suggestions(env: TestClient, proj: str) -> None:
             "runtime": {"type": "builtin", "entry": "plugins.threshold.run:run"},
         }
     )  # fmt: skip
-    seg = reads.model_copy(update={"id": "test.segmenter", "outputs": ["masks"], "requires": {}})
+    seg = reads.model_copy(
+        update={"id": "test.segmenter", "outputs": ["masks"], "requires": Requires()}
+    )
     reg.add(reads, "sha256:x", "builtin")
     reg.add(seg, "sha256:y", "builtin")
     r = env.post(f"{API}/projects/{proj}/tasks/test.reads-tumor/preflight", json={})
@@ -351,6 +353,50 @@ def test_cancel_then_resume_skips_ok_items(
     lines = (pdir / "tasks" / "runs" / rid / "items.jsonl").read_text().splitlines()
     assert len(lines) == 3  # resumed attempt ran only the remaining items
     assert_problem(env.post(f"{API}/projects/{proj}/task-runs/{rid}/resume"), "job-conflict")
+
+
+def test_a_cancelled_builtin_run_stays_exclusive_until_its_worker_returns(
+    env: TestClient, proj: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S9: cancel used to release the run while the entry kept running in its pool slot."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from plugins.threshold import run as threshold
+
+    with_derived(env, proj, tmp_path)
+    entered, release = threading.Event(), threading.Event()
+    original = threshold._segment
+
+    def held_segment(job, item):
+        if item["item_id"] == ITEMS[1]:
+            entered.set()
+            assert release.wait(20), "test did not release its worker"
+        return original(job, item)
+
+    monkeypatch.setattr(threshold, "_segment", held_segment)
+    started = env.post(f"{API}/projects/{proj}/task-runs", json=run_body()).json()
+    rid = started["run_id"]
+    try:
+        assert entered.wait(10)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            cancelling = pool.submit(env.post, f"{API}/projects/{proj}/task-runs/{rid}/cancel")
+            deadline = time.monotonic() + 10
+            while env.get(f"{API}/projects/{proj}/task-runs/{rid}").json()["status"] != (
+                "cancelling"
+            ):
+                assert time.monotonic() < deadline, "the run never showed cancelling"
+                time.sleep(0.05)
+            assert_problem(
+                env.post(f"{API}/projects/{proj}/task-runs", json=run_body()), "job-conflict"
+            )
+            release.set()
+            assert cancelling.result(timeout=40).json()["status"] == "cancelled"
+    finally:
+        release.set()
+    again = env.post(f"{API}/projects/{proj}/task-runs", json=run_body())
+    assert again.status_code == 202, again.text
+    wait(env, again.json()["job_id"])
 
 
 def test_failed_items_do_not_stop_the_run(env: TestClient, proj: str, tmp_path: Path) -> None:
@@ -666,3 +712,80 @@ def test_project_run_records_reviewer_and_origin_and_logs_its_failures(
     failures = [line["text"] for line in page["lines"] if " failed: " in line["text"]]
     assert [f.split(" failed: ")[0] for f in failures] == [ITEMS[1]]
     assert all(str(tmp_path) not in line["text"] for line in page["lines"])  # redacted (NFR-17)
+
+
+@pytest.fixture
+def copied_plugin(env: TestClient, tmp_path: Path) -> Path:
+    """The threshold task registered from a private copy of its folder, so its code can change."""
+    import shutil
+
+    folder = tmp_path / "threshold-copy"
+    shutil.copytree(THRESHOLD.parent, folder, ignore=shutil.ignore_patterns("__pycache__"))
+    reg = ctx_of(env).registry
+    m = builtin_threshold()
+    reg.tasks.pop("segment.threshold")
+    reg.add(m, manifest_hash(m.model_dump_json().encode()), "builtin", folder / "task.json")
+    return folder
+
+
+def interrupted_run(env: TestClient, pid: str) -> tuple[str, Path]:
+    run = finish(env, pid, env.post(f"{API}/projects/{pid}/task-runs", json=run_body()).json())
+    run_dir = ctx_of(env).workspace.project_dir(pid) / "tasks" / "runs" / run["run_id"]
+    record = json.loads((run_dir / "run.json").read_text())
+    (run_dir / "run.json").write_text(json.dumps({**record, "status": "interrupted"}))
+    return str(run["run_id"]), run_dir
+
+
+def test_a_run_records_its_provenance(
+    env: TestClient, proj: str, tmp_path: Path, copied_plugin: Path
+) -> None:
+    """AP-06: task code, release and inputs of each attempt, beside run.json."""
+    with_derived(env, proj, tmp_path)
+    _, run_dir = interrupted_run(env, proj)
+    doc = json.loads((run_dir / "provenance.json").read_text())
+    assert doc["format"] == "rw-provenance/1"
+    [entry] = doc["attempt_log"]
+    assert entry["attempt"] == 1 and entry["task"]["id"] == "segment.threshold"
+    assert entry["code_sha256"].startswith("sha256:")
+    assert (
+        entry["manifest_hash"]
+        == json.loads((run_dir / "run.json").read_text())["task"]["manifest_hash"]
+    )
+    assert entry["environment"]["app_version"]
+    assert entry["inputs"]["n"] == 3 and entry["inputs"]["sha256"].startswith("sha256:")
+    assert "exception" not in entry
+
+
+def test_resume_after_a_task_code_change_is_refused_unless_accepted(
+    env: TestClient, proj: str, tmp_path: Path, copied_plugin: Path
+) -> None:
+    """ADR-0068 §7: refused by default; an accepted exception is recorded with the run."""
+    with_derived(env, proj, tmp_path)
+    rid, run_dir = interrupted_run(env, proj)
+    with (copied_plugin / "run.py").open("a") as code:
+        code.write("\n# a behavioural change\n")
+    refused = env.post(f"{API}/projects/{proj}/task-runs/{rid}/resume")
+    assert_problem(refused, "job-conflict")
+    assert "the task code changed" in refused.json()["detail"]
+    assert len(json.loads((run_dir / "provenance.json").read_text())["attempt_log"]) == 1
+
+    accepted = env.post(
+        f"{API}/projects/{proj}/task-runs/{rid}/resume", json={"accept_changes": True}
+    )
+    assert accepted.status_code == 202, accepted.text
+    wait(env, accepted.json()["job_id"])
+    first, second = json.loads((run_dir / "provenance.json").read_text())["attempt_log"]
+    assert second["attempt"] == 2 and second["code_sha256"] != first["code_sha256"]
+    assert second["exception"] == {"accepted_changes": ["the task code changed"]}
+
+
+def test_resume_with_unchanged_code_needs_no_exception(
+    env: TestClient, proj: str, tmp_path: Path, copied_plugin: Path
+) -> None:
+    with_derived(env, proj, tmp_path)
+    rid, run_dir = interrupted_run(env, proj)
+    resumed = env.post(f"{API}/projects/{proj}/task-runs/{rid}/resume")
+    assert resumed.status_code == 202, resumed.text
+    wait(env, resumed.json()["job_id"])
+    log = json.loads((run_dir / "provenance.json").read_text())["attempt_log"]
+    assert [e["attempt"] for e in log] == [1, 2] and "exception" not in log[1]

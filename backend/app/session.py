@@ -11,7 +11,7 @@ import secrets
 import time
 from html import escape
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs
 
 from starlette.datastructures import Headers
 from starlette.requests import Request
@@ -93,9 +93,7 @@ class SessionGate:
             return
         path = scope["path"]
         response: Response | None = None
-        if request.method not in SAFE_METHODS and not _same_origin(request.headers):
-            response = _problem("cross-origin", path)
-        elif path == SIGN_IN:
+        if path == SIGN_IN:
             response = await self._sign_in(request)
         elif not authorized and path not in OPEN_PATHS:
             if path == "/api" or path.startswith("/api/"):
@@ -136,12 +134,6 @@ class SessionGate:
             secure=request.url.scheme == "https",
         )
         return response
-
-
-def _same_origin(headers: Headers) -> bool:
-    """Browsers name the origin of a state-changing request; scripts send none."""
-    origin = headers.get("origin")
-    return origin is None or urlsplit(origin).netloc == headers.get("host")
 
 
 def _page(error: str, status: int = 200) -> HTMLResponse:

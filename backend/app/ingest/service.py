@@ -12,7 +12,7 @@ import logging
 import os
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from pydantic import ValidationError as PydanticValidationError
 
@@ -25,14 +25,12 @@ from app.core.fsio import (
     read_json,
     read_jsonl,
 )
-from app.core.ids import is_ulid, new_ulid, utc_now
+from app.core.ids import is_ulid, new_ulid, scan_order, utc_now
 from app.core.locks import ProjectLocks
 from app.core.paths import PathResolver, validate_alias
-from app.curation.state import CaseReview, case_reviews
 from app.events.bus import EventBus
 from app.ingest import indexer, preview, sidecars
 from app.ingest.cases import build_cases
-from app.ingest.counting import split_items
 from app.ingest.indexer import ItemProbeResult
 from app.ingest.models import CaseSummary, IndexState, IndexStatus, Item, QcWarning
 from app.ingest.normalize import (
@@ -60,17 +58,28 @@ from app.ingest.store import IndexStore
 from app.ingest.validator import finalize, probes_for
 from app.jobs.manager import JobManager
 from app.jobs.types import JobInfo, JobSpec, WorkUnit
+from app.projects.counting import split_items
 from app.projects.models import LabelEntry, PathRoot, ProjectPatch
 from app.projects.presets import AUTO_LABEL_COLORS, auto_label_name
 from app.projects.service import Workspace
+from app.review.curation.state import CaseReview, case_reviews
 from app.sources import detect, formats, identity, nifti_files
 from app.sources.identity import IdentityRegistry
 from app.sources.nifti_files import NiftiOptions
-from app.variables.service import VariableService
 
 log = logging.getLogger("app.ingest")
 
 IndexHook = Callable[[str], Awaitable[None]]
+
+
+class Variables(Protocol):
+    """The variable catalog an index import profiles and case listings join."""
+
+    async def rebuild(self, project_id: str) -> object: ...
+
+    def case_values(self, project_id: str) -> dict[str, dict[str, float | str | None]]: ...
+
+
 PREVIEWS = Path("cache") / "previews"
 SOURCES = "sources"
 IMPORTS = "imports.jsonl"
@@ -88,6 +97,8 @@ class IngestService:
         bus: EventBus,
         locks: ProjectLocks,
         after_index: Sequence[IndexHook] = (),
+        *,
+        variables: Variables,
     ) -> None:
         self.workspace = workspace
         self.store = store
@@ -95,6 +106,7 @@ class IngestService:
         self.bus = bus
         self.locks = locks
         self.after_index = after_index
+        self.variables = variables
 
     async def preview(
         self,
@@ -462,7 +474,7 @@ class IngestService:
         specs: list[sidecars.Spec] = []
         for rec in self.latest_sources(project_id):
             ds = build_drafts(self._snapshot(pdir, rec, resolver), resolver, rec.alias, rules, anns)
-            ds = [d for d in ds if d.item_id not in excluded]
+            ds = [d for d in ds if rec.import_id > excluded.get(d.item_id, "")]
             for d in ds:
                 d.import_id = rec.import_id
             specs += self._plan_sidecars(project_id, rec, ds)
@@ -578,10 +590,6 @@ class IngestService:
             {"import_id": None, "n_items": len(items), "n_warnings": len(warnings)},
         )
 
-    @property
-    def variables(self) -> VariableService:
-        return VariableService(self.workspace, self.store, self.locks, self.bus)
-
     def phase_rules(self, project_id: str) -> PhaseRules:
         cfg = self.workspace.get(project_id)
         return PhaseRules(tuple(cfg.phase_vocabulary), dict(cfg.phase_mapping))
@@ -680,6 +688,7 @@ class IngestService:
                 if w.case_id:
                     warned.setdefault(w.case_id, set()).add(w.code)
         needle = (q or "").strip().lower()
+        with_voi = {i.case_id for i in idx.items if i.scope == "voi" and i.status == "active"}
 
         def keep(c: CaseSummary) -> bool:
             st = statuses.get(c.case_id, set())
@@ -696,7 +705,7 @@ class IngestService:
                 return False
             if warning is not None and warning not in warned.get(c.case_id, set()):
                 return False
-            return has_voi is None or (c.has_voi_L or c.has_voi_R) == has_voi
+            return has_voi is None or (c.case_id in with_voi) == has_voi
 
         active = _active_by_case(idx.items)
         rollup = case_reviews(self.workspace.project_dir(project_id), active)
@@ -727,7 +736,7 @@ class IngestService:
             if it.case_id == case_id:
                 scans.setdefault(it.scan_idx, []).append(it)
         groups = []
-        for scan_idx in sorted(scans):
+        for scan_idx in sorted(scans, key=scan_order):
             its = sorted(scans[scan_idx], key=lambda i: (i.scope != "complete", i.side))
             groups.append(ScanGroup(scan_idx=scan_idx, phase=its[0].phase, items=its))
         warnings = [w for w in idx.warnings if w.case_id == case_id]

@@ -1,4 +1,4 @@
-"""ADR-0055 §7-§10 and ADR-0056 on the API side: profiles, storage locations, backups."""
+"""ADR-0063 §7-§10 and ADR-0064 on the API side: profiles, storage locations, backups."""
 
 from __future__ import annotations
 

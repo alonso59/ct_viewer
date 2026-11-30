@@ -44,7 +44,6 @@ from app.tasks.models import (
     TaskRunRequest,
     TaskSelection,
 )
-from app.tasks.source_inventory import checked_folders
 from app.tasks.source_models import (
     PendingSourceControl,
     SourceImportContext,
@@ -63,6 +62,7 @@ from app.tasks.workspace_runs import (
     WorkspaceRunRequest,
     default_dataset_name,
 )
+from app.variables.service import VariableService
 
 if TYPE_CHECKING:
     from app.tasks.service import TaskService
@@ -111,7 +111,14 @@ class SourceOperations:
         self.settings, self.guard, self.jobs = settings, guard, jobs
         self.workspace, self.locks = workspace, locks
         self.tasks, self.workspace_tasks = tasks, workspace_tasks
-        self.ingest = IngestService(workspace, tasks.store, jobs, tasks.bus, locks)
+        self.ingest = IngestService(
+            workspace,
+            tasks.store,
+            jobs,
+            tasks.bus,
+            locks,
+            variables=VariableService(workspace, tasks.store, locks, tasks.bus),
+        )
         self.root = settings.workspace_root / "plugins" / "dicom" / "operations"
         self._slots = asyncio.Semaphore(min(settings.job_workers, 12))
         self._invalid_records: set[str] = set()
@@ -388,6 +395,8 @@ class SourceOperations:
         if request.folders is not None:
             if request.purpose != "convert" or request.import_context is not None:
                 raise ValidationProblem("Patient folders limit conversion operations only")
+            from app.tasks.source_inventory import checked_folders
+
             folders = checked_folders(source, request.folders)
             if settings.get("patient_folders") not in (None, folders):
                 raise ValidationProblem("Choose patient folders either by scope or in settings")

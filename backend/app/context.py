@@ -57,8 +57,8 @@ def build_context(settings: Settings, *, inline_jobs: bool = False) -> AppContex
     locks = ProjectLocks()
     bus = EventBus()
     storage = Storage(settings.workspace_root, guard, derived_guard)
-    workspace = Workspace(settings, guard, locks, derived_guard, storage)
     plugins = build_plugins(settings.builtin_plugins_root)
+    workspace = Workspace(settings, guard, locks, derived_guard, storage, packs=plugins.packs)
     jobs = JobManager(bus, settings.job_workers, inline=inline_jobs)
     index = IndexStore(
         workspace.project_dir,

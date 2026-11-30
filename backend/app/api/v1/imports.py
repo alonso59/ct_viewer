@@ -26,6 +26,7 @@ from app.ingest.schemas import (
 from app.ingest.service import IngestService
 from app.tasks import workspace_runs
 from app.tasks.source_import import commit_with_annotations
+from app.variables.service import VariableService
 
 router = APIRouter(tags=["imports"])
 
@@ -53,7 +54,15 @@ PREVIEW_BODY: dict[str, Any] = {
 
 
 def ingest_service(ctx: Ctx) -> IngestService:
-    return IngestService(ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks, ctx.after_index)
+    return IngestService(
+        ctx.workspace,
+        ctx.index,
+        ctx.jobs,
+        ctx.bus,
+        ctx.locks,
+        ctx.after_index,
+        variables=VariableService(ctx.workspace, ctx.index, ctx.locks, ctx.bus),
+    )
 
 
 def _errors(exc: ValidationError) -> list[dict[str, Any]]:

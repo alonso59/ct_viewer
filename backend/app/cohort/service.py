@@ -33,9 +33,10 @@ from app.cohort.models import (
     TimelineScan,
 )
 from app.core.errors import NotFound, ValidationProblem
+from app.core.ids import scan_order
 from app.ingest.models import CaseSummary, Item
 from app.ingest.store import IndexStore
-from app.labeling import state as labeling_state
+from app.review.labeling import state as labeling_state
 from app.variables import table as tbl
 from app.variables.models import NUMERIC_TYPES, Catalog
 from app.variables.profile import as_date
@@ -244,7 +245,7 @@ def build_rows(
             complete.setdefault(d["case_id"][i], []).append(i)
     out: list[CaseRow] = []
     for cid in sorted(case_ids):
-        idxs = sorted(complete.get(cid, []), key=lambda i: d["scan_idx"][i])
+        idxs = sorted(complete.get(cid, []), key=lambda i: scan_order(str(d["scan_idx"][i])))
         if not idxs:  # no complete item: nothing to show for the case
             continue
         scans = [

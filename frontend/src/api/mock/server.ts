@@ -30,4 +30,6 @@ export const mockServer: Api = {
   backupUrl: () => '#',
   voiPreviewUrl: () => null,
   voiResultPreviewUrl: () => null,
+  voiProfileExportUrl: () => '#',
+  tableExportUrl: () => '#',
 }

@@ -19,9 +19,9 @@ from typing import Any, Final, cast
 
 from app.core.errors import ValidationProblem
 from app.core.ids import new_ulid
-from app.curation.models import SEVERITY, CurationEvent, Priority, Status, V2Skipped
 from app.ingest.models import Item
 from app.phase.service import import_record
+from app.review.curation.models import SEVERITY, CurationEvent, Priority, Status, V2Skipped
 
 REQUIRED_COLUMNS: Final = ("case_id", "target", "status")
 FIXED_TARGETS: Final = {

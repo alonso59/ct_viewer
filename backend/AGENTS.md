@@ -6,15 +6,15 @@ Python 3.12 · FastAPI · Pydantic v2. Package `app/`, dev tools `tools/`, tests
 - `api/v1/`: thin routers (validate → call service → map errors).
 - `core/`: every path resolution and file write (`paths`, `fsio`), problem+json errors, locks, redaction of host paths.
 - Data in: `projects`, `sources` (adapters, Open mode), `ingest` (imports, indexing, manual segmentation manifests; SRC-20), `layers`.
-- Review state: `eventstore` → `curation`, `labeling`, `phase`.
-- Compute: `tasks` (with `plugins` loader, `selection` and the `scheduled_dicom.py` scheduler adapter), `jobs`, `radiomics`, `imaging`, `voi` (VOI candidates and previews over `plugins/voi/engine.py`), `events` (SSE).
+- Review state: `eventstore` → `review` (records the core reads) → `curation`, `labeling`, `phase` (services).
+- Compute: `tasks` (with `plugins` loader, `selection` and the `scheduled_dicom.py` scheduler adapter), `jobs`, `radiomics`, `imaging`, `voi` (VOI candidates, previews and sampling profiles over `plugins/voi/`), `events` (SSE).
 - Analysis: `variables`, `analytics`.
 - `tools/`: OpenAPI snapshot, mock recorder, fixture generator, acceptance and environment checks.
 
 **Entry points:** `app/main.py` (factory, lifespan), `app/context.py` (service container), `app/config.py` (env settings, OPS-03), `app/session.py` (sign-in gate, on only with `SESSION_CREDENTIAL_FILE`).
 
 **Boundaries**
-- `api → services → core`; services never import `api` (`tests/test_layering.py`). Plugins are reached only through `tasks/` (and `voi/`, which imports the VOI engine lazily); the converter package `rw_dicom` (`plugins/dicom/src`, an editable install) is a library the backend imports directly.
+- `api → services → core`; services never import `api` or `context`, and packages form no import cycle except `ingest ↔ sources` (`tests/test_layering.py`). Plugins are reached only through `tasks/` (and `voi/`, which imports the VOI engine and profile lazily); the core libraries `rw_dicom` (`plugins/dicom/src`, an editable install), `plugins.protocol` and `plugins.runner` are imported directly, always lazily for `plugins.*` (PLG-11, `tests/test_plugin_boundary.py`).
 - Paths only via `core.paths`, writes via `core.fsio`; `source` files opened `rb` only (BE-02/03, R1).
 - Heavy work (radiomics, meshes, thumbnails, npy conversion) runs in job workers, never in the API process (BE-12). No outbound network (BE-11).
 

@@ -29,9 +29,11 @@ Order: **P7b → P7c → quality audit (all done) → P7d nnU-Net planning → P
 | P7g | Supervised segmentation jobs, tests first | ✅ Closed 2026-11-11 (owner acceptance): ADR-0034 containment, one/two-GPU inference, catalog and lifecycle verified by tests and on the GPU host; full browser regression and CI image lane in §Open after P7 |
 | P7h | CTFlow console: commands, scripts, `ctflow` client (ADR-0041) | ✅ Closed 2026-11-11 (owner acceptance): C0–C7 done 2026-11-03 |
 | P7i | Standalone DICOM converter package, per-unit pinning, parallel units (ADR-0042) | ✅ Closed 2026-11-11 (owner acceptance): S0–S8 implemented 2026-11-03; release gates and non-ext4 lanes in §Open after P7 |
-| P7j | Deployment options: native, HPC (ADR-0043, ADR-0051, ADR-0055, ADR-0056) | ✅ Closed 2026-11-11 (owner acceptance): native deployed on `john` 2026-11-04; HPC phases 1–4 implemented; Marvin acceptance (OPS-20, OPS-23) in §Open after P7 |
+| P7j | Deployment options: native, HPC (ADR-0043, ADR-0051, ADR-0063, ADR-0064) | ✅ Closed 2026-11-11 (owner acceptance): native deployed on `john` 2026-11-04; HPC phases 1–4 implemented; Marvin acceptance (OPS-20, OPS-23) in §Open after P7 |
 | P7k | Cohort dashboard: K1 read-only grid, K2 clinical & labels, K3 Timeline (ADR-0045/0046, COHORT.md) | ✅ K1–K3 2026-11-05, exit accepted by the owner (ADR-0049 for K3); COH-11 not built. Accepted 2026-11-04; independent of P7g–P7j (owner decision) |
 | P7l | Agent interface: agent origin, CTFlow commands, batch reassign, `rw-mcp` (ADR-0048) | ✅ 2026-11-05 (owner accepted the exit); independent of P7k |
+| P7m | Analysis tables for the dashboard; VOI lesion measurement and training profile (ADR-0060, ADR-0061) | 🟨 T0–T4 done; 3.7.0 deployed 2026-11-20 (`native-20261120-7fa7d6f`); research loader done; owner walkthrough (T5.1) pending |
+| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | 🟨 Wave 0 on branch `wave0/platform-hardening`, Wave 1 on `wave1/integrity-recoverability`, Wave 2 on `wave2/core-data-model` (stacked), 2026-11-29; none merged or deployed; evidence in the wave reports; Wave 3 waits for owner confirmation |
 | P8 | Electron shell | ⬜ Pending start (P7 closed 2026-11-11, R6) |
 
 Runbook steps 0–3 (bootstrap and parallel lanes) integrated 2026-09-23..24.
@@ -116,7 +118,7 @@ Owner decision 2026-11-03: all phases implemented in a row, then verified togeth
 - [x] S8 Measured optimizations only (stat-based checks need a new ADR)
 **Exit:** a standalone conversion of the large reference dataset imports into ct_viewer with layers, equals a workspace conversion under the same settings, resumes after interruption without reconverting verified units, and its measured resource use is recorded.
 
-### P7j — HPC: the app as a SLURM job, compute profiles, storage locations (ADR-0055, ADR-0056)
+### P7j — HPC: the app as a SLURM job, compute profiles, storage locations (ADR-0063, ADR-0064)
 Closed 2026-11-11 by owner acceptance; what was not run moved to §Open after P7, unticked.
 - [x] Phase 1: ADRs and the reference-site record (ops/HPC_ACCEPTANCE.md)
 - [x] Phase 2: `rw-native.py run`, `scripts/rw-app.sbatch`, per-job session
@@ -145,15 +147,37 @@ Steps as COHORT.md; independent of P7g–P7j. After P7k, a separate cleanup deci
 - [x] K3 Timeline: ADR-0049 (event level, date policy), event tables, time-to-event variables, the view
 **Exit:** on the synthetic fixtures and Dataset820, a user filters the cohort by a value from the column summary, compares a case's scans and opens one in the viewer; nothing in the Metadata section writes except the correction-queue flag.
 
+### P7m — Analysis tables and VOI lesion profile (ADR-0060, ADR-0061, TABLES_PLAN.md)
+
+Steps as TABLES_PLAN.md; owner confirmation between steps.
+- [x] T0 ADR-0060, ADR-0061 and the plan accepted (2026-11-20)
+- [x] T1 Analysis tables in the backend, no visible change (2026-11-20)
+- [x] T2 Lesion measurement in `voi.extract` (parity with Dataset421: 179/179 VOIs, 182 lesions; 2026-11-20)
+- [x] T3 Training contract: lesion catalog, sampling profile, fingerprint, profile endpoints (2026-11-20)
+- [x] T4 Frontend: VOI Lesions & profile tab, dashboard over tables (2026-11-20)
+- [ ] T5 Release 3.7.0 (deployed 2026-11-20) and the research loader (done); owner walkthrough on Kidney_ukb pending
+**Exit:** on Kidney_ukb, one `voi.extract` run gives the three training files and a lesion table the dashboard analyzes; a training config samples patches from that run; radiomics runs and saved analyses behave as in 3.6.1.
+
 ### Pending plugin after P7g
 - [x] VOI extractor plugin (v3.2.0, ADR-0050, VOI.md): candidates per scan, patient or batch with axial previews; sides from patient coordinates; `voi.extract` crops; the owner's writer used `xyz`, which settles SRC-12 — owner review and release pending
 
 ### Pending: runner registration of managed datasets (found 2026-11-10)
-- A segmentation run on a managed dataset not listed in the runner's `nnunet-deployment.json` used to be accepted by the app and fail in the queue with "output is outside approved derived roots"; the operator edits the JSON by hand and restarts the runner. Not planned: letting the app widen the runner's roots (the operator's allow-list; ADR-0056 keeps it the outer bound).
+- A segmentation run on a managed dataset not listed in the runner's `nnunet-deployment.json` used to be accepted by the app and fail in the queue with "output is outside approved derived roots"; the operator edits the JSON by hand and restarts the runner. Not planned: letting the app widen the runner's roots (the operator's allow-list; ADR-0064 keeps it the outer bound).
 - [x] (1) The app checks the run's output folder against the runner's reported derived roots at start and names the folder (2026-11-11, API-45)
 
 ### Quality audit (after P7c, before the pending plugins; owner decision 2026-09-25)
 - [x] Audits A0..A8 and fix batches FB1..FB12, 2026-09-25..27; **closed 2026-09-27**: 129 findings, all fixed. Frozen record: `docs/archive/v3/audit/` (PLAN §Status, REMEDIATION §Owner review). Its only deferred item, the udocker check on the remote server, is P7 above (Step 4).
+
+### PX — Platform programme (ADR-0067..0070)
+Owner-approved direction and sequencing 2026-11-29; waves, milestones, principles and the decision register: PLATFORM.md. One wave at a time; stop for owner confirmation between waves. Cross-cutting in every wave: security, HPC verification, docs and tests.
+- [x] Wave 0 work packages W0.1–W0.7 on branch `wave0/platform-hardening` (report: Wave 0 report, `docs/product/wave-tracker.html` for status)
+- [ ] Wave 0 exit: owner review done and CI green (2026-11-29); merge into a protected `main` pending
+- [x] Wave 1: artifact identity, review validity, provenance, recoverable execution on branch `wave1/integrity-recoverability` (PLATFORM.md §Wave 1 status lists what is carried forward)
+- [ ] Wave 1 exit: record formats accepted and CI green (2026-11-29); merge after Wave 0 pending
+- [x] Wave 2: domain-independent core and generic data model on branch `wave2/core-data-model` (PLATFORM.md §Wave 2 status lists what is carried forward)
+- [ ] Wave 2 exit: decisions accepted and CI green (2026-11-29); merge after Wave 1 pending, then the HPC rebase (O-2) before Wave 3
+- [ ] Waves 3–5 (PLATFORM.md §Waves)
+**Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
 ### Open after P7
 P7 was closed by the owner on 2026-11-11. These items were not run or decided by then; they do not block P8 and are not passed.
@@ -164,11 +188,11 @@ P7 was closed by the owner on 2026-11-11. These items were not run or decided by
 - [ ] (P7b) **Pending (user decision 2026-09-24):** keep `legacy/` until the owner decides to delete it (fully ported otherwise)
 - [ ] (P7b) **Human checks:** a converted DICOM series opened next to the original in 3D Slicer (orientation); anonymized sidecar reviewed for PHI
 - [ ] (P7g) The two lanes left in `domain/SEGMENTATION_JOB_PLAN.md` §P7g execution status: the full Chromium and Firefox regression, and the CI product-image acceptance (`ops/SEGMENTATION_JOB_TEST_PLAN.md`)
-- [ ] (P7j) Marvin acceptance M1–M23 (ops/HPC_ACCEPTANCE.md): M20, M21, M23 ran 2026-11-12 and ADR-0055 and ADR-0056 are accepted (owner); still open: M3, M7, M8 (site answer), M4, M18 inside a job; replace `dev_viewer.sh` only after groups A–F pass
-- [ ] (P7j) Decide the transport for `BIND=node` (ADR-0055 §Open)
-- [ ] (P7j) CPU-heavy tasks as their own scheduler jobs with a CPU profile (ADR-0058, Proposed): steps (a)–(c) implemented; automated real-CPU integration, full source gates and Chromium/Firefox E2E passed. Evidence and remaining owner/site checks live in `ops/HPC_ACCEPTANCE.md`; a new native release remains pending while Git/NFS is unavailable.
-- [x] (P7j) Storage: show a managed workspace's expiry for a location registered below it (with separate data and output subfolders the workspace itself is not registrable; ADR-0056 §11) — 2026-11-12
-- [x] (P7j) Scheduler discovery (2026-11-12: user name passed; ADR-0055 §8 names `sinfo` only): the `sacctmgr` fallback passes the numeric uid (`user=<uid>` returns nothing; needs the user name), and ADR-0055 §8 names `scontrol show partitions` while `plugins/runner/scheduler.py` reads only `sinfo`: align code or ADR
+- [ ] (P7j) Marvin acceptance M1–M23 (ops/HPC_ACCEPTANCE.md): M20, M21, M23 ran 2026-11-12 and ADR-0063 and ADR-0064 are accepted (owner); still open: M3, M7, M8 (site answer), M4, M18 inside a job; replace `dev_viewer.sh` only after groups A–F pass
+- [ ] (P7j) Decide the transport for `BIND=node` (ADR-0063 §Open)
+- [ ] (P7j) CPU-heavy tasks as their own scheduler jobs with a CPU profile (ADR-0066, Proposed): steps (a)–(c) implemented; automated real-CPU integration, full source gates and Chromium/Firefox E2E passed. Evidence and remaining owner/site checks live in `ops/HPC_ACCEPTANCE.md`; a new native release remains pending while Git/NFS is unavailable.
+- [x] (P7j) Storage: show a managed workspace's expiry for a location registered below it (with separate data and output subfolders the workspace itself is not registrable; ADR-0064 §11) — 2026-11-12
+- [x] (P7j) Scheduler discovery (2026-11-12: user name passed; ADR-0063 §8 names `sinfo` only): the `sacctmgr` fallback passes the numeric uid (`user=<uid>` returns nothing; needs the user name), and ADR-0063 §8 names `scontrol show partitions` while `plugins/runner/scheduler.py` reads only `sinfo`: align code or ADR
 - [x] (P7j) Small fixes from the Marvin run (2026-11-12): "choose a account" wording of the profile check; `status` prints the job end in UTC (show local time)
 - [ ] (managed datasets) (2) An operator script registers a dataset (checks `.workbench/projects/`, writes the three lists, keeps a backup, validates)
 - [ ] (P7i) Release gates and the open S1 lanes (B06 non-ext4 file systems, temporary disk, repeated large runs) in `ops/DICOM_STANDALONE_TEST_PLAN.md`

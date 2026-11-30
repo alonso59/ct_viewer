@@ -2,10 +2,10 @@ import { useState, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ReviewerCancelled, useAppendPhase, usePhaseEvents, useProject, type ItemRecord, type NewPhaseEvent } from '../../api'
-import { Dialog, PhaseChip, ProblemCard, fmtAgo } from '../../lib'
+import { Dialog, fmtAgo, PhaseChip, phaseOptions, ProblemCard } from '../../lib'
 import { registry, toast, toastProblem } from '../../shell'
 import { Icon, codicon } from '../../theme'
-import { guessAccept, phaseOptions } from './model'
+import { guessAccept } from './model'
 import './phase.css'
 
 type Scan = Pick<ItemRecord, 'case_id' | 'scan_idx' | 'phase'>

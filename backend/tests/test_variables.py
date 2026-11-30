@@ -9,7 +9,7 @@ import pytest
 
 from app.core.errors import ValidationProblem
 from app.ingest.models import Item, PhaseInfo
-from app.projects.presets import Pack, load_packs, normalize_phase_value
+from app.projects.presets import Pack, normalize_phase_value
 from app.variables.build import ExternalData, LayerData, build, match_report
 from app.variables.external import parse_table
 from app.variables.models import (
@@ -23,6 +23,7 @@ from app.variables.models import (
 from app.variables.profile import as_date, as_text, infer_type, parse_age_years
 from app.variables.schema import CATEGORY_BY_FIELD, CONVERTER_FIELDS, RAW_ALLOWLIST
 from app.variables.table import matching_ids, parse_var_params, to_arrow
+from tests.packs import PACKS
 
 
 def test_continuous_needs_numbers_and_ten_distinct() -> None:
@@ -384,8 +385,7 @@ def test_parse_and_match_var_filters() -> None:
 
 
 def test_preset_phase_normalization() -> None:
-    packs = load_packs()
-    cc, gen = packs["ccrcc"], packs["generic-ct"]
+    cc, gen = PACKS["ccrcc"], PACKS["generic-ct"]
     none = Pack("none", "none", (), (), {}, ("UNK",))  # no pack: open vocabulary
 
     def norm(p: Any, raw: str | None) -> str:

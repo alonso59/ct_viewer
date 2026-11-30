@@ -1,4 +1,4 @@
-"""ADR-0055 §7-§9 against fake scheduler tools: discovery, profile validation, clean environment.
+"""ADR-0063 §7-§9 against fake scheduler tools: discovery, profile validation, clean environment.
 No cluster is involved; the real tools' output formats stay unverified (OPS-20)."""
 
 from __future__ import annotations

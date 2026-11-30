@@ -500,6 +500,10 @@ def run_release(args: argparse.Namespace) -> int:
         "HOST": host,
         "PATH": f"{prefix / 'bin'}:/usr/local/bin:/usr/bin:/bin",
     }
+    if bind != "loopback":
+        # A browser on another machine names this node; the app refuses Host names it does not know.
+        node = socket.gethostname()
+        env["ALLOWED_HOSTS"] = ",".join(filter(None, [runtime.get("ALLOWED_HOSTS", ""), node, node.split(".")[0]]))
     connection, credential = args.job_dir / CONNECTION, args.job_dir / CREDENTIAL
     if job_id:
         # Other users of a compute node reach its ports, so a job never serves without a session.

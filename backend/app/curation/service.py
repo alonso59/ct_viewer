@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any, Final
@@ -18,12 +19,23 @@ from app.core.fsio import append_jsonl, atomic_write_bytes, atomic_write_json
 from app.core.ids import new_ulid, parse_item_id, utc_now
 from app.core.locks import ProjectLocks
 from app.core.reviewer import require as require_reviewer
-from app.curation import converter_csv, v2
-from app.curation import state as st
-from app.curation.models import (
+from app.curation import binding, converter_csv, v2
+from app.events.bus import EventBus
+from app.eventstore.store import EventStore, namespace_path
+from app.ingest import phase_state
+from app.ingest.models import Item, VolumeRef
+from app.ingest.store import IndexStore
+from app.phase.service import PhaseService
+from app.projects.service import Workspace
+from app.review.curation import state as st
+from app.review.curation.models import (
     CASE_TARGET,
+    NOT_REVIEWED,
     QUEUE_COLUMNS,
     QUEUE_STATUSES,
+    SCAN_TARGET,
+    BindingReport,
+    BindingRow,
     CurationEvent,
     CurationState,
     EventIn,
@@ -32,13 +44,6 @@ from app.curation.models import (
     Status,
     V2ImportReport,
 )
-from app.events.bus import EventBus
-from app.eventstore.store import EventStore, namespace_path
-from app.ingest.models import Item, VolumeRef
-from app.ingest.store import IndexStore
-from app.phase import state as phase_state
-from app.phase.service import PhaseService
-from app.projects.service import Workspace
 
 EXPORTS: Final = Path("exports")
 STATE_CSV: Final = "curation_state.csv"
@@ -62,6 +67,7 @@ STATE_COLUMNS: Final = (
     "at",
     "event_id",
     "source",
+    "scan_idx",
 )
 
 
@@ -84,10 +90,17 @@ class CurationService:
     ) -> list[CurationEvent]:
         """Every event, newest first; filter by item and/or case."""
         events = st.load_events(self.workspace.project_dir(project_id))
+        selected = parse_item_id(item_id) if item_id else None
         return [
             e
             for e in reversed(events)
-            if (item_id is None or e.item_id == item_id)
+            if (
+                item_id is None
+                or e.item_id == item_id
+                or (
+                    e.target == SCAN_TARGET and selected and (e.case_id, e.scan_idx) == selected[:2]
+                )
+            )
             and (case_id is None or e.case_id == case_id)
         ]
 
@@ -131,25 +144,31 @@ class CurationService:
         *,
         reviewer: str | None,
         session_id: str | None = None,
+        actor: binding.ActorKind = "system",
     ) -> CurationEvent:
         name = require_reviewer(reviewer)
         pdir = self.workspace.project_dir(project_id)
         case_id, item = self._validate(project_id, body)
-        context = dict(body.context)
+        context = {k: v for k, v in body.context.items() if k not in binding.SERVER_KEYS}
+        context["actor"] = actor
+        mask_target = body.target in ("seg", "voi_mask") or body.target.startswith("label:")
+        cfg = self.workspace.get(project_id)
+        seg_id = (body.seg_id or cfg.default_seg) if mask_target else None
         if item is not None:
-            for k, v in v2.item_context(item).items():
-                context.setdefault(k, v)
+            seg = cfg.segmentation(seg_id) if seg_id else None
+            resolver = self.workspace.resolver(project_id)
+            context |= await binding.stamps(item, seg_id, seg, resolver, actor)
+        scan_idx = item.scan_idx if item is not None and body.target == SCAN_TARGET else None
         ev = CurationEvent(
             event_id=new_ulid(),
             at=utc_now(),
             reviewer=name,
             session_id=(session_id or "").strip() or body.session_id,
-            item_id=body.item_id if item is not None else None,
+            item_id=body.item_id if scan_idx is None else None,
+            scan_idx=scan_idx,
             case_id=case_id,
             target=body.target,
-            seg_id=(body.seg_id or self.workspace.get(project_id).default_seg)
-            if body.target in ("seg", "voi_mask") or body.target.startswith("label:")
-            else None,
+            seg_id=seg_id,
             status=body.status,
             priority=body.priority,
             comment=body.comment,
@@ -183,6 +202,31 @@ class CurationService:
             cases=list(st.case_states(pdir).values()),
         )
         atomic_write_json(pdir / st.STATE, snap.model_dump(mode="json"))
+
+    def binding_report(self, project_id: str) -> BindingReport:
+        cfg = self.workspace.get(project_id)
+        idx = self.store.load(project_id)
+        counts: Counter[binding.Binding] = Counter()
+        actors: Counter[str] = Counter()
+        earlier: list[BindingRow] = []
+        latest = st.reduced(self.workspace.project_dir(project_id)).latest.values()
+        for _, ev in sorted(latest, key=lambda pe: pe[0]):
+            seg_key = ev.seg_key
+            if seg_key is None or ev.item_id is None or ev.status == NOT_REVIEWED:
+                continue
+            kind = binding.classify(
+                ev.context, seg_key, idx.by_id.get(ev.item_id), cfg.segmentation(seg_key)
+            )
+            counts[kind] += 1
+            actors[str(ev.context.get("actor") or "unrecorded")] += 1
+            if kind == "earlier-content":
+                earlier.append(BindingRow(**ev.model_dump(include=set(BindingRow.model_fields))))
+        return BindingReport(
+            n_decisions=sum(counts.values()),
+            counts={k: counts[k] for k in ("current", "earlier-content", "legacy-unverified")},
+            by_actor=dict(actors),
+            earlier_content=earlier,
+        )
 
     def state(
         self, project_id: str, *, case_id: str | None = None, item_id: str | None = None
@@ -226,19 +270,33 @@ class CurationService:
             except Problem:
                 return None
 
+        scans: dict[tuple[str, str], Item] = {}
+        for it in idx.items:
+            if it.status != "excluded_upstream":
+                key = (it.case_id, it.scan_idx)
+                if key not in scans or it.scope == "complete":
+                    scans[key] = it
+
         rows: list[QueueRow] = []
         latest = sorted(st.reduced(pdir).latest.values(), key=lambda pe: pe[0])
         for _, e in latest:
-            if e.item_id is None or not (e.status in QUEUE_STATUSES or e.add_to_queue):
+            if not (e.status in QUEUE_STATUSES or e.add_to_queue):
                 continue
             if status is not None and e.status != status:
                 continue
-            item = idx.by_id.get(e.item_id)
-            scope, side, phase = _item_cols(e.item_id, item)
+            item = (
+                scans.get((e.case_id, e.scan_idx))
+                if e.scan_idx is not None
+                else idx.by_id.get(e.item_id or "")
+            )
+            iid = item.item_id if item else e.item_id
+            if iid is None:
+                continue
+            scope, side, phase = _item_cols(iid, item)
             rows.append(
                 QueueRow(
                     case_id=e.case_id,
-                    item_id=e.item_id,
+                    item_id=iid,
                     scope=scope,
                     side=side,
                     phase=phase,

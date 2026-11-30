@@ -12,7 +12,7 @@ Find **bad data** (segmentation errors, wrong phase, outliers), understand featu
 
 | ID | Requirement | Pri |
 |---|---|---|
-| DB-01 | One dashboard tab per run; views arranged as dockview sub-panels; the arrangement persists per run. | M |
+| DB-01 | The Dashboards view lists the finished analysis tables (ADR-0060) grouped by kind (Radiomics, VOI lesions, …), with items, columns and, for one row per instance, the number of instances. One dashboard tab per table (`/p/{pid}/table/{tid}`; the former `/run/{rid}` tabs and links open the same tab); views arranged as dockview sub-panels; the arrangement persists per table. The header names the table, its status (a radiomics run also its engine and settings hash) and downloads it as CSV (API-84); Feature vs volume is offered only when the table has a volume column; the overview counts instances and notes cases with several of a label, whose rows are not independent. | M |
 | DB-02 | Global filters on any visible variable (VAR-10) plus phase, scope, side, label, curation status apply to every view. | M |
 | DB-03 | Every point, bar or cell that represents items supports hover (ID + value) and click (opens the item in a case tab, same slice context if available). Table rows that open an item or pick a feature also work from the keyboard: one Tab stop per table (the row focused last), ↑ ↓ Home End move between rows, Enter acts as the click and Shift+F10 (or the menu key) opens the item menu. | M |
 | DB-04 | Selection in one view (lasso/brush) highlights the same items in all views and can be sent to the Explorer as a filter. | S |
@@ -23,6 +23,7 @@ Find **bad data** (segmentation errors, wrong phase, outliers), understand featu
 | DB-07 | Color by any categorical variable, phase or curation status; colors come from the categorical palette tokens. | M |
 | DB-10 | The outlier table flags an item only when at least a share of its features (default 5 %, and at least one feature) has a robust \|z\| over the threshold (default 3.5); both are adjustable in the view. | M |
 | DB-11 | Charts are readable without seeing them: a view with a chart has **Show as table** (its rows: the view's CSV, or the points the chart draws, at most 1,000 rows on screen), where rows of items open the item and have a checkbox for the linked selection (DB-04) as the keyboard alternative to brushing (row keys as in UI_SHELL tables); the canvas has `role="img"` and the ECharts description of its series; series differ by shape as well as colour; a value marked by colour also gets an icon with its meaning (significant q, extreme outlier, a feature that follows volume); no chart animation under `prefers-reduced-motion` (UI-16). | S |
+| DB-12 | Paired comparison keys: phase pairs on case, scope, side, label and lesion instance; side pairs on case, scan, label and lesion instance; label pairs on item and instance. When an end has several rows for one key (repeated scans of a phase, for example), the lowest scan by number is used and the others are counted in `n_dropped`, which the view shows. Each row's phase is its item's effective phase (one rule for radiomics tables and dashboards). | M |
 
 ## Views
 
@@ -38,7 +39,7 @@ Find **bad data** (segmentation errors, wrong phase, outliers), understand featu
 | Group comparison | Box/violin per group for the selected feature + test result; results table for all features | variable, test override |
 | Association | Scatter feature × continuous variable with ρ; ranked table | variable |
 | Balance check | Contingency heat map (grouping × confounder) with χ²/Fisher | two categorical variables |
-| Phase / side consistency | Paired comparison of the same case across phases or sides (Bland–Altman style) | feature, pair |
+| Paired comparison | The same case across two phases or sides, or the same item across two labels (Bland–Altman style), with the paired test of the feature and a results table for all features (ANA-10) | feature, pair (phase, side, label + the two labels), test override |
 
 ## Interaction with curation
 

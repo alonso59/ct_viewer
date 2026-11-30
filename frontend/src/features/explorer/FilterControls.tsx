@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { API_MODE, CASE_ROLLUPS, PHASES, useProject, useVariables, type Variable } from '../../api'
+import { API_MODE, CASE_ROLLUPS, useProject, useVariables, type Variable } from '../../api'
+import { phaseOptions } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { useExplorer } from './store'
@@ -49,8 +50,8 @@ export function PhaseFilter() {
   const pid = useWorkbench((s) => s.pid) ?? ''
   const { filter, setFilter } = useExplorer()
   const vocabulary = useProject(pid).data?.phase_vocabulary ?? []
-  const phases = vocabulary.length ? PHASES.filter((p) => vocabulary.includes(p)) : PHASES
-  return <Select label={t('search.phase')} value={filter.phase} options={phases.map((p) => ({ v: p, l: t('search.phaseOption', { code: p, name: t(`phase.${p}`) }) }))} onChange={(phase) => setFilter({ phase })} />
+  const phases = phaseOptions(vocabulary)
+  return <Select label={t('search.phase')} value={filter.phase} options={phases.map((p) => ({ v: p, l: t('search.phaseOption', { code: p, name: t(`phase.${p}`, { defaultValue: p }) }) }))} onChange={(phase) => setFilter({ phase })} />
 }
 
 export function FilterFields() {

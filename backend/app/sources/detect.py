@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from app.core.errors import UnsupportedFormat
-from app.projects.relink import evenly_spaced
+from app.ingest.relink import evenly_spaced
 from app.sources import formats
 
 Confidence = Literal["high", "medium", "low"]

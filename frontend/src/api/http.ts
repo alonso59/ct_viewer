@@ -226,6 +226,7 @@ function stateRows(st: Schemas['CurationState']): CurationStateRow[] {
     item_id,
     case_id,
     target: x.target,
+    scan_idx: x.scan_idx ?? null,
     status: x.status,
     priority: x.priority,
     comment: x.comment,
@@ -547,8 +548,14 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
       const mask_path = d.advanced.mask_path ?? null
       return { ...normalizeItem(d), advanced: { image_path, mask_path }, warnings: (d.warnings ?? []).map(normalizeWarning) }
     },
-    previewRecycle: (pid, iid) => unwrap(client.GET('/api/v1/projects/{pid}/items/{iid}/recycle', { params: { path: { pid, iid } } })),
-    recycleScan: (pid, iid, token, reviewer) => unwrap(client.POST('/api/v1/projects/{pid}/items/{iid}/recycle', { params: { path: { pid, iid } }, body: { confirmed: true, token }, headers: reviewerHeader(reviewer) })),
+    previewRecycle: (pid, iid, scope) => unwrap(client.GET('/api/v1/projects/{pid}/items/{iid}/recycle', { params: { path: { pid, iid }, query: scope === 'voi' ? { scope } : undefined } })),
+    recycleScan: (pid, iid, token, reviewer, scope) => unwrap(client.POST('/api/v1/projects/{pid}/items/{iid}/recycle', { params: { path: { pid, iid }, query: scope === 'voi' ? { scope } : undefined }, body: { confirmed: true, token }, headers: reviewerHeader(reviewer) })),
+    listRecycleBin: (pid) => unwrap(client.GET('/api/v1/projects/{pid}/recycle-bin', { params: { path: { pid } } })),
+    previewRestore: (pid, rid) => unwrap(client.GET('/api/v1/projects/{pid}/recycle-bin/{rid}/restore', { params: { path: { pid, rid } } })),
+    restoreScan: (pid, rid, token, reviewer) => unwrap(client.POST('/api/v1/projects/{pid}/recycle-bin/{rid}/restore', { params: { path: { pid, rid } }, body: { confirmed: true, token }, headers: reviewerHeader(reviewer) })),
+    async deleteRecycled(pid, rid) {
+      await unwrap(client.POST('/api/v1/projects/{pid}/recycle-bin/{rid}/delete', { params: { path: { pid, rid } }, body: { confirmed: true } }))
+    },
     thumbnailUrl: (pid, iid) => viewPath(`${V1}/projects/${enc(pid)}/items/${enc(iid)}/thumbnail`),
 
     async listEvents(pid, f = {}) {
@@ -630,6 +637,13 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
       return radiomicsRun(pid, r.run_id)
     },
     cancelRun: async (pid, rid) => rad(await unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/cancel', { params: { path: { pid, rid } } }))),
+    combineRuns: async (pid, runIds, name, reviewer) =>
+      unwrap(
+        client.POST('/api/v1/projects/{pid}/radiomics/runs/combine', {
+          params: { path: { pid }, header: { 'X-Reviewer': reviewer } },
+          body: { run_ids: runIds, name },
+        }),
+      ),
     async resumeRun(pid, rid) {
       await unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } } }))
       return radiomicsRun(pid, rid)
@@ -648,9 +662,12 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
         .map((e) => e.radiomics)
         .filter((e): e is RunError => e != null),
 
-    dashboardView: (pid, rid, view, body) => send('POST', `/projects/${enc(pid)}/radiomics/runs/${enc(rid)}/views/${view}`, body),
+    listTables: (pid) => unwrap(client.GET('/api/v1/projects/{pid}/tables', { params: { path: { pid } } })),
+    getTable: (pid, tid) => unwrap(client.GET('/api/v1/projects/{pid}/tables/{tid}', { params: { path: { pid, tid } } })),
+    tableExportUrl: (pid, tid, format, shape) => `${V1}/projects/${enc(pid)}/tables/${enc(tid)}/export?format=${format}&shape=${shape}`,
+    dashboardView: (pid, rid, view, body) => send('POST', `/projects/${enc(pid)}/tables/${enc(rid)}/views/${view}`, body),
     async listAnalyses(pid, rid) {
-      const r = await unwrap(client.GET('/api/v1/projects/{pid}/analyses', { params: { path: { pid }, query: rid ? { run_id: rid } : {} } }))
+      const r = await unwrap(client.GET('/api/v1/projects/{pid}/analyses', { params: { path: { pid }, query: rid ? { table_id: rid } : {} } }))
       return r.items
     },
     getAnalysis: (pid, aid) => unwrap(client.GET('/api/v1/projects/{pid}/analyses/{aid}', { params: { path: { pid, aid } } })),
@@ -722,6 +739,11 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     voiPreviewUrl: (pid, token) => `${V1}/plugins/voi/projects/${enc(pid)}/previews/${enc(token)}`,
     voiRunResults: (pid, rid, query) => unwrap(client.GET('/api/v1/plugins/voi/projects/{pid}/runs/{rid}/results', { params: { path: { pid, rid }, query } })),
     voiResultPreviewUrl: (pid, rid, n) => `${V1}/plugins/voi/projects/${enc(pid)}/runs/${enc(rid)}/results/${n}/preview`,
+    voiProfile: (pid, rid, body) => unwrap(client.POST('/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profile', { params: { path: { pid, rid } }, body })),
+    voiProfiles: (pid, rid) => unwrap(client.GET('/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profiles', { params: { path: { pid, rid } } })),
+    saveVoiProfile: (pid, rid, name, body, reviewer) =>
+      unwrap(client.PUT('/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profiles/{name}', { params: { path: { pid, rid, name }, header: { 'X-Reviewer': reviewer } }, body })),
+    voiProfileExportUrl: (pid, rid, name) => `${V1}/plugins/voi/projects/${enc(pid)}/runs/${enc(rid)}/profiles/${enc(name)}/export`,
     labelExportUrl: (pid, tid, format) => viewPath(`${V1}/plugins/labeling/projects/${enc(pid)}/tables/${enc(tid)}/export?format=${format}`),
     estimateWorkspaceTask: (tid, selection, settings = {}, progressId) =>
       unwrap(client.POST('/api/v1/tasks/{tid}/estimate', { params: { path: { tid }, query: { progress_id: progressId ?? null } }, body: { selection, settings } })),
@@ -790,9 +812,9 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     cancelTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/cancel', { params: { path: { pid, rid } }, body })),
     pauseTaskRun: (pid, rid) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/pause', { params: { path: { pid, rid } } })),
     archiveTaskRun: (pid, rid) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/archive', { params: { path: { pid, rid } } })),
-    resumeTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } }, body })),
+    resumeTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } }, body: { accept_changes: false, ...body } })),
     registerConvertedRun: (pid, rid) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/register-converted', { params: { path: { pid, rid } } })),
-    retryFailedTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/retry-failed', { params: { path: { pid, rid } }, body })),
+    retryFailedTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/retry-failed', { params: { path: { pid, rid } }, body: { accept_changes: false, ...body } })),
     taskRunErrors: (pid, rid) => unwrap(client.GET('/api/v1/projects/{pid}/task-runs/{rid}/errors', { params: { path: { pid, rid } } })),
     taskRunOutputs: (pid, rid) => unwrap(client.GET('/api/v1/projects/{pid}/task-runs/{rid}/outputs', { params: { path: { pid, rid } } })),
 

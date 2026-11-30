@@ -5,9 +5,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from app.core.ids import Scope, Side
-from app.curation.models import ReviewState, RollupStatus
 from app.imaging.header import VolumeFormat
 from app.ingest.codes import QcCode, Severity
+from app.review.curation.models import ReviewState, RollupStatus
 
 Phase = str  # a code from the project's phase vocabulary, or a raw value (`none`)
 # "phase.json" | "curated_phase" | "canonical_phase" | "phase" | "analyzer:{run_id}"

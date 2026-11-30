@@ -13,7 +13,6 @@ from app.core.errors import (
 from app.core.fsio import atomic_write_json
 from app.core.ids import is_ulid, utc_now
 from app.core.locks import FileLock, LockHeldError
-from app.tasks.source_inventory import SourceInventory
 
 if TYPE_CHECKING:
     pass
@@ -67,7 +66,10 @@ async def _expire_inventory(
     if lock.locked():
         return False
     async with lock:
-        current = await operations.view(record.operation_id)
+        try:
+            current = await operations.view(record.operation_id)
+        except Problem:
+            return False  # an unreadable record is kept and never blocks a new operation
         if current.status != "completed" or not current.cleanup_verified or current.error:
             return False
         if current.purpose == "open" and not (directory / "open-closed.json").is_file():
@@ -113,6 +115,8 @@ async def _expire_inventory(
 
 def _checkpointed(database: Path, source: str) -> bool:
     try:
+        from app.tasks.source_inventory import SourceInventory
+
         with SourceInventory(database, Path(source)) as inventory:
             inventory.db.execute("PRAGMA busy_timeout=0")
             return not inventory.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]

@@ -38,6 +38,7 @@ import type {
   VariablePatch,
   ViewRequest,
   VoiRequest,
+  VoiProfileSettings,
   VoiResultsQuery,
   TaskRunStatus,
 } from './types'
@@ -86,6 +87,11 @@ export const useRuns = (pid: string) =>
   useQuery({ queryKey: keys.runs(pid), queryFn: () => api.listRuns(pid), enabled: enabled(pid) })
 export const useRun = (pid: string, rid: string | null) =>
   useQuery({ queryKey: keys.run(pid, rid ?? ''), queryFn: () => api.getRun(pid, rid ?? ''), enabled: enabled(pid, rid) })
+/** Analysis tables (radiomics runs and task tables), newest first */
+export const useTables = (pid: string) =>
+  useQuery({ queryKey: keys.tables(pid), queryFn: () => api.listTables(pid), enabled: enabled(pid) })
+export const useTable = (pid: string, tid: string | null) =>
+  useQuery({ queryKey: keys.table(pid, tid ?? ''), queryFn: () => api.getTable(pid, tid ?? ''), enabled: enabled(pid, tid), staleTime: 60_000 })
 export const useFeatures = (pid: string, rid: string | null | undefined, iid?: string | null) =>
   useQuery({
     // `iid = null` (no active item) is disabled and must not share the whole-run key
@@ -462,6 +468,29 @@ export const useVoiRunResults = (pid: string, rid: string | null, query: VoiResu
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (isTaskRunPending(q.state.data?.status as TaskRunStatus | undefined) ? 2000 : false),
   })
+/** The run's sampling profile with these settings; the previous answer stays while editing */
+export const useVoiProfile = (pid: string, rid: string | null, body: VoiProfileSettings) =>
+  useQuery({
+    queryKey: keys.voiProfile(pid, rid ?? '', body),
+    queryFn: () => api.voiProfile(pid, rid ?? '', body),
+    enabled: enabled(pid, rid),
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: Infinity,
+  })
+export const useVoiProfiles = (pid: string, rid: string | null) =>
+  useQuery({ queryKey: keys.voiProfiles(pid, rid ?? ''), queryFn: () => api.voiProfiles(pid, rid ?? ''), enabled: enabled(pid, rid) })
+export function useSaveVoiProfile(pid: string, rid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (p: { name: string; body: VoiProfileSettings }) => {
+      const reviewer = await requireReviewer()
+      if (!reviewer) throw new ReviewerCancelled()
+      return api.saveVoiProfile(pid, rid, p.name, p.body, reviewer)
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.voiProfiles(pid, rid) }),
+  })
+}
 export const useLabelTables = (pid: string) =>
   useQuery({ queryKey: keys.labelTables(pid), queryFn: () => api.listLabelTables(pid), enabled: enabled(pid) })
 /** Deleted tables, for Restore */
@@ -585,6 +614,7 @@ export function useEstimate(pid: string) {
 
 function invalidateRuns(qc: QueryClient, pid: string) {
   void qc.invalidateQueries({ queryKey: keys.runs(pid) })
+  void qc.invalidateQueries({ queryKey: keys.tables(pid) })
   void qc.invalidateQueries({ queryKey: keys.scope(pid, 'run') })
   void qc.invalidateQueries({ queryKey: keys.allJobs() })
 }
@@ -609,6 +639,18 @@ export function useRunControl(pid: string) {
   })
 }
 
+export function useCombineRuns(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ runIds, name }: { runIds: string[]; name: string }) => {
+      const reviewer = await requireReviewer()
+      if (!reviewer) throw new ReviewerCancelled()
+      return api.combineRuns(pid, runIds, name, reviewer)
+    },
+    onSuccess: () => invalidateRuns(qc, pid),
+  })
+}
+
 export function useCancelJob(pid: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -627,7 +669,7 @@ function invalidateViews(qc: QueryClient, pid: string) {
 /** The effective phase shows in cases, items, filters, variables and dashboard views */
 function invalidatePhase(qc: QueryClient, pid: string) {
   invalidateViews(qc, pid)
-  for (const k of ['cases', 'case', 'item', 'phase', 'variables'] as const) void refreshQueries(qc, ['project', pid, k])
+  for (const k of ['cases', 'case', 'item', 'phase', 'variables', 'warnings'] as const) void refreshQueries(qc, ['project', pid, k])
 }
 
 /** Invalidate like `invalidateQueries`, but also restart a *first* fetch that is still running:
@@ -656,6 +698,7 @@ export function upsertStateRow(rows: CurationStateRow[], ev: CurationEvent): Cur
     item_id: ev.item_id ?? null,
     case_id: ev.case_id,
     target: ev.target,
+    scan_idx: ev.scan_idx ?? null,
     status: ev.status,
     priority: ev.priority,
     comment: ev.comment ?? '',
@@ -667,7 +710,7 @@ export function upsertStateRow(rows: CurationStateRow[], ev: CurationEvent): Cur
     seg_id: segKey(ev.target, ev.seg_id),
   }
   const same = (r: CurationStateRow) =>
-    r.item_id === row.item_id && r.case_id === row.case_id && r.target === row.target && segKey(r.target, r.seg_id) === row.seg_id
+    r.item_id === row.item_id && r.case_id === row.case_id && (r.scan_idx ?? null) === row.scan_idx && r.target === row.target && segKey(r.target, r.seg_id) === row.seg_id
   return rows.some((r) => r.event_id === row.event_id) ? rows : [...rows.filter((r) => !same(r)), row]
 }
 
@@ -699,11 +742,13 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
       if (e.data.kind === 'radiomics') {
         void qc.invalidateQueries({ queryKey: keys.runs(pid) })
         void qc.invalidateQueries({ queryKey: keys.scope(pid, 'run') })
+        void qc.invalidateQueries({ queryKey: keys.tables(pid) })
       }
       if (e.data.kind === 'thumbnail') useConnection.getState().bumpThumbs()
       // A finished task run may have registered a segmentation set, annotations or an import
       if (e.data.kind === 'task') {
         void qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
+        void qc.invalidateQueries({ queryKey: keys.tables(pid) })
         void qc.invalidateQueries({ queryKey: keys.segmentations(pid) })
         void qc.invalidateQueries({ queryKey: keys.scope(pid, 'case') })
         void qc.invalidateQueries({ queryKey: keys.scope(pid, 'item') })
@@ -737,6 +782,7 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
   if (e.event === 'project.updated' && e.data.fields.includes('recycle')) {
     void refreshQueries(qc, keys.project(pid))
     void refreshQueries(qc, keys.projects())
+    void qc.invalidateQueries({ queryKey: keys.recycleBin(pid) })
   }
   if (e.event === 'project.updated') {
     void qc.invalidateQueries({ queryKey: keys.project(pid) })
@@ -846,18 +892,46 @@ export const useArchivedTaskRuns = (pid: string, on: boolean) =>
 export const useTaskRun = (pid: string, rid: string | null) =>
   useQuery({ queryKey: keys.taskRun(pid, rid ?? ''), queryFn: () => api.getTaskRun(pid, rid ?? ''), enabled: enabled(pid, rid), refetchInterval: (q) => q.state.data?.task.id === 'dicom.convert' && isTaskRunPending(q.state.data.status) ? 800 : false })
 
-/** Recycle the whole scan only after a preview and explicit confirmation. */
-export function useRecycleScan(pid: string, iid: string) {
+export function useRecycleScan(pid: string, iid: string, scope: 'scan' | 'voi') {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (token: string) => {
       const reviewer = await requireReviewer()
       if (!reviewer) throw new ReviewerCancelled()
-      return api.recycleScan(pid, iid, token, reviewer)
+      return api.recycleScan(pid, iid, token, reviewer, scope)
     },
     onSuccess: () => {
       void refreshQueries(qc, keys.project(pid))
       void refreshQueries(qc, keys.projects())
+      void qc.invalidateQueries({ queryKey: keys.recycleBin(pid) })
     },
+  })
+}
+
+export const useRecycleBin = (pid: string) =>
+  useQuery({ queryKey: keys.recycleBin(pid), queryFn: () => api.listRecycleBin(pid), enabled: enabled(pid) })
+
+/** Put a recycled scan back after a preview, explicit confirmation and a reviewer stamp. */
+export function useRestoreScan(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ rid, token }: { rid: string; token: string }) => {
+      const reviewer = await requireReviewer()
+      if (!reviewer) throw new ReviewerCancelled()
+      return api.restoreScan(pid, rid, token, reviewer)
+    },
+    onSuccess: () => {
+      void refreshQueries(qc, keys.project(pid))
+      void refreshQueries(qc, keys.projects())
+      void qc.invalidateQueries({ queryKey: keys.recycleBin(pid) })
+    },
+  })
+}
+
+export function useDeleteRecycled(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (rid: string) => api.deleteRecycled(pid, rid),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.recycleBin(pid) }),
   })
 }

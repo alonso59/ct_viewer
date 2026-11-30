@@ -13,6 +13,12 @@ import pytest
 from tests.test_runner import RUNNER, load_runner
 
 
+def contribute(plugin: Path, task_id: str) -> None:
+    (plugin / "plugin.json").write_text(
+        json.dumps({"plugin": 1, "id": plugin.name, "contributes": {"tasks": [task_id]}})
+    )
+
+
 def setup_queue(tmp_path: Path, *, gpu: str = "none") -> tuple[Path, Path, Path]:
     plugins = tmp_path / "plugins"
     plugin = plugins / "harmless"
@@ -32,6 +38,7 @@ def setup_queue(tmp_path: Path, *, gpu: str = "none") -> tuple[Path, Path, Path]
         "resources": {"gpu": gpu},
     }
     (plugin / "task.json").write_text(json.dumps(manifest))
+    contribute(plugin, "test.harmless")
     job = tmp_path / "queue" / "J1"
     job.mkdir(parents=True)
     (job / "job.json").write_text(json.dumps({"task": {"id": "test.harmless"}}))
@@ -238,6 +245,7 @@ def test_once_runner_does_not_wait_forever_for_unadvertised_tasks(tmp_path: Path
     manifest = json.loads((plugins / "harmless" / "task.json").read_text())
     manifest["id"] = "test.other"
     (other / "task.json").write_text(json.dumps(manifest))
+    contribute(other, "test.other")
     result = subprocess.run(
         [
             sys.executable,
@@ -290,3 +298,57 @@ def test_plugin_scripts_run_isolated_from_their_own_folder(tmp_path: Path) -> No
         isolated_argv(sys.executable, tmp_path / "check.py"), cwd=tmp_path, check=False
     )
     assert isolated.returncode == 0
+
+
+def test_runner_ignores_a_task_no_plugin_json_contributes(tmp_path: Path) -> None:
+    """PLG-01 on the runner side: a stray `task.json` folder is never advertised or run."""
+    runner = load_runner()
+    plugins, _, _ = setup_queue(tmp_path)
+    assert set(runner.load_manifests(plugins, set())) == {"test.harmless"}
+    (plugins / "harmless" / "plugin.json").unlink()
+    assert runner.load_manifests(plugins, set()) == {}
+    contribute(plugins / "harmless", "test.other")
+    assert runner.load_manifests(plugins, set()) == {}
+
+
+def test_cancel_stops_the_task_grandchildren(tmp_path: Path) -> None:
+    """S6: SIGTERM went to the task process only; a child it spawned kept running."""
+    import os
+    import time
+
+    plugins, job, _ = setup_queue(tmp_path)
+    child_pid = tmp_path / "child.pid"
+    spawn = (
+        "import subprocess, sys, time; "
+        "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+        f"open({str(child_pid)!r}, 'w').write(str(c.pid)); time.sleep(60)"
+    )
+    manifest_path = plugins / "harmless" / "task.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["runtime"]["command"] = ["{python}", "-c", spawn]
+    manifest_path.write_text(json.dumps(manifest))
+    runner = load_runner().Runner(tmp_path, plugins, set(), 1)
+    runner.start(job)
+    try:
+        deadline = time.monotonic() + 20
+        while not child_pid.exists() or not child_pid.read_text():
+            assert time.monotonic() < deadline, "the task never spawned its child"
+            time.sleep(0.05)
+        pid = int(child_pid.read_text())
+        (job / "cancel").touch()
+        while runner.running:
+            assert time.monotonic() < deadline + 10, "the task ignored cancel"
+            runner.reap()
+            time.sleep(0.05)
+        while time.monotonic() < deadline + 15:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            os.kill(pid, 9)
+            pytest.fail("the task's child survived cancel")
+    finally:
+        runner.stop_tasks()
+        runner.stop_heartbeat()

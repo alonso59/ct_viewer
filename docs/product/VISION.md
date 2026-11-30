@@ -12,6 +12,8 @@ and review feature quality visually. It combines the project-first layout of **Q
 the shell of **VS Code** (tabs, panels, command palette) in the **GitHub Dark** theme,
 and a **3D Slicer-style 2×2 CT viewer**, which QuPath lacks (ADR-0010).
 
+Direction (owner, 2026-11-29): this workbench evolves into a general-purpose medical imaging research platform for local, laboratory-server and HPC use; research use only. Direction, principles and milestones: PLATFORM.md.
+
 Name: **Radiology Workbench**.
 Version: **v3.0** (full rewrite of v2 Radiology WebUI; see ROADMAP §Migration).
 

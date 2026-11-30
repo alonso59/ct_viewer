@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from pathlib import Path
-from typing import Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from app.core.errors import ValidationProblem
 from app.core.fsio import append_jsonl
@@ -18,7 +18,9 @@ from app.core.ids import new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.events.bus import EventBus
 from app.events.types import EventType
-from app.projects.service import Workspace
+
+if TYPE_CHECKING:
+    from app.projects.service import Workspace
 
 NAMESPACE_FILES: Final = {"curation": Path("curation") / "events.jsonl"}
 SSE_EVENT_MAX: Final = 500  # a larger batch publishes one summary event instead

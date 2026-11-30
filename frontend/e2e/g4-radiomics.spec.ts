@@ -106,9 +106,9 @@ test('G4: radiomics run, failures in plain words, outliers, viewer, group compar
   await expect(dialog).not.toContainText('geometryTolerance')
   await page.keyboard.press('Escape')
 
-  // Dashboard (DB-01): the overview counts skipped items apart from failures
+  // Dashboard (DB-01): one tab per analysis table; the overview counts skipped items apart from failures
   await runRow.getByRole('button', { name: 'Open dashboard' }).click()
-  await expect(page).toHaveURL(/\/run\//)
+  await expect(page).toHaveURL(/\/table\//)
   await page.getByRole('tab', { name: 'Run overview', exact: true }).click()
   const overview = page.locator('.db-overview')
   await expect(overview).toBeVisible({ timeout: 30_000 })

@@ -1,8 +1,8 @@
 # HPC acceptance: site facts and checklist
 
 Scope: what is known about each cluster the HPC deployment is tried on, and what must be run there before it is accepted (OPS-20, OPS-23).
-Read when: working on ADR-0055 or ADR-0056, or recording a result from a cluster.
-Depends: DEPLOYMENT.md (OPS-20, OPS-23, OPS-24), HPC_INSTALL.md, STORAGE_SETUP.md, ../adr/0055-app-as-slurm-job-validated-compute-profiles.md, ../adr/0056-storage-locations-local-and-managed-workspaces.md.
+Read when: working on ADR-0063 or ADR-0064, or recording a result from a cluster.
+Depends: DEPLOYMENT.md (OPS-20, OPS-23, OPS-24), HPC_INSTALL.md, STORAGE_SETUP.md, ../adr/0063-app-as-slurm-job-validated-compute-profiles.md, ../adr/0064-storage-locations-local-and-managed-workspaces.md.
 
 The application and its ADRs are site-agnostic; this file is where a site is named. One section per site.
 
@@ -69,7 +69,7 @@ Procedures: HPC_INSTALL.md. Record each result in the Level column with its date
 | **E** | **Session authentication and credential protection** | | |
 | M9 | Unauthenticated request, wrong code, right code, second browser | Refused, refused, accepted, asks again | USER-TESTED 2026-11-11 (job 28813625): unauthenticated API 401, wrong code 401, right code 303 and the owner's browser signs in; second browser not tried |
 | M10 | Inspect the job log, `scontrol show job` and `squeue` output; modes of the two HOME files | The code appears nowhere but its 0600 file; the folder is 0700 | USER-TESTED 2026-11-11 (jobs 28809200, 28813619): code found 0 times in the job log, `scontrol show job`, `squeue -o %all`, `app-job.json`; files 0600, folder 0700 |
-| M11 | After `stop`, a time-limit end and `init --new-code` (ADR-0057) | After `stop` or the limit nothing answers on the old port; the next job accepts the code of `rw.env`; after `init --new-code` and a restart the old code is refused | USER-TESTED 2026-11-11: after `stop` (28816627) the port refuses connections; after `init --new-code` the next job (28816638) refused the old code (401) and accepted the new one (303); after the time limit (28813625) both HOME files were removed |
+| M11 | After `stop`, a time-limit end and `init --new-code` (ADR-0065) | After `stop` or the limit nothing answers on the old port; the next job accepts the code of `rw.env`; after `init --new-code` and a restart the old code is refused | USER-TESTED 2026-11-11: after `stop` (28816627) the port refuses connections; after `init --new-code` the next job (28816638) refused the old code (401) and accepted the new one (303); after the time limit (28813625) both HOME files were removed |
 | **F** | **HOME file locking and SQLite WAL** | | |
 | M12 | `rw-native.py run` start check on HOME; HOME filesystem type | The check passes, or names what fails; recorded | USER-TESTED 2026-11-11: HOME is `nfs4`; every `run` passed its lock and SQLite WAL check on HOME (jobs 28809200 to 28813625) |
 | M13 | `flock` on a Lustre workspace (project locks, OPS-24) | Two processes on two nodes exclude each other | USER-TESTED 2026-11-11: job 28814804 (node073, node075): Lustre mounted with `flock`; the second node was refused while the first held the lock and got it when released; the app's lock and WAL probe also passes on Lustre |

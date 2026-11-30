@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from app.core.errors import JobConflict, Problem
+from app.core.errors import JobConflict, Problem, ValidationProblem
 from app.core.fsio import atomic_write_json, read_json
 from app.core.ids import is_ulid
 from app.imaging import maskset, npy_convert
@@ -203,6 +203,14 @@ class JobSpecBase(SelectionBase):
     ) -> dict[str, Any]:
         """`scratch`: an estimate's disposable dir (no derived root needed)."""
         cfg = self.workspace.get(pid)
+        missing = [p for p in cfg.packs if p not in self.workspace.packs]
+        uses_profile = "target_profile" in (m.settings_schema.get("properties") or {})
+        if missing and uses_profile and "target_profile" not in settings:
+            raise ValidationProblem(
+                f"Study pack {missing[0]!r} is applied to this project but not available on this "
+                "server, so its organ profile is unknown; restore the pack's plugin or choose a "
+                "target profile in the settings"
+            )
         spec: dict[str, Any] = {
             "task": {"id": m.id, "version": m.version},
             "settings": settings,
@@ -210,7 +218,7 @@ class JobSpecBase(SelectionBase):
             "context": {
                 "phase_vocabulary": list(cfg.phase_vocabulary),
                 "packs": list(cfg.packs),
-                "target_profile": target_profile(cfg.packs),
+                "target_profile": target_profile(cfg.packs, self.workspace.packs),
                 "labels": {e.name: e.value for e in cfg.label_map},
             },
             "items": self._job_items(pid, items, seg_id) if m.input == "items" else [],

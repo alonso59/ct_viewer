@@ -57,6 +57,11 @@ import type {
   VoiRequest,
   VoiResultsQuery,
   VoiRunResults,
+  VoiProfile,
+  VoiProfileSettings,
+  VoiProfileSummary,
+  TableManifest,
+  TableSummary,
   PreviewRequest,
   Profile,
   Project,
@@ -265,8 +270,12 @@ export interface Api {
   listCases(pid: string, f?: CaseFilter): Promise<CaseSummary[]>
   getCase(pid: string, cid: string): Promise<CaseDetail>
   getItem(pid: string, iid: string): Promise<ItemDetail>
-  previewRecycle(pid: string, iid: string): Promise<import('./schema').components['schemas']['RecyclePlan']>
-  recycleScan(pid: string, iid: string, token: string, reviewer: string): Promise<import('./schema').components['schemas']['RecycleResult']>
+  previewRecycle(pid: string, iid: string, scope: 'scan' | 'voi'): Promise<import('./schema').components['schemas']['RecyclePlan']>
+  recycleScan(pid: string, iid: string, token: string, reviewer: string, scope: 'scan' | 'voi'): Promise<import('./schema').components['schemas']['RecycleResult']>
+  listRecycleBin(pid: string): Promise<import('./schema').components['schemas']['RecycleBinEntry'][]>
+  previewRestore(pid: string, rid: string): Promise<import('./schema').components['schemas']['RestorePlan']>
+  restoreScan(pid: string, rid: string, token: string, reviewer: string): Promise<import('./schema').components['schemas']['RestoreResult']>
+  deleteRecycled(pid: string, rid: string): Promise<void>
   /** Thumbnail URL, or null when the binding renders thumbnails itself (mock) */
   thumbnailUrl(pid: string, iid: string): string | null
 
@@ -345,6 +354,12 @@ export interface Api {
   voiRunResults(pid: string, runId: string, query: VoiResultsQuery): Promise<VoiRunResults>
   /** Axial preview of a written VOI; null when the binding cannot serve images (mock) */
   voiResultPreviewUrl(pid: string, runId: string, n: number): string | null
+  /** The run's sampling profile with these settings over the run's own (no volume is read) */
+  voiProfile(pid: string, runId: string, body: VoiProfileSettings): Promise<VoiProfile>
+  voiProfiles(pid: string, runId: string): Promise<VoiProfileSummary[]>
+  saveVoiProfile(pid: string, runId: string, name: string, body: VoiProfileSettings, reviewer: string): Promise<VoiProfile>
+  /** Download of `sampling_profile.json`: `run` = the one the run wrote, else a saved variant */
+  voiProfileExportUrl(pid: string, runId: string, name: string): string
 
   listTasks(): Promise<TaskList>
   getTask(taskId: string): Promise<TaskInfo>
@@ -411,11 +426,16 @@ export interface Api {
   startRun(pid: string, body: StartRunBody, reviewer: string): Promise<RunDetail>
   cancelRun(pid: string, rid: string): Promise<RunDetail>
   resumeRun(pid: string, rid: string): Promise<RunDetail>
+  /** A new finished run joining finished runs with the same settings */
+  combineRuns(pid: string, runIds: string[], name: string, reviewer: string): Promise<RunDetail>
   /** JSON long rows (Measurements panel) */
   runFeatures(pid: string, rid: string, itemId?: string): Promise<FeatureRow[]>
   runExportUrl(pid: string, rid: string, format: RunExportFormat, shape: RunExportShape): string
   runErrors(pid: string, rid: string): Promise<RunError[]>
 
+  listTables(pid: string): Promise<TableSummary[]>
+  getTable(pid: string, tid: string): Promise<TableManifest>
+  tableExportUrl(pid: string, tid: string, format: 'csv' | 'parquet', shape: 'wide' | 'long'): string
   dashboardView<V extends DashboardView>(pid: string, rid: string, view: V, body: ViewRequest<V>): Promise<ViewResponse<V>>
   listAnalyses(pid: string, rid?: string): Promise<AnalysisSummary[]>
   getAnalysis(pid: string, aid: string): Promise<Analysis>

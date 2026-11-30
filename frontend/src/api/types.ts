@@ -5,9 +5,9 @@ import type { components } from './schema'
 type S = components['schemas']
 
 export type Phase = S['PhaseInfo']['canonical']
-export const PHASES: Phase[] = ['NC', 'CMP', 'NP', 'EP', 'UNK']
 export type Scope = S['Item']['scope']
 export type Side = S['Item']['side']
+export type RecycleBinEntry = S['RecycleBinEntry']
 
 /** Default modality of a neutral project */
 export const MODALITIES = ['CT', 'MR', 'mixed'] as const
@@ -110,7 +110,7 @@ export interface CurationContext {
   import_id?: string
 }
 
-export type CurationEvent = Omit<Required<S['CurationEvent']>, 'context'> & { context: CurationContext }
+export type CurationEvent = Omit<Required<S['CurationEvent']>, 'context' | 'scan_idx'> & { context: CurationContext; scan_idx?: string | null }
 
 export type NewCurationEvent = Pick<
   CurationEvent,
@@ -122,6 +122,7 @@ export type NewCurationEvent = Pick<
  *  Flattened from `CurationState` (items[].targets, cases[].targets). */
 export interface CurationStateRow {
   item_id: string | null
+  scan_idx?: string | null
   case_id: string
   target: string
   status: CurationStatus
@@ -432,6 +433,12 @@ export type VoiRunResults = S['VoiRunResults']
 export type VoiResult = S['VoiResult']
 export type VoiScanRow = S['VoiScanRow']
 export type VoiSummary = S['VoiSummary']
+export type VoiProfile = S['VoiProfile']
+export type VoiProfileSettings = S['VoiProfileSettings']
+export type VoiProfileSummary = S['VoiProfileSummary']
+/** An analysis table the dashboard reads: a radiomics run or a task's table (VOI lesions) */
+export type TableSummary = S['TableSummary']
+export type TableManifest = S['TableManifest']
 /** A page of a run's VOIs, by scan or by case; the filters cut it on the server */
 export interface VoiResultsQuery {
   view: 'scans' | 'cases'

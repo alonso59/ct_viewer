@@ -42,7 +42,7 @@ frontend/src/
 │   ├── cohort/     # cohort dashboard: metadata, clinical and labels columns, panels (COH-*)
 │   ├── console/    # CTFlow console (CTF-*)
 │   ├── jobs/       # Jobs panel, Output panel, shared log view (UI-29)
-│   └── setup/      # Storage locations and compute profiles dialogs (ADR-0055, ADR-0056)
+│   └── setup/      # Storage locations and compute profiles dialogs (ADR-0063, ADR-0064)
 ├── plugins/        # host.ts (FrontendPlugin, activatePlugins, openerOf) + index.ts (FIRST_PARTY)
 │   ├── curation/   # inspector form, history, queue (CUR-*)
 │   ├── labeling/   # Labeling view + one tab per table (LBL-*)

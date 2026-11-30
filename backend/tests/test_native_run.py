@@ -1,4 +1,4 @@
-"""ADR-0055 §1-§4 and ADR-0057: `rw-native.py init`, `run` in the foreground and the app-job
+"""ADR-0063 §1-§4 and ADR-0065: `rw-native.py init`, `run` in the foreground and the app-job
 commands, against a stub release and a fake scheduler. Nothing here certifies a cluster (OPS-20)."""
 
 from __future__ import annotations
@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -146,6 +147,7 @@ def test_run_outside_a_job_has_no_credential_and_ends_with_the_app(
     seen = json.loads((site / "seen.json").read_text())
     assert done.returncode == 7
     assert seen["HOST"] == "0.0.0.0" and "SESSION_CREDENTIAL_FILE" not in seen
+    assert socket.gethostname().split(".")[0] in seen["ALLOWED_HOSTS"].split(",")
     assert not list((site / "fake/job").iterdir())
 
 

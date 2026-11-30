@@ -12,9 +12,9 @@ from app.core.fsio import atomic_write_json, read_json
 from app.core.ids import new_ulid
 from app.imaging.fingerprint import quick_fingerprint
 from app.ingest.models import Item, PhaseInfo, VolumeRef
+from app.ingest.relink import evenly_spaced
 from app.ingest.store import IndexStore
 from app.jobs.types import JobInfo
-from app.projects.relink import evenly_spaced
 
 API = "/api/v1"
 PROBLEM = "application/problem+json"

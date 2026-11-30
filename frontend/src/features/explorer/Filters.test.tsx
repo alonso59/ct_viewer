@@ -66,6 +66,15 @@ test('UI-08 / VAR-10: combine conditions, collapse panel, remove one and clear a
   expect(screen.getByRole('textbox', { name: 'Filter cases' })).toHaveValue('')
 })
 
+test('PHS-09: the phase filter offers the whole project vocabulary, not only the ccRCC codes', async () => {
+  const real = api.getProject.bind(api)
+  vi.spyOn(api, 'getProject').mockImplementation(async (pid) => ({ ...(await real(pid)), phase_vocabulary: ['NC', 'CM', 'NG', 'EX'] }))
+  mount()
+  const phase = screen.getByRole('combobox', { name: 'Phase' })
+  const offered = () => [...phase.querySelectorAll('option')].map((o) => o.getAttribute('value')).filter(Boolean)
+  await waitFor(() => expect(offered()).toEqual(['NC', 'CM', 'NG', 'EX']))
+})
+
 test('UI-08 / NFR-03: text search updates rows, count and navigation without another cohort request', async () => {
   const { summary } = await api.getCase(DEMO_PID, 'case_00001')
   const requests = vi.spyOn(api, 'listCases').mockResolvedValue([
@@ -95,7 +104,7 @@ test('PHS-03 / DB-04: phase hides other scan rows and intersects the dashboard s
   vi.spyOn(api, 'listCases').mockResolvedValue([detail.summary])
   act(() => useExplorer.setState({ expanded: { case_00001: true }, filter: { phase: 'CMP' } }))
   mount()
-  const itemRows = () => screen.getAllByRole('treeitem').filter((r) => r.getAttribute('aria-level') === '2')
+  const itemRows = () => screen.getAllByRole('treeitem').filter((r) => r.classList.contains('pv-item'))
   await waitFor(() => expect(itemRows()).toHaveLength(1))
   expect(itemRows()[0]).toHaveTextContent('CMP')
   expect(itemRows()[0]).toHaveTextContent('Scan 02')
@@ -137,7 +146,8 @@ test('PHS-01: case and scan phases stay read-only and colored during navigation'
   useSettings.setState({ rowDensity: 'thumbnails' })
   useViewerSync.setState({ activeCaseId: 'case_00001', activeItemId: items[0]!.item_id })
   mount()
-  await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(3))
+  // the case, one exam row per scan (each scan is its own exam here) and the two scans
+  await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(5))
   const rows = screen.getAllByRole('treeitem')
   for (const row of rows) {
     for (const chip of row.querySelectorAll('[data-phase]')) {
@@ -145,7 +155,7 @@ test('PHS-01: case and scan phases stay read-only and colored during navigation'
       expect(chip).toHaveAttribute('data-tone', chip.getAttribute('data-phase') === 'UNK' ? 'warn' : 'accent')
     }
   }
-  const itemRows = rows.filter((r) => r.getAttribute('aria-level') === '2')
+  const itemRows = rows.filter((r) => r.classList.contains('pv-item'))
   expect(itemRows[0]).toHaveAttribute('aria-selected', 'true')
   for (const row of itemRows) {
     fireEvent.mouseOver(row)

@@ -1,0 +1,556 @@
+<title>Platform Programme Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+/* Layout: a single reading column; a status strip, then exit criteria, work packages, decisions, waves. Lab-notebook neutrals with a CT-window teal accent. */
+:root {
+  --bg: #f6f7f7; --panel: #ffffff; --fg: #1b2124; --muted: #5d6a70; --line: #d9dfe1;
+  --accent: #0f6f74; --accent-soft: #e2f0f0;
+  --pass: #1f7a3f; --pass-bg: #e3f3e8; --fail: #b3261e; --fail-bg: #fbe5e3;
+  --block: #8a5a00; --block-bg: #fbf0d9; --todo: #5d6a70; --todo-bg: #eceff0;
+  --prog: #1d5fa8; --prog-bg: #e2ecf8;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111618; --panel: #181f22; --fg: #e3e8ea; --muted: #94a3a9; --line: #2a3438;
+  --accent: #5cc2c6; --accent-soft: #163236;
+  --pass: #6fd08f; --pass-bg: #163222; --fail: #ff8a80; --fail-bg: #3a1a18;
+  --block: #f0c060; --block-bg: #3a2c10; --todo: #94a3a9; --todo-bg: #232c30;
+  --prog: #8fbcf0; --prog-bg: #182a40; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111618; --panel: #181f22; --fg: #e3e8ea; --muted: #94a3a9; --line: #2a3438;
+  --accent: #5cc2c6; --accent-soft: #163236;
+  --pass: #6fd08f; --pass-bg: #163222; --fail: #ff8a80; --fail-bg: #3a1a18;
+  --block: #f0c060; --block-bg: #3a2c10; --todo: #94a3a9; --todo-bg: #232c30;
+  --prog: #8fbcf0; --prog-bg: #182a40; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 36px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; font-weight: 600; }
+h1 { font-size: 30px; letter-spacing: -0.01em; }
+h2 { font-size: 21px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+h2 small { font-family: var(--f-body); font-weight: 400; font-size: 13px; color: var(--muted); }
+h3 { font-size: 16px; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+header { display: grid; gap: 10px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 13px; }
+.meta b { color: var(--fg); font-weight: 500; }
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.strip > div { background: var(--panel); padding: 12px 14px; display: grid; gap: 2px; }
+.strip .n { font-family: var(--f-display); font-size: 26px; font-variant-numeric: tabular-nums; }
+.strip .l { font-size: 12px; color: var(--muted); }
+section { display: grid; gap: 14px; }
+.pill { display: inline-block; font-family: var(--f-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.PASS, .DONE { color: var(--pass); background: var(--pass-bg); }
+.FAIL { color: var(--fail); background: var(--fail-bg); }
+.BLOCKED, .OPEN { color: var(--block); background: var(--block-bg); }
+.NOT-RUN, .TODO, .DEFERRED { color: var(--todo); background: var(--todo-bg); }
+.IN-PROGRESS, .PARTIAL, .RESOLVED { color: var(--prog); background: var(--prog-bg); }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--f-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--f-mono); color: var(--muted); white-space: nowrap; }
+td .ev { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.wps { display: grid; gap: 10px; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+details[open] { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+summary { cursor: pointer; padding: 12px 14px; display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: baseline; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+summary .id { font-family: var(--f-mono); font-size: 13px; color: var(--accent); }
+summary .t { font-weight: 600; min-width: 0; }
+.wp-body { padding: 0 14px 14px 82px; display: grid; gap: 8px; }
+.wp-body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.wp-body li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: baseline; }
+.wp-body li span:last-child { min-width: 0; }
+.waves { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.wave { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 6px; align-content: start; }
+.wave.now { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.wave .k { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.wave p { font-size: 13.5px; color: var(--muted); }
+.note { background: var(--accent-soft); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+.note p { max-width: none; }
+footer { color: var(--muted); font-size: 12.5px; }
+.dec-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; color: var(--muted); }
+.dec-bar button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+.dec-bar button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.decide { display: grid; gap: 10px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; }
+.card.done { border-color: color-mix(in srgb, var(--pass) 45%, var(--line)); }
+.card-h { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: baseline; }
+.card-h .id { font-family: var(--f-mono); font-size: 13px; color: var(--accent); }
+.card-h .t { font-weight: 600; min-width: 0; }
+.card .why { color: var(--muted); font-size: 13.5px; padding-left: 68px; max-width: none; }
+.opts { display: grid; gap: 6px; padding-left: 68px; margin: 0; border: 0; min-width: 0; }
+.opts legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.opt { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.opt input { margin: 3px 0 0; accent-color: var(--accent); }
+.opt b { font-weight: 500; }
+.opt .rec { font-family: var(--f-mono); font-size: 10.5px; color: var(--accent); margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+.opt small { display: block; color: var(--muted); font-size: 12.5px; }
+.card-f { padding-left: 68px; display: grid; gap: 8px; }
+.card-f textarea { font: inherit; font-size: 13.5px; width: 100%; box-sizing: border-box; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
+.card-f .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.card-f button { font: inherit; font-size: 13.5px; font-weight: 500; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--panel); cursor: pointer; }
+.card-f button:disabled { opacity: 0.5; cursor: default; }
+.card-f .state { font-size: 12.5px; color: var(--muted); }
+@media (max-width: 560px) {
+  .card-h { grid-template-columns: 44px 1fr; } .card-h .pill { grid-column: 2; justify-self: start; }
+  .card .why, .opts, .card-f { padding-left: 0; }
+  summary { grid-template-columns: 44px 1fr; } summary .pill { grid-column: 2; justify-self: start; }
+  .wp-body { padding-left: 14px; } .wp-body li { grid-template-columns: 1fr; gap: 2px; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Radiology Workbench · platform programme</div>
+    <h1>Wave 2 · Domain-independent core and generic data model</h1>
+    <p>Tracks the waves, work packages, exit criteria and owner decisions of the platform programme, so nothing approved is forgotten between sessions. The owning documents are <code>docs/product/ROADMAP.md</code> (phase and exit gates) and <code>docs/adr/</code> (decisions); this page only shows their state.</p>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <div class="strip" id="strip"></div>
+
+  <section aria-labelledby="decide-h">
+    <h2 id="decide-h">Decide <small>open owner decisions; pick an option and save. The recommended option is first. Your choices are kept with this page and Claude reads them back.</small></h2>
+    <div class="dec-bar">
+      <span id="dec-status">Loading saved choices…</span>
+      <span role="group" aria-label="Show">
+        <button type="button" data-show="open" aria-pressed="true">Undecided</button>
+        <button type="button" data-show="all" aria-pressed="false">All</button>
+      </span>
+    </div>
+    <div class="decide" id="decide"></div>
+  </section>
+
+  <section>
+    <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Wave 1 acceptance <small>from PLATFORM.md §Wave 1 plan</small></h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc1"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Wave 0 exit criteria <small>PASS needs evidence; documentation alone is not evidence</small></h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="exit"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Work packages <small>click a row for its items</small></h2>
+    <div class="wps" id="wps"></div>
+  </section>
+
+  <section>
+    <h2>Resolved decisions <small>approved direction; open decisions are under Decide</small></h2>
+    <div class="tbl"><table><thead><tr><th>Id</th><th>Decision</th><th>Recommended default</th><th>Status</th></tr></thead><tbody id="dec"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Findings made during the waves <small>new facts that change the plan</small></h2>
+    <div class="tbl"><table><thead><tr><th>Id</th><th>Finding</th><th>Consequence</th></tr></thead><tbody id="find"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Waves and milestones</h2>
+    <div class="waves" id="waves"></div>
+    <div class="note"><p><b>Cross-cutting in every wave:</b> security hardening, HPC verification, documentation and tests. They have dedicated later waves but are never deferred only for that reason.</p></div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const DATA = {
+  updated: "2026-11-29",
+  branch: "wave2/core-data-model (12 commits incl. the report and CI record, on top of wave1/integrity-recoverability, itself on wave0/platform-hardening; all three pushed to origin, CI green; not merged)",
+  baseline: "d091ebd (local main; origin/main is 96b93da, 2 commits behind)",
+  dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
+  prod: "127.0.0.1:5180 · native-conda · not touched",
+  acceptance: [
+    ["Layering and plugin boundary tests pass", "PASS", "test_layering.py (one cycle left: ingest and sources), test_plugin_boundary.py (PLG-11)"],
+    ["OpenAPI unchanged by the structural steps", "PASS", "Snapshot diff empty after X1, P6, P1, P2, X2; the one API change is ConsistencyResponse.n_dropped (E4)"],
+    ["Every route of an absent extension answers 404 problem JSON", "PASS", "Radiomics, dashboard and VOI routers (PLG-13); VOI answered 500 before"],
+    ["Boots with an empty plugin folder and without rw_dicom", "PASS", "test_platform_characterization.py; the RP1 strict xfail is an ordinary test (TSK-19)"],
+    ["A project vocabulary such as NC, CM, NG, EX is offered in full", "PASS", "Filters.test.tsx; cohort, radiomics, dashboards and the palette use the same options (PHS-09)"],
+    ["Dashboard pairing reports the rows it leaves out", "PASS", "test_dashboard_pairs.py (DB-12)"],
+    ["Full gate green in CI", "PASS", "GitHub Actions on the pushed branch: verify, chromium, firefox, image green (https://github.com/alonso59/ct_viewer/actions/runs/46266268743); local gate also PASS"],
+  ],
+  acceptance1: [
+    ["The four integrity strict xfails pass", "PASS", "test_integrity_characterization.py; markers removed"],
+    ["A decision on a re-imported set reports earlier-content", "PASS", "GET /curation/binding (CUR-19); curation state unchanged"],
+    ["A resume after a code change is refused unless excepted", "PASS", "409 by default; accept_changes recorded in provenance.json (TSK-18)"],
+    ["The previous release opens every new file", "PASS", "v3.7.1 format_corpus.py check on a HEAD workspace: bound decision, provenance.json, run.json"],
+    ["The H2 crash experiment leaves later jobs working", "PASS", "test_a_killed_worker_fails_only_its_job (real spawn pool, SIGKILL)"],
+    ["Full gate green in CI", "PASS", "GitHub Actions on the pushed branch, second attempt: one cohort spec timed out once on Chromium, then all jobs green (https://github.com/alonso59/ct_viewer/actions/runs/46266264429)"],
+  ],
+  exit: [
+    ["Approved product direction is in the architecture documentation", "PASS", "PLATFORM.md §Direction, VISION.md pointer, ADR-0067 (commit 6bbedde)"],
+    ["C1–C6 reconciled with existing ADRs", "PASS", "ADR-0067 (C1, C3), 0068 (C2, C6), 0069 (C4), 0070 (C5); 0004 amended, 0018 extended; owner overrides of assessment defaults recorded"],
+    ["Consistent decision register and revised roadmap", "PASS", "PLATFORM.md §Decision register, §Waves; ROADMAP phase PX; make reqs: 0 errors"],
+    ["Baseline verification report", "PASS", "Pristine d091ebd and branch head 73b2729: make -k check FULL_TESTS=1 PASS with the CI lock. Local only, not CI"],
+    ["Release-critical CI weaknesses addressed or named as blockers", "PASS", "Branch green in CI including both browsers (https://github.com/alonso59/ct_viewer/actions/runs/46266260031); main still has no branch protection (admin, O-6)"],
+    ["Architecture-critical workflows have characterization tests", "FAIL", "Added: manifest hashes, zero-plugin import, 4 integrity xfails. Existing: DICOM golden, runner safety. Missing: CT-01..CT-14 id, URL, event, API, radiomics goldens"],
+    ["Source-operations defect: regression test and verified fix", "PASS", "test_source_operations_stale_project.py failed (404) before, passes after; dev UI polling 200"],
+    ["Critical security findings: fix, containment or explicit blocking status", "PASS", "RB2 fixed (NFR-19), RB3 empty roots fixed, S6 discovery fixed; RB9 and S6 environment disclosed as open with their milestone"],
+    ["Existing project compatibility evaluated", "FAIL", "Only synthesized migration tests exist; no stored old-format corpus (RB7). Wave 1 step 9"],
+    ["HPC branch preserved, verification requirements documented", "PASS", "Both refs untouched; trial merge (13 conflicts) recorded; runner gate 155 and backend 1600 passed; cluster needs in PLATFORM.md §HPC branch"],
+    ["Scientific integrity defects: reproducible evidence and priorities", "PASS", "test_integrity_characterization.py: 4 strict xfails fail on the asserted property (--runxfail)"],
+    ["No unapproved destructive migration or production change", "PASS", "Worktree only; production :5180 and its config only read; no data migration"],
+    ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
+  ],
+  wps: [
+    { id: "W2.1", t: "Backend boot hygiene (X1, P6, P3)", s: "DONE", items: [
+      ["DONE", "Package cycle of 12 cut to ingest and sources; review records in app/review; services never read the AppContext"],
+      ["DONE", "Plugin boundary: core libraries rw_dicom, plugins.protocol, plugins.runner; three listed extension imports may only shrink"],
+      ["DONE", "Run-protocol names pinned equal on both sides"],
+      ["TODO", "Single protocol definition: needs plugins/ on the production import path (Wave 5, HPC-contested files)"],
+    ]},
+    { id: "W2.2", t: "Packs and degraded modes (P1, P2, X2, X5)", s: "DONE", items: [
+      ["DONE", "No ccRCC default in the core; packs only through the plugin registry; missing pack reported (PLG-12)"],
+      ["DONE", "Core imports and runs without rw_dicom; conversion and analyzers report why they are unavailable (TSK-19)"],
+      ["DONE", "Extension-owned routers answer 404 problem JSON when their plugin is absent (PLG-13)"],
+      ["TODO", "Frontend zero-plugin build check and plugin isolation rule (Wave 3, with X3)"],
+    ]},
+    { id: "W2.3", t: "Generic data model fixes (E2, E3, E4)", s: "DONE", items: [
+      ["DONE", "Unpaired VOIs import as side - (VOI-17)"],
+      ["DONE", "Scans sort by number"],
+      ["DONE", "Pair keys with lesion instance, n_dropped reported, one effective-phase rule (DB-12)"],
+    ]},
+    { id: "W2.4", t: "Frontend vocabulary (X4)", s: "DONE", items: [
+      ["DONE", "Every phase picker, filter and palette command offers the whole project vocabulary (PHS-09)"],
+      ["TODO", "Other frontend domain constants: nephrographic-first scan, thumbnail priority, kidney window, labels text (Wave 3 or 4)"],
+      ["TODO", "Open-vocabulary suggestions until the index lists the phases in use"],
+    ]},
+    { id: "W1.1", t: "Recoverable execution (H2, B1, H3 part)", s: "DONE", items: [
+      ["DONE", "Killed worker: new pool, only its job fails (test fails on the old manager)"],
+      ["DONE", "Cancelled builtin run shows cancelling and stays exclusive until its entry returns"],
+      ["DONE", "Runner signals the task's process group; grandchildren no longer survive cancel"],
+      ["TODO", "H3 rest: gpus > MAX_GPUS refusal, one start() per poll, pause deadline (contested HPC files)"],
+      ["TODO", "Analyzer builtin entries poll cancel; cancel HTTP returns before the worker stops"],
+    ]},
+    { id: "W1.2", t: "Review binding and actor kind (E1, B3, B4)", s: "DONE", items: [
+      ["DONE", "Decision stamps the decided set's fingerprint, revision and mask digest; client stamps dropped (CUR-18)"],
+      ["DONE", "Server-recorded advisory actor kind: human only for browser requests without X-Client"],
+      ["DONE", "Read rule and dry-run report: current / earlier-content / legacy-unverified (CUR-19, API-86)"],
+      ["TODO", "Acting on earlier-content decisions (owner decision D9)"],
+    ]},
+    { id: "W1.3", t: "Provenance and resume policy (B2, S20)", s: "DONE", items: [
+      ["DONE", "provenance.json rw-provenance/1 per attempt: code digest, manifest hash, release, lock, host, inputs digest"],
+      ["DONE", "Resume across a code, manifest or release change refused unless accepted; exception recorded"],
+      ["DONE", "Imported dataset runs keep the conversion settings hash and run id"],
+      ["TODO", "UI action for resuming with accepted changes (API and CTFlow have it)"],
+    ]},
+    { id: "W1.4", t: "Compatibility, data protection, determinism", s: "DONE", items: [
+      ["DONE", "Format corpus v3.1.4, v3.5.2, v3.6.1, v3.7.1 opened by HEAD (TST-27)"],
+      ["DONE", "Patient folder names removed from source-operation and task-run responses (S3)"],
+      ["DONE", "VOI outputs independent of worker completion order (I3)"],
+      ["TODO", "workspace.json migration and .bak rollback check (Wave 5)"],
+    ]},
+    { id: "W1.5", t: "Integrity layers and measurement (I1, I4, step 2, step 11)", s: "IN-PROGRESS", items: [
+      ["DONE", "Measured on synthetic data: decision 4.4 ms median; binding report over 9,040 decisions 119-188 ms"],
+      ["TODO", "I1 amendments journal for recycle and restore"],
+      ["TODO", "I4 read-only verifier"],
+      ["TODO", "Default-on full image hashing after a PanTS-scale budget (needs owner data)"],
+    ]},
+    { id: "W0.0", t: "Baseline and isolated environment", s: "DONE", items: [
+      ["DONE", "Worktree .claude/worktrees/wave0 on wave0/platform-hardening from d091ebd; main checkout's uncommitted MCP changes untouched"],
+      ["DONE", "Dev environment on :8020 / :5190 with synthetic fixtures"],
+      ["DONE", "Baseline gate on pristine d091ebd with the CI lock: PASS"],
+    ]},
+    { id: "W0.1", t: "Architecture governance", s: "DONE", items: [
+      ["DONE", "PLATFORM.md: direction, AP-01..AP-15, target architecture, classification, migration principles"],
+      ["DONE", "Security deployment profiles, milestones M1–M3 and publication, waves 0–5 with assessment steps"],
+      ["DONE", "ADR-0067..0070; 0063–0066 reserved for the HPC ADRs"],
+      ["DONE", "Decision register and finding → requirement → ADR → work → test map"],
+      ["DONE", "ROADMAP phase PX, INDEX route, AP- prefix in SRS"],
+    ]},
+    { id: "W0.2", t: "CI restoration", s: "IN-PROGRESS", items: [
+      ["DONE", "Inventory: browser lane red on 6d5fec3 and 96b93da; main unprotected; release tool ignores CI; HPC never ran CI"],
+      ["DONE", "g4-radiomics: stale /run/ URL and generic tab title fixed (Chromium and Firefox pass locally)"],
+      ["DONE", "a11y skip link: Firefox race reproduced (2/3 fail) and fixed (5/5 pass)"],
+      ["TODO", "Push the branch and get a real CI run (needs owner OK)"],
+      ["TODO", "Branch protection and CI-green rule in rw-native.py (admin / owner, O-6)"],
+    ]},
+    { id: "W0.3", t: "Characterization tests", s: "IN-PROGRESS", items: [
+      ["DONE", "Pinned manifest hashes of all 9 shipped tasks"],
+      ["DONE", "Zero-plugin: empty plugin folder boots; import without rw_dicom fails (strict xfail)"],
+      ["TODO", "CT-01..CT-14 goldens (ids, URLs, events, API surface, radiomics table)"],
+    ]},
+    { id: "W0.4", t: "Source-operations stale-project hotfix (RB4, H1)", s: "DONE", items: [
+      ["DONE", "Regression tests: archived, unregistered, prune on start, one unreadable row"],
+      ["DONE", "Stored record listed with an error; cleanup unverified so prune keeps it; nothing deleted"],
+      ["DONE", "Dev UI polling of /source-operations returns 200"],
+    ]},
+    { id: "W0.5", t: "Critical security containment", s: "DONE", items: [
+      ["DONE", "Host allowlist and cross-origin write refusal (NFR-19, ADR-0070)"],
+      ["DONE", "Production entry point refuses empty ALLOWED_DATA_ROOTS in native mode"],
+      ["DONE", "Runner: plugin.json contribution required (env allowlist withdrawn: broke operator-configured nnU-Net)"],
+      ["DONE", "GPU sandbox D-Bus escape documented as not contained"],
+      ["TODO", "Root containing its workspace, dot-directory rule (needs O-3); S3 folder names in payloads (Wave 1 API change)"],
+    ]},
+    { id: "W0.6", t: "HPC preservation and verification baseline", s: "DONE", items: [
+      ["DONE", "Both refs preserved; origin is 30 ahead / 13 behind main"],
+      ["DONE", "ADR reservation 0063–0066"],
+      ["DONE", "Trial merge: 131 files, 13 conflicts, contested execution files listed"],
+      ["DONE", "Branch runner gate 155 and backend suite 1600 passed (fake schedulers only, not SLURM validation)"],
+    ]},
+    { id: "W0.7", t: "Scientific integrity containment", s: "DONE", items: [
+      ["DONE", "Decision stamps the imported mask, not the judged set (strict xfail)"],
+      ["DONE", "Client context replaces server stamps (strict xfail)"],
+      ["DONE", "Re-import under a removed seg_id indistinguishable (strict xfail)"],
+      ["DONE", "Task identity ignores task code (strict xfail)"],
+    ]},
+    { id: "W0.8", t: "Wave 0 report and Wave 1 proposal", s: "DONE", items: [
+      ["DONE", "Wave 1 plan in PLATFORM.md"],
+      ["DONE", "Branch full gate PASS (1591 + 5 xfail backend, 666 frontend, runner 143); e2e Chromium 72 passed; report in docs/archive/platform/WAVE0-REPORT.md"],
+    ]},
+  ],
+  decisions: [
+    ["D2", "Which roadmap phase owns the programme", "Phase PX with waves 0–5", "RESOLVED", "ROADMAP.md"],
+    ["D3", "Core vs extension classification", "Scientific methods are logical extensions; no file moves in W0", "RESOLVED", "ADR-0067 §2; overrides the assessment default"],
+    ["D4", "Third-party plugins", "Long-term (M3); first-party only until then", "RESOLVED", "ADR-0067 §5"],
+    ["D11", "Resume across code or environment drift", "Refuse by default; recorded exception policy", "RESOLVED", "ADR-0068 §7"],
+    ["D8", "Agent-stamped decisions as review", "Never counted as human; server-recorded actor kind", "RESOLVED", "ADR-0068 §5"],
+    ["O-6", "Push branch for CI; branch protection; CI-green release rule", "Push wave0 branch, open a PR; admin enables protection", "OPEN", "Outward-facing: needs your OK"],
+    ["O-7", "Uncommitted MCP visual tools sending CT montages to an agent", "Keep out of commits until an ADR and PHI rule exist", "OPEN", "Main checkout working tree (D12)"],
+    ["O-2", "hpc-slurm-app merge order", "Rebase after Wave 2, ADRs renumbered 0063–0066", "OPEN", "Before Wave 3 contested files (D1)"],
+    ["O-3", "Production data roots instead of $HOME", "Read-only pre-check, then you list roots", "OPEN", "Unblocks SEC4(b)(c) (D6)"],
+    ["O-1", "Licence and dependency/weight licence audit", "Owner chooses after the audit", "OPEN", "Blocks the public preview only (D20)"],
+    ["O-4", "Assessment folder into git", "Only after a hygiene scan (it names case ids and paths)", "OPEN", ""],
+    ["O-5", "Collaborative server as a supported M2 mode", "Decide before Wave 5", "OPEN", "No accounts (R2)"],
+    ["D16", "frame-ancestors vs VS Code Simple Browser", "Test first; fall back to 'self'", "OPEN", ""],
+    ["D9", "Earlier decisions on changed content", "Keep annotate-only; decide after reading the binding report", "OPEN", "The report exists (CUR-19); acting on it is yours"],
+    ["W1-R", "Accept the Wave 1 record formats CUR-18, CUR-19, TSK-18", "Accept as implemented", "OPEN", "ADR-0068 status line says owner review pending"],
+    ["W2-D", "rw_dicom: the core runs without it, imports it lazily, and keeps its own copy of the task settings code", "Accept as implemented", "OPEN", "PLATFORM.md asked for a DICOM-absent mode; the assessment called rw_dicom a core library; both hold"],
+    ["W2-G", "Curation and labeling are core; radiomics, dashboards and VOI are extension-owned routers", "Accept as implemented", "OPEN", "Labeling is not named in PLATFORM.md §Classification"],
+    ["W2-R", "Review PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09", "Accept as implemented", "OPEN", "ADR-0067 status line says owner review pending"],
+    ["W1-P", "Large anonymized project for the image-hashing budget", "Provide one, or approve a PanTS-scale synthetic run", "OPEN", "Blocks default-on full hashing (step 2)"],
+  ],
+  // Open owner decisions; the first option is the recommendation.
+  choices: [
+    { id: "W1-R", t: "Wave 1 record formats: decision binding (CUR-18), binding report (CUR-19), provenance record (TSK-18)",
+      why: "Implemented and green in CI; ADR-0068 says owner review pending. Accepting closes Wave 1's review.",
+      opts: [["accept", "Accept as implemented"], ["changes", "Accept with changes", "Write the changes in the note"], ["reject", "Reject; rework in a later wave"]] },
+    { id: "W2-D", t: "rw_dicom: the core runs without it, imports it only when needed, and keeps its own copy of the task settings code",
+      why: "Your classification asked for a DICOM-absent mode; the assessment called rw_dicom a core library. Both hold now, at the cost of one duplicated module pinned by a parity test.",
+      opts: [["accept", "Accept as implemented"], ["required", "Make rw_dicom a required library", "Drop the settings copy; the core no longer runs without it"]] },
+    { id: "W2-G", t: "Which features count as core and which as extensions",
+      why: "Curation and labeling stay core (never switched off); radiomics, dashboards and VOI pages answer 'not found' when their plugin is absent. Labeling is not named in the classification table.",
+      opts: [["accept", "Accept as implemented"], ["labeling-ext", "Labeling becomes an extension too"], ["both-ext", "Curation and labeling both become extensions"]] },
+    { id: "W2-R", t: "Wave 2 requirements PLG-11, PLG-12, PLG-13, TSK-19, VOI-17, DB-12, PHS-09",
+      why: "Plugin boundary, pack loading, extension routes, settings parity, unpaired VOI side, pairing counts, phase options.",
+      opts: [["accept", "Accept as implemented"], ["changes", "Accept with changes", "Write the changes in the note"]] },
+    { id: "O-6", t: "Branch protection on main and merging Waves 0 to 2",
+      why: "All three branches are pushed and green in CI. Protection needs the repository admin; merging and the deploy are yours.",
+      opts: [["protect-merge", "Protect main (require CI), then merge Wave 0, 1, 2 in order", "Then deploy with rw-native.py on idle work and re-run the real-project check"],
+             ["merge", "Merge in order without branch protection for now"], ["hold", "Hold the merge"]] },
+    { id: "O-2", t: "HPC branch (hpc-slurm-app): merge order",
+      why: "30 commits ahead of main and 13 behind at Wave 0; 13 conflicting files. Wave 3 touches the same execution files.",
+      opts: [["rebase", "Rebase it on main after Waves 0 to 2 merge, before Wave 3", "Its ADRs become 0063 to 0066"],
+             ["after3", "Rebase after Wave 3"], ["freeze", "Freeze it; port features later"]] },
+    { id: "D9", t: "Review decisions made on content that has changed since",
+      why: "None exist yet in production: all 422 latest mask decisions in the kidney project predate binding (legacy-unverified). The rule decides what happens from now on.",
+      opts: [["annotate", "Annotate only: show a badge, counts unchanged"], ["exclude", "Exclude them from reviewed counts"], ["requeue", "Send them back to the review queue"]] },
+    { id: "D18", t: "Were the kidney project's feature tables or masks used outside the app (papers, collaborators)?",
+      why: "Decides whether earlier exports need correction notices (Wave 4 I8): VOI row order, silently dropped pairs and decisions without binding affected earlier results.",
+      opts: [["no", "No"], ["yes", "Yes: plan correction notices"], ["unsure", "Not sure: list the exports first"]] },
+    { id: "W1-P", t: "Budget for full image hashing (needed before it is on by default)",
+      why: "Needs a measurement on a large project. PanTS (8,901 scans) exists in production; only timings would leave the machine.",
+      opts: [["pants", "Measure on PanTS, read-only, timings only"], ["synthetic", "Measure on a PanTS-scale synthetic project"], ["provide", "I will provide an anonymized project"], ["optin", "Keep hashing opt-in"]] },
+    { id: "O-3", t: "Production data roots instead of $HOME",
+      why: "Unblocks the last root-guard rules (a root containing the workspace, dot folders).",
+      opts: [["precheck", "Run a read-only pre-check, then I list the roots"], ["keep", "Keep $HOME; leave those rules off"]] },
+    { id: "O-7", t: "Uncommitted MCP visual tools on the main checkout (they send CT montages to an agent)",
+      why: "Conflicts with the no-patient-data-to-AI rule until an ADR exists.",
+      opts: [["keep-out", "Keep them uncommitted until an ADR and a patient-data rule exist"], ["adr", "Write that ADR in Wave 3"], ["delete", "Delete them"]] },
+    { id: "D16", t: "Framing policy (frame-ancestors) vs the VS Code Simple Browser",
+      why: "A strict policy may break opening the app inside VS Code.",
+      opts: [["test", "Test first; fall back to 'self'"], ["none", "Forbid framing ('none')"], ["off", "No framing policy"]] },
+    { id: "O-5", t: "Collaborative laboratory server as a supported M2 mode",
+      why: "No accounts (R2): anyone who reaches the port can write.",
+      opts: [["no", "Not supported in M2: local single user and HPC only"], ["limits", "Supported with documented limits"], ["later", "Decide before Wave 5"]] },
+    { id: "O-4", t: "The assessment folder in git",
+      why: "It names case ids and paths; every finding used is restated in PLATFORM.md.",
+      opts: [["out", "Keep it out of git"], ["scan", "Commit after a hygiene scan"]] },
+    { id: "O-1", t: "Licence (and the dependency and model-weight licence audit)",
+      why: "Blocks only a public preview. Claude does not choose a licence.",
+      opts: [["audit", "Run the audit first, then I choose"], ["defer", "Defer: no publication planned"]] },
+  ],
+  findings: [
+    ["F-W0-01", "origin/hpc-slurm-app (78d15bc) is 30 ahead / 13 behind main; the assessment measured the stale local ref. It renames main's accepted ADR-0055/0056 to 0059/0060, numbers main has since reused.", "HPC ADRs become 0063–0066 at rebase; main's numbers stay."],
+    ["F-W0-02", "Local main d091ebd is 2 commits ahead of origin/main and has no CI run.", "CI evidence must come from a pushed branch."],
+    ["F-W0-03", "The core boots with an empty plugin folder while rw_dicom is installed; only removing the library reproduces RP1.", "Zero-plugin target narrowed to the import seam in app.tasks.schema."],
+    ["F-W0-04", "Both CI-red specs were test drift or a race, plus one real UI defect: the dashboard tab kept the title 'Dashboard'.", "Fixed; no assertion weakened."],
+    ["F-W0-06", "The runner environment allowlist broke the documented nnU-Net configuration (env_hint: nnUNet_results in the runner env); found by the full gate.", "Withdrawn; returns in Wave 5 with a declared pass-through list."],
+    ["F-W1-01", "The Wave 0 Host guard broke make record-mock and five other test-client tools (Host: testserver).", "Tools now use localhost; found when the mock had to be re-recorded."],
+    ["F-W1-02", "Resume compared only the task version; a changed task.json or code under the same version resumed silently.", "Now refused unless accepted (TSK-18)."],
+    ["F-W1-03", "Task tables already record a sha256 at registration; the I3 gap was row order, not missing digests.", "I3 reduced to sorting; radiomics tables unchanged."],
+    ["F-W2-01", "The task settings validator and settings hash lived only in rw_dicom, so the core could not run without the DICOM library.", "Core copy pinned equal to the converter's by a parity test (TSK-19)."],
+    ["F-W2-02", "The assessment's AST import oracle and zero-plugin tests (its S6, S7) were not among the Wave 0 packages; no cycle test existed.", "Built in Wave 2 as required tests, not xfails; the frontend part waits for X3."],
+    ["F-W2-03", "The recorded mock has no paired-comparison exchange, and re-recording only reshuffles ids.", "Not re-recorded for n_dropped; covered by a unit test instead."],
+    ["F-W2-04", "Real projects (isolated copies, aggregates only): in the kidney and ct-phases pancreas projects about 9 of 10 items had a phase the old filter could not select; the TCGA paired comparison silently left out 50 rows; all 422 production mask decisions predate binding.", "Phase vocabulary and n_dropped are the user-visible gains; D9 has no earlier-content cases to act on yet. Report section H."],
+    ["F-D-01", "Owner decisions saved 2026-11-29: all 15 took the recommended option. Done the same day: main protected (verify, both browsers, image required); stacked PRs alonso59/ct_viewer#10, #11, #12 opened.", "Merging #10, #11, #12 in order, then the HPC rebase (O-2), then Wave 3."],
+    ["F-W1-04", "PanTS full hashing, read-only: 17,802 files, 318 GB; about 6 min with one process, 3 min with 2 workers (sampled; cache may have helped).", "Full image hashing is affordable as a background job; switching it on by default is the remaining step-2 work."],
+    ["F-O3-01", "Root pre-check: the only production data root is $HOME (contains the workspace and the derived root); no dot-folder sources; six narrower roots cover all 15 live projects.", "Waiting for your root list to enable the stricter root rules."],
+    ["F-CI-01", "First CI runs: Wave 0 and Wave 2 green on the first attempt; Wave 1 green on the second after cohort.spec.ts (clinical editing) timed out once on Chromium.", "Intermittent spec to stabilise; Firefox and viewer specs now verified in CI."],
+    ["F-W0-05", "Local Firefox and Chromium cannot render the WebGL viewer without xvfb, and Docker is not installed here.", "Viewer-dependent browser specs can only be verified in CI."],
+  ],
+  waves: [
+    ["Wave 0", "Governance, CI, safety nets, characterization tests, critical containment", false],
+    ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", false],
+    ["Wave 2", "Domain-independent Scientific Core and generic data model", true],
+    ["Wave 3", "Internal extension architecture and optional capability registration", false],
+    ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
+    ["Wave 5", "Deployment portability, security completion, HPC validation", false],
+    ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false],
+    ["M2", "Open-source research workbench: domain-independent core, extension boundaries, licence", false],
+    ["M3", "Open imaging research platform: public extension contracts, third-party trust", false],
+  ],
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pill = (s) => `<span class="pill ${s}">${s.replace("-", " ")}</span>`;
+
+$("meta").innerHTML = [["Branch", DATA.branch], ["Baseline", DATA.baseline], ["Dev", DATA.dev], ["Production", DATA.prod], ["Updated", DATA.updated]]
+  .map(([k, v]) => `<span>${k} <b class="mono">${esc(v)}</b></span>`).join("");
+
+const count = (arr, f) => arr.filter(f).length;
+const items = DATA.wps.flatMap((w) => w.items);
+$("strip").innerHTML = [
+  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 2 acceptance passed"],
+  [count(DATA.exit, (e) => e[1] === "PASS") + " / " + DATA.exit.length, "Wave 0 exit criteria passed"],
+  [count(items, (i) => i[0] === "DONE") + " / " + items.length, "work items done"],
+  [DATA.choices.length, "owner decisions to make"],
+  [DATA.findings.length, "findings recorded"],
+].map(([n, l]) => `<div><span class="n">${n}</span><span class="l">${l}</span></div>`).join("");
+
+const criteria = (rows) => rows.map(([c, s, ev], i) =>
+  `<tr><td class="num">${i + 1}</td><td>${esc(c)}${ev ? `<div class="ev">${esc(ev)}</div>` : ""}</td><td>${pill(s)}</td></tr>`).join("");
+$("acc").innerHTML = criteria(DATA.acceptance);
+$("acc1").innerHTML = criteria(DATA.acceptance1);
+$("exit").innerHTML = criteria(DATA.exit);
+
+$("wps").innerHTML = DATA.wps.map((w) =>
+  `<details${w.s === "IN-PROGRESS" ? " open" : ""}><summary><span class="id">${w.id}</span><span class="t">${esc(w.t)}</span>${pill(w.s)}</summary>
+   <div class="wp-body"><ul>${w.items.map(([s, t]) => `<li>${pill(s)}<span>${esc(t)}</span></li>`).join("")}</ul></div></details>`).join("");
+
+$("dec").innerHTML = DATA.decisions.filter((d) => d[3] !== "OPEN").map(([id, d, def, s, n]) =>
+  `<tr><td class="num">${id}</td><td>${esc(d)}${n ? `<div class="ev">${esc(n)}</div>` : ""}</td><td>${esc(def)}</td><td>${pill(s)}</td></tr>`).join("");
+
+$("find").innerHTML = DATA.findings.map(([id, f, c]) =>
+  `<tr><td class="num">${id}</td><td>${esc(f)}</td><td>${esc(c)}</td></tr>`).join("");
+
+$("waves").innerHTML = DATA.waves.map(([k, t, now]) =>
+  `<div class="wave${now ? " now" : ""}"><span class="k">${k}${now ? " · current" : ""}</span><p>${esc(t)}</p></div>`).join("");
+
+$("foot").textContent = "Status values: PASS, FAIL, BLOCKED, NOT RUN for exit criteria; DONE, IN PROGRESS, TODO for work items. Research use only; no clinical claim.";
+
+// Decide: one document per decision in the artifact's store (`decisions/{id}`), written only by
+// the owner; the page renders from the saved choices and works read-only without the store.
+const saved = {};      // id -> {choice, note, decided_at}
+const draft = {};      // id -> {choice, note} the viewer has not saved yet
+let show = "open";
+let store = null;      // the decisions collection, once available
+let canWrite = false;
+const docId = (id) => id.replace(/[^A-Za-z0-9_-]/g, "_");
+const label = (c, k) => (c.opts.find((o) => o[0] === k) || [k, k])[1];
+
+function renderDecide() {
+  const list = DATA.choices.filter((c) => show === "all" || !saved[c.id]);
+  const nDone = DATA.choices.filter((c) => saved[c.id]).length;
+  const where = store ? (canWrite ? "" : " · read-only: only the owner saves") : " · saving is not available in this view";
+  $("dec-status").textContent = `${nDone} of ${DATA.choices.length} decided${where}`;
+  if (!list.length) { $("decide").innerHTML = `<div class="note"><p>Every decision has a saved choice. Show “All” to review or change them.</p></div>`; return; }
+  $("decide").innerHTML = list.map((c) => {
+    const s = saved[c.id], d = draft[c.id] || {};
+    const pick = d.choice ?? s?.choice ?? "";
+    const note = d.note ?? s?.note ?? "";
+    const dirty = !!draft[c.id] && (pick !== (s?.choice ?? "") || note !== (s?.note ?? ""));
+    const opts = c.opts.map(([k, l, detail], i) =>
+      `<label class="opt"><input type="radio" name="opt-${c.id}" value="${esc(k)}"${pick === k ? " checked" : ""}${store && canWrite ? "" : " disabled"}>
+       <span><b>${esc(l)}</b>${i === 0 ? '<span class="rec">recommended</span>' : ""}${detail ? `<small>${esc(detail)}</small>` : ""}</span></label>`).join("");
+    const state = s ? `Saved: ${esc(label(c, s.choice))} · ${esc(String(s.decided_at || "").slice(0, 16).replace("T", " "))}` : "Not decided";
+    return `<article class="card${s ? " done" : ""}" data-id="${esc(c.id)}">
+      <div class="card-h"><span class="id">${esc(c.id)}</span><span class="t">${esc(c.t)}</span><span class="pill ${s ? "DONE" : "OPEN"}">${s ? "DECIDED" : "OPEN"}</span></div>
+      <p class="why">${esc(c.why)}</p>
+      <fieldset class="opts"><legend>${esc(c.t)}</legend>${opts}</fieldset>
+      <div class="card-f">
+        <textarea aria-label="Note for ${esc(c.id)}" placeholder="Note (optional)"${store && canWrite ? "" : " disabled"}>${esc(note)}</textarea>
+        <div class="row"><button type="button" data-save="${esc(c.id)}"${store && canWrite && pick && dirty ? "" : " disabled"}>Save</button><span class="state">${state}</span></div>
+      </div></article>`;
+  }).join("");
+}
+
+$("decide").addEventListener("change", (e) => {
+  const card = e.target.closest(".card");
+  if (!card || e.target.type !== "radio") return;
+  const id = card.dataset.id;
+  draft[id] = { ...(draft[id] || {}), choice: e.target.value };
+  renderDecide();
+});
+$("decide").addEventListener("input", (e) => {
+  const card = e.target.closest(".card");
+  if (!card || e.target.tagName !== "TEXTAREA") return;
+  const id = card.dataset.id;
+  draft[id] = { ...(draft[id] || {}), note: e.target.value };
+  const btn = card.querySelector("button[data-save]");
+  const s = saved[id], d = draft[id], pick = d.choice ?? s?.choice;
+  btn.disabled = !(store && canWrite && pick && (pick !== (s?.choice ?? "") || (d.note ?? "") !== (s?.note ?? "")));
+});
+$("decide").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-save]");
+  if (!btn || !store) return;
+  const id = btn.dataset.save, s = saved[id], d = draft[id] || {};
+  const body = { choice: d.choice ?? s?.choice, note: (d.note ?? s?.note ?? "").slice(0, 2000), decided_at: new Date().toISOString() };
+  btn.disabled = true;
+  const st = btn.nextElementSibling;
+  st.textContent = "Saving…";
+  try {
+    await store.doc(docId(id)).set(body);
+    delete draft[id];
+  } catch (err) {
+    st.textContent = "Not saved: " + ((err && err.message) || "refused");
+    btn.disabled = false;
+  }
+});
+document.querySelectorAll(".dec-bar [data-show]").forEach((b) => b.addEventListener("click", () => {
+  show = b.dataset.show;
+  document.querySelectorAll(".dec-bar [data-show]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  renderDecide();
+}));
+renderDecide();
+
+(async () => {
+  const db = await window.claude?.use?.("db");
+  if (!db) { renderDecide(); return; }
+  const user = await window.claude.use("user");
+  canWrite = (await user?.isOwner()) ?? false;
+  store = db.collection("decisions");
+  const giveUp = setTimeout(() => { $("dec-status").textContent = "Saved choices did not load; try reopening the page."; }, 10000);
+  store.onSnapshot((snap) => {
+    clearTimeout(giveUp);
+    for (const k of Object.keys(saved)) delete saved[k];
+    for (const d of snap.docs) {
+      const c = DATA.choices.find((x) => docId(x.id) === d.id);
+      const v = d.data();
+      if (c && v && typeof v.choice === "string" && c.opts.some((o) => o[0] === v.choice)) {
+        saved[c.id] = { choice: v.choice, note: typeof v.note === "string" ? v.note : "", decided_at: typeof v.decided_at === "string" ? v.decided_at : "" };
+      }
+    }
+    renderDecide();
+  }, () => { clearTimeout(giveUp); $("dec-status").textContent = "Saved choices could not be read."; });
+})();
+</script>

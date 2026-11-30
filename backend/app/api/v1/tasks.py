@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.api.v1.deps import Ctx, Reviewer
+from app.api.v1.folder_redaction import FolderRedactingRoute
 from app.context import AppContext
 from app.tasks import dry_run
 from app.tasks.dry_run import EstimateProgress
@@ -15,6 +16,7 @@ from app.tasks.models import (
     PreflightRequest,
     PreflightResult,
     RunAttemptControl,
+    RunResume,
     TaskEstimate,
     TaskInfo,
     TaskItemError,
@@ -35,7 +37,7 @@ from app.tasks.workspace_runs import (
     WorkspaceTasks,
 )
 
-router = APIRouter(tags=["tasks"])
+router = APIRouter(tags=["tasks"], route_class=FolderRedactingRoute)
 # names a dry run so `GET /task-estimates/{id}` can report its progress while it runs
 ProgressId = Annotated[str | None, Query(max_length=64)]
 
@@ -121,17 +123,26 @@ async def archive_run(ctx: Ctx, pid: str, rid: str) -> TaskRunDetail:
 @router.post(
     "/projects/{pid}/task-runs/{rid}/resume", response_model=TaskRunStarted, status_code=202
 )
-async def resume_run(
-    ctx: Ctx, pid: str, rid: str, body: RunAttemptControl | None = None
-) -> TaskRunStarted:
-    return await svc(ctx).resume(pid, rid, expected_attempt=body.expected_attempt if body else None)
+async def resume_run(ctx: Ctx, pid: str, rid: str, body: RunResume | None = None) -> TaskRunStarted:
+    """409 when the task code, manifest or app release changed since the last attempt, unless
+    `accept_changes`."""
+    body = body or RunResume()
+    return await svc(ctx).resume(
+        pid, rid, expected_attempt=body.expected_attempt, accept_changes=body.accept_changes
+    )
 
 
 @router.post(
     "/projects/{pid}/task-runs/{rid}/retry-failed", response_model=TaskRunStarted, status_code=202
 )
-async def retry_failed_run(ctx: Ctx, pid: str, rid: str, body: RunAttemptControl) -> TaskRunStarted:
-    return await svc(ctx).resume(pid, rid, expected_attempt=body.expected_attempt, failed_only=True)
+async def retry_failed_run(ctx: Ctx, pid: str, rid: str, body: RunResume) -> TaskRunStarted:
+    return await svc(ctx).resume(
+        pid,
+        rid,
+        expected_attempt=body.expected_attempt,
+        failed_only=True,
+        accept_changes=body.accept_changes,
+    )
 
 
 @router.get("/projects/{pid}/task-runs/{rid}/errors", response_model=list[TaskItemError])

@@ -10,6 +10,7 @@ For domain, product and ops facts. Code tasks start at the area map (`backend/AG
 | Release scope, v3.0 gates (MVP) | `product/MVP.md` |
 | All requirements, requirement grammar (SRS) | `product/SRS.md` (frame; `make docs-srs` for the table) |
 | Plan or pick next work | `product/ROADMAP.md` |
+| Platform programme: direction, principles, target architecture, core vs extensions, security profiles, milestones, decision register | `product/PLATFORM.md` |
 | Performance, safety, privacy / PHI targets | `product/NFR.md` |
 | Unknown term | `product/GLOSSARY.md` |
 | Project folder, IDs, path aliases, sharing | `domain/PROJECT_FORMAT.md` |
@@ -38,9 +39,9 @@ For domain, product and ops facts. Code tasks start at the area map (`backend/AG
 | Radiomics dashboard | `frontend/DASHBOARD.md` |
 | Cohort dashboard: metadata, clinical and label data by origin (P7k) | `frontend/COHORT.md`; ADR-0045, ADR-0046 |
 | Deployment options (native, HPC), test image, env vars | `ops/DEPLOYMENT.md` |
-| Storage places and setup, standalone and cluster (today and planned) | `ops/STORAGE_SETUP.md`; ADR-0056 |
-| HPC installation, app job, connecting, recovery | `ops/HPC_INSTALL.md`; ADR-0055 |
-| HPC site facts and acceptance plan (evidence levels) | `ops/HPC_ACCEPTANCE.md`; ADR-0055, ADR-0056, ADR-0057 |
+| Storage places and setup, standalone and cluster (today and planned) | `ops/STORAGE_SETUP.md`; ADR-0064 |
+| HPC installation, app job, connecting, recovery | `ops/HPC_INSTALL.md`; ADR-0063 |
+| HPC site facts and acceptance plan (evidence levels) | `ops/HPC_ACCEPTANCE.md`; ADR-0063, ADR-0064, ADR-0065 |
 | Local and remote dev loop | `ops/DEV_ENV.md` |
 | Test layers, fixtures, gates | `ops/TESTING.md` |
 | Why a decision was made | `adr/README.md` → one ADR |
@@ -75,6 +76,7 @@ For domain, product and ops facts. Code tasks start at the area map (`backend/AG
 | `COH-` | frontend/COHORT.md | Cohort dashboard |
 | `OPS-` | ops/DEPLOYMENT.md | Runtime and deployment |
 | `NFR-` | product/NFR.md | Quality targets |
+| `AP-` | product/PLATFORM.md | Architecture principles |
 | `TST-` | ops/TESTING.md | Test layers |
 | `G1`..`G4` | product/VISION.md | Journeys (golden paths) |
 | `REL-` | product/MVP.md | Release gates |
@@ -89,6 +91,7 @@ Read only for the named work. At phase exit, move durable facts into the owning 
 | Supervised segmentation jobs (P7g): approved plan, GPU safety, acceptance matrix | `domain/SEGMENTATION_JOB_PLAN.md`; `ops/SEGMENTATION_JOB_TEST_PLAN.md`; `adr/0033-supervised-segmentation-jobs.md` |
 | Cohort dashboard K1 (P7k): ordered tasks C1–C5 | `frontend/COHORT_PLAN.md`; `frontend/COHORT.md`; `adr/0045-cohort-dashboard-read-only-metadata.md`; `adr/0046-clinical-and-labels-in-cohort.md` |
 | DICOM discovery, background conversion, interruption/resume | `domain/DICOM_JOB_PLAN.md`; `ops/DICOM_JOB_TEST_PLAN.md`; `adr/0035-durable-dicom-source-operations.md` |
+| Analysis tables and VOI lesion profile (P7m): steps T1–T5 | `domain/TABLES_PLAN.md`; `adr/0060-analysis-tables-for-the-dashboard.md`; `adr/0061-voi-lesions-and-training-profile.md` |
 | Standalone DICOM converter package (`rw_dicom`), per-unit pinning, parallel units, incomplete datasets (P7i) | `domain/DICOM_STANDALONE_PLAN.md`; `ops/DICOM_STANDALONE_TEST_PLAN.md`; `adr/0042-standalone-dicom-converter-package.md` |
 
 ## Not for agents

@@ -18,6 +18,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy import ndimage  # type: ignore[import-untyped]
 
+from plugins.protocol import file_values  # noqa: F401  (`app.voi` calls engine.file_values)
+
 
 def _region(
     lateral: bool,
@@ -73,36 +75,6 @@ def side_hints(names: Sequence[str], values_of: Any) -> dict[int, str]:
             for v in values_of([name]):
                 out[int(v)] = side
     return out
-
-
-def file_values(
-    names: Sequence[str],
-    project_labels: dict[str, int],
-    mapping: dict[str, int] | None,
-    organ: Sequence[str] = (),
-) -> tuple[list[int], list[str]]:
-    """Label names → values as stored in the mask file, plus the names the project lacks.
-
-    `mapping` is the set's file value → project value (identity when empty). With `organ`,
-    no values unless one of those names is in the project.
-    """
-    by_name = {k.lower(): v for k, v in project_labels.items()}
-    if organ and not any(o.lower() in by_name for o in organ):
-        return [], [n for n in names if n.lower() not in by_name]
-    values: list[int] = []
-    missing: list[str] = []
-    for name in names:
-        pv = by_name.get(name.lower())
-        if pv is None:
-            missing.append(name)
-            continue
-        if mapping:
-            values += [int(k) for k, v in mapping.items() if int(v) == pv]
-        else:
-            values.append(pv)
-    if organ:  # other spellings of a present organ are not missing
-        missing = [n for n in missing if n.lower() not in {o.lower() for o in organ}]
-    return sorted(set(values)), missing
 
 
 MIN_FRACTION_OF_LARGEST = 0.01
@@ -663,6 +635,17 @@ def render_preview(image_path: str, cand: Candidate, *, size_px: int = 320) -> b
 # ---------------------------------------------------------------- extraction
 
 
+@dataclass
+class Written:
+    """What `extract` wrote (`geo`: shape and voxel size) and the crop as written, for measuring:
+    the image, the mask with every label (even when the file holds a binary mask) and the affine."""
+
+    geo: dict[str, Any]
+    image: NDArray[np.float32]
+    labels: NDArray[np.uint8]
+    affine: NDArray[np.float64]
+
+
 def extract(
     image_path: str,
     mask_path: str,
@@ -673,7 +656,7 @@ def extract(
     *,
     resample_mm: float | None,
     keep_labels: bool = True,
-) -> dict[str, Any]:
+) -> Written:
     """Write the crop (image + mask) as NIfTI in RAS; optionally resample to isotropic voxels."""
     raw_img: Any = nib.load(image_path)
     raw_msk, _ = _on_image_grid(nib.load(mask_path), raw_img)
@@ -682,24 +665,30 @@ def extract(
     (x0, y0, z0), (x1, y1, z1) = cand.crop
     sub_i = img.slicer[x0:x1, y0:y1, z0:z1]
     sub_m = msk.slicer[x0:x1, y0:y1, z0:z1]
-    data_m = np.rint(np.asanyarray(sub_m.dataobj)).astype(np.uint8)
-    if not keep_labels:
-        data_m = np.isin(data_m, list(values)).astype(np.uint8)
     out_i = nib.Nifti1Image(np.asanyarray(sub_i.dataobj).astype(np.float32), sub_i.affine)
-    out_m = nib.Nifti1Image(data_m, sub_m.affine)
+    out_l = nib.Nifti1Image(np.rint(np.asanyarray(sub_m.dataobj)).astype(np.uint8), sub_m.affine)
     if resample_mm:
         from nibabel.processing import resample_to_output
 
         vox = [float(resample_mm)] * 3
         out_i = resample_to_output(out_i, vox, order=3, cval=-1000.0)
-        out_m = resample_to_output(out_m, vox, order=0)
-        out_m = nib.Nifti1Image(np.asarray(out_m.dataobj).astype(np.uint8), out_m.affine)
+        out_l = resample_to_output(out_l, vox, order=0)
+        out_l = nib.Nifti1Image(np.asarray(out_l.dataobj).astype(np.uint8), out_l.affine)
+    labels = np.asarray(out_l.dataobj)
+    # Nearest-neighbour sampling commutes with the binarization, so a binary file is the same
+    # whichever comes first.
+    out_m = out_l if keep_labels else nib.Nifti1Image(np.isin(labels, list(values)).astype(np.uint8), out_l.affine)
     nib.save(out_i, out_image)
     nib.save(out_m, out_mask)
-    return {
-        "shape": [int(v) for v in out_i.shape],
-        "spacing": [round(float(v), 3) for v in out_i.header.get_zooms()[:3]],
-    }
+    return Written(
+        geo={
+            "shape": [int(v) for v in out_i.shape],
+            "spacing": [round(float(v), 3) for v in out_i.header.get_zooms()[:3]],
+        },
+        image=np.asarray(out_i.dataobj, dtype=np.float32),
+        labels=labels,
+        affine=np.asarray(out_l.affine, dtype=np.float64),
+    )
 
 
 def render_result(image_path: str, mask_path: str, values: Sequence[int], *, size_px: int = 320) -> bytes:

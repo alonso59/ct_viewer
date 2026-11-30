@@ -1,4 +1,4 @@
-"""ADR-0055 §4: a session credential gates every request; without one nothing changes."""
+"""ADR-0063 §4: a session credential gates every request; without one nothing changes."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def test_cross_origin_state_change_is_refused_even_with_a_session(gated: TestCli
     assert sign_in(gated) == 303
     foreign = gated.post("/api/v1/projects", json={}, headers={"Origin": "http://evil.example"})
     assert foreign.status_code == 403
-    assert foreign.json()["type"] == "/problems/cross-origin"
+    assert foreign.json()["type"] == "/problems/cross-origin-request"
     own = gated.post("/api/v1/projects", json={}, headers={"Origin": "http://testserver"})
     assert own.status_code not in (401, 403)
     assert (

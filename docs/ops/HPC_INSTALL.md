@@ -2,7 +2,7 @@
 
 Scope: installing the native release on a SLURM cluster, running the app as a scheduler job, and connecting to it privately.
 Read when: setting up or operating the app on a cluster.
-Depends: DEPLOYMENT.md (OPS-22, OPS-23, OPS-24, §Native), STORAGE_SETUP.md, HPC_ACCEPTANCE.md, ../adr/0055-app-as-slurm-job-validated-compute-profiles.md, ../adr/0057-one-settings-file-and-installation-session-code.md.
+Depends: DEPLOYMENT.md (OPS-22, OPS-23, OPS-24, §Native), STORAGE_SETUP.md, HPC_ACCEPTANCE.md, ../adr/0063-app-as-slurm-job-validated-compute-profiles.md, ../adr/0065-one-settings-file-and-installation-session-code.md.
 
 Radiology Workbench is a private, single-user research application. It runs inside your own allocation and is reached through a private forward.
 It has no public URL, domain, reverse proxy, user registration or external identity provider, and needs none.
@@ -41,7 +41,7 @@ Do not use `rw-native.py deploy` on a cluster: it installs a systemd user servic
 
 ### The settings file
 
-`rw.env` is the one place the app job is configured (ADR-0057); its template `rw.env.example` explains each key in layers: storage, application, scheduler job, sign-in, optional GPU runner. Application keys are listed in DEPLOYMENT.md §Config.
+`rw.env` is the one place the app job is configured (ADR-0065); its template `rw.env.example` explains each key in layers: storage, application, scheduler job, sign-in, optional GPU runner. Application keys are listed in DEPLOYMENT.md §Config.
 `init` fills what the site reports (the release, the account when you have exactly one, `WORKSPACE_ROOT`, a new session code) and lists your workspaces and the partitions with their limits as comments. It never allows a data folder by itself: put the folders you choose into `ALLOWED_DATA_ROOTS`.
 `start` and `run` refuse while a `<...>` value is left, when a value is malformed, or when the file is readable by others.
 
@@ -126,10 +126,10 @@ Choose `BIND=node` explicitly, and only knowing what it exposes; no TLS is provi
 
 | Item | State |
 |---|---|
-| GPU segmentation from an app job | The SLURM adapter ran one GPU segmentation on the reference site (HPC_ACCEPTANCE.md M20, M21, M23). Whether another site permits `sbatch` from a compute node remains site-specific and unverified; see ADR-0055 §9 |
+| GPU segmentation from an app job | The SLURM adapter ran one GPU segmentation on the reference site (HPC_ACCEPTANCE.md M20, M21, M23). Whether another site permits `sbatch` from a compute node remains site-specific and unverified; see ADR-0063 §9 |
 | CPU-profile task execution | Implemented, with automated source integration on Marvin for radiomics, VOI and project/workspace DICOM. Owner/site acceptance remains open; see HPC_ACCEPTANCE.md |
 | Native release with the current changes | An isolated snapshot candidate was built for manual testing; the normal committed release and promotion remain pending. See HPC_ACCEPTANCE.md |
 | Storage locations, workspace expiry, project-state backup | Implemented (STORAGE_SETUP.md); site evidence and outstanding workspace/owner checks are recorded in HPC_ACCEPTANCE.md |
-| Encrypted path for `BIND=node` | Pending; the session code and authenticated requests cross that segment unencrypted. See ADR-0055 §5 |
+| Encrypted path for `BIND=node` | Pending; the session code and authenticated requests cross that segment unencrypted. See ADR-0063 §5 |
 
 `dev_viewer.sh` at the repository root remains the tested reference for the app-as-job pattern while the current native release is pending and `rw-app.sbatch` completes real-site acceptance. Its prior reference-site evidence does not establish encrypted transport; encrypted access remains pending.

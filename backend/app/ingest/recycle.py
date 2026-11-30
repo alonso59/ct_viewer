@@ -7,35 +7,42 @@ import hashlib
 import json
 import os
 import shutil
+from collections.abc import Iterable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from app.core.errors import JobConflict, PreconditionFailed, ValidationProblem
 from app.core.fsio import atomic_write_bytes, atomic_write_json, iter_jsonl, read_json
-from app.core.ids import new_ulid, utc_now
+from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.paths import PathResolver, is_within, parse_ref, realpath
 from app.core.reviewer import require
 from app.events.bus import EventBus
 from app.ingest.cases import build_cases
-from app.ingest.counting import split_items
-from app.ingest.models import Item
-from app.ingest.normalize import PhaseRules
+from app.ingest.models import Item, QcWarning
+from app.ingest.normalize import PhaseRules, parse_side
 from app.ingest.store import IndexStore, item_rows
 from app.jobs.manager import JobManager
 from app.jobs.types import TERMINAL
+from app.projects.counting import split_items
 from app.projects.service import Workspace
 
 RECYCLE = "recycle_bin"
 JOURNAL = "logs/recycle.jsonl"
+MANIFEST = "manifest.json"
+RESTORE = "restore.json"  # the restore transaction, next to the recycle manifest
+
+
+RecycleScope = Literal["scan", "voi"]
 
 
 class RecyclePlan(BaseModel):
     case_id: str
     scan_idx: str
+    scope: RecycleScope = "scan"
     item_ids: list[str]
     recycle_bin: str
     n_files: int
@@ -68,9 +75,44 @@ class _Plan:
     dry: bool = False
 
 
-def excluded_items(pdir: Path) -> set[str]:
-    """Historical input snapshots stay intact; a rebuild must not resurrect a recycled CT."""
-    return {str(iid) for row in iter_jsonl(pdir / JOURNAL) for iid in row.get("item_ids", [])}
+def excluded_items(pdir: Path) -> dict[str, str]:
+    """Recycled item → its latest recycle_id. Historical input snapshots stay intact, so a
+    rebuild must not resurrect a recycled item from an import made before the recycle; an
+    import made after it (a re-extracted VOI, say) brings the item back. Recycle and import
+    ids are both ULIDs, so they compare in time order, also for purged entries."""
+    out: dict[str, str] = {}
+    for row in iter_jsonl(pdir / JOURNAL):
+        rid = str(row.get("recycle_id", ""))
+        for iid in row.get("item_ids", []):
+            out[str(iid)] = max(out.get(str(iid), ""), rid)
+    return out
+
+
+def metadata_scans(items: Iterable[Item], scope: RecycleScope) -> set[tuple[str, str, str | None]]:
+    return {(i.case_id, i.scan_idx, i.side if scope == "voi" else None) for i in items}
+
+
+def prune_rows(
+    rows: list[dict[str, Any]],
+    ids: set[str],
+    scans: set[tuple[str, str, str | None]],
+) -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
+    """Each row with what the recycle keeps of it: None, the row, or the row without the
+    scan's nested `outputs` (the derived ledger)."""
+    out: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
+    for row in rows:
+        key = (str(row.get("case_id", "")).strip(), str(row.get("scan_idx", "")).strip())
+        side = (parse_side(str(row["side"])) or "-") if row.get("side") else None
+        if row.get("item_id") in ids or (*key, None) in scans or (*key, side) in scans:
+            out.append((row, None))
+            continue
+        outputs = row.get("outputs")
+        if isinstance(outputs, list) and any(o.get("item_id") in ids for o in outputs):
+            kept = {**row, "outputs": [o for o in outputs if o.get("item_id") not in ids]}
+            out.append((row, kept))
+            continue
+        out.append((row, row))
+    return out
 
 
 def _jsonl(rows: list[dict[str, Any]]) -> bytes:
@@ -110,8 +152,10 @@ class RecycleService:
     ) -> None:
         self.workspace, self.index, self.jobs, self.bus = workspace, index, jobs, bus
 
-    def _plan(self, pid: str, iid: str, dry: bool = False) -> _Plan:
+    def _plan(self, pid: str, iid: str, scope: RecycleScope, dry: bool = False) -> _Plan:
         selected = self.index.get_item(pid, iid)
+        if scope == "voi" and selected.scope != "voi":
+            raise ValidationProblem("Select a VOI to recycle it individually")
         resolver = self.workspace.resolver(pid)
         if selected.image is None:
             raise ValidationProblem("The scan has no image reference")
@@ -132,11 +176,15 @@ class RecycleService:
         recycle = root / RECYCLE
         if recycle.is_symlink() or not is_within(realpath(recycle), root):
             raise ValidationProblem("The recycle bin must be a directory inside the dataset")
-        target = [
-            i
-            for i in self.index.load_resolved(pid).items
-            if (i.case_id, i.scan_idx) == (selected.case_id, selected.scan_idx)
-        ]
+        target = (
+            [selected]
+            if scope == "voi"
+            else [
+                i
+                for i in self.index.load_resolved(pid).items
+                if (i.case_id, i.scan_idx) == (selected.case_id, selected.scan_idx)
+            ]
+        )
         images = {resolver.resolve(i.image.ref) for i in target if i.image}
         image_names = {p.name for p in images}
         affected = {pid: target}
@@ -147,17 +195,25 @@ class RecycleService:
                 continue
             other_resolver = self.workspace.resolver(other)
             indexed = self.index.load_resolved(other).items
-            scans = {
-                (i.case_id, i.scan_idx)
+            matched = [
+                i
                 for i in indexed
                 if i.image
                 and PurePosixPath(i.image.ref).name in image_names
                 and other_resolver.resolve(i.image.ref) in images
-            }
-            if scans:
-                affected[other] = [i for i in indexed if (i.case_id, i.scan_idx) in scans]
+            ]
+            if matched:
+                if scope == "voi":
+                    if any(i.scope != "voi" for i in matched):
+                        raise ValidationProblem("A full scan in another project uses this VOI file")
+                    affected[other] = matched
+                else:
+                    scans = {(i.case_id, i.scan_idx) for i in matched}
+                    affected[other] = [i for i in indexed if (i.case_id, i.scan_idx) in scans]
         for project in self.workspace.list(archived=True):
             pdir = self.workspace.folder(project.project_id)
+            if not (pdir / "project.json").is_file():
+                continue  # its folder is gone, so it cannot use this scan
             cfg = read_json(pdir / "project.json")
             archived_resolver = PathResolver(
                 {r["alias"]: r["path"] for r in cfg["path_roots"]},
@@ -178,6 +234,7 @@ class RecycleService:
         public = RecyclePlan(
             case_id=selected.case_id,
             scan_idx=selected.scan_idx,
+            scope=scope,
             item_ids=sorted(i.item_id for i in target),
             recycle_bin=str(recycle),
             n_files=0,
@@ -206,6 +263,8 @@ class RecycleService:
             plan.moves[path] = ("files/" if is_within(path, root) else "derived_files/") + name
 
         for other, its in affected.items():
+            project_ids = {i.item_id for i in its}
+            scan_keys = metadata_scans(its, scope)
             for it in its:
                 for vol in it.volumes():
                     add(vol.ref, other)
@@ -222,7 +281,7 @@ class RecycleService:
             for run_file in sorted((pdir / "tasks/runs").glob("*/run.json")):
                 run = read_json(run_file)
                 outputs = run.get("outputs") or []
-                removed = [o for o in outputs if o.get("item_id") in ids]
+                removed = [o for o in outputs if o.get("item_id") in project_ids]
                 for output in removed:
                     ref = output.get("ref")
                     if isinstance(ref, str) and ":" in ref:
@@ -238,7 +297,7 @@ class RecycleService:
                     candidate = Path(out) / "metadata.jsonl"
                     if candidate.is_file():
                         self.workspace.project_derived_guard(other).check(candidate)
-                        self._prune_jsonl(plan, candidate, ids, selected)
+                        self._prune_jsonl(plan, candidate, project_ids, scan_keys)
             candidates = [pdir / "derived/runs.jsonl"]
             for folder in ("tasks/runs", "radiomics/runs"):
                 for name in (
@@ -253,12 +312,12 @@ class RecycleService:
                 for row in iter_jsonl(path):
                     outputs = row.get("outputs") or [row]
                     for output in outputs:
-                        if output.get("item_id") in ids:
+                        if output.get("item_id") in project_ids:
                             ref = output.get("ref")
                             if isinstance(ref, str) and ":" in ref:
                                 add(ref, other)
-                self._prune_jsonl(plan, path, ids, selected)
-            self._prune_parquet(plan, pdir / "index/variables.parquet", ids)
+                self._prune_jsonl(plan, path, project_ids, scan_keys)
+            self._prune_parquet(plan, pdir / "index/variables.parquet", project_ids)
             hashes = pdir / "index/hashes.json"
             if hashes.is_file():
                 raw = read_json(hashes)
@@ -276,30 +335,41 @@ class RecycleService:
                     plan.moves[cache] = f"project_cache/{other}/{cache.relative_to(pdir / 'cache')}"
             for folder in ("radiomics/runs", "tasks/runs"):
                 for path in (pdir / folder).glob("**/*.parquet"):
-                    self._prune_parquet(plan, path, ids)
+                    self._prune_parquet(plan, path, project_ids)
             # Events remain append-only history. Capture the relevant layer values in the audit.
             for path in [pdir / "curation/events.jsonl", *(pdir / "events").glob("*.jsonl")]:
                 rows = [
                     r
                     for r in iter_jsonl(path)
-                    if r.get("item_id") in ids
-                    or r.get("target")
-                    in {*ids, selected.case_id, f"{selected.case_id}.{selected.scan_idx}"}
+                    if r.get("item_id") in project_ids
+                    or r.get("target") in project_ids
                     or (
-                        r.get("case_id") == selected.case_id
-                        and str(r.get("scan_idx", selected.scan_idx)) == selected.scan_idx
+                        scope == "scan"
+                        and (
+                            r.get("target")
+                            in {selected.case_id, f"{selected.case_id}.{selected.scan_idx}"}
+                            or (
+                                r.get("case_id") == selected.case_id
+                                and str(r.get("scan_idx", selected.scan_idx)) == selected.scan_idx
+                            )
+                        )
                     )
                 ]
                 if rows:
                     plan.removed[str(path)] = rows
 
-        for rel in ("metadata.jsonl", "voi/voi_catalog.jsonl", "annotations.jsonl"):
+        for rel in (
+            "metadata.jsonl",
+            "voi_catalog.jsonl",
+            "voi/voi_catalog.jsonl",
+            "annotations.jsonl",
+        ):
             path = root / rel
             if path.exists():
                 if path.is_symlink() or not is_within(realpath(path), root):
                     raise ValidationProblem("Dataset metadata escapes its root")
                 resolver.guard_for(alias).check(path)
-                self._prune_jsonl(plan, path, ids, selected)
+                self._prune_jsonl(plan, path, ids, metadata_scans(target, scope))
         # Never move a volume used by an unrelated scan (including a shared segmentation).
         moved_names = {p.name for p in plan.moves}
         for project in self.workspace.list():
@@ -339,33 +409,20 @@ class RecycleService:
         return plan
 
     @staticmethod
-    def _prune_jsonl(plan: _Plan, path: Path, ids: set[str], selected: Item) -> None:
+    def _prune_jsonl(
+        plan: _Plan, path: Path, ids: set[str], scans: set[tuple[str, str, str | None]]
+    ) -> None:
         if not path.is_file():
             return
         if path.is_symlink():
             raise ValidationProblem("Refusing to rewrite a symlinked metadata file")
-        rows = list(iter_jsonl(path))
-
-        def matches(row: dict[str, Any]) -> bool:
-            return row.get("item_id") in ids or (
-                str(row.get("case_id", "")) == selected.case_id
-                and str(row.get("scan_idx", "")) == selected.scan_idx
-            )
-
-        removed = [r for r in rows if matches(r)]
-        # The derived ledger has per-item outputs nested inside a run row.
-        kept = []
-        for row in rows:
-            if matches(row):
-                continue
-            if isinstance(row.get("outputs"), list):
-                dropped = [o for o in row["outputs"] if o.get("item_id") in ids]
-                if dropped:
-                    removed.extend(dropped)
-                    row = {**row, "outputs": [o for o in row["outputs"] if o not in dropped]}
-            kept.append(row)
+        pairs = prune_rows(list(iter_jsonl(path)), ids, scans)
+        removed = [row for row, kept in pairs if kept is None]
+        for row, trimmed in pairs:
+            if trimmed is not None and trimmed is not row:
+                removed.extend(o for o in row["outputs"] if o not in trimmed["outputs"])
         if removed:
-            plan.writes[path] = _jsonl(kept)
+            plan.writes[path] = _jsonl([k for _, k in pairs if k is not None])
             plan.removed[str(path)] = removed
 
     @staticmethod
@@ -393,7 +450,7 @@ class RecycleService:
             # Preserve Arrow types and complete metadata in the backup, no lossy JSON cast.
             plan.removed[str(path)] = [{"rows": removed.num_rows, "backup": "original parquet"}]
 
-    def _rollback(self, destination: Path, manifest: dict[str, Any]) -> None:
+    def _rollback(self, destination: Path, manifest: dict[str, Any], name: str = MANIFEST) -> None:
         for record in reversed(manifest["backups"]):
             path = Path(record["original"])
             self._guard_write(path)
@@ -410,10 +467,12 @@ class RecycleService:
             recycled = realpath(destination / record["recycled"])
             if not is_within(recycled, destination):
                 raise ValidationProblem("Invalid recycled file path")
-            if recycled.exists() and not path.exists():
-                _move_file(recycled, path)
+            # A restore moved the files the other way
+            here, back = (path, recycled) if manifest.get("kind") == "restore" else (recycled, path)
+            if here.exists() and not back.exists():
+                _move_file(here, back)
         manifest["status"] = "rolled_back"
-        atomic_write_json(destination / "manifest.json", manifest)
+        atomic_write_json(destination / name, manifest)
         for pid in manifest["items"]:
             self.index.invalidate(pid)
 
@@ -423,37 +482,115 @@ class RecycleService:
         ) and not self.workspace.derived_guard.is_allowed(path):
             self.workspace.guard.check(path)
 
+    def _busy(self, projects: Iterable[str]) -> bool:
+        """A job of a project sharing the scan may read its files; a workspace job (no
+        project) may write into the dataset folder. Jobs of other projects do not matter."""
+        shared = set(projects)
+        return any(
+            j.status not in TERMINAL and (j.project_id in shared or not is_ulid(j.project_id))
+            for j in self.jobs.list()
+        )
+
+    def _index_writes(
+        self, writes: dict[Path, bytes], pid: str, items: list[Item], warnings: list[QcWarning]
+    ) -> None:
+        pdir = self.workspace.project_dir(pid)
+        cfg = self.workspace.get(pid)
+        cases = build_cases(
+            items,
+            warnings,
+            PhaseRules(tuple(cfg.phase_vocabulary), cfg.phase_mapping),
+            cfg.phase_priority,
+        )
+        writes[pdir / "index/items.jsonl"] = _jsonl(item_rows(items))
+        writes[pdir / "index/cases.jsonl"] = _jsonl([c.model_dump(mode="json") for c in cases])
+        writes[pdir / "index/qc_warnings.jsonl"] = _jsonl(
+            [w.model_dump(mode="json") for w in warnings]
+        )
+        status = self.index.status(pid).model_dump(mode="json")
+        n_items, n_excluded = split_items(i.status for i in items)
+        status.update(n_items=n_items, n_excluded_upstream=n_excluded, n_warnings=len(warnings))
+        writes[pdir / "index/status.json"] = json.dumps(status).encode()
+
+    def _commit(
+        self,
+        destination: Path,
+        manifest: dict[str, Any],
+        name: str,
+        moves: dict[Path, Path],
+        writes: dict[Path, bytes],
+        backups: str,
+    ) -> None:
+        """Back up, record as pending, then move and write; roll back on any failure."""
+        for n, path in enumerate(writes):
+            if path.exists():
+                backup = f"{backups}/{n}/{path.name}"
+                atomic_write_bytes(destination / backup, path.read_bytes())
+            else:
+                backup = None
+            manifest["backups"].append({"original": str(path), "backup": backup})
+        atomic_write_json(destination / name, manifest)
+        rid = manifest["recycle_id"]
+        pending = (
+            self.workspace.settings.workspace_root
+            / "recycle_pending"
+            / (f"{rid}.json" if name == MANIFEST else f"{rid}.{name}")
+        )
+        atomic_write_json(pending, {"manifest": str(destination / name)})
+        try:
+            for source, target in moves.items():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _move_file(source, target)
+            for path, content in writes.items():
+                atomic_write_bytes(path, content)
+            manifest["status"] = "completed"
+            atomic_write_json(destination / name, manifest)
+        except BaseException:
+            self._rollback(destination, manifest, name)
+            pending.unlink(missing_ok=True)
+            raise
+        finally:
+            for pid in manifest["items"]:
+                self.index.invalidate(pid)
+        pending.unlink(missing_ok=True)
+
     def recover(self) -> None:
         """At startup, finish rolling back any interrupted, previously confirmed transaction."""
         pending_dir = self.workspace.settings.workspace_root / "recycle_pending"
         for pending in sorted(pending_dir.glob("*.json")):
-            destination = realpath(Path(read_json(pending)["manifest"]).parent)
+            record = Path(read_json(pending)["manifest"])
+            destination = realpath(record.parent)
             self._guard_write(destination)
-            if destination.parent.name != RECYCLE:
+            if destination.parent.name != RECYCLE or record.name not in (MANIFEST, RESTORE):
                 raise ValidationProblem("Invalid pending recycle destination")
-            manifest = read_json(destination / "manifest.json")
+            manifest = read_json(destination / record.name)
             if manifest["status"] == "prepared":
-                self._rollback(destination, manifest)
+                self._rollback(destination, manifest, record.name)
             pending.unlink()
 
-    def preview(self, pid: str, iid: str) -> RecyclePlan:
-        return self._plan(pid, iid, dry=True).public
+    def preview(self, pid: str, iid: str, scope: RecycleScope = "scan") -> RecyclePlan:
+        return self._plan(pid, iid, scope, dry=True).public
 
     async def recycle(
-        self, pid: str, iid: str, request: RecycleRequest, reviewer: str | None
+        self,
+        pid: str,
+        iid: str,
+        request: RecycleRequest,
+        reviewer: str | None,
+        scope: RecycleScope = "scan",
     ) -> RecycleResult:
         reviewer = require(reviewer)
         if not request.confirmed:
-            raise ValidationProblem("Confirm moving the whole scan to the recycle bin")
+            raise ValidationProblem("Confirm moving the selection to the recycle bin")
         async with self.workspace.locks("_recycle"), AsyncExitStack() as locks:
             # Lock every active project: sharing and output registration cannot race us.
             pids = sorted(p.project_id for p in self.workspace.list())
             for other in pids:
                 await locks.enter_async_context(self.workspace.locks(other))
             self.index.get_item(pid, iid)
-            if any(j.status not in TERMINAL for j in self.jobs.list()):
+            plan = self._plan(pid, iid, scope)
+            if self._busy(plan.items):
                 raise JobConflict("Wait for running jobs before recycling a CT scan")
-            plan = self._plan(pid, iid)
             if plan.public.token != request.token:
                 raise PreconditionFailed("The scan changed; reopen the recycle confirmation")
             rid = new_ulid()
@@ -464,6 +601,7 @@ class RecycleService:
                 "at": utc_now(),
                 "reviewer": reviewer,
                 "status": "prepared",
+                "source_project": pid,
                 "scan": plan.public.model_dump(),
                 "items": {
                     p: [i.model_dump(mode="json") for i in its] for p, its in plan.items.items()
@@ -487,26 +625,7 @@ class RecycleService:
                         and not any(i.case_id == w.case_id for i in remaining)
                     )
                 ]
-                cfg = self.workspace.get(other)
-                cases = build_cases(
-                    remaining,
-                    warnings,
-                    PhaseRules(tuple(cfg.phase_vocabulary), cfg.phase_mapping),
-                    cfg.phase_priority,
-                )
-                plan.writes[pdir / "index/items.jsonl"] = _jsonl(item_rows(remaining))
-                plan.writes[pdir / "index/cases.jsonl"] = _jsonl(
-                    [c.model_dump(mode="json") for c in cases]
-                )
-                plan.writes[pdir / "index/qc_warnings.jsonl"] = _jsonl(
-                    [w.model_dump(mode="json") for w in warnings]
-                )
-                status = self.index.status(other).model_dump(mode="json")
-                n_items, n_excluded = split_items(i.status for i in remaining)
-                status.update(
-                    n_items=n_items, n_excluded_upstream=n_excluded, n_warnings=len(warnings)
-                )
-                plan.writes[pdir / "index/status.json"] = json.dumps(status).encode()
+                self._index_writes(plan.writes, other, remaining, warnings)
                 journal = pdir / JOURNAL
                 entry = {
                     "recycle_id": rid,
@@ -517,33 +636,8 @@ class RecycleService:
                 plan.writes[journal] = (journal.read_bytes() if journal.exists() else b"") + _jsonl(
                     [entry]
                 )
-            for n, path in enumerate(plan.writes):
-                if path.exists():
-                    backup = f"metadata/{n}/{path.name}"
-                    atomic_write_bytes(destination / backup, path.read_bytes())
-                else:
-                    backup = None
-                manifest["backups"].append({"original": str(path), "backup": backup})
-            atomic_write_json(destination / "manifest.json", manifest)
-            pending = self.workspace.settings.workspace_root / "recycle_pending" / f"{rid}.json"
-            atomic_write_json(pending, {"manifest": str(destination / "manifest.json")})
-            try:
-                for path, rel in plan.moves.items():
-                    to = destination / rel
-                    to.parent.mkdir(parents=True, exist_ok=True)
-                    _move_file(path, to)
-                for path, content in plan.writes.items():
-                    atomic_write_bytes(path, content)
-                manifest["status"] = "completed"
-                atomic_write_json(destination / "manifest.json", manifest)
-            except BaseException:
-                self._rollback(destination, manifest)
-                pending.unlink(missing_ok=True)
-                raise
-            finally:
-                for other in plan.items:
-                    self.index.invalidate(other)
-            pending.unlink(missing_ok=True)
+            moves = {path: destination / rel for path, rel in plan.moves.items()}
+            self._commit(destination, manifest, MANIFEST, moves, plan.writes, "metadata")
             for other in plan.items:
                 self.bus.publish(other, "project.updated", {"fields": ["recycle"]})
             return RecycleResult(

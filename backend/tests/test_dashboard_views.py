@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from scipy import stats  # type: ignore[import-untyped]
 
-from app.curation import state as curation_state
+from app.review.curation import state as curation_state
 from tests.test_analytics_support import (  # noqa: F401  (fixtures)
     CONTRAST,
     ENERGY,
@@ -36,11 +36,21 @@ OUTLIER_ITEM = f"{OUTLIER}.01.complete.-"
 @pytest.fixture
 def rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """Curation status badge: the outlier is `rejected` (CUR-08 reader monkeypatched)."""
-    monkeypatch.setattr(curation_state, "item_statuses", lambda _p: {OUTLIER_ITEM: "rejected"})
+    monkeypatch.setattr(curation_state, "item_statuses", lambda *_: {OUTLIER_ITEM: "rejected"})
+
+
+def test_radiomics_run_paths_alias_the_table_paths(mod_client: TestClient, syn: Synthetic) -> None:
+    old = f"/api/v1/projects/{syn.pid}/radiomics/runs/{syn.run_id}/views"
+    for slug, body in (("run-overview", None), ("correlation", {"filters": {"label": [2]}})):
+        assert ok(mod_client.post(f"{old}/{slug}", json=body)) == ok(
+            view(mod_client, syn, slug, body)
+        )
+    assert_problem(mod_client.post(f"{old}/nope", json={}), "not-found")
 
 
 def test_run_overview(mod_client: TestClient, syn: Synthetic) -> None:
     body = ok(view(mod_client, syn, "run-overview"))
+    assert body["table_id"] == syn.run_id
     n_items = len(syn.items)
     assert body["n_items_ok"] == n_items and body["n_items_failed"] == 1
     assert body["n_items_selected"] == n_items + 1 and body["runtime_s"] == 150
@@ -93,8 +103,10 @@ def test_missing_matrix(mod_client: TestClient, syn: Synthetic) -> None:
     kinds = sorted(c["kind"] for c in body["cells"])
     assert kinds == ["absent", "inf", "nan", "nan", "nan"]
     assert len(body["items"]) == 5 and all(i["n_invalid"] == 1 for i in body["items"])
-    only_glcm = ok(view(mod_client, syn, "missing-matrix", {"feature_class": ["glcm"]}))
-    assert {f["feature_class"] for f in only_glcm["features"]} == {"glcm"}
+    only_glcm = ok(view(mod_client, syn, "missing-matrix", {"groups": ["glcm"]}))
+    assert {f["group"] for f in only_glcm["features"]} == {"glcm"}
+    old_name = ok(view(mod_client, syn, "missing-matrix", {"feature_class": ["glcm"]}))
+    assert old_name["features"] == only_glcm["features"]
 
 
 def test_correlation(mod_client: TestClient, syn: Synthetic) -> None:
@@ -221,6 +233,35 @@ def test_phase_consistency(mod_client: TestClient, syn: Synthetic) -> None:
     sd = float(np.std(diffs, ddof=1))
     assert body["loa_high"] == pytest.approx(body["bias"] + 1.96 * sd, rel=1e-12)
     assert math.isfinite(body["rho"])
+
+
+def test_ANA10_label_pairs_compare_regions_of_the_same_item(
+    mod_client: TestClient, syn: Synthetic
+) -> None:
+    body = ok(view(mod_client, syn, "phase-side-consistency",
+                   {"feature": MEAN, "pair": {"kind": "label"}}))  # fmt: skip
+    both = sorted(i for i in syn.items if (i, 1) in syn.values)
+    assert (body["kind"], body["a"], body["b"]) == ("label", "1", "2")
+    assert body["n_pairs"] == len(both)
+    assert all(p["item_id_a"] == p["item_id_b"] for p in body["points"])
+    a = np.array([syn.values[(i, 1)][MEAN] for i in both])
+    b = np.array([syn.values[(i, 2)][MEAN] for i in both])
+    sel = body["selected"]
+    assert sel["feature"] == MEAN and sel["n"] == len(both)
+    expected = stats.wilcoxon(b, a) if sel["test"] == "wilcoxon" else stats.ttest_rel(b, a)
+    assert sel["test"] in ("paired_t", "wilcoxon")
+    assert sel["p"] == pytest.approx(float(expected.pvalue))
+    assert {r["feature"] for r in body["results"]} >= {MEAN}
+    assert all(r["q"] is None or r["q"] >= r["p"] for r in body["results"])
+    forced = ok(view(mod_client, syn, "phase-side-consistency",
+                     {"feature": MEAN, "pair": {"kind": "label"}, "test": "default"}))  # fmt: skip
+    assert forced["selected"]["test"] == "paired_t"
+    assert forced["selected"]["effect_name"] == "cohens_dz"
+    assert_problem(
+        view(mod_client, syn, "phase-side-consistency",
+             {"feature": MEAN, "pair": {"kind": "label", "a": "2", "b": "2"}}),
+        "validation",
+    )  # fmt: skip
 
 
 def test_view_problems(mod_client: TestClient, syn: Synthetic) -> None:

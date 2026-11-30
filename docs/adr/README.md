@@ -9,7 +9,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0001 | Web app first; Electron as a thin shell later | Accepted (amended by 0054) |
 | 0002 | Project-folder storage; no database server | Accepted (amended by 0014) |
 | 0003 | Client-side rendering with NiiVue | Accepted |
-| 0004 | No accounts; link sharing; reviewer name stamp | Accepted (amended by 0019) |
+| 0004 | No accounts; link sharing; reviewer name stamp | Accepted (amended by 0019, 0070) |
 | 0005 | Register data in place with path aliases | Accepted (amended by 0014) |
 | 0006 | Radiomics via engine adapter; PyRadiomics default; IBSI reference hidden from the GUI | Accepted (spike passed; pinned upstream commit; amended by 0016) |
 | 0007 | One OCI image for Docker and udocker | Superseded by 0051 |
@@ -23,7 +23,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0015 | Segmentation sets per item | Accepted |
 | 0016 | Tasks and plugins: one contract, builtin and external runtimes | Accepted (amended by 0018; DICOM execution in §3 partially superseded by 0035) |
 | 0017 | DICOM converter as a task; metadata analyzers as separate, composable tasks | Accepted (amended by 0020, 0026) |
-| 0018 | First-party plugin platform and Plugin Library | Accepted |
+| 0018 | First-party plugin platform and Plugin Library | Accepted (extended by 0067) |
 | 0019 | Neutral projects, study packs, view-only links | Accepted |
 | 0020 | `metadata.jsonl` belongs to the converter; plugin data lives in layers | Accepted (amended by 0026) |
 | 0021 | CT tools without a project; workspace tasks; the converter overlay | Accepted (write-once clause partially superseded by 0029) |
@@ -34,7 +34,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0026 | Phase selection is native to the app, not a curation decision | Accepted (Explorer editing clause superseded by 0031) |
 | 0027 | Open mode: attach a segmentation from anywhere under the shared folders; it travels into the import | Accepted |
 | 0028 | One "Layout" menu in the title bar; a neutral active indicator | Accepted |
-| 0029 | Explicit scan recycling with full audit metadata | Accepted (partially supersedes 0014 and 0021 for CUR-16) |
+| 0029 | Explicit scan recycling with full audit metadata | Accepted (partially supersedes 0014 and 0021 for CUR-16; restore and permanent delete superseded by 0058; scope extended by 0062) |
 | 0030 | Dataset-local projects with a lightweight global workspace | Accepted (partially supersedes 0002 and 0014) |
 | 0031 | Explorer phases are read-only indicators | Accepted (partially supersedes 0026) |
 | 0032 | nnU-Net v2 inference as a partitioned external segmentation task | Superseded by 0033 |
@@ -60,9 +60,19 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0052 | Source operations: one record owner, flows in their own modules | Accepted (extends 0035) |
 | 0053 | SLURM v2: several jobs at once, job arrays and a sandbox on compute nodes | Proposed (extends 0034) |
 | 0054 | Electron: which backend the desktop app starts on each operating system | Accepted (amends 0001) |
-| 0055 | Running Radiology Workbench as a SLURM job with validated compute profiles | Accepted (amends 0004 for the app job, 0034, 0043, 0051; transport of §5 open) |
-| 0056 | Storage locations: one registry for local directories and managed HPC workspaces | Accepted (extends 0005, 0014, 0030) |
-| 0057 | One settings file and a per-installation session code for the app job | Accepted (supersedes 0055 §2 settings and §4 code lifetime; amends R2) |
-| 0058 | CPU-heavy builtin tasks as their own scheduler jobs | Proposed (amends 0055 §7, §9) |
-| 0059 | Phase selection is one drop-down, not one button per phase | Accepted (partially supersedes 0026) |
-| 0060 | "Accept guess" also accepts the imported phase_guess | Accepted (extends 0026) |
+| 0055 | Phase selection is one drop-down, not one button per phase | Accepted (partially supersedes 0026) |
+| 0056 | "Accept guess" also accepts the imported phase_guess | Accepted (extends 0026) |
+| 0057 | Scans are grouped by DICOM exam and series, for display only | Accepted (extends 0011) |
+| 0058 | Recycle bin panel: restore and permanent delete | Accepted (partially supersedes 0029) |
+| 0059 | Derived tumor regions as a task plugin; combined runs and label pairs for analysis | Accepted (extends 0006, 0015, 0016) |
+| 0060 | The dashboard and analyses read analysis tables, not radiomics runs | Accepted (extends 0009, 0012, 0016) |
+| 0061 | The VOI extractor measures lesions and writes the training contract | Accepted (extends 0050, 0060) |
+| 0062 | Recycle an individual VOI | Accepted (extends 0029 and 0058) |
+| 0063 | Running Radiology Workbench as a SLURM job with validated compute profiles | Accepted (amends 0004 for the app job, 0034, 0043, 0051; transport of §5 open) |
+| 0064 | Storage locations: one registry for local directories and managed HPC workspaces | Accepted (extends 0005, 0014, 0030) |
+| 0065 | One settings file and a per-installation session code for the app job | Accepted (supersedes 0063 §2 settings and §4 code lifetime; amends R2) |
+| 0066 | CPU-heavy builtin tasks as their own scheduler jobs | Proposed (amends 0063 §7, §9) |
+| 0067 | Medical imaging research platform as an incrementally modular monolith | Accepted (direction; extends 0018, 0019) |
+| 0068 | Artifact revisions, review validity and scientific provenance, added beside existing identifiers | Accepted (direction; record formats Proposed for Wave 1) |
+| 0069 | Keep the working execution mechanisms; converge on contracts, not on one runtime | Accepted (direction; extends 0016, 0034) |
+| 0070 | Workspace trust profiles and a browser request guard | Accepted (amends 0004) |

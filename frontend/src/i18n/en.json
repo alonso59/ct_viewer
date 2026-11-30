@@ -305,6 +305,14 @@
     "name": "{{case}} · {{part}} · {{scope}}",
     "scanShort": "Scan {{scan}}"
   },
+  "scanGroup": {
+    "examDay": "Exam · day {{day}}",
+    "examDayNth": "Exam · day {{day}} ({{n}})",
+    "examNth": "Exam {{n}}",
+    "series": "Series {{number}}",
+    "seriesUnnumbered": "Series",
+    "other": "Other scans"
+  },
   "home": {
     "importBundle": "Import project bundle…",
     "importBundleHelp": "Open a .zip exported from another workspace",
@@ -692,6 +700,8 @@
     "saved": "{{status}} · {{target}} · {{id}}",
     "target": {
       "case": "Whole case",
+      "scan": "Whole scan",
+      "scanIndex": "Whole scan {{scan}}",
       "label": "Target",
       "labelName": "Label: {{name}}",
       "seg": "Segmentation (all labels)",
@@ -724,12 +734,17 @@
     "title": "Who is reviewing?"
   },
   "radiomics": {
-    "newRun": "New radiomics run",
-    "runMeta": "{{items}} items · {{features}} features · {{ago}}"
+    "newRun": "New radiomics run"
   },
   "dashboard": {
-    "noRuns": "No completed runs yet.",
-    "tabTitle": "Dashboard"
+    "instanceMeta": "{{count}} × {{name}} · {{items}} items · {{columns}} columns · {{ago}}",
+    "kind": {
+      "radiomics": "Radiomics",
+      "voi_lesions": "VOI lesions"
+    },
+    "noRuns": "No finished analysis table yet.",
+    "tabTitle": "Dashboard",
+    "tableMeta": "{{items}} items · {{columns}} columns · {{ago}}"
   },
   "measurements": {
     "class": "Class",
@@ -929,6 +944,19 @@
   },
   "rad": {
     "title": "Radiomics settings",
+    "combine": "Combine",
+    "combineHelp": "Join finished runs with the same settings into one run, e.g. the whole tumor and its derived regions, to analyze them together. Each item and label may come from one run only.",
+    "combineLabels_one": "{{count}} label · {{set}}",
+    "combineLabels_other": "{{count}} labels · {{set}}",
+    "combineName": "Name of the combined run",
+    "combineOpen": "Combine runs…",
+    "combineOtherSettings": "Different settings from the first run picked",
+    "combineTitle": "Combine radiomics runs",
+    "combined": "Combined run {{name}} created",
+    "combinedBadge": "combined",
+    "combinedHelp_one": "Joins {{count}} run",
+    "combinedHelp_other": "Joins {{count}} runs",
+    "combining": "Combining…",
     "newRun": "New radiomics run",
     "runs": "Runs",
     "noRuns": "No runs yet",
@@ -1089,12 +1117,45 @@
   },
   "recycle": {
     "button": "Move scan to recycle bin",
+    "voiButton": "Move VOI to recycle bin",
+    "voiTitle": "Recycle {{case}} · scan {{scan}} · {{voi}}?",
+    "voiHelp": "Move the selected VOI and its registered outputs to the recycle bin. The full scan and any other VOIs stay available.",
+    "scope": "Items to recycle",
+    "wholeScan": "Whole scan",
     "title": "Recycle {{case}} · scan {{scan}}?",
     "help": "Move this CT scan, its VOIs, segmentations and registered outputs to the dataset recycle bin, and remove its active metadata and feature rows. The original metadata and file locations are kept.",
     "counts": "{{items}} items · {{files}} files · {{rows}} metadata records",
     "shared_one": "This dataset is used by {{count}} project. Its scan list will update too.",
     "shared_other": "This dataset is used by {{count}} projects. Their scan lists will update too.",
-    "moving": "Moving scan…"
+    "moving": "Moving to recycle bin…"
+  },
+  "recycleBin": {
+    "title": "Recycle bin",
+    "open": "Recycle bin…",
+    "help": "Scans moved to the dataset recycle bin. Restore one to put its files and metadata back, or delete it permanently.",
+    "scan": "Case · scan",
+    "at": "Recycled",
+    "reviewer": "Reviewer",
+    "files": "Files",
+    "projects_one": " · shared by {{count}} project",
+    "projects_other": " · shared by {{count}} projects",
+    "missing": "Folder missing",
+    "missingHelp": "The recycle bin folder of this scan was moved or deleted outside the app; it can only be removed from this list.",
+    "empty": "The recycle bin is empty.",
+    "restore": "Restore",
+    "restoreLabel": "Restore {{scan}}",
+    "restoreTitle": "Restore {{scan}}?",
+    "restoreHelp": "Move the files back to their original folders and put the metadata, feature rows and scan list entries back. Changes made since the recycle are kept.",
+    "restoreCounts": "{{items}} items · {{files}} files · {{tables}} metadata files updated",
+    "restoring": "Restoring…",
+    "restored": "{{scan}} restored",
+    "delete": "Delete permanently",
+    "deleteLabel": "Delete {{scan}} permanently",
+    "deleteTitle": "Delete {{scan}} permanently?",
+    "deleteHelp": "This removes its {{files}} files, the metadata backups and the recycle record. It cannot be undone.",
+    "typeToConfirm": "Type {{id}} to confirm",
+    "deleting": "Deleting…",
+    "deleted": "{{scan}} deleted permanently"
   },
   "dataset": {
     "folder": "Dataset folder",

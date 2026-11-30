@@ -117,7 +117,7 @@
     "type": "object"
    },
    "AnalysisSpec": {
-    "description": "Run + filter + unit + question type + variable (+ optional confounder).\n\n`balance` compares `variable` x `confounder` (both categorical). `paired` is rejected\nwith `validation`.",
+    "description": "Table + filter + unit + question type + variable (+ optional confounder).\n\n`balance` compares `variable` x `confounder` (both categorical). `paired` is rejected\nwith `validation`. Specs saved before analysis tables name the table `run_id`.",
     "properties": {
      "confounder": {
       "anyOf": [
@@ -129,20 +129,6 @@
        }
       ],
       "title": "Confounder"
-     },
-     "feature_class": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Feature Class"
      },
      "features": {
       "anyOf": [
@@ -161,6 +147,20 @@
      "filters": {
       "$ref": "#/components/schemas/GlobalFilters"
      },
+     "groups": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Groups"
+     },
      "name": {
       "default": "",
       "maxLength": 200,
@@ -178,8 +178,8 @@
       "title": "Question",
       "type": "string"
      },
-     "run_id": {
-      "title": "Run Id",
+     "table_id": {
+      "title": "Table Id",
       "type": "string"
      },
      "test": {
@@ -208,7 +208,7 @@
      }
     },
     "required": [
-     "run_id",
+     "table_id",
      "question"
     ],
     "title": "AnalysisSpec",
@@ -277,8 +277,8 @@
       "title": "Question",
       "type": "string"
      },
-     "run_id": {
-      "title": "Run Id",
+     "table_id": {
+      "title": "Table Id",
       "type": "string"
      },
      "variable": {
@@ -297,7 +297,7 @@
      "analysis_id",
      "name",
      "created_at",
-     "run_id",
+     "table_id",
      "question",
      "variable",
      "confounder",
@@ -428,20 +428,6 @@
       ],
       "title": "Feature"
      },
-     "feature_class": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Feature Class"
-     },
      "features": {
       "anyOf": [
        {
@@ -458,6 +444,20 @@
      },
      "filters": {
       "$ref": "#/components/schemas/GlobalFilters"
+     },
+     "groups": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Groups"
      },
      "test": {
       "default": "auto",
@@ -912,6 +912,123 @@
     "title": "BinDef",
     "type": "object"
    },
+   "BindingReport": {
+    "description": "Read-only: the latest mask decisions classified against today's content; counts and\nstate are unchanged by it.",
+    "properties": {
+     "by_actor": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "By Actor",
+      "type": "object"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "enum": [
+        "current",
+        "earlier-content",
+        "legacy-unverified"
+       ]
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "earlier_content": {
+      "items": {
+       "$ref": "#/components/schemas/BindingRow"
+      },
+      "title": "Earlier Content",
+      "type": "array"
+     },
+     "n_decisions": {
+      "title": "N Decisions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n_decisions",
+     "counts",
+     "by_actor",
+     "earlier_content"
+    ],
+    "title": "BindingReport",
+    "type": "object"
+   },
+   "BindingRow": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "case_id": {
+      "title": "Case Id",
+      "type": "string"
+     },
+     "event_id": {
+      "title": "Event Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "status": {
+      "enum": [
+       "rejected",
+       "needs_major_correction",
+       "wrong_side_suspected",
+       "needs_minor_correction",
+       "missing",
+       "cannot_assess",
+       "accepted",
+       "not_reviewed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "case_id",
+     "item_id",
+     "target",
+     "seg_id",
+     "status",
+     "reviewer",
+     "at",
+     "event_id"
+    ],
+    "title": "BindingRow",
+    "type": "object"
+   },
    "Body_import_bundle_api_v1_projects_import_bundle_post": {
     "properties": {
      "bundle": {
@@ -1362,7 +1479,7 @@
       "type": "string"
      },
      "targets": {
-      "description": "Case-target keys",
+      "description": "Case- and scan-target keys",
       "items": {
        "$ref": "#/components/schemas/TargetState"
       },
@@ -2209,6 +2326,31 @@
     "title": "ColumnProgress",
     "type": "object"
    },
+   "CombineRequest": {
+    "description": "Join finished runs with the same settings into one new run.",
+    "properties": {
+     "name": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Name",
+      "type": "string"
+     },
+     "run_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 2,
+      "title": "Run Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "run_ids"
+    ],
+    "title": "CombineRequest",
+    "type": "object"
+   },
    "CommandInfo": {
     "properties": {
      "available": {
@@ -2715,6 +2857,16 @@
      },
      "pair": {
       "$ref": "#/components/schemas/PairSpec"
+     },
+     "test": {
+      "default": "auto",
+      "enum": [
+       "auto",
+       "default",
+       "alternative"
+      ],
+      "title": "Test",
+      "type": "string"
      }
     },
     "required": [
@@ -2751,7 +2903,8 @@
      "kind": {
       "enum": [
        "phase",
-       "side"
+       "side",
+       "label"
       ],
       "title": "Kind",
       "type": "string"
@@ -2778,6 +2931,11 @@
       ],
       "title": "Loa Low"
      },
+     "n_dropped": {
+      "default": 0,
+      "title": "N Dropped",
+      "type": "integer"
+     },
      "n_pairs": {
       "title": "N Pairs",
       "type": "integer"
@@ -2787,6 +2945,13 @@
        "$ref": "#/components/schemas/PairPoint"
       },
       "title": "Points",
+      "type": "array"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRow"
+      },
+      "title": "Results",
       "type": "array"
      },
      "rho": {
@@ -2810,6 +2975,9 @@
        }
       ],
       "title": "Sd Diff"
+     },
+     "selected": {
+      "$ref": "#/components/schemas/ResultRow"
      }
     },
     "required": [
@@ -2823,7 +2991,9 @@
      "loa_low",
      "loa_high",
      "rho",
-     "points"
+     "points",
+     "selected",
+     "results"
     ],
     "title": "ConsistencyResponse",
     "type": "object"
@@ -3157,7 +3327,10 @@
    },
    "CorrelationRequest": {
     "properties": {
-     "feature_class": {
+     "filters": {
+      "$ref": "#/components/schemas/GlobalFilters"
+     },
+     "groups": {
       "anyOf": [
        {
         "items": {
@@ -3169,10 +3342,7 @@
         "type": "null"
        }
       ],
-      "title": "Feature Class"
-     },
-     "filters": {
-      "$ref": "#/components/schemas/GlobalFilters"
+      "title": "Groups"
      },
      "max_features": {
       "default": 200,
@@ -3325,6 +3495,17 @@
       "title": "Reviewer",
       "type": "string"
      },
+     "scan_idx": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scan Idx"
+     },
      "schema_version": {
       "const": 1,
       "default": 1,
@@ -3463,6 +3644,19 @@
      }
     },
     "title": "DefaultBody",
+    "type": "object"
+   },
+   "DeleteRequest": {
+    "properties": {
+     "confirmed": {
+      "title": "Confirmed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "confirmed"
+    ],
+    "title": "DeleteRequest",
     "type": "object"
    },
    "DescriptiveRow": {
@@ -3946,20 +4140,6 @@
        }
       ]
      },
-     "feature_class": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Feature Class"
-     },
      "features": {
       "anyOf": [
        {
@@ -3976,6 +4156,20 @@
      },
      "filters": {
       "$ref": "#/components/schemas/GlobalFilters"
+     },
+     "groups": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Groups"
      },
      "n_components": {
       "default": 2,
@@ -4426,6 +4620,7 @@
         "type": "null"
        }
       ],
+      "description": "For a scan target, any item in the scan",
       "title": "Item Id"
      },
      "priority": {
@@ -4504,9 +4699,10 @@
       "examples": [
        "seg",
        "label:2",
+       "scan",
        "case"
       ],
-      "pattern": "^(seg|voi_mask|side|case|label:[0-9]+)$",
+      "pattern": "^(seg|voi_mask|side|case|scan|label:[0-9]+)$",
       "title": "Target",
       "type": "string"
      }
@@ -5374,20 +5570,6 @@
       ],
       "title": "Feature"
      },
-     "feature_class": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Feature Class"
-     },
      "features": {
       "anyOf": [
        {
@@ -5404,6 +5586,20 @@
      },
      "filters": {
       "$ref": "#/components/schemas/GlobalFilters"
+     },
+     "groups": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Groups"
      },
      "test": {
       "default": "auto",
@@ -7384,8 +7580,8 @@
       "title": "Feature",
       "type": "string"
      },
-     "feature_class": {
-      "title": "Feature Class",
+     "group": {
+      "title": "Group",
       "type": "string"
      },
      "n_absent": {
@@ -7403,7 +7599,7 @@
     },
     "required": [
      "feature",
-     "feature_class",
+     "group",
      "n_nan",
      "n_inf",
      "n_absent"
@@ -7457,7 +7653,10 @@
    },
    "MissingMatrixRequest": {
     "properties": {
-     "feature_class": {
+     "filters": {
+      "$ref": "#/components/schemas/GlobalFilters"
+     },
+     "groups": {
       "anyOf": [
        {
         "items": {
@@ -7469,10 +7668,7 @@
         "type": "null"
        }
       ],
-      "title": "Feature Class"
-     },
-     "filters": {
-      "$ref": "#/components/schemas/GlobalFilters"
+      "title": "Groups"
      },
      "max_cells": {
       "default": 50000,
@@ -8180,7 +8376,10 @@
    },
    "OutliersRequest": {
     "properties": {
-     "feature_class": {
+     "filters": {
+      "$ref": "#/components/schemas/GlobalFilters"
+     },
+     "groups": {
       "anyOf": [
        {
         "items": {
@@ -8192,10 +8391,7 @@
         "type": "null"
        }
       ],
-      "title": "Feature Class"
-     },
-     "filters": {
-      "$ref": "#/components/schemas/GlobalFilters"
+      "title": "Groups"
      },
      "min_feature_pct": {
       "default": 5.0,
@@ -8724,7 +8920,7 @@
     "type": "object"
    },
    "PairSpec": {
-    "description": "`phase`: same case/scope/side/label across phases a vs b (default: first two phases\nby priority present). `side`: same scan/label, VOI sides a vs b (default L vs R).",
+    "description": "`phase`: same case/scope/side/label/instance across phases a vs b (default: first two\nphases by priority present). `side`: same scan/label/instance, VOI sides a vs b (default L\nvs R).\n`label`: same item, labels a vs b given as values (default: the two lowest present).",
     "properties": {
      "a": {
       "anyOf": [
@@ -8752,7 +8948,8 @@
       "default": "phase",
       "enum": [
        "phase",
-       "side"
+       "side",
+       "label"
       ],
       "title": "Kind",
       "type": "string"
@@ -9430,7 +9627,7 @@
         "runner",
         "segmentation",
         "event_store",
-        "features_run"
+        "analysis_table"
        ],
        "type": "string"
       },
@@ -10470,6 +10667,88 @@
     "title": "Recommendation",
     "type": "object"
    },
+   "RecycleBinEntry": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "case_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Id"
+     },
+     "item_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Item Ids",
+      "type": "array"
+     },
+     "n_files": {
+      "title": "N Files",
+      "type": "integer"
+     },
+     "projects": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Projects",
+      "type": "array"
+     },
+     "recycle_id": {
+      "title": "Recycle Id",
+      "type": "string"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "scan_idx": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scan Idx"
+     },
+     "scope": {
+      "default": "scan",
+      "enum": [
+       "scan",
+       "voi"
+      ],
+      "title": "Scope",
+      "type": "string"
+     }
+    },
+    "required": [
+     "recycle_id",
+     "at",
+     "reviewer",
+     "case_id",
+     "scan_idx",
+     "item_ids",
+     "n_files",
+     "projects",
+     "available"
+    ],
+    "title": "RecycleBinEntry",
+    "type": "object"
+   },
    "RecyclePlan": {
     "properties": {
      "case_id": {
@@ -10504,6 +10783,15 @@
      },
      "scan_idx": {
       "title": "Scan Idx",
+      "type": "string"
+     },
+     "scope": {
+      "default": "scan",
+      "enum": [
+       "scan",
+       "voi"
+      ],
+      "title": "Scope",
       "type": "string"
      },
      "token": {
@@ -10761,6 +11049,108 @@
     "title": "Resources",
     "type": "object"
    },
+   "RestorePlan": {
+    "properties": {
+     "case_id": {
+      "title": "Case Id",
+      "type": "string"
+     },
+     "item_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Item Ids",
+      "type": "array"
+     },
+     "n_files": {
+      "title": "N Files",
+      "type": "integer"
+     },
+     "n_metadata_files": {
+      "title": "N Metadata Files",
+      "type": "integer"
+     },
+     "projects": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Projects",
+      "type": "array"
+     },
+     "recycle_id": {
+      "title": "Recycle Id",
+      "type": "string"
+     },
+     "scan_idx": {
+      "title": "Scan Idx",
+      "type": "string"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "recycle_id",
+     "case_id",
+     "scan_idx",
+     "item_ids",
+     "n_files",
+     "n_metadata_files",
+     "projects",
+     "token"
+    ],
+    "title": "RestorePlan",
+    "type": "object"
+   },
+   "RestoreRequest": {
+    "properties": {
+     "confirmed": {
+      "title": "Confirmed",
+      "type": "boolean"
+     },
+     "token": {
+      "minLength": 1,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "confirmed",
+     "token"
+    ],
+    "title": "RestoreRequest",
+    "type": "object"
+   },
+   "RestoreResult": {
+    "properties": {
+     "item_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Item Ids",
+      "type": "array"
+     },
+     "project_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Project Ids",
+      "type": "array"
+     },
+     "recycle_id": {
+      "title": "Recycle Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "recycle_id",
+     "item_ids",
+     "project_ids"
+    ],
+    "title": "RestoreResult",
+    "type": "object"
+   },
    "ResultRow": {
     "description": "One tested feature (or the single balance-check row).",
     "properties": {
@@ -10785,7 +11175,8 @@
          "epsilon_squared",
          "spearman_rho",
          "pearson_r",
-         "cramers_v"
+         "cramers_v",
+         "cohens_dz"
         ],
         "type": "string"
        },
@@ -10865,7 +11256,9 @@
          "spearman",
          "pearson",
          "chi2",
-         "fisher"
+         "fisher",
+         "paired_t",
+         "wilcoxon"
         ],
         "type": "string"
        },
@@ -11274,6 +11667,13 @@
      "settings": {
       "$ref": "#/components/schemas/RadiomicsSettings"
      },
+     "sources": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
      "started_at": {
       "anyOf": [
        {
@@ -11425,12 +11825,22 @@
       "title": "Errors",
       "type": "array"
      },
+     "n_cases_with_several": {
+      "default": 0,
+      "title": "N Cases With Several",
+      "type": "integer"
+     },
      "n_errors": {
       "title": "N Errors",
       "type": "integer"
      },
      "n_features": {
       "title": "N Features",
+      "type": "integer"
+     },
+     "n_instances": {
+      "default": 0,
+      "title": "N Instances",
       "type": "integer"
      },
      "n_items_failed": {
@@ -11475,10 +11885,6 @@
       "title": "Phase Changed",
       "type": "array"
      },
-     "run_id": {
-      "title": "Run Id",
-      "type": "string"
-     },
      "runtime_s": {
       "anyOf": [
        {
@@ -11493,10 +11899,14 @@
      "status": {
       "title": "Status",
       "type": "string"
+     },
+     "table_id": {
+      "title": "Table Id",
+      "type": "string"
      }
     },
     "required": [
-     "run_id",
+     "table_id",
      "name",
      "status",
      "n_items_selected",
@@ -11539,6 +11949,31 @@
      "total"
     ],
     "title": "RunProgress",
+    "type": "object"
+   },
+   "RunResume": {
+    "additionalProperties": false,
+    "properties": {
+     "accept_changes": {
+      "default": false,
+      "description": "Resume although the task code, manifest or app release changed since the last attempt; the exception is recorded in the run's provenance",
+      "title": "Accept Changes",
+      "type": "boolean"
+     },
+     "expected_attempt": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Attempt"
+     }
+    },
+    "title": "RunResume",
     "type": "object"
    },
    "RunSelection": {
@@ -11667,6 +12102,13 @@
      },
      "selection": {
       "$ref": "#/components/schemas/RunSelection"
+     },
+     "sources": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
      },
      "started_at": {
       "anyOf": [
@@ -14509,6 +14951,61 @@
     "title": "SummaryResponse",
     "type": "object"
    },
+   "TableColumn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "group": {
+      "default": "",
+      "title": "Group",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "unit": {
+      "default": "",
+      "title": "Unit",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "TableColumn",
+    "type": "object"
+   },
+   "TableCounts": {
+    "properties": {
+     "columns": {
+      "default": 0,
+      "title": "Columns",
+      "type": "integer"
+     },
+     "items": {
+      "default": 0,
+      "title": "Items",
+      "type": "integer"
+     },
+     "observations": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observations"
+     }
+    },
+    "title": "TableCounts",
+    "type": "object"
+   },
    "TableCreate": {
     "properties": {
      "columns": {
@@ -14613,6 +15110,88 @@
     "title": "TableInfo",
     "type": "object"
    },
+   "TableManifest": {
+    "description": "`table.json` of a task table; built from `run.json` for a radiomics run.",
+    "properties": {
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/TableColumn"
+      },
+      "title": "Columns",
+      "type": "array"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/TableCounts"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "grain": {
+      "default": "label",
+      "enum": [
+       "label",
+       "instance"
+      ],
+      "title": "Grain",
+      "type": "string"
+     },
+     "instance_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Instance Name"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "labels": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Labels",
+      "type": "array"
+     },
+     "producer": {
+      "$ref": "#/components/schemas/TableProducer"
+     },
+     "roles": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Roles",
+      "type": "object"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "table_id": {
+      "title": "Table Id",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "table_id",
+     "kind",
+     "title",
+     "status",
+     "created_at",
+     "producer"
+    ],
+    "title": "TableManifest",
+    "type": "object"
+   },
    "TablePatch": {
     "properties": {
      "columns": {
@@ -14655,6 +15234,98 @@
      }
     },
     "title": "TablePatch",
+    "type": "object"
+   },
+   "TableProducer": {
+    "properties": {
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "task": {
+      "title": "Task",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task",
+     "run_id"
+    ],
+    "title": "TableProducer",
+    "type": "object"
+   },
+   "TableSummary": {
+    "properties": {
+     "counts": {
+      "$ref": "#/components/schemas/TableCounts"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "grain": {
+      "default": "label",
+      "enum": [
+       "label",
+       "instance"
+      ],
+      "title": "Grain",
+      "type": "string"
+     },
+     "instance_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Instance Name"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "labels": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Labels",
+      "type": "array"
+     },
+     "producer": {
+      "$ref": "#/components/schemas/TableProducer"
+     },
+     "roles": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Roles",
+      "type": "object"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "table_id": {
+      "title": "Table Id",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "table_id",
+     "kind",
+     "title",
+     "status",
+     "created_at",
+     "producer"
+    ],
+    "title": "TableSummary",
     "type": "object"
    },
    "TargetState": {
@@ -14704,6 +15375,17 @@
      "reviewer": {
       "title": "Reviewer",
       "type": "string"
+     },
+     "scan_idx": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scan Idx"
      },
      "seg_id": {
       "anyOf": [
@@ -15190,7 +15872,8 @@
         "masks",
         "features",
         "metadata",
-        "annotations"
+        "annotations",
+        "tables"
        ],
        "type": "string"
       },
@@ -16354,7 +17037,9 @@
          "spearman",
          "pearson",
          "chi2",
-         "fisher"
+         "fisher",
+         "paired_t",
+         "wilcoxon"
         ],
         "type": "string"
        },
@@ -16375,7 +17060,9 @@
          "spearman",
          "pearson",
          "chi2",
-         "fisher"
+         "fisher",
+         "paired_t",
+         "wilcoxon"
         ],
         "type": "string"
        },
@@ -16648,7 +17335,7 @@
     "type": "object"
    },
    "UnitSpec": {
-    "description": "Unit of analysis: one label, one scope, one phase per case.\n\n`phase = null` picks, per case, the item whose phase ranks first in the project phase\npriority. `aggregate` resolves > 1 item per case: `first` (by phase priority, then\nscan, side), `mean` (feature means), or `none` (keep every item; triggers REC-NONINDEP).\n`label`/`scope` default to the most frequent in the filtered run.",
+    "description": "Unit of analysis: one label, one scope, one phase per case.\n\n`phase = null` picks, per case, the item whose phase ranks first in the project phase\npriority. `aggregate` resolves > 1 item per case: `first` (by phase priority, then\nscan, instance, side), `mean` (feature means), or `none` (keep every item; triggers\nREC-NONINDEP).\n`label`/`scope` default to the most frequent in the filtered run.",
     "properties": {
      "aggregate": {
       "default": "first",
@@ -17481,6 +18168,208 @@
     "title": "VoiCaseRow",
     "type": "object"
    },
+   "VoiProfile": {
+    "description": "A sampling profile of a run (schema 2, as `sampling_profile.json`); `name` when saved.",
+    "properties": {
+     "lesion_volumes_mm3": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Lesion Volumes Mm3",
+      "type": "array"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+     },
+     "saved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Saved At"
+     },
+     "saved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Saved By"
+     }
+    },
+    "required": [
+     "profile"
+    ],
+    "title": "VoiProfile",
+    "type": "object"
+   },
+   "VoiProfileSettings": {
+    "additionalProperties": false,
+    "description": "Profile settings to change; the run's own settings fill the rest.",
+    "properties": {
+     "balancing_alpha": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Balancing Alpha"
+     },
+     "bin_percentiles": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 9,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bin Percentiles"
+     },
+     "budget_by_bin": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget By Bin"
+     },
+     "hu_window": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hu Window"
+     },
+     "patch_size_candidates": {
+      "anyOf": [
+       {
+        "items": {
+         "items": {
+          "type": "integer"
+         },
+         "type": "array"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Patch Size Candidates"
+     },
+     "role_priors_by_bin": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": {
+          "type": "number"
+         },
+         "propertyNames": {
+          "enum": [
+           "center",
+           "border",
+           "context"
+          ]
+         },
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role Priors By Bin"
+     }
+    },
+    "title": "VoiProfileSettings",
+    "type": "object"
+   },
+   "VoiProfileSummary": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "num_lesions": {
+      "title": "Num Lesions",
+      "type": "integer"
+     },
+     "saved_at": {
+      "title": "Saved At",
+      "type": "string"
+     },
+     "saved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Saved By"
+     },
+     "settings_hash": {
+      "title": "Settings Hash",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "saved_at",
+     "settings_hash",
+     "num_lesions"
+    ],
+    "title": "VoiProfileSummary",
+    "type": "object"
+   },
    "VoiRegion": {
     "properties": {
      "id": {
@@ -17661,12 +18550,28 @@
       "title": "Labels",
       "type": "array"
      },
+     "largest_lesion_ml": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Largest Lesion Ml"
+     },
      "mask": {
       "title": "Mask",
       "type": "string"
      },
      "n": {
       "title": "N",
+      "type": "integer"
+     },
+     "n_lesions": {
+      "default": 0,
+      "title": "N Lesions",
       "type": "integer"
      },
      "region": {
@@ -17890,6 +18795,11 @@
       "title": "N Cases",
       "type": "integer"
      },
+     "n_lesions": {
+      "default": 0,
+      "title": "N Lesions",
+      "type": "integer"
+     },
      "n_review": {
       "title": "N Review",
       "type": "integer"
@@ -17900,6 +18810,11 @@
      },
      "n_vois": {
       "title": "N Vois",
+      "type": "integer"
+     },
+     "n_vois_with_lesions": {
+      "default": 0,
+      "title": "N Vois With Lesions",
       "type": "integer"
      },
      "n_warnings": {
@@ -18625,7 +19540,7 @@
  },
  "info": {
   "title": "Radiology Workbench",
-  "version": "3.4.1"
+  "version": "3.7.1"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -21138,6 +22053,268 @@
     ]
    }
   },
+  "/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profile": {
+   "post": {
+    "description": "The run's sampling profile with these settings over the run's own, from its measured\nlesions (no volume is read), plus the lesion volumes for the distribution.",
+    "operationId": "recompute_profile_api_v1_plugins_voi_projects__pid__runs__rid__profile_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiProfileSettings"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiProfile"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Recompute Profile",
+    "tags": [
+     "voi"
+    ]
+   }
+  },
+  "/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profiles": {
+   "get": {
+    "description": "The run's saved profile variants.",
+    "operationId": "list_profiles_api_v1_plugins_voi_projects__pid__runs__rid__profiles_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/VoiProfileSummary"
+         },
+         "title": "Response List Profiles Api V1 Plugins Voi Projects  Pid  Runs  Rid  Profiles Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Profiles",
+    "tags": [
+     "voi"
+    ]
+   }
+  },
+  "/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profiles/{name}": {
+   "put": {
+    "description": "Compute and save a named variant (replacing one of the same name).",
+    "operationId": "save_profile_api_v1_plugins_voi_projects__pid__runs__rid__profiles__name__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "X-Reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiProfileSettings"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VoiProfile"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Profile",
+    "tags": [
+     "voi"
+    ]
+   }
+  },
+  "/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profiles/{name}/export": {
+   "get": {
+    "description": "A profile as the sampler reads it: `run` is the one the run wrote, else a saved variant.",
+    "operationId": "export_profile_api_v1_plugins_voi_projects__pid__runs__rid__profiles__name__export_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {}
+      },
+      "description": "sampling_profile.json"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Profile",
+    "tags": [
+     "voi"
+    ]
+   }
+  },
   "/api/v1/plugins/voi/projects/{pid}/runs/{rid}/results": {
    "get": {
     "description": "A page of the VOIs a `voi.extract` run wrote (its `voi_catalog.jsonl`), by scan or by case.\n\nThe summary covers the whole run; the filters (`q` matches case and scan ids; `review` is an\nuncertain side or a warning) cut the rows; a scan or case is listed when a VOI matches.",
@@ -21753,7 +22930,7 @@
   },
   "/api/v1/projects/{pid}/analyses": {
    "get": {
-    "description": "Saved analyses, newest first (optionally for one run).",
+    "description": "Saved analyses, newest first (optionally for one table).",
     "operationId": "list_analyses_api_v1_projects__pid__analyses_get",
     "parameters": [
      {
@@ -21767,7 +22944,7 @@
      },
      {
       "in": "query",
-      "name": "run_id",
+      "name": "table_id",
       "required": false,
       "schema": {
        "anyOf": [
@@ -21778,7 +22955,7 @@
          "type": "null"
         }
        ],
-       "title": "Run Id"
+       "title": "Table Id"
       }
      }
     ],
@@ -22926,6 +24103,49 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/curation/binding": {
+   "get": {
+    "description": "Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`\n(the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before\ndecisions were bound), with counts by recorded actor kind. Nothing is written.",
+    "operationId": "binding_report_api_v1_projects__pid__curation_binding_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BindingReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Binding Report",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/curation/events": {
    "get": {
     "description": "History, newest first; every event is kept.",
@@ -23031,7 +24251,7 @@
     ]
    },
    "post": {
-    "description": "Append one decision; pushes `curation.appended`.\n\n428 `reviewer-required` without `X-Reviewer`.",
+    "description": "Append one decision; pushes `curation.appended`.\n\nThe server stamps the decided set's revision and content digests and the actor kind; client\nvalues for those context keys are dropped. 428 `reviewer-required` without `X-Reviewer`.",
     "operationId": "append_event_api_v1_projects__pid__curation_events_post",
     "parameters": [
      {
@@ -23077,6 +24297,28 @@
        ],
        "description": "Per-tab id for audit",
        "title": "X-Session-Id"
+      }
+     },
+     {
+      "description": "Set by automated clients; their decisions never count as human",
+      "in": "header",
+      "name": "x-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "agent",
+          "script"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Set by automated clients; their decisions never count as human",
+       "title": "X-Client"
       }
      }
     ],
@@ -24404,7 +25646,7 @@
   },
   "/api/v1/projects/{pid}/items/{iid}/recycle": {
    "get": {
-    "description": "Preview the whole scan, related outputs and default recycle bin.",
+    "description": "Preview the scan or individual VOI, related outputs and recycle bin.",
     "operationId": "preview_recycle_api_v1_projects__pid__items__iid__recycle_get",
     "parameters": [
      {
@@ -24422,6 +25664,20 @@
       "required": true,
       "schema": {
        "title": "Iid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scope",
+      "required": false,
+      "schema": {
+       "default": "scan",
+       "enum": [
+        "scan",
+        "voi"
+       ],
+       "title": "Scope",
        "type": "string"
       }
      }
@@ -24472,6 +25728,20 @@
       "required": true,
       "schema": {
        "title": "Iid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scope",
+      "required": false,
+      "schema": {
+       "default": "scan",
+       "enum": [
+        "scan",
+        "voi"
+       ],
+       "title": "Scope",
        "type": "string"
       }
      },
@@ -25249,6 +26519,75 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/radiomics/runs/combine": {
+   "post": {
+    "description": "A new finished run with the features of finished runs that share their settings.",
+    "operationId": "combine_runs_api_v1_projects__pid__radiomics_runs_combine_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "X-Reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CombineRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Combine Runs",
+    "tags": [
+     "radiomics"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/radiomics/runs/{rid}/features": {
    "get": {
     "description": "Long or wide features as JSON, CSV or Parquet.",
@@ -25350,10 +26689,10 @@
     ]
    }
   },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/association": {
-   "post": {
-    "description": "Scatter feature x continuous variable with rho; ranked table.",
-    "operationId": "association_api_v1_projects__pid__radiomics_runs__rid__views_association_post",
+  "/api/v1/projects/{pid}/recycle-bin": {
+   "get": {
+    "description": "The project's recycled scans, newest first.",
+    "operationId": "list_recycle_bin_api_v1_projects__pid__recycle_bin_get",
     "parameters": [
      {
       "in": "path",
@@ -25363,164 +26702,18 @@
        "title": "Pid",
        "type": "string"
       }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
      }
     ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/AssociationRequest"
-       }
-      }
-     },
-     "required": true
-    },
     "responses": {
      "200": {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/AssociationResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Association",
-    "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/balance": {
-   "post": {
-    "description": "Contingency heat map of two categorical variables with chi2 / Fisher.",
-    "operationId": "balance_api_v1_projects__pid__radiomics_runs__rid__views_balance_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/BalanceRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BalanceResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Balance",
-    "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/correlation": {
-   "post": {
-    "description": "Spearman correlation between features, clustered order.",
-    "operationId": "correlation_api_v1_projects__pid__radiomics_runs__rid__views_correlation_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "anyOf": [
-         {
-          "$ref": "#/components/schemas/CorrelationRequest"
+         "items": {
+          "$ref": "#/components/schemas/RecycleBinEntry"
          },
-         {
-          "type": "null"
-         }
-        ],
-        "title": "Body"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CorrelationResponse"
+         "title": "Response List Recycle Bin Api V1 Projects  Pid  Recycle Bin Get",
+         "type": "array"
         }
        }
       },
@@ -25537,16 +26730,16 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Correlation",
+    "summary": "List Recycle Bin",
     "tags": [
-     "dashboard"
+     "items"
     ]
    }
   },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/embedding": {
+  "/api/v1/projects/{pid}/recycle-bin/{rid}/delete": {
    "post": {
-    "description": "PCA on z-scored features.",
-    "operationId": "embedding_api_v1_projects__pid__radiomics_runs__rid__views_embedding_post",
+    "description": "Remove the recycled files, manifest and metadata backups for good.",
+    "operationId": "delete_recycled_scan_api_v1_projects__pid__recycle_bin__rid__delete_post",
     "parameters": [
      {
       "in": "path",
@@ -25571,28 +26764,14 @@
      "content": {
       "application/json": {
        "schema": {
-        "anyOf": [
-         {
-          "$ref": "#/components/schemas/EmbeddingRequest"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "title": "Body"
+        "$ref": "#/components/schemas/DeleteRequest"
        }
       }
-     }
+     },
+     "required": true
     },
     "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/EmbeddingResponse"
-        }
-       }
-      },
+     "204": {
       "description": "Successful Response"
      },
      "422": {
@@ -25606,16 +26785,16 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Embedding",
+    "summary": "Delete Recycled Scan",
     "tags": [
-     "dashboard"
+     "items"
     ]
    }
   },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/feature-distribution": {
-   "post": {
-    "description": "Histogram / box of one feature split by a color variable.",
-    "operationId": "feature_distribution_api_v1_projects__pid__radiomics_runs__rid__views_feature_distribution_post",
+  "/api/v1/projects/{pid}/recycle-bin/{rid}/restore": {
+   "get": {
+    "description": "Check that the scan can go back and count what moves; writes nothing.",
+    "operationId": "preview_restore_api_v1_projects__pid__recycle_bin__rid__restore_get",
     "parameters": [
      {
       "in": "path",
@@ -25636,11 +26815,76 @@
       }
      }
     ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RestorePlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview Restore",
+    "tags": [
+     "items"
+    ]
+   },
+   "post": {
+    "operationId": "restore_scan_api_v1_projects__pid__recycle_bin__rid__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "X-Reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Reviewer"
+      }
+     }
+    ],
     "requestBody": {
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/FeatureDistributionRequest"
+        "$ref": "#/components/schemas/RestoreRequest"
        }
       }
      },
@@ -25651,7 +26895,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/FeatureDistributionResponse"
+         "$ref": "#/components/schemas/RestoreResult"
         }
        }
       },
@@ -25668,402 +26912,9 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Feature Distribution",
+    "summary": "Restore Scan",
     "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/feature-vs-volume": {
-   "post": {
-    "description": "Scatter of a feature against shape MeshVolume; size-driven features ranked.",
-    "operationId": "feature_vs_volume_api_v1_projects__pid__radiomics_runs__rid__views_feature_vs_volume_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/FeatureVsVolumeRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/FeatureVsVolumeResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Feature Vs Volume",
-    "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/group-comparison": {
-   "post": {
-    "description": "Box per group + test for one feature, results for all features.",
-    "operationId": "group_comparison_api_v1_projects__pid__radiomics_runs__rid__views_group_comparison_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/GroupComparisonRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/GroupComparisonResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Group Comparison",
-    "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/missing-matrix": {
-   "post": {
-    "description": "Feature x item NaN/inf/absent cells, sparse.",
-    "operationId": "missing_matrix_api_v1_projects__pid__radiomics_runs__rid__views_missing_matrix_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "anyOf": [
-         {
-          "$ref": "#/components/schemas/MissingMatrixRequest"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "title": "Body"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/MissingMatrixResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Missing Matrix",
-    "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/outliers": {
-   "post": {
-    "description": "Robust z-score (median/MAD) per item; top-N items and features.",
-    "operationId": "outliers_api_v1_projects__pid__radiomics_runs__rid__views_outliers_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "anyOf": [
-         {
-          "$ref": "#/components/schemas/OutliersRequest"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "title": "Body"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/OutliersResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Outliers",
-    "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/phase-side-consistency": {
-   "post": {
-    "description": "Same case across phases or sides, Bland-Altman style.",
-    "operationId": "phase_side_consistency_api_v1_projects__pid__radiomics_runs__rid__views_phase_side_consistency_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/ConsistencyRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ConsistencyResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Phase Side Consistency",
-    "tags": [
-     "dashboard"
-    ]
-   }
-  },
-  "/api/v1/projects/{pid}/radiomics/runs/{rid}/views/run-overview": {
-   "post": {
-    "description": "Run overview: items ok/failed, per-label counts, runtime, errors -> item.",
-    "operationId": "run_overview_api_v1_projects__pid__radiomics_runs__rid__views_run_overview_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "pid",
-      "required": true,
-      "schema": {
-       "title": "Pid",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "rid",
-      "required": true,
-      "schema": {
-       "title": "Rid",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "anyOf": [
-         {
-          "$ref": "#/components/schemas/RunOverviewRequest"
-         },
-         {
-          "type": "null"
-         }
-        ],
-        "title": "Body"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/RunOverviewResponse"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Run Overview",
-    "tags": [
-     "dashboard"
+     "items"
     ]
    }
   },
@@ -26581,6 +27432,899 @@
     "summary": "Restore Segmentation",
     "tags": [
      "segmentations"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables": {
+   "get": {
+    "description": "Every analysis table of the project (radiomics runs and task tables), newest first.",
+    "operationId": "list_tables_api_v1_projects__pid__tables_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TableSummary"
+         },
+         "title": "Response List Tables Api V1 Projects  Pid  Tables Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Tables",
+    "tags": [
+     "tables"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}": {
+   "get": {
+    "description": "The table's manifest with its columns.",
+    "operationId": "get_table_api_v1_projects__pid__tables__tid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableManifest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Table",
+    "tags": [
+     "tables"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/export": {
+   "get": {
+    "description": "The table's values: `long` (one row per value) or `wide` (one row per observation).",
+    "operationId": "export_table_api_v1_projects__pid__tables__tid__export_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "default": "csv",
+       "enum": [
+        "csv",
+        "parquet"
+       ],
+       "title": "Format",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "shape",
+      "required": false,
+      "schema": {
+       "default": "wide",
+       "enum": [
+        "long",
+        "wide"
+       ],
+       "title": "Shape",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/vnd.apache.parquet": {},
+       "text/csv": {}
+      },
+      "description": "The table"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Table",
+    "tags": [
+     "tables"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/association": {
+   "post": {
+    "description": "Scatter feature x continuous variable with rho; ranked table.",
+    "operationId": "association_api_v1_projects__pid__tables__tid__views_association_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssociationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssociationResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Association",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/balance": {
+   "post": {
+    "description": "Contingency heat map of two categorical variables with chi2 / Fisher.",
+    "operationId": "balance_api_v1_projects__pid__tables__tid__views_balance_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BalanceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BalanceResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Balance",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/correlation": {
+   "post": {
+    "description": "Spearman correlation between features, clustered order.",
+    "operationId": "correlation_api_v1_projects__pid__tables__tid__views_correlation_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/CorrelationRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CorrelationResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Correlation",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/embedding": {
+   "post": {
+    "description": "PCA on z-scored features.",
+    "operationId": "embedding_api_v1_projects__pid__tables__tid__views_embedding_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/EmbeddingRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmbeddingResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Embedding",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/feature-distribution": {
+   "post": {
+    "description": "Histogram / box of one feature split by a color variable.",
+    "operationId": "feature_distribution_api_v1_projects__pid__tables__tid__views_feature_distribution_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeatureDistributionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeatureDistributionResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Feature Distribution",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/feature-vs-volume": {
+   "post": {
+    "description": "Scatter of a feature against the table's volume; size-driven features ranked.",
+    "operationId": "feature_vs_volume_api_v1_projects__pid__tables__tid__views_feature_vs_volume_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeatureVsVolumeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeatureVsVolumeResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Feature Vs Volume",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/group-comparison": {
+   "post": {
+    "description": "Box per group + test for one feature, results for all features.",
+    "operationId": "group_comparison_api_v1_projects__pid__tables__tid__views_group_comparison_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupComparisonRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GroupComparisonResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Group Comparison",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/missing-matrix": {
+   "post": {
+    "description": "Feature x item NaN/inf/absent cells, sparse.",
+    "operationId": "missing_matrix_api_v1_projects__pid__tables__tid__views_missing_matrix_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/MissingMatrixRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MissingMatrixResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Missing Matrix",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/outliers": {
+   "post": {
+    "description": "Robust z-score (median/MAD) per item; top-N items and features.",
+    "operationId": "outliers_api_v1_projects__pid__tables__tid__views_outliers_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/OutliersRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OutliersResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Outliers",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/phase-side-consistency": {
+   "post": {
+    "description": "Same case across phases or sides, Bland-Altman style.",
+    "operationId": "phase_side_consistency_api_v1_projects__pid__tables__tid__views_phase_side_consistency_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConsistencyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsistencyResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Phase Side Consistency",
+    "tags": [
+     "dashboard"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/tables/{tid}/views/run-overview": {
+   "post": {
+    "description": "Overview of the table and its producer run: items ok/failed, per-label counts, runtime,\nerrors -> item.",
+    "operationId": "run_overview_api_v1_projects__pid__tables__tid__views_run_overview_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "tid",
+      "required": true,
+      "schema": {
+       "title": "Tid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/RunOverviewRequest"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOverviewResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run Overview",
+    "tags": [
+     "dashboard"
     ]
    }
   },
@@ -27110,6 +28854,7 @@
   },
   "/api/v1/projects/{pid}/task-runs/{rid}/resume": {
    "post": {
+    "description": "409 when the task code, manifest or app release changed since the last attempt, unless\n`accept_changes`.",
     "operationId": "resume_run_api_v1_projects__pid__task_runs__rid__resume_post",
     "parameters": [
      {
@@ -27137,7 +28882,7 @@
        "schema": {
         "anyOf": [
          {
-          "$ref": "#/components/schemas/RunAttemptControl"
+          "$ref": "#/components/schemas/RunResume"
          },
          {
           "type": "null"
@@ -27203,7 +28948,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RunAttemptControl"
+        "$ref": "#/components/schemas/RunResume"
        }
       }
      },

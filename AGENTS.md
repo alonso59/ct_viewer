@@ -37,7 +37,7 @@ codicons) with a 3D Slicer-style 2×2 CT viewer.
 | # | Rule |
 |---|---|
 | R1 | Never write to `source` roots (images, masks, input metadata). App state lives in the project folder; task outputs are written only into `derived` roots. Exceptions: CUR-16 (ADR-0029), PRJ-19 managed-folder writes (ADR-0030), a new conversion dataset folder in a user-chosen destination (ADR-0044). See ADR-0002, ADR-0014. |
-| R2 | No accounts, no passwords. Reviewer name is a free-text stamp. One exception: the app running as a scheduler job requires the installation's session code (ADR-0055, ADR-0057). See ADR-0004. |
+| R2 | No accounts, no passwords. Reviewer name is a free-text stamp. One exception: the app running as a scheduler job requires the installation's session code (ADR-0063, ADR-0065). See ADR-0004. |
 | R3 | Production is the native conda release (`scripts/rw-native.py`), on a single server and on HPC alike: same source and lock, not a different product. The one OCI image is for CI and for local development and quick tests under Docker (any OS), never a production deployment. See ADR-0043, ADR-0051. |
 | R4 | No sudo, apt, brew, or system installs on remote servers; only user-space tools (conda). Node there comes from a conda environment, for build and development only, never in production. See ADR-0043, ADR-0051. |
 | R5 | No telemetry, no CDN, no external network calls at runtime. |
@@ -48,6 +48,7 @@ codicons) with a 3D Slicer-style 2×2 CT viewer.
 
 ## Workflow
 
+- Use `gh` from the `rwnode` conda environment for GitHub operations. Run `conda run -n rwnode gh …` or activate the environment with `conda activate rwnode` first.
 - Current phase and exit criteria: `docs/product/ROADMAP.md`. Work one phase at a time; stop for user confirmation between phases.
 - Changing a decision in `docs/adr/` requires a new ADR that supersedes it.
 - When behavior changes, update the single doc that owns it (`docs/INDEX.md` lists owners by ID prefix).
