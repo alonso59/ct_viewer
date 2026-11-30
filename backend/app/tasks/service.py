@@ -49,7 +49,7 @@ from app.tasks.models import (
     TaskRunStarted,
     TaskValidateResult,
 )
-from app.tasks.records import CANCEL_GRACE_S, ITEMS, Live, dicom_history, item_outcomes
+from app.tasks.records import ITEMS, Live, dicom_history, item_outcomes
 from app.tasks.registry import RADIOMICS_TASK
 from app.tasks.schema import normalize, settings_hash
 
@@ -514,7 +514,7 @@ class TaskService(DriverBase):
                 await self.runs.update(pid, run_dir, cancelling)
                 self.jobs.cancel(rec.job_id)
             return await self.get_run(pid, rid)
-        await self.runs.cancel(pid, run_dir, CANCEL_GRACE_S + 5)
+        await self.runs.cancel(pid, run_dir)
         return await self.get_run(pid, rid)
 
     async def pause(self, pid: str, rid: str) -> TaskRunDetail:

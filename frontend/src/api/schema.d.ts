@@ -7326,7 +7326,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
+            status: "queued" | "running" | "cancelling" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
             /** Created At */
             created_at: string;
             /** Started At */
@@ -7482,7 +7482,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
+            status: "queued" | "running" | "cancelling" | "completed" | "completed_with_errors" | "failed" | "cancelled" | "interrupted";
             /** Created At */
             created_at: string;
             /** Started At */

@@ -394,10 +394,12 @@ def test_cancel_then_resume(client: TestClient, proj: str, monkeypatch: pytest.M
     try:
         r = client.post(f"{url}/cancel")
         assert r.status_code == 200, r.text
-        assert r.json()["radiomics"]["status"] == "cancelled"
-        assert not (run_dir(client, proj, run["run_id"]) / "features.parquet").exists()
+        assert r.json()["radiomics"]["status"] == "cancelling"  # answered before the worker stops
     finally:
         gate.set()
+    wait(client, run["job_id"])
+    assert get_run(client, proj, run["run_id"])["status"] == "cancelled"
+    assert not (run_dir(client, proj, run["run_id"]) / "features.parquet").exists()
     r = client.post(f"{url}/resume")
     assert r.status_code == 202, r.text
     wait(client, r.json()["job_id"])

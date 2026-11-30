@@ -133,8 +133,13 @@ footer { color: var(--muted); font-size: 12.5px; }
   </section>
 
   <section>
-    <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
+    <h2>Wave 3 acceptance <small>from PLATFORM.md §Wave 3 plan</small></h2>
     <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc2"></tbody></table></div>
   </section>
 
   <section>
@@ -173,12 +178,21 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-11-29",
-  branch: "wave2/core-data-model (12 commits incl. the report and CI record, on top of wave1/integrity-recoverability, itself on wave0/platform-hardening; all three pushed to origin, CI green; not merged)",
-  baseline: "d091ebd (local main; origin/main is 96b93da, 2 commits behind)",
+  updated: "2026-11-30",
+  branch: "main 1a8f5e0: Waves 0-3 merged (pull requests 10-12, 14; CI green). hpc/integration draft (pull request 13): first CI run found two environment bugs in the HPC code, fixed; Wave 3 merged into it, gates rerunning",
+  baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
   acceptance: [
+    ["P4 and P5 tests pass", "PASS", "test_eventstore.py (unknown namespace refused before writing, PLG-14); manifest.test.ts and test_plugin_boundary.py owners (PLG-15)"],
+    ["Frontend tsc passes with every plugin removed, required in make check and CI", "PASS", "scripts/zero-plugin-check.mjs in make typecheck, 10 plugin folders removed (PLG-16)"],
+    ["The core imports no extension module", "PASS", "KNOWN_EXTENSION_IMPORTS empty: DICOM task and VOI engine reached through their manifest entries (PLG-11)"],
+    ["Deep links and saved layouts unchanged", "PASS", "urls.test.ts inline snapshot unchanged since the safety net (UI-31); ids golden after import and reindex (TST-28)"],
+    ["HPC branch integrated with its gates green", "IN-PROGRESS", "hpc/integration: local gates green; first CI run failed on two HPC bugs never run in CI before (uid without passwd entry, rw.env.example missing from the CI image), both fixed with a test; owner review pending (draft pull request 13)"],
+    ["Each carried item closed with a test that fails on the previous code", "PASS", "SSE first connection, analyzer cancel (TSK-20), hashing after index (IMP-17), provenance (RAD-17), phase priority (PHS-10), badge (CUR-20), journal (CUR-21); the rest carried to Wave 4"],
+    ["Full gate green in CI", "PASS", "Pull request 14: verify, chromium, firefox, image green; merged as 1a8f5e0. An earlier run failed one Firefox spec that raced the automatic hash job (fixed in 06f2ee0)"],
+  ],
+  acceptance2: [
     ["Layering and plugin boundary tests pass", "PASS", "test_layering.py (one cycle left: ingest and sources), test_plugin_boundary.py (PLG-11)"],
     ["OpenAPI unchanged by the structural steps", "PASS", "Snapshot diff empty after X1, P6, P1, P2, X2; the one API change is ConsistencyResponse.n_dropped (E4)"],
     ["Every route of an absent extension answers 404 problem JSON", "PASS", "Radiomics, dashboard and VOI routers (PLG-13); VOI answered 500 before"],
@@ -211,6 +225,30 @@ const DATA = {
     ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
   ],
   wps: [
+    { id: "W3.0", t: "HPC integration (O-2)", s: "IN-PROGRESS", items: [
+      ["DONE", "hpc/integration: one merge of main (a rebase replays the branch's own merges); original branch untouched"],
+      ["DONE", "HPC ADRs 0063-0066, API rows 87-89; main's guard before the sign-in gate; job adds its node name to ALLOWED_HOSTS"],
+      ["DONE", "Runner gate 157, backend 1735, frontend 687 locally; draft pull request 13"],
+      ["DONE", "First CI run: discovery crashed for a uid without a passwd entry; rw.env.example missing from the CI image. Both fixed"],
+      ["TODO", "Owner review; nnU-Net runs interrupted before the deploy are refused on resume (manifest hash changed)"],
+      ["TODO", "Real SLURM acceptance (Wave 5, needs a cluster)"],
+    ]},
+    { id: "W3.1", t: "Safety net, P4, P5", s: "DONE", items: [
+      ["DONE", "Item and case id golden after import and reindex; URL table snapshot (TST-28, UI-31)"],
+      ["DONE", "Event store refuses an unknown namespace before writing (PLG-14)"],
+      ["DONE", "plugin.json contributes equal to what each plugin registers; every task has a loaded owner (PLG-15)"],
+    ]},
+    { id: "W3.2", t: "X3 and extension seams", s: "DONE", items: [
+      ["DONE", "Frontend core runs and type-checks with every plugin removed (PLG-16)"],
+      ["DONE", "DICOM task entry and VOI engine through their manifests; core extension imports list empty"],
+    ]},
+    { id: "W3.3", t: "Carried items of Waves 0-2", s: "DONE", items: [
+      ["DONE", "Event stream's first connection refreshes what it may have missed"],
+      ["DONE", "Analyzer tasks honour cancel (TSK-20); full hashing after every index (IMP-17)"],
+      ["DONE", "Provenance for radiomics and workspace runs (RAD-17); earlier-content badge (CUR-20); recycle journal (CUR-21)"],
+      ["DONE", "Scan picking by the project's phase priority (PHS-10); kidney window kept as a preset, never a default"],
+      ["TODO", "Wave 4: I4 verifier, effective counts in run views, resume UI with the radiomics refusal, prompt cancel, open-vocabulary phases"],
+    ]},
     { id: "W2.1", t: "Backend boot hygiene (X1, P6, P3)", s: "DONE", items: [
       ["DONE", "Package cycle of 12 cut to ingest and sources; review records in app/review; services never read the AppContext"],
       ["DONE", "Plugin boundary: core libraries rw_dicom, plugins.protocol, plugins.runner; three listed extension imports may only shrink"],
@@ -221,7 +259,7 @@ const DATA = {
       ["DONE", "No ccRCC default in the core; packs only through the plugin registry; missing pack reported (PLG-12)"],
       ["DONE", "Core imports and runs without rw_dicom; conversion and analyzers report why they are unavailable (TSK-19)"],
       ["DONE", "Extension-owned routers answer 404 problem JSON when their plugin is absent (PLG-13)"],
-      ["TODO", "Frontend zero-plugin build check and plugin isolation rule (Wave 3, with X3)"],
+      ["DONE", "Frontend zero-plugin build check and plugin isolation rule (Wave 3, PLG-16)"],
     ]},
     { id: "W2.3", t: "Generic data model fixes (E2, E3, E4)", s: "DONE", items: [
       ["DONE", "Unpaired VOIs import as side - (VOI-17)"],
@@ -230,8 +268,8 @@ const DATA = {
     ]},
     { id: "W2.4", t: "Frontend vocabulary (X4)", s: "DONE", items: [
       ["DONE", "Every phase picker, filter and palette command offers the whole project vocabulary (PHS-09)"],
-      ["TODO", "Other frontend domain constants: nephrographic-first scan, thumbnail priority, kidney window, labels text (Wave 3 or 4)"],
-      ["TODO", "Open-vocabulary suggestions until the index lists the phases in use"],
+      ["DONE", "Other frontend domain constants: scan and thumbnail by phase priority, labels text (Wave 3, PHS-10)"],
+      ["TODO", "Open-vocabulary suggestions until the index lists the phases in use (Wave 4)"],
     ]},
     { id: "W1.1", t: "Recoverable execution (H2, B1, H3 part)", s: "DONE", items: [
       ["DONE", "Killed worker: new pool, only its job fails (test fails on the old manager)"],
@@ -258,11 +296,11 @@ const DATA = {
       ["DONE", "VOI outputs independent of worker completion order (I3)"],
       ["TODO", "workspace.json migration and .bak rollback check (Wave 5)"],
     ]},
-    { id: "W1.5", t: "Integrity layers and measurement (I1, I4, step 2, step 11)", s: "IN-PROGRESS", items: [
+    { id: "W1.5", t: "Integrity layers and measurement (I1, I4, step 2, step 11)", s: "DONE", items: [
       ["DONE", "Measured on synthetic data: decision 4.4 ms median; binding report over 9,040 decisions 119-188 ms"],
-      ["TODO", "I1 amendments journal for recycle and restore"],
-      ["TODO", "I4 read-only verifier"],
-      ["TODO", "Default-on full image hashing after a PanTS-scale budget (needs owner data)"],
+      ["DONE", "I1 amendments journal for recycle and restore (Wave 3, CUR-21)"],
+      ["TODO", "I4 read-only verifier (Wave 4)"],
+      ["DONE", "Full image hashing after every index (Wave 3, IMP-17; measured minutes on the largest dataset)"],
     ]},
     { id: "W0.0", t: "Baseline and isolated environment", s: "DONE", items: [
       ["DONE", "Worktree .claude/worktrees/wave0 on wave0/platform-hardening from d091ebd; main checkout's uncommitted MCP changes untouched"],
@@ -389,6 +427,10 @@ const DATA = {
       opts: [["audit", "Run the audit first, then I choose"], ["defer", "Defer: no publication planned"]] },
   ],
   findings: [
+    ["F-W3-01", "With hashing after every index, a click on Compute full hashes right after an import raced the automatic job: Firefox CI found no new job.", "The hash and log specs now open the project before the import and follow the automatic job."],
+    ["F-W3-02", "The HPC branch's own merges from main make a literal rebase stop on about 15 commits.", "Integrated with one merge commit; the original branch kept."],
+    ["F-W3-04", "The HPC code had never run in CI: a container uid without a passwd entry crashed scheduler discovery, and the CI image lacked rw.env.example.", "Discovery falls back to the login name, else leaves accounts unknown; the CI allowlist ships the template."],
+    ["F-W3-03", "Main's host allowlist would refuse a browser reaching a scheduler app job by its node name.", "The job adds its node name to ALLOWED_HOSTS; tested."],
     ["F-W0-01", "origin/hpc-slurm-app (78d15bc) is 30 ahead / 13 behind main; the assessment measured the stale local ref. It renames main's accepted ADR-0055/0056 to 0059/0060, numbers main has since reused.", "HPC ADRs become 0063–0066 at rebase; main's numbers stay."],
     ["F-W0-02", "Local main d091ebd is 2 commits ahead of origin/main and has no CI run.", "CI evidence must come from a pushed branch."],
     ["F-W0-03", "The core boots with an empty plugin folder while rw_dicom is installed; only removing the library reproduces RP1.", "Zero-plugin target narrowed to the import seam in app.tasks.schema."],
@@ -410,8 +452,8 @@ const DATA = {
   waves: [
     ["Wave 0", "Governance, CI, safety nets, characterization tests, critical containment", false],
     ["Wave 1", "Artifact identity, review validity, provenance; recoverable execution", false],
-    ["Wave 2", "Domain-independent Scientific Core and generic data model", true],
-    ["Wave 3", "Internal extension architecture and optional capability registration", false],
+    ["Wave 2", "Domain-independent Scientific Core and generic data model", false],
+    ["Wave 3", "Internal extension architecture and optional capability registration", true],
     ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
     ["Wave 5", "Deployment portability, security completion, HPC validation", false],
     ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false],
@@ -430,7 +472,7 @@ $("meta").innerHTML = [["Branch", DATA.branch], ["Baseline", DATA.baseline], ["D
 const count = (arr, f) => arr.filter(f).length;
 const items = DATA.wps.flatMap((w) => w.items);
 $("strip").innerHTML = [
-  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 2 acceptance passed"],
+  [count(DATA.acceptance, (e) => e[1] === "PASS") + " / " + DATA.acceptance.length, "Wave 3 acceptance passed"],
   [count(DATA.exit, (e) => e[1] === "PASS") + " / " + DATA.exit.length, "Wave 0 exit criteria passed"],
   [count(items, (i) => i[0] === "DONE") + " / " + items.length, "work items done"],
   [DATA.choices.length, "owner decisions to make"],
@@ -440,6 +482,7 @@ $("strip").innerHTML = [
 const criteria = (rows) => rows.map(([c, s, ev], i) =>
   `<tr><td class="num">${i + 1}</td><td>${esc(c)}${ev ? `<div class="ev">${esc(ev)}</div>` : ""}</td><td>${pill(s)}</td></tr>`).join("");
 $("acc").innerHTML = criteria(DATA.acceptance);
+$("acc2").innerHTML = criteria(DATA.acceptance2);
 $("acc1").innerHTML = criteria(DATA.acceptance1);
 $("exit").innerHTML = criteria(DATA.exit);
 

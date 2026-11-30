@@ -224,7 +224,8 @@ class WorkspaceTasks:
         return WorkspaceRun.model_validate(raw)
 
     def _write(self, run_dir: Path, run: WorkspaceRun) -> None:
-        atomic_write_json(run_dir / "run.json", run.model_dump(mode="json", exclude={"dataset_exists"}))
+        stored = run.model_dump(mode="json", exclude={"dataset_exists"})
+        atomic_write_json(run_dir / "run.json", stored)
 
     def _find(self, rid: str) -> Path:
         if is_ulid(rid):

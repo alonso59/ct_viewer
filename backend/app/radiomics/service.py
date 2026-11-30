@@ -94,7 +94,6 @@ FEATURES = "features.parquet"
 DIAGNOSTICS = "diagnostics.parquet"
 FINISHED: Final = frozenset({"completed", "completed_with_errors"})
 SAMPLE_ITEMS: Final = 3
-CANCEL_WAIT_S: Final = 30.0
 MSG_NOTHING: Final = "Nothing to extract"
 HASH_RE = re.compile(r"^(?:sha256:)?([0-9a-f]{64})$")
 ID_COLS: Final = (
@@ -930,7 +929,7 @@ class RadiomicsService:
 
     async def cancel(self, pid: str, rid: str) -> RunDetail:
         """Cancel the run's job; idempotent for finished runs."""
-        await self.runs.cancel(pid, self.runs.run_dir(pid, rid), CANCEL_WAIT_S)
+        await self.runs.cancel(pid, self.runs.run_dir(pid, rid))
         return await self.get(pid, rid)
 
     async def resume(self, pid: str, rid: str) -> RunDetail:

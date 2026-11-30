@@ -1,4 +1,4 @@
-"""Workspace task runs report whether their dataset folder still exists (Home › Converted datasets)."""
+"""Workspace task runs say whether their dataset folder still exists (Home datasets list)."""
 
 from __future__ import annotations
 
