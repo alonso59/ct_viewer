@@ -116,6 +116,23 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _roots_hold_no_app_state(self) -> Settings:
+        """App state below a data root must sit behind a hidden folder, which the path guard
+        refuses (e.g. a home root with the state in `~/.local/share`)."""
+        state = [self.workspace_root, self.managed_derived_root]
+        for s in self.allowed_roots:
+            for p in (p.resolve() for p in state if p is not None):
+                if (p == s or s in p.parents) and not any(
+                    part.startswith(".") for part in p.relative_to(s).parts
+                ):
+                    raise ValueError(
+                        f"roots-contain-app-state: ALLOWED_DATA_ROOTS entry {str(s)!r} contains "
+                        f"{str(p)!r}; list the dataset folders instead of a parent of the app's "
+                        "own folders"
+                    )
+        return self
+
+    @model_validator(mode="after")
     def _roots_must_not_overlap(self) -> Settings:
         if self.managed_derived_root is not None:
             expected = self.workspace_root.resolve().parent / "derived"

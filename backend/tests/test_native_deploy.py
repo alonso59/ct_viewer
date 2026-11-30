@@ -63,3 +63,24 @@ def test_rollback_to_a_container_release_leaves_the_unused_file(
     tool.restore(backup, state, tmp_path / "pool")
     assert (state / "config/native.env").read_text() == before
     assert (tool.UNITS / tool.APP_UNIT).read_text() == "previous unit\n"
+
+
+def test_a_deploy_refuses_roots_that_expose_app_state_or_leave_a_project_out(
+    tmp_path: Path, tool: ModuleType
+) -> None:
+    home, data = tmp_path / "home", tmp_path / "home/data"
+    env = {
+        "ALLOWED_DATA_ROOTS": f"{data / 'a'}:{data / 'b'}",
+        "WORKSPACE_ROOT": str(home / "rw/workspace"),
+    }
+    kept = {"project_id": "P1", "name": "kept", "paths": [str(data / "a/x"), str(data / "a/x/d")]}
+    archived = {"project_id": "P2", "name": "archived", "paths": [str(data / "c")]}
+    hidden = {"project_id": "P3", "name": "hidden", "paths": [str(data / "b/.cache/x")]}
+    assert tool.root_problems(env, [kept]) == []
+    found = tool.root_problems(env, [kept, archived, hidden])
+    assert [p.split("(")[1][:2] for p in found] == ["P2", "P3"]
+    assert tool.root_problems({**env, "ALLOWED_DATA_ROOTS": str(home)}, [kept]) == [
+        "ALLOWED_DATA_ROOTS exposes WORKSPACE_ROOT; list the dataset folders instead"
+    ]
+    behind_hidden = {"ALLOWED_DATA_ROOTS": str(home), "WORKSPACE_ROOT": str(home / ".rw/workspace")}
+    assert tool.root_problems(behind_hidden, [kept]) == []

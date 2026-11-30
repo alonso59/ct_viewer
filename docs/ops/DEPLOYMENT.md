@@ -11,7 +11,7 @@ Depends: ADR-0014, ADR-0016, ADR-0043, ADR-0051, backend/ARCHITECTURE.md, domain
 | OPS-01 | One image, `radiology-workbench:{semver}`, built in multiple stages (`node:22-slim` → `python:3.12-slim`), serves API and SPA on one port. | M |
 | OPS-02 | The image runs under Docker with no init system, no capabilities, no privileged ports, and no dependence on a specific UID. | M |
 | OPS-03 | All configuration comes from env vars (§Config). The frontend receives its runtime config through API-01. | M |
-| OPS-04 | `ALLOWED_DATA_ROOTS` limits browsing and resolution (BE-02). The production entry point (`scripts/container_app.py`, image and native release) refuses an empty value; only the development server accepts it. | M |
+| OPS-04 | `ALLOWED_DATA_ROOTS` limits browsing and resolution (BE-02). The production entry point (`scripts/container_app.py`, image and native release) refuses an empty value; only the development server accepts it. Every mode refuses at start a data root that reaches `WORKSPACE_ROOT` or `MANAGED_DERIVED_ROOT` without a hidden folder in between (`roots-contain-app-state`; a home root with the app state in `~/.local/share` is accepted, OPS-15). Below a root, hidden folders and files are refused, except a dataset's `.workbench` (`path-outside-root`). `rw-native.py deploy` refuses, before stopping anything, roots that would break either rule or leave a registered project (archived ones included) unreachable. | M |
 | OPS-05 | Mirror-mount convention: mount data at the **same path** inside the container as on the host, so aliases and exported absolute paths match. | S |
 | OPS-06 | `WORKSPACE_ROOT` must be writable and preferably on local disk (the lock caveat in BE-05). | M |
 | OPS-07 | Healthcheck: `GET /api/v1/health`. | M |

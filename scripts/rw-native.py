@@ -311,6 +311,9 @@ def deploy(args: argparse.Namespace) -> int:
     if waiting:
         raise SystemExit("Work is active; wait for it: " + ", ".join(waiting))
     projects = {p["project_id"] for p in api.rows("/projects")}
+    problems = root_problems(read_env(state / "config/runtime.env"), project_paths(api))
+    if problems:
+        raise SystemExit("Fix ALLOWED_DATA_ROOTS in runtime.env first: " + "; ".join(problems))
     stamp = datetime.datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     backup = state / "releases" / f"pre-{meta['tag']}-{stamp}"
     backup.mkdir(mode=0o700)
@@ -389,6 +392,44 @@ def read_env(path: Path) -> dict[str, str]:
         if found and key and not key.startswith("#"):
             values[key] = value.strip().strip("\"'")
     return values
+
+
+def reachable(path: Path, root: Path) -> bool:
+    """`path` lies under `root` with no hidden folder between them (the app refuses those)."""
+    path, root = Path(os.path.realpath(path)), Path(os.path.realpath(root))
+    if path != root and root not in path.parents:
+        return False
+    parts = path.relative_to(root).parts
+    return not any(p.startswith(".") and p != ".workbench" for p in parts)
+
+
+def root_problems(env: dict[str, str], projects: list[dict[str, Any]]) -> list[str]:
+    """Why the data roots in `env` would break this installation: a root exposing the app's own
+    folders, or a registered project (archived ones too) that no root reaches."""
+    roots = [Path(p) for p in env.get("ALLOWED_DATA_ROOTS", "").split(":") if p]
+    # A dataset project writes its outputs inside its dataset folder, so either list covers it.
+    anywhere = roots + [Path(p) for p in env.get("ALLOWED_DERIVED_ROOTS", "").split(":") if p]
+    found = [
+        f"ALLOWED_DATA_ROOTS exposes {key}; list the dataset folders instead"
+        for key in ("WORKSPACE_ROOT", "MANAGED_DERIVED_ROOT")
+        if env.get(key) and any(reachable(Path(env[key]), r) for r in roots)
+    ]
+    for project in projects:
+        if not all(any(reachable(Path(p), r) for r in anywhere) for p in project["paths"]):
+            found.append(f"project {project['name']!r} ({project['project_id']}) is outside them")
+    return found
+
+
+def project_paths(api: Api) -> list[dict[str, Any]]:
+    """Every registered project, archived included, with the folders it reads or writes."""
+    rows = {r["project_id"]: r for r in [*api.rows("/projects"), *api.rows("/projects?archived=true")]}
+    out = []
+    for pid, row in rows.items():
+        paths = [r["path"] for r in api.get(f"/projects/{pid}").get("roots", [])]
+        if row.get("dataset_root"):
+            paths.append(row["dataset_root"])
+        out.append({"project_id": pid, "name": row["name"], "paths": paths})
+    return out
 
 
 def storage_problem(folder: Path) -> str:
