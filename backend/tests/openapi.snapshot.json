@@ -15549,6 +15549,11 @@
    "TaskRunListItem": {
     "description": "A run list row; a radiomics.pyradiomics row carries its radiomics run summary.",
     "properties": {
+     "amendments": {
+      "default": 0,
+      "title": "Amendments",
+      "type": "integer"
+     },
      "archived": {
       "default": false,
       "title": "Archived",

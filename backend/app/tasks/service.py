@@ -18,7 +18,7 @@ from typing import Any
 
 from app.core import reviewer as reviewer_stamp
 from app.core.errors import JobConflict, Problem, ValidationProblem
-from app.core.fsio import append_jsonl, read_json
+from app.core.fsio import append_jsonl, iter_jsonl, read_json
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.reviewer import Origin
 from app.jobs import provenance
@@ -466,6 +466,11 @@ class TaskService(DriverBase):
             out += await self._radiomics().task_summaries(pid)
         if task_id is not None:
             out = [r for r in out if r.task.id == task_id]
+        rad = self._radiomics().runs
+        for r in out:
+            runs = rad if r.task.id == RADIOMICS_TASK else self.runs
+            journal = runs.runs_dir(pid) / r.run_id / provenance.AMENDMENTS
+            r.amendments = sum(1 for _ in iter_jsonl(journal))
         return sorted(out, key=lambda r: r.run_id, reverse=True)
 
     async def cancel(

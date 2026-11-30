@@ -27,7 +27,6 @@ from app.config import get_settings
 from app.context import AppContext, build_context
 from app.core.errors import NotFound
 from app.core.fsio import iter_jsonl, read_jsonl
-from app.ingest.recycle import AMENDMENTS
 from app.jobs import provenance
 from app.radiomics import worker
 from app.radiomics.service import FEATURES, UNITS, _identity
@@ -126,7 +125,7 @@ async def verify(
         current = provenance.identity(task_hash(tasks, task.id), tasks.code_sha256(task.id))
     report: dict[str, Any] = {
         "run_id": rid,
-        "journal": journal_problems(run_dir / AMENDMENTS),
+        "journal": journal_problems(run_dir / provenance.AMENDMENTS),
         "reproduction": reproduction(run_dir, current),
     }
     if sample and rad.has_run(pid, rid) and (run_dir / FEATURES).is_file():

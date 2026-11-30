@@ -116,3 +116,9 @@ test.each([
   show({ status })
   expect(await screen.findByText(help)).toBeInTheDocument()
 })
+
+// CUR-21: a run whose files a recycle or restore rewrote says its counts predate those edits
+test('edits after the run ended are named next to its counts', async () => {
+  show({ status: 'completed', amendments: 2 })
+  expect(await screen.findByText(/Changed after it ended: 2 recycle or restore edits/)).toBeInTheDocument()
+})

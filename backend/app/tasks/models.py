@@ -378,6 +378,8 @@ class TaskRunListItem(TaskRunSummary):
     """A run list row; a radiomics.pyradiomics row carries its radiomics run summary."""
 
     radiomics: RunSummary | None = None
+    # Rewrites of its files by recycle or restore after it ended; `counts` stay as recorded
+    amendments: int = 0
 
 
 class TaskRunRecord(TaskRunSummary):

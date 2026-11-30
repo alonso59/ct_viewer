@@ -9052,6 +9052,11 @@ export interface components {
             } | null;
             control?: components["schemas"]["TaskControl"] | null;
             radiomics?: components["schemas"]["RunSummary"] | null;
+            /**
+             * Amendments
+             * @default 0
+             */
+            amendments: number;
         };
         /** TaskRunOutput */
         TaskRunOutput: {
