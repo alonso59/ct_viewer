@@ -1,7 +1,7 @@
 import { isCancelledError, keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { requireReviewer } from '../state'
+import { requireReviewer, useReviewer } from '../state'
 import { api } from './client'
 import { POLL_MS, useConnection } from './connection'
 import { keys } from './keys'
@@ -19,6 +19,7 @@ import type {
   NewPhaseEvent,
   CohortBalanceRequest,
   CohortRowsRequest,
+  CommentIn,
   CurationEvent,
   CurationStateRow,
   Project,
@@ -70,12 +71,12 @@ export const useVariables = (pid: string) =>
 export const useBrokenDerived = (pid: string) =>
   useQuery({ queryKey: keys.brokenDerived(pid), queryFn: () => api.brokenDerived(pid), enabled: enabled(pid) })
 export const useEvents = (pid: string, f: { item_id?: string; case_id?: string }) =>
-  useQuery({ queryKey: keys.events(pid, f), queryFn: () => api.listEvents(pid, f), enabled: enabled(pid) })
+  useQuery({ queryKey: keys.events(pid, f), queryFn: () => api.listEvents(pid, f, useReviewer.getState().name || undefined), enabled: enabled(pid) })
 /** Phase selections of one scan, newest first */
 export const usePhaseEvents = (pid: string, cid: string | null, scan: string | null) =>
   useQuery({ queryKey: keys.phaseEvents(pid, cid ?? '', scan ?? ''), queryFn: () => api.phaseEvents(pid, { case_id: cid ?? '', scan_idx: scan ?? '' }), enabled: enabled(pid, cid, scan) })
 export const useCurationState = (pid: string) =>
-  useQuery({ queryKey: keys.curationState(pid), queryFn: () => api.curationState(pid), enabled: enabled(pid) })
+  useQuery({ queryKey: keys.curationState(pid), queryFn: () => api.curationState(pid, useReviewer.getState().name || undefined), enabled: enabled(pid) })
 export const useCurationBinding = (pid: string) =>
   useQuery({ queryKey: keys.curationBinding(pid), queryFn: () => api.curationBinding(pid), enabled: enabled(pid) })
 export const useQueue = (pid: string) =>
@@ -657,10 +658,14 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     for (const k of ['labeling', 'cohort', 'variables'] as const) void refreshQueries(qc, ['project', pid, k])
   // A selection here or in another browser (imports announce `project.updated` with `phase`)
   if (e.event === 'phase.appended' || (e.event === 'project.updated' && e.data.fields.includes('phase'))) invalidatePhase(qc, pid)
+  if (e.event === 'comments.appended') void qc.invalidateQueries({ queryKey: ['project', pid, 'curation', 'threads'] })
+  if (e.event === 'assignments.appended') void qc.invalidateQueries({ queryKey: keys.assignments(pid) })
   if (e.event === 'curation.appended') {
     // Show the decision at once from the event (server order = last-writer-wins);
-    // the refetch below confirms it, but can queue behind other requests on a busy server
-    qc.setQueryData<CurationStateRow[]>(keys.curationState(pid), (old) => (old ? upsertStateRow(old, e.data) : old))
+    // the refetch below confirms it, but can queue behind other requests on a busy server.
+    // Under blind review only the server knows what this reviewer may see.
+    if (!qc.getQueryData<Project>(keys.project(pid))?.blind_review)
+      qc.setQueryData<CurationStateRow[]>(keys.curationState(pid), (old) => (old ? upsertStateRow(old, e.data) : old))
     invalidateCuration(qc, pid)
   }
   if (e.event === 'job.progress' || e.event === 'job.finished') {
@@ -870,3 +875,41 @@ export function useDeleteRecycled(pid: string) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.recycleBin(pid) }),
   })
 }
+
+/** The reviewer name, asked for when unset; cancelling the prompt cancels the action */
+async function reviewerOrCancel(): Promise<string> {
+  const reviewer = await requireReviewer()
+  if (!reviewer) throw new ReviewerCancelled()
+  return reviewer
+}
+
+/** A case's comment threads (blind review: what this reviewer may see) */
+export const useThreads = (pid: string, caseId: string | null) =>
+  useQuery({ queryKey: keys.threads(pid, caseId ?? ''), queryFn: () => api.threads(pid, caseId ?? '', useReviewer.getState().name || undefined), enabled: enabled(pid, caseId) })
+
+export function useDiscussion(pid: string, caseId: string) {
+  const qc = useQueryClient()
+  const done = () => qc.invalidateQueries({ queryKey: keys.threads(pid, caseId) })
+  const comment = useMutation({
+    mutationFn: async (body: CommentIn) => api.addComment(pid, body, await reviewerOrCancel()),
+    onSuccess: done,
+  })
+  const state = useMutation({
+    mutationFn: async ({ id, kind }: { id: string; kind: 'resolve' | 'reopen' }) => api.setThreadState(pid, id, kind, await reviewerOrCancel()),
+    onSuccess: done,
+  })
+  return { comment, state }
+}
+
+export const useAssignments = (pid: string) => useQuery({ queryKey: keys.assignments(pid), queryFn: () => api.assignments(pid), enabled: enabled(pid) })
+
+export function useAssign(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { reviewer: string; case_ids: string[]; kind: 'assign' | 'unassign' }) => api.assign(pid, body, await reviewerOrCancel()),
+    onSuccess: (a) => qc.setQueryData(keys.assignments(pid), a),
+  })
+}
+
+export const useAgreement = (pid: string, reviewers: readonly string[]) =>
+  useQuery({ queryKey: keys.agreement(pid, reviewers), queryFn: () => api.agreement(pid, reviewers), enabled: enabled(pid), retry: false })

@@ -1,6 +1,93 @@
 {
  "components": {
   "schemas": {
+   "Agreement": {
+    "description": "Agreement on the targets every compared reviewer decided (latest decision each).",
+    "properties": {
+     "kappa": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kappa"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "observed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target",
+     "n",
+     "observed",
+     "kappa"
+    ],
+    "title": "Agreement",
+    "type": "object"
+   },
+   "AgreementReport": {
+    "properties": {
+     "by_target": {
+      "items": {
+       "$ref": "#/components/schemas/Agreement"
+      },
+      "title": "By Target",
+      "type": "array"
+     },
+     "method": {
+      "anyOf": [
+       {
+        "enum": [
+         "cohen",
+         "fleiss"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method"
+     },
+     "overall": {
+      "$ref": "#/components/schemas/Agreement"
+     },
+     "reviewers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reviewers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "reviewers",
+     "method",
+     "overall",
+     "by_target"
+    ],
+    "title": "AgreementReport",
+    "type": "object"
+   },
    "Analysis": {
     "properties": {
      "analysis_id": {
@@ -309,6 +396,50 @@
     "title": "AnalysisSummary",
     "type": "object"
    },
+   "Anchor": {
+    "additionalProperties": false,
+    "description": "A place in the image: the plane and slice it was pinned on, and its patient position.",
+    "properties": {
+     "mm": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Mm",
+      "type": "array"
+     },
+     "plane": {
+      "enum": [
+       "axial",
+       "sagittal",
+       "coronal"
+      ],
+      "title": "Plane",
+      "type": "string"
+     },
+     "slice": {
+      "minimum": 0.0,
+      "title": "Slice",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "plane",
+     "slice",
+     "mm"
+    ],
+    "title": "Anchor",
+    "type": "object"
+   },
    "AnnotationRow": {
     "properties": {
      "active": {
@@ -413,6 +544,69 @@
      "annotation_sources"
     ],
     "title": "AnnotationSources",
+    "type": "object"
+   },
+   "AssignmentIn": {
+    "additionalProperties": false,
+    "properties": {
+     "case_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 10000,
+      "minItems": 1,
+      "title": "Case Ids",
+      "type": "array"
+     },
+     "kind": {
+      "default": "assign",
+      "enum": [
+       "assign",
+       "unassign"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "reviewer": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Reviewer",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reviewer",
+     "case_ids"
+    ],
+    "title": "AssignmentIn",
+    "type": "object"
+   },
+   "Assignments": {
+    "description": "Reviewer \u2192 assigned cases, and per reviewer how many of them they decided.",
+    "properties": {
+     "cases": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Cases",
+      "type": "object"
+     },
+     "decided": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Decided",
+      "type": "object"
+     }
+    },
+    "required": [
+     "cases",
+     "decided"
+    ],
+    "title": "Assignments",
     "type": "object"
    },
    "AssociationRequest": {
@@ -2392,6 +2586,176 @@
      "command"
     ],
     "title": "CommandResult",
+    "type": "object"
+   },
+   "Comment": {
+    "properties": {
+     "actor": {
+      "title": "Actor",
+      "type": "string"
+     },
+     "anchor": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Anchor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "case_id": {
+      "title": "Case Id",
+      "type": "string"
+     },
+     "comment_id": {
+      "title": "Comment Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reply_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reply To"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "comment_id",
+     "at",
+     "reviewer",
+     "actor",
+     "case_id",
+     "text"
+    ],
+    "title": "Comment",
+    "type": "object"
+   },
+   "CommentIn": {
+    "additionalProperties": false,
+    "properties": {
+     "anchor": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Anchor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "case_id": {
+      "minLength": 1,
+      "title": "Case Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reply_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The thread's first comment",
+      "title": "Reply To"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "text": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "case_id",
+     "text"
+    ],
+    "title": "CommentIn",
     "type": "object"
    },
    "CommitRequest": {
@@ -9245,6 +9609,11 @@
       "title": "Annotation Sources",
       "type": "object"
      },
+     "blind_review": {
+      "default": false,
+      "title": "Blind Review",
+      "type": "boolean"
+     },
      "created_at": {
       "title": "Created At",
       "type": "string"
@@ -9429,6 +9798,17 @@
    "ProjectPatch": {
     "description": "PATCH body: only provided fields change.",
     "properties": {
+     "blind_review": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blind Review"
+     },
      "default_modality": {
       "anyOf": [
        {
@@ -16447,6 +16827,70 @@
     "title": "TestChoice",
     "type": "object"
    },
+   "Thread": {
+    "properties": {
+     "replies": {
+      "items": {
+       "$ref": "#/components/schemas/Comment"
+      },
+      "title": "Replies",
+      "type": "array"
+     },
+     "resolved": {
+      "default": false,
+      "title": "Resolved",
+      "type": "boolean"
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
+     },
+     "resolved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved By"
+     },
+     "root": {
+      "$ref": "#/components/schemas/Comment"
+     }
+    },
+    "required": [
+     "root"
+    ],
+    "title": "Thread",
+    "type": "object"
+   },
+   "ThreadStateIn": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "resolve",
+       "reopen"
+      ],
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "ThreadStateIn",
+    "type": "object"
+   },
    "Timeline": {
     "description": "One case on a day axis. Days count from `anchor_scan`, the earliest dated scan; no calendar\ndate leaves the server. Without an anchor the scans cannot be placed.",
     "properties": {
@@ -23152,6 +23596,179 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/curation/agreement": {
+   "get": {
+    "description": "Agreement between reviewers on the targets they all decided (CUR-26).",
+    "operationId": "get_agreement_api_v1_projects__pid__curation_agreement_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reviewers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Reviewers"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgreementReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Agreement",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/assignments": {
+   "get": {
+    "operationId": "get_assignments_api_v1_projects__pid__curation_assignments_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Assignments"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Assignments",
+    "tags": [
+     "curation"
+    ]
+   },
+   "post": {
+    "description": "Assign or unassign cases to a reviewer (CUR-25).",
+    "operationId": "assign_cases_api_v1_projects__pid__curation_assignments_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssignmentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Assignments"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Assign Cases",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/curation/binding": {
    "get": {
     "description": "Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`\n(the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before\ndecisions were bound), with counts by recorded actor kind. Nothing is written.",
@@ -23195,9 +23812,100 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/curation/comments": {
+   "post": {
+    "description": "A comment or a reply; pushes `comments.appended`.",
+    "operationId": "add_comment_api_v1_projects__pid__curation_comments_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "agent",
+          "script"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Client"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Comment"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Comment",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/curation/events": {
    "get": {
-    "description": "History, newest first; every event is kept.",
+    "description": "History, newest first; every event is kept. Under blind review only the events the\nreviewer may see (CUR-24).",
     "operationId": "list_events_api_v1_projects__pid__curation_events_get",
     "parameters": [
      {
@@ -23269,6 +23977,24 @@
        "minimum": 1,
        "title": "Limit",
        "type": "integer"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
       }
      }
     ],
@@ -23684,7 +24410,7 @@
   },
   "/api/v1/projects/{pid}/curation/state": {
    "get": {
-    "description": "Derived latest state per item and per case (last writer wins).",
+    "description": "Derived latest state per item and per case (last writer wins); under blind review\nfrom the decisions the reviewer may see.",
     "operationId": "get_state_api_v1_projects__pid__curation_state_get",
     "parameters": [
      {
@@ -23727,6 +24453,24 @@
        ],
        "title": "Item Id"
       }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
      }
     ],
     "responses": {
@@ -23752,6 +24496,153 @@
      }
     },
     "summary": "Get State",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/threads": {
+   "get": {
+    "description": "The case's comment threads, oldest first (CUR-23).",
+    "operationId": "list_threads_api_v1_projects__pid__curation_threads_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Thread"
+         },
+         "title": "Response List Threads Api V1 Projects  Pid  Curation Threads Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Threads",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/threads/{comment_id}/state": {
+   "post": {
+    "description": "Resolve or reopen a thread.",
+    "operationId": "set_thread_state_api_v1_projects__pid__curation_threads__comment_id__state_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "comment_id",
+      "required": true,
+      "schema": {
+       "title": "Comment Id",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ThreadStateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Thread State",
     "tags": [
      "curation"
     ]

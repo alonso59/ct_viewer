@@ -1448,7 +1448,8 @@ export interface paths {
         };
         /**
          * List Events
-         * @description History, newest first; every event is kept.
+         * @description History, newest first; every event is kept. Under blind review only the events the
+         *     reviewer may see (CUR-24).
          */
         get: operations["list_events_api_v1_projects__pid__curation_events_get"];
         put?: never;
@@ -1497,7 +1498,8 @@ export interface paths {
         };
         /**
          * Get State
-         * @description Derived latest state per item and per case (last writer wins).
+         * @description Derived latest state per item and per case (last writer wins); under blind review
+         *     from the decisions the reviewer may see.
          */
         get: operations["get_state_api_v1_projects__pid__curation_state_get"];
         put?: never;
@@ -1585,6 +1587,107 @@ export interface paths {
          * @description Import the standalone converter's manual decisions once.
          */
         post: operations["import_converter_api_v1_projects__pid__curation_import_converter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{pid}/curation/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Threads
+         * @description The case's comment threads, oldest first (CUR-23).
+         */
+        get: operations["list_threads_api_v1_projects__pid__curation_threads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{pid}/curation/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Comment
+         * @description A comment or a reply; pushes `comments.appended`.
+         */
+        post: operations["add_comment_api_v1_projects__pid__curation_comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{pid}/curation/threads/{comment_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Thread State
+         * @description Resolve or reopen a thread.
+         */
+        post: operations["set_thread_state_api_v1_projects__pid__curation_threads__comment_id__state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{pid}/curation/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Assignments */
+        get: operations["get_assignments_api_v1_projects__pid__curation_assignments_get"];
+        put?: never;
+        /**
+         * Assign Cases
+         * @description Assign or unassign cases to a reviewer (CUR-25).
+         */
+        post: operations["assign_cases_api_v1_projects__pid__curation_assignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{pid}/curation/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agreement
+         * @description Agreement between reviewers on the targets they all decided (CUR-26).
+         */
+        get: operations["get_agreement_api_v1_projects__pid__curation_agreement_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3383,6 +3486,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Agreement
+         * @description Agreement on the targets every compared reviewer decided (latest decision each).
+         */
+        Agreement: {
+            /** Target */
+            target: string;
+            /** N */
+            n: number;
+            /** Observed */
+            observed: number | null;
+            /** Kappa */
+            kappa: number | null;
+        };
+        /** AgreementReport */
+        AgreementReport: {
+            /** Reviewers */
+            reviewers: string[];
+            /** Method */
+            method: ("cohen" | "fleiss") | null;
+            overall: components["schemas"]["Agreement"];
+            /** By Target */
+            by_target: components["schemas"]["Agreement"][];
+        };
         /** Analysis */
         Analysis: {
             /** Analysis Id */
@@ -3480,6 +3607,25 @@ export interface components {
             /** N Recommendations */
             n_recommendations: number;
         };
+        /**
+         * Anchor
+         * @description A place in the image: the plane and slice it was pinned on, and its patient position.
+         */
+        Anchor: {
+            /**
+             * Plane
+             * @enum {string}
+             */
+            plane: "axial" | "sagittal" | "coronal";
+            /** Slice */
+            slice: number;
+            /** Mm */
+            mm: [
+                number,
+                number,
+                number
+            ];
+        };
         /** AnnotationRow */
         AnnotationRow: {
             /** Run Id */
@@ -3510,6 +3656,33 @@ export interface components {
             };
             /** Job Id */
             job_id?: string | null;
+        };
+        /** AssignmentIn */
+        AssignmentIn: {
+            /** Reviewer */
+            reviewer: string;
+            /** Case Ids */
+            case_ids: string[];
+            /**
+             * Kind
+             * @default assign
+             * @enum {string}
+             */
+            kind: "assign" | "unassign";
+        };
+        /**
+         * Assignments
+         * @description Reviewer → assigned cases, and per reviewer how many of them they decided.
+         */
+        Assignments: {
+            /** Cases */
+            cases: {
+                [key: string]: string[];
+            };
+            /** Decided */
+            decided: {
+                [key: string]: number;
+            };
         };
         /** AssociationRequest */
         AssociationRequest: {
@@ -4233,6 +4406,49 @@ export interface components {
             data?: unknown;
             /** Text */
             text?: string[];
+        };
+        /** Comment */
+        Comment: {
+            /** Comment Id */
+            comment_id: string;
+            /** At */
+            at: string;
+            /** Reviewer */
+            reviewer: string;
+            /** Actor */
+            actor: string;
+            /** Case Id */
+            case_id: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Target */
+            target?: string | null;
+            /** Seg Id */
+            seg_id?: string | null;
+            /** Text */
+            text: string;
+            anchor?: components["schemas"]["Anchor"] | null;
+            /** Reply To */
+            reply_to?: string | null;
+        };
+        /** CommentIn */
+        CommentIn: {
+            /** Case Id */
+            case_id: string;
+            /** Item Id */
+            item_id?: string | null;
+            /** Target */
+            target?: string | null;
+            /** Seg Id */
+            seg_id?: string | null;
+            /** Text */
+            text: string;
+            anchor?: components["schemas"]["Anchor"] | null;
+            /**
+             * Reply To
+             * @description The thread's first comment
+             */
+            reply_to?: string | null;
         };
         /** CommitRequest */
         CommitRequest: {
@@ -6835,6 +7051,11 @@ export interface components {
             };
             /** Disabled Plugins */
             disabled_plugins?: string[];
+            /**
+             * Blind Review
+             * @default false
+             */
+            blind_review: boolean;
             /** Share Url */
             share_url: string;
             /** Etag */
@@ -6881,6 +7102,8 @@ export interface components {
             } | null;
             /** Disabled Plugins */
             disabled_plugins?: string[] | null;
+            /** Blind Review */
+            blind_review?: boolean | null;
         };
         /**
          * ProjectSummary
@@ -9285,6 +9508,29 @@ export interface components {
             n_alternative: number;
             /** Reason */
             reason: string;
+        };
+        /** Thread */
+        Thread: {
+            root: components["schemas"]["Comment"];
+            /** Replies */
+            replies?: components["schemas"]["Comment"][];
+            /**
+             * Resolved
+             * @default false
+             */
+            resolved: boolean;
+            /** Resolved By */
+            resolved_by?: string | null;
+            /** Resolved At */
+            resolved_at?: string | null;
+        };
+        /** ThreadStateIn */
+        ThreadStateIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "resolve" | "reopen";
         };
         /**
          * Timeline
@@ -13148,7 +13394,10 @@ export interface operations {
                 cursor?: string | null;
                 limit?: number;
             };
-            header?: never;
+            header?: {
+                /** @description Reviewer name or initials; required for writes */
+                "x-reviewer"?: string | null;
+            };
             path: {
                 pid: string;
             };
@@ -13255,7 +13504,10 @@ export interface operations {
                 case_id?: string | null;
                 item_id?: string | null;
             };
-            header?: never;
+            header?: {
+                /** @description Reviewer name or initials; required for writes */
+                "x-reviewer"?: string | null;
+            };
             path: {
                 pid: string;
             };
@@ -13412,6 +13664,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V2ImportReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_threads_api_v1_projects__pid__curation_threads_get: {
+        parameters: {
+            query: {
+                case_id: string;
+            };
+            header?: {
+                /** @description Reviewer name or initials; required for writes */
+                "x-reviewer"?: string | null;
+            };
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_comment_api_v1_projects__pid__curation_comments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Reviewer name or initials; required for writes */
+                "x-reviewer"?: string | null;
+                "x-client"?: ("agent" | "script") | null;
+            };
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_thread_state_api_v1_projects__pid__curation_threads__comment_id__state_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Reviewer name or initials; required for writes */
+                "x-reviewer"?: string | null;
+            };
+            path: {
+                pid: string;
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreadStateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_assignments_api_v1_projects__pid__curation_assignments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignments"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_cases_api_v1_projects__pid__curation_assignments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Reviewer name or initials; required for writes */
+                "x-reviewer"?: string | null;
+            };
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignments"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agreement_api_v1_projects__pid__curation_agreement_get: {
+        parameters: {
+            query?: {
+                reviewers?: string[] | null;
+            };
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementReport"];
                 };
             };
             /** @description Validation Error */

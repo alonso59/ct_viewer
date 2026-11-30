@@ -120,7 +120,7 @@ function copy(text: string, done: string) {
 
 function General({ pid, project }: { pid: string; project: Project }) {
   const { t } = useTranslation()
-  const d = useDraft(project, (p) => ({ name: p.name, description: p.description ?? '', default_modality: p.default_modality }))
+  const d = useDraft(project, (p) => ({ name: p.name, description: p.description ?? '', default_modality: p.default_modality, blind_review: p.blind_review }))
   const view = useViewToken(pid)
   if (!d.value) return null
   const v = d.value
@@ -141,6 +141,13 @@ function General({ pid, project }: { pid: string; project: Project }) {
         </div>
         <span className="muted psettings-help">{t('projects.modalityHelp')}</span>
       </div>
+      <label className="field row">
+        <input type="checkbox" checked={v.blind_review} onChange={(e) => d.set({ ...v, blind_review: e.target.checked })} />
+        <span>
+          {t('psettings.blindReview')}
+          <span className="muted psettings-help">{t('psettings.blindReviewHelp')}</span>
+        </span>
+      </label>
       <SaveBar pid={pid} dirty={d.dirty && !!v.name.trim()} patch={{ ...d.changes, ...(d.changes.name != null ? { name: v.name.trim() } : {}) }} etag={d.etag} onSaved={(p) => d.reset(p)} onDiscard={() => d.reset()} />
       <h3>{t('psettings.links')}</h3>
       <div className="field">

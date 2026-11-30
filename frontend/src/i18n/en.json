@@ -184,6 +184,8 @@
     "labels": "Labels · this case / scan",
     "window": "Window / level",
     "info": "Info",
+    "comments": "Comments",
+    "agreement": "Reviewer agreement",
     "needsViewer": "Open a case or a file to use these controls."
   },
   "status": {
@@ -583,6 +585,7 @@
     "screenshot": "Screenshot (PNG)",
     "side": "Side",
     "sliceOf": "{{index}} · {{total}}",
+    "markAt": "Pinned comment on slice {{slice}}",
     "tool": {
       "pan": "Move / pan",
       "window": "Window / level (drag)",
