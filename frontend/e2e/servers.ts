@@ -15,7 +15,8 @@ if ([8000, 8010, 5173].includes(API_PORT) || [8000, 8010, 5173].includes(WEB_POR
   throw new Error(`E2E ports ${API_PORT}/${WEB_PORT} collide with a dev lane; choose others`)
 /** `E2E_REUSE=1`: use servers that already run on the ports (`make e2e-servers`), fixed folders */
 export const REUSE = !!process.env.E2E_REUSE
-/** `E2E_BUILD=1`: serve the production build (`vite preview`) instead of the dev server */
+/** `E2E_BUILD=1`: the API serves the production build on the web port, as in production (with its
+ *  security headers), instead of the dev server */
 const BUILD = !!process.env.E2E_BUILD
 
 const KEYS = [
@@ -55,21 +56,23 @@ export const createdDirs = (): string[] => JSON.parse(process.env.E2E_CREATED ??
 const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 
 export function serverCommands(d = e2eDirs()) {
-  const web = BUILD
-    ? `npx vite build --outDir .vite/e2e-dist --emptyOutDir --logLevel error && npx vite preview --outDir .vite/e2e-dist --port ${WEB_PORT} --strictPort`
-    : 'npm run dev'
+  const dist = resolve(here, '../.vite/e2e-dist')
+  const api = (port: number, env = '') =>
+    `cd ${q(backend)} && ${env}WORKSPACE_ROOT=${q(d.workspace)} ALLOWED_DATA_ROOTS=${q(`${fixtures}:${d.datasets}`)} ALLOWED_DERIVED_ROOTS=${q(d.derived)} PLUGINS_ROOT=${q(d.plugins)} ` +
+    `DICOM_MEMORY_MB=1024 HOST_ALLOCATION_ROOT=${q(join(d.workspace, 'host-allocation'))} PUBLIC_BASE_URL=http://127.0.0.1:${WEB_PORT} ${q(process.env.E2E_PYTHON ?? '.venv/bin/python')} -m uvicorn app.main:app --host 127.0.0.1 --port ${port}`
+  if (BUILD)
+    return [
+      {
+        name: 'app',
+        command: `npx vite build --outDir ${q(dist)} --emptyOutDir --logLevel error && ${api(WEB_PORT, `STATIC_ROOT=${q(dist)} `)}`,
+        url: `http://127.0.0.1:${WEB_PORT}/api/v1/health`,
+      },
+    ]
   return [
-    {
-      name: 'api',
-      command:
-        `cd ${q(backend)} && WORKSPACE_ROOT=${q(d.workspace)} ALLOWED_DATA_ROOTS=${q(`${fixtures}:${d.datasets}`)} ALLOWED_DERIVED_ROOTS=${q(d.derived)} PLUGINS_ROOT=${q(d.plugins)} ` +
-        `DICOM_MEMORY_MB=1024 HOST_ALLOCATION_ROOT=${q(join(d.workspace, 'host-allocation'))} PUBLIC_BASE_URL=http://127.0.0.1:${WEB_PORT} ${q(process.env.E2E_PYTHON ?? '.venv/bin/python')} -m uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT}`,
-      url: `http://127.0.0.1:${API_PORT}/api/v1/health`,
-    },
+    { name: 'api', command: api(API_PORT), url: `http://127.0.0.1:${API_PORT}/api/v1/health` },
     {
       name: 'web',
-      // exported, so `vite preview` after `vite build` (E2E_BUILD) proxies to the E2E API too
-      command: `export VITE_PORT=${WEB_PORT} VITE_API_PROXY=http://127.0.0.1:${API_PORT} && ${web}`,
+      command: `export VITE_PORT=${WEB_PORT} VITE_API_PROXY=http://127.0.0.1:${API_PORT} && npm run dev`,
       url: `http://127.0.0.1:${WEB_PORT}`,
     },
   ]

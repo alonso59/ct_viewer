@@ -3,7 +3,7 @@
 // the keyboard (`=`, `-`, `.`, `,`, `F`), also with no pointer over a view.
 import { expect, test, type Page } from '@playwright/test'
 
-import { FIXTURES, importedProject } from './helpers'
+import { api, FIXTURES, importedProject } from './helpers'
 import { gotoOpen } from './openMode'
 
 const view = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
@@ -98,7 +98,8 @@ test('a project item keeps its window and slice across a reload; another item op
   // the window last: once it is saved, the slice before it is saved too
   await bar.getByLabel('Window width').fill('1500')
   await bar.getByLabel('Window level').fill('-600')
-  await page.waitForFunction(`(() => { const saved = localStorage.getItem('rw.viewer.items') ?? ''; return saved.includes('"ww":1500') && saved.includes('"wl":-600') })()`)
+  // evaluated, not waitForFunction: the app's policy forbids the eval that one uses
+  await expect.poll(() => page.evaluate<string>(`localStorage.getItem('rw.viewer.items') ?? ''`)).toMatch(/"ww":1500.*"wl":-600|"wl":-600.*"ww":1500/)
   await page.reload()
   await expect(page.locator('.case-loading')).toHaveCount(0, { timeout: 30_000 })
   await expect(bar.getByLabel('Window width')).toHaveValue('1500')
@@ -117,21 +118,18 @@ async function cross(page: Page, name: string): Promise<[number, number]> {
 }
 
 test('pan: the image follows the pointer in every view and both conventions (VW-06, VW-25)', async ({ page }) => {
-  await gotoOpen(page, `${FIXTURES}/Dataset900/nifti/04_case_00002_0000.nii.gz`)
-  await expect(page.locator('.case-loading')).toHaveCount(0, { timeout: 30_000 })
-  await expect(page.locator('.vp-cross-v').first()).toBeAttached()
+  const pid = await importedProject('Pan conventions')
   for (const convention of ['radiological', 'neurological'] as const) {
-    // The convention is a display setting (VW-25); Open mode has no project to set it from. Each
-    // convention starts from reset views (VW-10): pans that add up would carry the crosshair past
-    // the edge of a narrow slice, where its line stops
-    await page.evaluate(async (c) => {
-      const store = '/src/state/index.ts'
-      const { useViewerSync } = await import(/* @vite-ignore */ store)
-      useViewerSync.setState((s: { display: object }) => ({ display: { ...s.display, convention: c } }))
-      useViewerSync.getState().reset()
-    }, convention)
-    // Let the flipped image redraw and the crosshair lines follow before reading the baseline
-    await page.waitForFunction('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))')
+    // The convention is a project display setting (VW-25); each one opens the case afresh, so it
+    // starts from reset views (VW-10): pans that add up would carry the crosshair past the edge of
+    // a narrow slice, where its line stops
+    const project = await api<{ etag: string; display: object }>('GET', `/projects/${pid}`)
+    await api('PATCH', `/projects/${pid}`, { display: { ...project.display, convention } }, { 'If-Match': project.etag })
+    await page.goto(`/p/${pid}/case/case_00002`)
+    await expect(page.locator('.case-loading')).toHaveCount(0, { timeout: 30_000 })
+    await expect(page.locator('.vp-cross-v').first()).toBeAttached()
+    // Let the image draw and the crosshair lines follow before reading the baseline
+    await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))')
     for (const name of ['Axial', 'Sagittal', 'Coronal']) {
       const box = (await view(page, name).locator('.vp-body').boundingBox())!
       const [x0, y0] = await cross(page, name)
