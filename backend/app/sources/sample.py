@@ -18,8 +18,14 @@ IMAGE = "image/sample_ct.nii.gz"
 MASK = "mask/sample_ct_mask.nii.gz"
 
 
-def _ellipsoid(grid: tuple[np.ndarray, ...], centre: tuple[float, ...], radii: tuple[float, ...]) -> np.ndarray:
-    return sum(((g - c) / r) ** 2 for g, c, r in zip(grid, centre, radii, strict=True)) <= 1.0
+Grid = tuple[np.ndarray, ...]
+
+
+def _ellipsoid(grid: Grid, centre: tuple[float, ...], radii: tuple[float, ...]) -> np.ndarray:
+    inside = np.zeros(grid[0].shape, dtype=np.float32)
+    for g, c, r in zip(grid, centre, radii, strict=True):
+        inside += ((g - c) / r) ** 2
+    return inside <= 1.0
 
 
 def _volumes() -> tuple[np.ndarray, np.ndarray]:
