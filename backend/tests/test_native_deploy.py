@@ -133,3 +133,19 @@ def test_a_rollback_waits_for_active_work(
     monkeypatch.setattr(tool.Api, "blockers", lambda self, pool: ["J1:running"])
     with pytest.raises(SystemExit, match="Work is active"):
         tool.rollback(argparse.Namespace(state=tmp_path, allocation=tmp_path / "pool"))
+
+
+def test_a_release_is_prepared_only_from_a_commit_on_main(
+    tmp_path: Path, tool: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """main accepts only pull requests with green CI (O-6)."""
+    import subprocess
+
+    def git(argv: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        merged = "--is-ancestor" not in argv
+        return subprocess.CompletedProcess(argv, 0 if merged else 1, stdout="abc1234def\n")
+
+    monkeypatch.setattr(tool.subprocess, "run", git)
+    with pytest.raises(SystemExit, match="abc1234 is not on origin/main"):
+        tool.prepare(argparse.Namespace(state=tmp_path, node_env=None, python_env="rw"))
+    assert not (tmp_path / "releases").exists()
