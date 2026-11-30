@@ -3,8 +3,8 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { CURATION_STATUSES, PHASES, useProject, type ColorBy, type GlobalFilters, type Variable } from '../../api'
-import { NumberInput, toolbarKeyDown } from '../../lib'
+import { CURATION_STATUSES, useProject, type ColorBy, type GlobalFilters, type Variable } from '../../api'
+import { NumberInput, phaseOptions, toolbarKeyDown } from '../../lib'
 import { Icon, codicon } from '../../theme'
 import { useDashboardStore, useTableDashboard } from './store'
 import { useLabelName, usePid, useVisibleVariables } from './views/common'
@@ -91,7 +91,7 @@ export function FilterBar({ tableId, labels, trailing }: { tableId: string; labe
   const vars = useVisibleVariables()
   const categorical = vars.filter((v) => v.type === 'categorical')
   const labelName = useLabelName()
-  const phases = project?.phase_vocabulary.length ? project.phase_vocabulary : PHASES
+  const phases = phaseOptions(project?.phase_vocabulary)
 
   const list = (k: ListKey): string[] => ((filters[k] ?? []) as (string | number)[]).map(String)
   const setList = (k: ListKey, v: string[]) => {

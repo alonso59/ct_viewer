@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { PHASES, useProject, useSegmentations, useVariables, type Variable } from '../../api'
-import { IconButton, RadioSeg } from '../../lib'
+import { useProject, useSegmentations, useVariables, type Variable } from '../../api'
+import { IconButton, phaseOptions, RadioSeg } from '../../lib'
 import { codicon } from '../../theme'
 import { explorerSelection, useExplorerFilter, type ExplorerSelection } from '../../features/explorer'
 import { SIDES, parseItemIds, type ItemsMode, type SelectionForm as Sel } from './model/selection'
@@ -53,7 +53,7 @@ export function SelectionForm({ pid, sel, onChange, issues }: { pid: string; sel
     else onChange({ mode: 'filter', phase: x.phase, side: [], vars: x.vars })
     setApplied(x)
   }
-  const phases = project?.phase_vocabulary.length ? project.phase_vocabulary : PHASES
+  const phases = phaseOptions(project?.phase_vocabulary)
   const levelVars = variables.filter(filterable)
   const continuous = variables.filter((v) => v.type === 'continuous')
   const chosen = Object.keys(sel.vars)

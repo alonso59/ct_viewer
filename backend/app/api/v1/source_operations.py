@@ -14,8 +14,8 @@ from app.core.errors import NotFound
 from app.sources import open as open_mode
 from app.sources.detect import DetectResult
 from app.tasks import source_import, source_open_session, source_queries
-from app.tasks.source_inventory import InventoryPage
 from app.tasks.source_models import (
+    InventoryPage,
     SourceImportCommit,
     SourceImportUpdate,
     SourceOperation,

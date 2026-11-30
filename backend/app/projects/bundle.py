@@ -15,7 +15,7 @@ import posixpath
 import shutil
 import stat
 import zipfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import IO, Any, Final
 
@@ -27,6 +27,7 @@ from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.redact import Redactor
 from app.projects.migrations import check_version, migrate
 from app.projects.models import ProjectConfig
+from app.projects.presets import Pack
 
 EXCLUDED_DIRS: Final = frozenset({"cache"})
 EXCLUDED_FILES: Final = frozenset({".lock"})
@@ -290,7 +291,7 @@ def _members(zf: zipfile.ZipFile) -> tuple[str, list[tuple[zipfile.ZipInfo, str]
     return tops.pop(), files
 
 
-def read_config(zf: zipfile.ZipFile, top: str) -> ProjectConfig:
+def read_config(zf: zipfile.ZipFile, top: str, packs: Mapping[str, Pack]) -> ProjectConfig:
     """The bundle's migrated `project.json`; a foreign or newer format raises 409."""
     try:
         raw: Any = json.loads(zf.read(f"{top}/project.json").decode("utf-8"))
@@ -300,7 +301,7 @@ def read_config(zf: zipfile.ZipFile, top: str) -> ProjectConfig:
         raise ValidationProblem("Bundle project.json is not valid JSON") from None
     version = check_version(raw)
     try:
-        return ProjectConfig.model_validate(migrate(raw, version))
+        return ProjectConfig.model_validate(migrate(raw, version, packs))
     except ValidationError as exc:
         raise ValidationProblem(
             "Bundle project.json is invalid",
@@ -308,7 +309,9 @@ def read_config(zf: zipfile.ZipFile, top: str) -> ProjectConfig:
         ) from None
 
 
-def extract_bundle(fileobj: IO[bytes], staging: Path, taken: set[str]) -> tuple[ProjectConfig, str]:
+def extract_bundle(
+    fileobj: IO[bytes], staging: Path, taken: set[str], packs: Mapping[str, Pack]
+) -> tuple[ProjectConfig, str]:
     """Validate and extract into `staging` (created). Returns (config, original id).
 
     Keeps the bundle's `project_id` unless it is not a ULID or already used in this workspace
@@ -321,7 +324,7 @@ def extract_bundle(fileobj: IO[bytes], staging: Path, taken: set[str]) -> tuple[
     fileobj.seek(0)
     with zipfile.ZipFile(fileobj) as zf:
         top, files = _members(zf)
-        cfg = read_config(zf, top)
+        cfg = read_config(zf, top, packs)
         original = cfg.project_id
         staging.mkdir(parents=True)
         for info, inner in files:

@@ -10,7 +10,6 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
 from rw_dicom import inventory as core
 
 from app.core.cursors import decode_cursor, encode_cursor
@@ -22,22 +21,6 @@ PROBLEMS: dict[str, type[Problem]] = {
     "missing": SourceMissing,
     "invalid": ValidationProblem,
 }
-
-
-class InventorySeries(BaseModel):
-    key: str
-    directory: str
-    uid: str
-    n_files: int
-    source_bytes: int
-    first_rel: str
-
-
-class InventoryPage(BaseModel):
-    items: list[InventorySeries]
-    next_cursor: str | None = None
-    generation: str | None = None
-    total: int
 
 
 def inventory_limit(root: Path, target: Path, per_mb: int, total_mb: int) -> int:

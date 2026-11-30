@@ -1,6 +1,6 @@
 # ADR-0068 Artifact revisions, review validity and scientific provenance, added beside existing identifiers
 
-Status: Accepted (direction, owner 2026-11-29); record formats implemented in Wave 1 (CUR-18, CUR-19, TSK-18), owner review pending · Date: 2026-11-29
+Status: Accepted (direction, owner 2026-11-29); record formats implemented in Wave 1 (CUR-18, CUR-19, TSK-18) and accepted by the owner 2026-11-29 · Date: 2026-11-29
 Extends: ADR-0015 (segmentation sets), ADR-0022 (event store), ADR-0029/0058 (recycling). Reconciles assessment candidates C2 and C6.
 
 **Context.** Review decisions attach to an item, a target and a `seg_id`, not to judged content: a set re-imported under a removed `seg_id` keeps the id while its content changes, the audit stamp names the item's imported mask rather than the decided set, and client context can replace server stamps. Run identity hashes `task.json` bytes only; finished records can be rewritten by recycling. Reproduced as strict xfails in `backend/tests/test_integrity_characterization.py` (RB6, S8, S19).

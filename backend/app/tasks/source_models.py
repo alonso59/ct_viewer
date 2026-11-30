@@ -137,3 +137,19 @@ class SourceOperation(BaseModel):
     dataset_name: str | None = None
     dataset_destination: str | None = None
     folders: list[str] | None = None
+
+
+class InventorySeries(BaseModel):
+    key: str
+    directory: str
+    uid: str
+    n_files: int
+    source_bytes: int
+    first_rel: str
+
+
+class InventoryPage(BaseModel):
+    items: list[InventorySeries]
+    next_cursor: str | None = None
+    generation: str | None = None
+    total: int

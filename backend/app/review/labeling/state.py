@@ -8,7 +8,7 @@ from typing import Any, Final
 
 from app.core.fsio import iter_jsonl, read_json
 from app.eventstore.store import namespace_path
-from app.labeling.models import LabelTable, TablesFile
+from app.review.labeling.models import LabelTable, TablesFile
 
 NAMESPACE: Final = "labeling"
 TABLES: Final = Path("plugins") / "labeling" / "tables.json"

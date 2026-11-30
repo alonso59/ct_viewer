@@ -17,11 +17,12 @@ from app.core.paths import PathGuard
 from app.projects import migrations
 from app.projects.models import FORMAT_VERSION, PathRoot, ProjectPatch
 from app.projects.service import SUBDIRS, Workspace
+from tests.packs import PACKS
 
 
 @pytest.fixture
 def ws(settings: Settings) -> Workspace:
-    w = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks())
+    w = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks(), packs=PACKS)
     w.open()
     return w
 
@@ -65,7 +66,7 @@ def test_create_layout_and_registry(ws: Workspace) -> None:
 
 def test_registry_survives_reload(ws: Workspace, settings: Settings) -> None:
     ids = {run(ws.create(f"P{i}")).project_id for i in range(3)}
-    fresh = Workspace(settings, ws.guard, ProjectLocks())
+    fresh = Workspace(settings, ws.guard, ProjectLocks(), packs=PACKS)
     fresh.open()
     assert {s.project_id for s in fresh.list()} == ids
     assert fresh.get(next(iter(ids))).project_id in ids
@@ -187,7 +188,7 @@ def test_missing_migration_rejected(ws: Workspace) -> None:
 
 
 def test_migration_runs_with_backup(ws: Workspace, monkeypatch: pytest.MonkeyPatch) -> None:
-    def v0_to_v1(raw: dict[str, Any]) -> dict[str, Any]:
+    def v0_to_v1(raw: dict[str, Any], _packs: Any) -> dict[str, Any]:
         raw["description"] = raw.pop("notes")
         return raw
 

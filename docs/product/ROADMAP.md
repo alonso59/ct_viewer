@@ -33,7 +33,7 @@ Order: **P7b → P7c → quality audit (all done) → P7d nnU-Net planning → P
 | P7k | Cohort dashboard: K1 read-only grid, K2 clinical & labels, K3 Timeline (ADR-0045/0046, COHORT.md) | ✅ K1–K3 2026-11-05, exit accepted by the owner (ADR-0049 for K3); COH-11 not built. Accepted 2026-11-04; independent of P7g–P7j (owner decision) |
 | P7l | Agent interface: agent origin, CTFlow commands, batch reassign, `rw-mcp` (ADR-0048) | ✅ 2026-11-05 (owner accepted the exit); independent of P7k |
 | P7m | Analysis tables for the dashboard; VOI lesion measurement and training profile (ADR-0060, ADR-0061) | 🟨 T0–T4 done; 3.7.0 deployed 2026-11-20 (`native-20261120-7fa7d6f`); research loader done; owner walkthrough (T5.1) pending |
-| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | 🟨 Wave 0 on branch `wave0/platform-hardening`, Wave 1 on `wave1/integrity-recoverability` (stacked), 2026-11-29; neither merged or deployed; evidence in the Wave 0 and Wave 1 reports; Wave 2 waits for owner confirmation |
+| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | 🟨 Wave 0 on branch `wave0/platform-hardening`, Wave 1 on `wave1/integrity-recoverability`, Wave 2 on `wave2/core-data-model` (stacked), 2026-11-29; none merged or deployed; evidence in the wave reports; Wave 3 waits for owner confirmation |
 | P8 | Electron shell | ⬜ |
 
 Runbook steps 0–3 (bootstrap and parallel lanes) integrated 2026-09-23..24.
@@ -164,10 +164,12 @@ Steps as TABLES_PLAN.md; owner confirmation between steps.
 ### PX — Platform programme (ADR-0067..0070)
 Owner-approved direction and sequencing 2026-11-29; waves, milestones, principles and the decision register: PLATFORM.md. One wave at a time; stop for owner confirmation between waves. Cross-cutting in every wave: security, HPC verification, docs and tests.
 - [x] Wave 0 work packages W0.1–W0.7 on branch `wave0/platform-hardening` (report: Wave 0 report, `docs/product/wave-tracker.html` for status)
-- [ ] Wave 0 exit: owner review of the report; CI green on the branch (O-6); merge
+- [ ] Wave 0 exit: owner review done and CI green (2026-11-29); merge into a protected `main` pending
 - [x] Wave 1: artifact identity, review validity, provenance, recoverable execution on branch `wave1/integrity-recoverability` (PLATFORM.md §Wave 1 status lists what is carried forward)
-- [ ] Wave 1 exit: owner review of the Wave 1 report and of the CUR-18, CUR-19, TSK-18 record formats; CI green (O-6); merge after Wave 0
-- [ ] Waves 2–5 (PLATFORM.md §Waves)
+- [ ] Wave 1 exit: record formats accepted and CI green (2026-11-29); merge after Wave 0 pending
+- [x] Wave 2: domain-independent core and generic data model on branch `wave2/core-data-model` (PLATFORM.md §Wave 2 status lists what is carried forward)
+- [ ] Wave 2 exit: decisions accepted and CI green (2026-11-29); merge after Wave 1 pending, then the HPC rebase (O-2) before Wave 3
+- [ ] Waves 3–5 (PLATFORM.md §Waves)
 **Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
 ### P8 — Electron

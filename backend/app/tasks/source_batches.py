@@ -30,7 +30,6 @@ from app.core.reviewer import Origin
 from app.jobs.manager import JobManager
 from app.tasks import source_queries
 from app.tasks.dry_run import DICOM_CONVERT
-from app.tasks.source_inventory import checked_folders
 from app.tasks.source_models import (
     SourceOperationControl,
     SourceOperationConvert,
@@ -310,6 +309,8 @@ class SourceBatches:
         names = await asyncio.to_thread(top_level_folders, source)
         if not names:
             raise ValidationProblem("The source has no patient folders to split into batches")
+        from app.tasks.source_inventory import checked_folders
+
         names = await asyncio.to_thread(checked_folders, source, names)
         chunks = [
             names[i : i + request.batch_size] for i in range(0, len(names), request.batch_size)
@@ -513,6 +514,8 @@ class SourceBatches:
             fresh = [n for n in current if n not in known]
             if not fresh:
                 raise JobConflict("No new patient folders were found")
+            from app.tasks.source_inventory import checked_folders
+
             fresh = await asyncio.to_thread(checked_folders, source, fresh)
             width = len(plan.batches[0].name) - len(plan.name) - 2
             batch = self._batches(plan.name, [fresh], first=len(plan.batches) + 1, width=width)

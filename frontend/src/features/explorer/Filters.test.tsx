@@ -66,6 +66,15 @@ test('UI-08 / VAR-10: combine conditions, collapse panel, remove one and clear a
   expect(screen.getByRole('textbox', { name: 'Filter cases' })).toHaveValue('')
 })
 
+test('PHS-09: the phase filter offers the whole project vocabulary, not only the ccRCC codes', async () => {
+  const real = api.getProject.bind(api)
+  vi.spyOn(api, 'getProject').mockImplementation(async (pid) => ({ ...(await real(pid)), phase_vocabulary: ['NC', 'CM', 'NG', 'EX'] }))
+  mount()
+  const phase = screen.getByRole('combobox', { name: 'Phase' })
+  const offered = () => [...phase.querySelectorAll('option')].map((o) => o.getAttribute('value')).filter(Boolean)
+  await waitFor(() => expect(offered()).toEqual(['NC', 'CM', 'NG', 'EX']))
+})
+
 test('UI-08 / NFR-03: text search updates rows, count and navigation without another cohort request', async () => {
   const { summary } = await api.getCase(DEMO_PID, 'case_00001')
   const requests = vi.spyOn(api, 'listCases').mockResolvedValue([

@@ -7,10 +7,11 @@ from fastapi import APIRouter, Query, Request
 from app.api.v1.deps import Ctx
 from app.api.v1.imports import ingest_service
 from app.api.v1.paging import Page, Paging, paginate
-from app.curation.models import RollupStatus
 from app.ingest.codes import QcCode
 from app.ingest.models import CaseSummary, ItemStatus, Phase
 from app.ingest.schemas import CaseDetail
+from app.review.curation.models import RollupStatus
+from app.variables.service import VariableService
 from app.variables.table import parse_var_params
 
 router = APIRouter(tags=["cases"])
@@ -40,7 +41,15 @@ async def list_cases(
     a case matches when any of its items matches every variable filter."""
     svc = ingest_service(ctx)
     filters = parse_var_params(list(request.query_params.multi_items()))
-    var_cases = (await svc.variables.filter_ids(pid, filters))["cases"] if filters else None
+    var_cases = (
+        (
+            await VariableService(ctx.workspace, ctx.index, ctx.locks, ctx.bus).filter_ids(
+                pid, filters
+            )
+        )["cases"]
+        if filters
+        else None
+    )
     rows = svc.cases(
         pid,
         q=q,

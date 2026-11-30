@@ -23,6 +23,7 @@ Find **bad data** (segmentation errors, wrong phase, outliers), understand featu
 | DB-07 | Color by any categorical variable, phase or curation status; colors come from the categorical palette tokens. | M |
 | DB-10 | The outlier table flags an item only when at least a share of its features (default 5 %, and at least one feature) has a robust \|z\| over the threshold (default 3.5); both are adjustable in the view. | M |
 | DB-11 | Charts are readable without seeing them: a view with a chart has **Show as table** (its rows: the view's CSV, or the points the chart draws, at most 1,000 rows on screen), where rows of items open the item and have a checkbox for the linked selection (DB-04) as the keyboard alternative to brushing (row keys as in UI_SHELL tables); the canvas has `role="img"` and the ECharts description of its series; series differ by shape as well as colour; a value marked by colour also gets an icon with its meaning (significant q, extreme outlier, a feature that follows volume); no chart animation under `prefers-reduced-motion` (UI-16). | S |
+| DB-12 | Paired comparison keys: phase pairs on case, scope, side, label and lesion instance; side pairs on case, scan, label and lesion instance; label pairs on item and instance. When an end has several rows for one key (repeated scans of a phase, for example), the lowest scan by number is used and the others are counted in `n_dropped`, which the view shows. Each row's phase is its item's effective phase (one rule for radiomics tables and dashboards). | M |
 
 ## Views
 

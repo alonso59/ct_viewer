@@ -215,8 +215,9 @@ class BalanceRequest(ViewRequest):
 
 
 class PairSpec(BaseModel):
-    """`phase`: same case/scope/side/label across phases a vs b (default: first two phases
-    by priority present). `side`: same scan/label, VOI sides a vs b (default L vs R).
+    """`phase`: same case/scope/side/label/instance across phases a vs b (default: first two
+    phases by priority present). `side`: same scan/label/instance, VOI sides a vs b (default L
+    vs R).
     `label`: same item, labels a vs b given as values (default: the two lowest present)."""
 
     kind: Literal["phase", "side", "label"] = "phase"
@@ -556,6 +557,8 @@ class ConsistencyResponse(BaseModel):
     a: str
     b: str
     n_pairs: int
+    # rows of either end left out: an earlier row (lower scan) had the same pair key
+    n_dropped: int = 0
     bias: Num
     sd_diff: Num
     loa_low: Num

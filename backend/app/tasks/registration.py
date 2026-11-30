@@ -28,6 +28,7 @@ from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.estimate import EstimateBase
 from app.tasks.models import TaskRunOutput, TaskRunRecord
 from app.tasks.records import ANNOTATIONS, LEDGER, Live, default_seg_id, sha256_file
+from app.variables.service import VariableService
 
 
 class _RegistrationCancelled(Exception):
@@ -355,7 +356,14 @@ class RegistrationBase(EstimateBase):
 
         pid, rid, m = live.pid, live.rid, live.manifest
         pdir = self.workspace.project_dir(pid)
-        ingest = IngestService(self.workspace, self.store, self.jobs, self.bus, self.locks)
+        ingest = IngestService(
+            self.workspace,
+            self.store,
+            self.jobs,
+            self.bus,
+            self.locks,
+            variables=VariableService(self.workspace, self.store, self.locks, self.bus),
+        )
         if isinstance(result.get("identity"), dict):
             returned = identity_store.IdentityRegistry.model_validate(result["identity"])
             async with self.locks(pid):
@@ -462,7 +470,14 @@ class RegistrationBase(EstimateBase):
     async def _reindex_masks(self, pid: str) -> None:
         from app.ingest.service import IngestService
 
-        ingest = IngestService(self.workspace, self.store, self.jobs, self.bus, self.locks)
+        ingest = IngestService(
+            self.workspace,
+            self.store,
+            self.jobs,
+            self.bus,
+            self.locks,
+            variables=VariableService(self.workspace, self.store, self.locks, self.bus),
+        )
         await ingest.reapply_segmentations(pid)
 
 

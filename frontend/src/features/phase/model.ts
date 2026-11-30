@@ -1,9 +1,4 @@
-import { PHASES, type ItemRecord } from '../../api'
-
-/** The project's phase vocabulary; an open vocabulary falls back to the defaults */
-export function phaseOptions(vocabulary: string[] | undefined): string[] {
-  return vocabulary?.length ? vocabulary : PHASES
-}
+import type { ItemRecord } from '../../api'
 
 /** The run whose guess is the scan's effective phase, when it is the active `analyzer.phase` run
  *  (phase source `analyzer:{run_id}`) */

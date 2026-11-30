@@ -1,8 +1,8 @@
 // Design reference tab: tokens, type, badges, buttons and the CT icon set, for review.
 import { useTranslation } from 'react-i18next'
 
-import { CURATION_STATUSES, PHASES } from '../api'
-import { PhaseChip, StatusBadge } from '../lib'
+import { CURATION_STATUSES } from '../api'
+import { PhaseChip, phaseOptions, StatusBadge } from '../lib'
 import { useSettings } from '../state'
 import { CT_ICONS, CtIcon, Icon, codicon, type CtIconName } from '../theme'
 
@@ -62,7 +62,7 @@ export function DesignReference() {
           ))}
         </div>
         <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-          {PHASES.map((p) => (
+          {phaseOptions([]).map((p) => (
             <PhaseChip key={p} phase={p} />
           ))}
         </div>

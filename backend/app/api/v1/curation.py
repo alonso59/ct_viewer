@@ -7,7 +7,8 @@ from fastapi import APIRouter, File, Header, Query, Response, UploadFile
 from app.api.v1.deps import Ctx
 from app.api.v1.paging import Page, Paging, paginate
 from app.curation.binding import actor_kind
-from app.curation.models import (
+from app.curation.service import CurationService
+from app.review.curation.models import (
     BindingReport,
     CurationEvent,
     CurationState,
@@ -17,7 +18,6 @@ from app.curation.models import (
     Status,
     V2ImportReport,
 )
-from app.curation.service import CurationService
 from app.variables.rebuild import schedule_variables_rebuild
 from app.variables.service import VariableService
 

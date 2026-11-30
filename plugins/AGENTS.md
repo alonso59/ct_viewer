@@ -12,7 +12,7 @@ First-party plugins (PLG-01). Each folder has a `plugin.json`; task plugins add 
 **Entry points:** a manifest's `runtime`: `builtin` → `entry` (`module:function`, run in a job worker); `external` → `command` run by the host runner in the plugin's own environment (R4).
 
 **Boundaries**
-- Plugin code does not import `backend/app`; it talks to the app only through job files (TASKS.md §Protocol).
+- Plugin code does not import `backend/app`; it talks to the app only through job files (TASKS.md §Protocol). The core may import `rw_dicom`, `plugins/protocol.py` and `plugins/runner/` (core libraries, PLG-11); any other core import of plugin code is a listed exception in `backend/tests/test_plugin_boundary.py`.
 - Task code writes only into the run's output folder or the task's `dataset/` in a `derived` root (BE-03, R1).
 - The backend runs plugins only through `backend/app/tasks/`; the one library exception is `plugins/voi/` (`engine.py` for interactive previews, `profile.py` to recompute sampling profiles), which `backend/app/voi/` imports lazily. Plugin UI lives in `frontend/src/plugins/<name>/`.
 

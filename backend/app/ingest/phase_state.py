@@ -8,7 +8,7 @@ index-time value in `phase.resolved`.
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
@@ -93,3 +93,11 @@ def _order(phases: set[str], vocabulary: Sequence[str]) -> list[str]:
     """As `PhaseRules.order`: vocabulary order first, then other values sorted."""
     known = [p for p in vocabulary if p in phases]
     return known + sorted(phases - set(known))
+
+
+def at_read(
+    item_ids: Iterable[object], run_phases: Iterable[object], effective: Mapping[str, str]
+) -> list[object]:
+    """The phase a result row shows: its item's effective phase; an item no longer in the index
+    keeps the value its producer recorded."""
+    return [effective.get(str(i), p) for i, p in zip(item_ids, run_phases, strict=True)]

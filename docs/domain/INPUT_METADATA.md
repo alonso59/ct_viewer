@@ -71,7 +71,7 @@ The converter writes only core fields and DICOM facts (DCM-13, ADR-0020). Legacy
 |---|---|---|
 | `voi_id` | | Stable VOI ID if present |
 | `case_id`, `scan_idx` | ✓ | Link to parent scan |
-| `side` | ✓ | `L` / `R` (also accepts `sideL`/`sideR`, `_L`/`_R`) |
+| `side` | ✓ | `L` / `R` (also accepts `sideL`/`sideR`, `_L`/`_R`); `-` for an unpaired organ (VOI-17) |
 | `image_path`, `mask_path` | ✓ / | VOI image / mask, relative to data root |
 | `phase` | | Informational; phase is **never** inferred from folders. `{group}` path segments are ignored |
 | any metrics | | Kept in `extra` |

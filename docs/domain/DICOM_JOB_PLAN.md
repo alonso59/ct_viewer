@@ -81,7 +81,7 @@ The implemented modules follow the planned service layering and one authoritativ
 | Area / files | Planned change | Expected behavior / primary cases in test plan |
 |---|---|---|
 | `plugins/dicom/{files,scan}.py` | Stream candidates, shared recognition/grouping, bounded header facts, cancellation hooks | D01–D07, D10–D12 |
-| `backend/app/sources/{formats,detect,open,open_service}.py`; `tasks/dicom_stage.py` | Guarded shared inventory adapter, asynchronous open/discovery, complete-series paging | D01–D09, D30–D31 |
+| `backend/app/sources/{formats,detect,open,open_service}.py`; `sources/dicom_stage.py` | Guarded shared inventory adapter, asynchronous open/discovery, complete-series paging | D01–D09, D30–D31 |
 | `backend/app/tasks/{source_operations,source_inventory,source_import}.py`; `core/fsio.py` as needed | Durable records, cache generations, atomic controls/idempotency, retention | D10–D17, D22–D24, D32–D33 |
 | `backend/app/tasks/{estimate,dry_run,workspace_runs,models}.py`; `dicom_eta.py`, `dicom_timings.py` | Durable header-only dry runs, full plan paging, measured ETA, workspace parity | D12–D15, D25–D26, D32 |
 | `backend/app/tasks/{driver,service,registration,records}.py`; `jobs/{manager,runs,types}.py`; `dicom_worker.py` | Reuse run records; dedicated owned DICOM execution/admission; explicit cancellation, recovery and resume | D16–D24, D27–D29; all shared-runtime regressions |

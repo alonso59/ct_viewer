@@ -41,6 +41,7 @@ from app.core.reviewer import Origin
 from app.events.bus import EventBus
 from app.imaging import maskset, npy_convert
 from app.imaging.fingerprint import quick_fingerprint
+from app.ingest import phase_state
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
 from app.jobs.manager import JobManager
@@ -248,7 +249,7 @@ def join_phase(table: pa.Table, effective: dict[str, str]) -> pa.Table:
     """At read time: `phase` = effective phase, `phase_at_run` = the run's."""
     run_phase = table["phase"]
     items = table["item_id"].to_pylist()
-    phase = [effective.get(i, p) for i, p in zip(items, run_phase.to_pylist(), strict=True)]
+    phase = phase_state.at_read(items, run_phase.to_pylist(), effective)
     j = table.column_names.index("phase")
     t = table.set_column(j, "phase", pa.array(phase, type=pa.string()))
     return t.add_column(j + 1, "phase_at_run", run_phase)

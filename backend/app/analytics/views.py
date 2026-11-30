@@ -70,6 +70,7 @@ from app.analytics.models import (
     UnitSummary,
 )
 from app.analytics.stats import F64, num
+from app.core.ids import scan_order
 
 MAX_POINTS = 50_000
 TOP_LOADINGS = 10
@@ -601,7 +602,7 @@ def _pair_key(frame: Frame, i: int, kind: str) -> tuple[Any, ...]:
         return (rd.case_id[i], rd.scope[i], rd.side[i], int(rd.label[i]), rd.instance[i])
     if kind == "label":
         return (rd.item_id[i], rd.instance[i])
-    return (rd.case_id[i], rd.scan_idx[i], int(rd.label[i]))
+    return (rd.case_id[i], rd.scan_idx[i], int(rd.label[i]), rd.instance[i])
 
 
 def _pair_ends(frame: Frame, pair: PairSpec) -> tuple[Obj, str, str]:
@@ -623,15 +624,21 @@ def _pair_ends(frame: Frame, pair: PairSpec) -> tuple[Obj, str, str]:
 
 def _pairs(
     frame: Frame, order: list[int], kind: str, attr: Obj, ends: tuple[str, str], y: F64
-) -> list[tuple[int, int]]:
-    """Row indices (a, b) of each pair with finite values; the first in `order` wins per key."""
+) -> tuple[list[tuple[int, int]], int]:
+    """Row indices (a, b) of each pair with finite values, and how many rows were left out
+    because an earlier row in `order` held the same key and end (repeated scans of one phase)."""
     a, b = ends
     first: dict[tuple[Any, ...], dict[str, int]] = {}
+    dropped = 0
     for i in order:
         s = str(attr[i])
         if s in (a, b) and math.isfinite(y[i]):
-            first.setdefault(_pair_key(frame, i, kind), {}).setdefault(s, i)
-    return [(d[a], d[b]) for d in first.values() if a in d and b in d]
+            ends_of = first.setdefault(_pair_key(frame, i, kind), {})
+            if s in ends_of:
+                dropped += 1
+            else:
+                ends_of[s] = i
+    return [(d[a], d[b]) for d in first.values() if a in d and b in d], dropped
 
 
 def consistency(frame: Frame, req: ConsistencyRequest) -> ConsistencyResponse:
@@ -645,9 +652,10 @@ def consistency(frame: Frame, req: ConsistencyRequest) -> ConsistencyResponse:
         raise bad(
             ("body", "pair"), "Pair needs two different phases, sides or labels present in the run"
         )
-    order = sorted(range(rd.n), key=lambda i: (str(rd.scan_idx[i]), str(rd.item_id[i])))
+    order = sorted(range(rd.n), key=lambda i: (scan_order(str(rd.scan_idx[i])), str(rd.item_id[i])))
     points: list[PairPoint] = []
-    for ia, ib in _pairs(frame, order, kind, attr, (a, b), y):
+    pairs, dropped = _pairs(frame, order, kind, attr, (a, b), y)
+    for ia, ib in pairs:
         va, vb = float(y[ia]), float(y[ib])
         points.append(
             PairPoint(
@@ -676,8 +684,8 @@ def consistency(frame: Frame, req: ConsistencyRequest) -> ConsistencyResponse:
     outcomes = {}
     for f in rd.features:
         col = rd.col(f)
-        pairs = _pairs(frame, order, kind, attr, (a, b), col)
-        idx = np.asarray(pairs, dtype=np.intp).reshape(-1, 2)
+        each, _ = _pairs(frame, order, kind, attr, (a, b), col)
+        idx = np.asarray(each, dtype=np.intp).reshape(-1, 2)
         outcomes[f] = st.paired(col[idx[:, 0]], col[idx[:, 1]], req.test)
     tested = [f for f, o in outcomes.items() if o.test is not None]
     q = dict(zip(tested, st.bh([outcomes[f].p for f in tested]), strict=True))
@@ -688,6 +696,7 @@ def consistency(frame: Frame, req: ConsistencyRequest) -> ConsistencyResponse:
         a=a,
         b=b,
         n_pairs=len(points),
+        n_dropped=dropped,
         bias=num(bias),
         sd_diff=num(sd),
         loa_low=num(bias - 1.96 * sd),
