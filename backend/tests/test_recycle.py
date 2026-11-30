@@ -185,6 +185,7 @@ def test_CUR16_cleans_derived_tables_and_shared_projects(
     assert read_jsonl(pdir / "tasks/runs/example/masks.jsonl") == [{"item_id": "retained"}]
     # CUR-21: every rewritten run file is journaled, hash-chained, in its run's amendments.jsonl
     import hashlib
+    import itertools
     import json
 
     for folder, name in ((run, "features.parquet"), (pdir / "tasks/runs/example", "masks.jsonl")):
@@ -193,11 +194,10 @@ def test_CUR16_cleans_derived_tables_and_shared_projects(
         assert entry["kind"] == "recycle" and entry["recycle_id"] == res.json()["recycle_id"]
         assert entry["sha256_after"] == hashlib.sha256((folder / name).read_bytes()).hexdigest()
         assert entry["sha256_before"] != entry["sha256_after"]
-        body = {k: v for k, v in entry.items() if k != "hash"}
-        assert entry["hash"] == hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
-        assert journal[0]["prev"] is None and all(
-            b["prev"] == a["hash"] for a, b in zip(journal, journal[1:], strict=False)
-        )
+        body = json.dumps({k: v for k, v in entry.items() if k != "hash"}, sort_keys=True)
+        assert entry["hash"] == hashlib.sha256(body.encode()).hexdigest()
+        assert journal[0]["prev"] is None
+        assert all(b["prev"] == a["hash"] for a, b in itertools.pairwise(journal))
 
 
 def test_CUR16_refuses_symlinked_recycle_bin(
