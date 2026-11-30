@@ -311,8 +311,17 @@ class Workspace:
         raise NotFound("Unknown or revoked view-only link")
 
     def roots(self, project_id: str) -> builtins.list[RootInfo]:
+        """`exists` only through the guards, so a project's stored paths (an imported one's
+        too) never probe folders the operator did not allow."""
+        derived = self.project_derived_guard(project_id)
         return [
-            RootInfo(alias=r.alias, path=r.path, exists=Path(r.path).is_dir(), role=r.role)
+            RootInfo(
+                alias=r.alias,
+                path=r.path,
+                exists=(derived if r.role == "derived" else self.guard).is_allowed(Path(r.path))
+                and Path(r.path).is_dir(),
+                role=r.role,
+            )
             for r in self.get(project_id).path_roots
         ]
 
@@ -807,8 +816,9 @@ class Workspace:
             cfg, original = await asyncio.to_thread(
                 extract_bundle, fileobj, staging, taken, self.packs
             )
-            if cfg.dataset_root is not None:
-                cfg = cfg.model_copy(update={"dataset_root": None})
+            if cfg.dataset_root is not None or cfg.view_token is not None:
+                # the sender's view link must not open the copy
+                cfg = cfg.model_copy(update={"dataset_root": None, "view_token": None})
                 self._write_config(staging, cfg)
             async with self.locks(cfg.project_id):
                 dest = self.projects_dir / cfg.project_id

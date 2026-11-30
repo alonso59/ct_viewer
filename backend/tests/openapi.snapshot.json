@@ -13001,6 +13001,22 @@
       "title": "Scope",
       "type": "string"
      },
+     "shadows": {
+      "anyOf": [
+       {
+        "enum": [
+         "project",
+         "workspace",
+         "shipped"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shadows"
+     },
      "summary": {
       "default": "",
       "title": "Summary",
@@ -13045,6 +13061,11 @@
    },
    "ScriptRun": {
     "properties": {
+     "allow_shadowing": {
+      "default": false,
+      "title": "Allow Shadowing",
+      "type": "boolean"
+     },
      "attempts": {
       "default": 0,
       "title": "Attempts",
@@ -13235,6 +13256,11 @@
    },
    "ScriptRunDetail": {
     "properties": {
+     "allow_shadowing": {
+      "default": false,
+      "title": "Allow Shadowing",
+      "type": "boolean"
+     },
      "attempts": {
       "default": 0,
       "title": "Attempts",
@@ -13433,6 +13459,11 @@
    "ScriptRunStart": {
     "description": "A script's text, or a library script by name (CTF-17), with parameter values.",
     "properties": {
+     "allow_shadowing": {
+      "default": false,
+      "title": "Allow Shadowing",
+      "type": "boolean"
+     },
      "client": {
       "default": "console",
       "enum": [
@@ -13521,6 +13552,22 @@
       ],
       "title": "Scope",
       "type": "string"
+     },
+     "shadows": {
+      "anyOf": [
+       {
+        "enum": [
+         "project",
+         "workspace",
+         "shipped"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shadows"
      },
      "summary": {
       "default": "",
