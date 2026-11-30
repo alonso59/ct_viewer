@@ -31,8 +31,9 @@ async function reviewer(browser: Browser, name: string): Promise<Page> {
   const page = await ctx.newPage()
   await page.goto(`/p/${pid}/case/${CASE}?item=${encodeURIComponent(ITEM)}`)
   await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'Curation' }).click()
-  // the form names the item on screen (AUD-A1-13: `case · phase · scope`, the id in its title)
-  await expect(page.getByRole('complementary', { name: 'Curation' }).locator(`[title="${ITEM}"]`).first()).toBeVisible()
+  // the form names the item on screen (AUD-A1-13: `case · phase · scope`, the id in its title);
+  // CI Firefox renders WebGL in software, which delays the panel's first render (see below)
+  await expect(page.getByRole('complementary', { name: 'Curation' }).locator(`[title="${ITEM}"]`).first()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('contentinfo', { name: 'Status bar' }).getByText('live', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
   return page
 }
