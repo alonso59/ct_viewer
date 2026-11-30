@@ -71,7 +71,7 @@ export function registerDashboard() {
   registry.widget(COHORT_WIDGETS.valueSummary, ValueSummary)
   registry.widget(COHORT_WIDGETS.contingency, ContingencyMap)
   registry.widget(COHORT_WIDGETS.timeline, EventTimeline)
-  registry.view({ id: 'dashboards', writes: true, title: 'view.dashboards', icon: codicon('graph'), order: 70, component: DashboardsView, hideImageSection: true })
+  registry.view({ id: 'dashboards', writes: true, title: 'view.dashboards', icon: codicon('graph'), order: 70, component: DashboardsView })
   registry.command({ id: 'dashboard.openLatest', writes: true, title: 'cmd.openLatestDashboard', category: 'cat.navigate', keywords: ['kw.radiomics', 'kw.features'], menuGroup: 3, run: () => void openLatest() })
   registry.panelTab({ id: 'measurements', title: 'panel.measurements', order: 10, component: MeasurementsPanel, useHasContent: useMeasurementsContent })
   registry.editor<TableParams>({

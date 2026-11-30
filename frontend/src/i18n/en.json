@@ -177,6 +177,7 @@
     "layers": "Layers",
     "labels": "Labels · this case / scan",
     "window": "Window / level",
+    "info": "Info",
     "needsViewer": "Open a case or a file to use these controls."
   },
   "status": {
@@ -692,6 +693,7 @@
     "addToQueue": "Add to correction queue",
     "clearDraft": "Clear curation draft",
     "openQueue": "Open correction queue",
+    "showForm": "Show the decision form",
     "saveFailedDetail": "Could not save: {{detail}}",
     "saved": "{{status}} · {{target}} · {{id}}",
     "target": {

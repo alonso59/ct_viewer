@@ -95,7 +95,6 @@ export function registerExplorer() {
     icon: codicon('search'),
     order: 80,
     component: SearchView,
-    hideImageSection: true,
     useBadge: () => {
       const f = useExplorer((s) => s.filter)
       return activeFilterCount(f) || null

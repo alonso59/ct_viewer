@@ -33,14 +33,14 @@ async function reviewer(browser: Browser, name: string): Promise<Page> {
   await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'Curation' }).click()
   // the form names the item on screen (AUD-A1-13: `case · phase · scope`, the id in its title);
   // CI Firefox renders WebGL in software, which delays the panel's first render (see below)
-  await expect(page.getByRole('complementary', { name: 'Curation' }).locator(`[title="${ITEM}"]`).first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('complementary', { name: 'Inspector' }).locator(`[title="${ITEM}"]`).first()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('contentinfo', { name: 'Status bar' }).getByText('live', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
   return page
 }
 // Firefox fires EventSource `open` only on the first body bytes, i.e. the first 15 s ping (open issue)
 test.setTimeout(120_000)
 
-const form = (page: Page) => page.getByRole('complementary', { name: 'Curation' })
+const form = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
 const decisions = (page: Page) => form(page).getByRole('list', { name: 'Current decisions' })
 const segRow = (page: Page) => decisions(page).getByRole('listitem').filter({ hasText: /^Segmentation/ })
 const quick = (page: Page, label: RegExp) => form(page).getByRole('button', { name: label })

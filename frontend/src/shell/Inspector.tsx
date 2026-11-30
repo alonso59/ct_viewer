@@ -3,14 +3,20 @@ import { useTranslation } from 'react-i18next'
 
 import { useLayout } from '../state'
 import { Icon, codicon } from '../theme'
-import { registry } from './registry'
+import { registry, type InspectorSectionContribution } from './registry'
 import { Sash } from './Sash'
+import { useWorkbench } from './workbenchStore'
+
+/** The sections for the active editor: a case tab gets its review, layers, window and info */
+export const sectionsFor = (type: string | undefined): InspectorSectionContribution[] =>
+  registry.inspectorSections.filter((s) => registry.allowed(s) && (!s.editors || (type !== undefined && s.editors.includes(type))))
 
 export function Inspector() {
   const { t } = useTranslation()
   const layout = useLayout()
   const start = useRef(layout.inspectorWidth)
-  if (!layout.inspectorVisible) return null
+  const sections = sectionsFor(useWorkbench((s) => s.active?.type))
+  if (!layout.inspectorVisible || !sections.length) return null // nothing for this tab
   return (
     <>
       <Sash
@@ -24,7 +30,7 @@ export function Inspector() {
         onReset={() => layout.resetSize('inspectorWidth')}
       />
       <aside className="inspector" style={{ width: layout.inspectorWidth }} aria-label={t('shell.inspector')}>
-        {registry.inspectorSections.filter((s) => registry.allowed(s)).map(({ id, title, component: C }) => {
+        {sections.map(({ id, title, component: C }) => {
           const open = !layout.inspectorCollapsed.includes(id)
           return (
             <section key={id} className="inspector-section">
