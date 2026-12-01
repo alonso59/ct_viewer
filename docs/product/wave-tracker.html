@@ -198,8 +198,8 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-11-30 (Wave 5 started)",
-  branch: "main aeedd98: Waves 0-4 and Wave 5 steps 1-7 merged (pull requests 13, 24-31); CI green. Next deploy: put the six roots in runtime.env first",
+  updated: "2026-12-01 (Wave 5 done except step 13, which waits for your cluster window)",
+  branch: "main f779028: Waves 0-4 and Wave 5 steps 1-12 and 14 merged (pull requests 13, 24-40; 38-40 are Firefox CI test fixes). Report: docs/archive/platform/WAVE5-REPORT.md. Next deploy: six roots in runtime.env, runner limits.gpus at most 2",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -254,13 +254,13 @@ const DATA = {
       ["DONE", "5 SEC5: unsupervised tasks and check.py get an allowlist plus RW_TASK_ENV; the access log drops queries (pull request 28)"],
       ["DONE", "6 D16: enforced Content Security Policy, no framing; CI runs the build under it; owner checked VS Code Simple Browser (pull request 29, ADR-0073)"],
       ["DONE", "7 X6: readiness from advertised tasks, lock comparison, release tree, rollback active-work check; releases only from CI-green main (pull requests 30, 31)"],
-      ["TODO", "8 I6: schema_version on tolerant namespaces; workspace.json migration and .bak rollback"],
-      ["TODO", "9 One run-protocol definition (after step 1)"],
-      ["TODO", "10 H3 remainder: gpus limit, one start() per poll, pause deadline (after step 1)"],
-      ["TODO", "11 GPU sandbox: contain the user D-Bus escape (W5-GPU)"],
-      ["TODO", "12 Peer-UID check recorded as not run: no second account (W5-UID)"],
+      ["DONE", "8 I6: schema_version on new phase, label and recycle-journal lines; a newer workspace.json refused untouched; v3.7.1 opened a HEAD workspace incl. the project.json.bak copies (pull request 32)"],
+      ["DONE", "9 One run-protocol definition: repo root on the production import path, backend imports the shared names from plugins.protocol (pull request 33)"],
+      ["DONE", "10 H3: limits.gpus over 2 refused; one supervised start per poll, admission once per waiting job; wall-clock pause deadline (pull request 34)"],
+      ["DONE", "11 GPU sandbox, contain where possible: attempts hide the session bus where the host allows it, check from inside and log it; the runner reports execution.session_bus. On this host: not contained (AppArmor), disclosed (pull request 35)"],
+      ["DONE", "12 Peer-UID check recorded as not run (W5-UID); security profiles brought up to Wave 5 (pull request 36)"],
       ["TODO", "13 Real SLURM acceptance (M3, M4, M7, M8, M18) in a cluster window: dates not given yet (W5-SLURM)", "you"],
-      ["TODO", "14 Collaborative laboratory server profile (O-5)"],
+      ["DONE", "14 Laboratory server: DEPLOYMENT_PROFILE=lab-server with PUBLIC_BASE_URL; a non-loopback bind refused without it; ADR-0074, OPS-26 (pull request 37)"],
     ]},
     { id: "W4.1", t: "UX audit bugs and S15", s: "DONE", items: [
       ["DONE", "B2 Home lists only conversions whose dataset folder exists; B3 phase codes without a name show the code"],
