@@ -141,7 +141,7 @@ function withBase(option: ChartOption): ChartOption {
   const o = option as Record<string, unknown>
   const out: Record<string, unknown> = { ...base, ...o }
   for (const k of ['aria', 'legend', 'tooltip', 'grid', 'xAxis', 'yAxis', 'textStyle']) {
-    if (base[k] && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) out[k] = { ...(base[k] as object), ...(o[k] as object) }
+    if (base[k] && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) out[k] = { ...base[k], ...o[k] }
   }
   return out
 }

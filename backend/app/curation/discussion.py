@@ -157,9 +157,6 @@ class Discussion:
     def _records(self, project_id: str, namespace: str) -> Iterable[dict[str, Any]]:
         return iter_jsonl(namespace_path(self.workspace.project_dir(project_id), namespace))
 
-    def _blind(self, project_id: str) -> bool:
-        return self.workspace.get(project_id).blind_review
-
     # Comments
 
     def threads(self, project_id: str, case_id: str, viewer: str | None) -> list[Thread]:
@@ -168,7 +165,7 @@ class Discussion:
         records = list(self._records(project_id, "comments"))
         comments = [Comment.model_validate(r) for r in records if r.get("kind") == "comment"]
         comments = [c for c in comments if c.case_id == case_id]
-        if self._blind(project_id):
+        if self.workspace.get(project_id).blind_review:
             events = st.load_events(self.workspace.project_dir(project_id))
             decided = any(e.reviewer == viewer and e.case_id == case_id for e in events)
             comments = [c for c in comments if decided or c.reviewer == viewer]

@@ -186,13 +186,10 @@ class CurationService:
             context=context,
             source=body.source,
         )
-        await self._append(project_id, pdir, [ev])
-        return ev
-
-    async def _append(self, project_id: str, pdir: Path, events: Sequence[CurationEvent]) -> None:
         async with self.locks(project_id):
-            self._append_locked(pdir, events)
-        self._publish(project_id, events)
+            self._append_locked(pdir, [ev])
+        self._publish(project_id, [ev])
+        return ev
 
     def _append_locked(self, pdir: Path, events: Sequence[CurationEvent]) -> None:
         """Caller holds the project lock."""

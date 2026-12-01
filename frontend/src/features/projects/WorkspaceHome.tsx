@@ -38,7 +38,7 @@ function ProjectCard({ p, onRelink }: { p: ProjectSummary; onRelink: () => void 
           <span className="home-project-name">
             {p.name}
             {empty ? <span className="badge">{t('projects.empty')}</span> : null}
-            {p.storage_available === false ? <span className="badge" data-tone="warn" title={t('projects.storageUnavailableHelp')}>{t('projects.storageUnavailable')}</span> : null}
+            {!p.storage_available ? <span className="badge" data-tone="warn" title={t('projects.storageUnavailableHelp')}>{t('projects.storageUnavailable')}</span> : null}
           </span>
           {/* excluded cases are not counted in n_cases */}
           <span className="muted" title={p.n_cases_excluded ? t('projects.casesHelp', { excluded: p.n_cases_excluded }) : undefined}>

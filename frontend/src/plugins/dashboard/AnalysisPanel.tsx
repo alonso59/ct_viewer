@@ -13,7 +13,7 @@ import { useTableDashboard } from './store'
 import './analysis/analysis.css'
 
 function countFilters(f: GlobalFilters): number {
-  const lists = [f.phase, f.scope, f.side, f.label, f.status, f.item_ids].filter((x) => x && x.length).length
+  const lists = [f.phase, f.scope, f.side, f.label, f.status, f.item_ids].filter((x) => x?.length).length
   return lists + Object.values(f.var ?? {}).filter((v) => v.length).length
 }
 

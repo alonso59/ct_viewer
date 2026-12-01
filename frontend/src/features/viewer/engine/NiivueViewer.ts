@@ -59,7 +59,7 @@ class TiledNiivue extends Niivue {
     if (!own) return super.draw2D(ltwh, axCorSag, customMM, imageWH)
     const scene = this.scene
     const saved = scene.pan2Dxyzmm
-    scene.pan2Dxyzmm = own as unknown as typeof saved
+    scene.pan2Dxyzmm = own
     try {
       super.draw2D(ltwh, axCorSag, customMM, imageWH)
     } finally {
@@ -109,7 +109,7 @@ async function parse(bytes: ArrayBuffer, name: string): Promise<NVImage> {
 
 function full(img: NVImage): Full {
   const hdr = img.hdr!
-  const affine = (hdr.affine as unknown as Mat).map((r) => [...r])
+  const affine = hdr.affine.map((r) => [...r])
   const slope = hdr.scl_slope && Number.isFinite(hdr.scl_slope) ? hdr.scl_slope : 1
   const inter = Number.isFinite(hdr.scl_inter) ? hdr.scl_inter : 0
   return { data: img.img as unknown as Typed, dims: [hdr.dims[1] ?? 1, hdr.dims[2] ?? 1, hdr.dims[3] ?? 1], affine, inv: invert4(affine), slope, inter }
@@ -477,7 +477,7 @@ export class NiivueViewer implements ViewerHandle {
     for (const axis of [0, 1, 2] as const) for (const side of [0, 1] as const) {
       const frac: Vec3 = [0.5, 0.5, 0.5]; frac[axis] = side === 0 ? -0.035 : 1.035
       const mm = this.nv.frac2mm(frac, 0, true)
-      const point = project3D(matrix, [mm[0]!, mm[1]!, mm[2]!], tile.w * k, tile.h * k)
+      const point = project3D(matrix, [mm[0], mm[1], mm[2]], tile.w * k, tile.h * k)
       if (point && point[0] > 12 * k && point[0] < (tile.w - 20) * k && point[1] > 12 * k && point[1] < (tile.h - 12) * k) {
         this.nv.drawText([tile.x * k + point[0], tile.y * k + point[1]], names[axis]![side]!, 0.8, this.nv.opts.fontColor)
       }
@@ -600,7 +600,7 @@ export class NiivueViewer implements ViewerHandle {
   /** Snap to voxel centres so slices never blend two planes */
   private setFrac(frac: Vec3) {
     const snapped = frac.map((f, a) => this.centre(this.indexOf(f, a as 0 | 1 | 2), a as 0 | 1 | 2)) as Vec3
-    this.nv.scene.crosshairPos = snapped as unknown as typeof this.nv.scene.crosshairPos
+    this.nv.scene.crosshairPos = snapped
     this.schedule('draw')
   }
 
@@ -684,8 +684,8 @@ export class NiivueViewer implements ViewerHandle {
     const s = this.nv.screenSlices.find((ss) => ss.axCorSag === SLICE[tile])
     if (!s) return
     const k = this.dpr()
-    const fov = s.fovMM as number[]
-    const ltwh = s.leftTopWidthHeight as number[]
+    const fov = s.fovMM
+    const ltwh = s.leftTopWidthHeight
     const mmPerPx = ((fov[0] ?? 1) / (ltwh[2] || 1)) * k
     const mmPerPy = ((fov[1] ?? 1) / (ltwh[3] || 1)) * k
     const p = this.panOf(tile)

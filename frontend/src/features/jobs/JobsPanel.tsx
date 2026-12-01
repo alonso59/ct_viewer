@@ -46,7 +46,7 @@ export function logEvent(e: ServerEvent) {
   if (e.event === 'curation.appended')
     push(t('output.curation', { reviewer: e.data.reviewer, id: e.data.item_id ?? e.data.case_id, target: e.data.target, status: e.data.status }))
   if (e.event === 'job.finished')
-    push(t('output.job', { title: t(JOB_KIND[e.data.kind as Job['kind']] ?? 'jobs.kind.task'), status: t(runStatusKey(e.data.status)) }), e.data.status === 'succeeded' ? 'ok' : 'warn')
+    push(t('output.job', { title: t(JOB_KIND[e.data.kind] ?? 'jobs.kind.task'), status: t(runStatusKey(e.data.status)) }), e.data.status === 'succeeded' ? 'ok' : 'warn')
   if (e.event === 'index.rebuilt') push(t('output.index', { items: e.data.n_items, warnings: e.data.n_warnings }), 'ok')
   if (e.event === 'project.updated') push(t('output.project', { fields: e.data.fields.join(', ') }))
 }

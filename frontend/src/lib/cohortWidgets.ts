@@ -4,7 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 
 import type { CohortBalance, CohortSummary, CohortTimeline } from '../api'
 
-type QueryState = Pick<UseQueryResult<unknown>, 'isLoading' | 'error' | 'data' | 'isFetching'>
+type QueryState = Pick<UseQueryResult, 'isLoading' | 'error' | 'data' | 'isFetching'>
 
 export const COHORT_WIDGETS = {
   valueSummary: 'cohort.valueSummary',

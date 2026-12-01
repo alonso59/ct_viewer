@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { api, isTaskRunPending, keys, useVoiRunResults, type TaskRunStatus, type VoiResult, type VoiResultsQuery, type VoiScanRow, type VoiSummary } from '../../api'
 import { Button, ItemName, ProblemCard, RadioSeg, fmt1, parseItemId } from '../../lib'
 import { toast } from '../../shell'
-import { boxMode, effectiveBox, fmtSize, regionOf, resampleOf, WARNING_CODES, type Values } from './model'
+import { boxMode, effectiveBox, fmtSize, regionOf, resampleOf, WARNING_CODES } from './model'
 import ProfilePanel from './Profile'
 import { SideConfidence } from './ScanCard'
 import './voi.css'
@@ -171,7 +171,7 @@ function Inner({ pid, runId }: { pid: string; runId: string }) {
       {count !== undefined ? <span className="muted">{n0(count)}</span> : null}
     </button>
   )
-  const settings = (data?.settings ?? {}) as Values
+  const settings = data?.settings ?? {}
   const labels = Array.isArray(settings.labels) ? (settings.labels as string[]).join(', ') : t('voi.labelsOfRegion')
   const box = effectiveBox(settings, undefined)
   const total = page.data?.total ?? 0

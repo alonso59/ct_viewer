@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import i18n from '../../i18n'
-import { api, useRun, useTable, type RunStatus } from '../../api'
+import { api, useRun, useTable } from '../../api'
 import { RunStatusBadge, ProblemCard } from '../../lib'
 import { toast, useWorkbench, type EditorProps } from '../../shell'
 import { Icon, codicon } from '../../theme'
@@ -187,7 +187,7 @@ export function DashboardEditor({ params, panelId }: EditorProps<TableParams>) {
       <div className="db-top">
         <Icon spec={codicon('graph')} />
         <strong>{tb.title}</strong>
-        <RunStatusBadge status={tb.status as RunStatus} />
+        <RunStatusBadge status={tb.status} />
         {r?.engine ? (
           <span className="muted mono db-meta">{t('dashboard.meta', { engine: `${r.engine.name} ${r.engine.version}`, hash: r.profile_hash.replace(/^sha256:/, '').slice(0, 12) })}</span>
         ) : tb.grain === 'instance' ? (

@@ -12,7 +12,7 @@ import { ChartOrTable, ViewFrame, type CsvRows } from './views/common'
 export function ContingencyMap({ name, balance, query }: {
   name: string
   balance: CohortBalance | undefined
-  query: Pick<UseQueryResult<unknown>, 'isLoading' | 'error' | 'data' | 'isFetching'>
+  query: Pick<UseQueryResult, 'isLoading' | 'error' | 'data' | 'isFetching'>
 }) {
   const { t } = useTranslation()
   const [chart, setChart] = useState<ChartInstance | null>(null)

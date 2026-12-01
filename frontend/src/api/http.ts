@@ -91,7 +91,7 @@ function normalizeCase(c: RawCase): CaseSummary {
     phases: [],
     last_reviewed_at: null,
     ...c,
-    curation_status: (c.curation_status ?? 'not_reviewed') as CaseSummary['curation_status'],
+    curation_status: c.curation_status ?? 'not_reviewed',
     variables: c.variables ?? {},
     thumb_item_id: c.thumb_item_id ?? null,
     excluded: c.excluded ?? false,
@@ -257,7 +257,7 @@ const normalizeEvent = (e: Schemas['CurationEvent']): CurationEvent => ({
   add_to_queue: e.add_to_queue ?? false,
   source: e.source ?? 'ui',
   seg_id: e.seg_id ?? null,
-  context: (e.context ?? {}) as CurationEvent['context'],
+  context: e.context ?? {},
 })
 
 type Cell = string | number | null | undefined

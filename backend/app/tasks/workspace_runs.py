@@ -245,6 +245,16 @@ class WorkspaceTasks:
                     return d
         raise NotFound(f"Workspace task run {rid!r} not found")
 
+    def _phase_spec(self, run_dir: Path, run: WorkspaceRun) -> dict[str, Any]:
+        runs = self.settings.workspace_root / "plugins/analyzers/runs"
+        return {
+            "analysis_state": str(run_dir / "phase-analyzer"),
+            "phase_run_id": run.phase_run_id,
+            "phase_cancel": str(runs / run.phase_run_id / protocol.CANCEL)
+            if run.phase_run_id
+            else None,
+        }
+
     def _spec(
         self, m: TaskManifest, settings: dict[str, Any], source: Path, out: Path
     ) -> dict[str, Any]:
@@ -417,16 +427,7 @@ class WorkspaceTasks:
             "attempt": 1,
             "resume": {"skip": []},
             "batch": {"size": 1},
-            "analysis_state": str(run_dir / "phase-analyzer"),
-            "phase_run_id": run.phase_run_id,
-            "phase_cancel": str(
-                self.settings.workspace_root
-                / "plugins/analyzers/runs"
-                / run.phase_run_id
-                / protocol.CANCEL
-            )
-            if run.phase_run_id
-            else None,
+            **self._phase_spec(run_dir, run),
         }
         if m.runtime.type == "external":
             atomic_write_json(job_dir / "pending-job.json", payload)
@@ -813,16 +814,7 @@ class WorkspaceTasks:
             "mode": "run",
             "attempt": run.attempts,
             **({"retry_item_ids": retry_item_ids} if retry_item_ids is not None else {}),
-            "analysis_state": str(run_dir / "phase-analyzer"),
-            "phase_run_id": run.phase_run_id,
-            "phase_cancel": str(
-                self.settings.workspace_root
-                / "plugins/analyzers/runs"
-                / run.phase_run_id
-                / protocol.CANCEL
-            )
-            if run.phase_run_id
-            else None,
+            **self._phase_spec(run_dir, run),
         }
         if manifest.runtime.type == "external":
             atomic_write_json(job / "pending-job.json", payload)

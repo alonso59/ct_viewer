@@ -28,7 +28,7 @@ const barsOf = (s: CohortSummary, other: string, missing: string): Bar[] => {
 export function ValueSummary({ name, summary, query, onPick }: {
   name: string
   summary: CohortSummary | undefined
-  query: Pick<UseQueryResult<unknown>, 'isLoading' | 'error' | 'data' | 'isFetching'>
+  query: Pick<UseQueryResult, 'isLoading' | 'error' | 'data' | 'isFetching'>
   onPick: (value: string) => void
 }) {
   const { t } = useTranslation()

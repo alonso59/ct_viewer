@@ -200,7 +200,7 @@ export const organLabelsOf = (values: Values, region: Pick<VoiRegion, 'organ'> |
 export const DEFAULT_PERCENTILES = [20, 50, 80, 95]
 export const percentilesOf = (values: Values): number[] =>
   Array.isArray(values.bin_percentiles) && values.bin_percentiles.every((p) => typeof p === 'number') && values.bin_percentiles.length
-    ? (values.bin_percentiles as number[])
+    ? values.bin_percentiles
     : DEFAULT_PERCENTILES
 export const alphaOf = (values: Values) => num(values.balancing_alpha) ?? 0.5
 export const huWindowOf = (values: Values): [number, number] => {

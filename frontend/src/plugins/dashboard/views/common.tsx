@@ -150,7 +150,7 @@ export function ViewFrame({ name, controls, chart, csv, query, empty, children }
   controls?: ReactNode
   chart?: ChartInstance | null
   csv?: () => CsvRows
-  query?: Pick<UseQueryResult<unknown>, 'isLoading' | 'error' | 'data' | 'isFetching'>
+  query?: Pick<UseQueryResult, 'isLoading' | 'error' | 'data' | 'isFetching'>
   /** Shown instead of the body when set (e.g. "pick a variable") */
   empty?: string | null
   children?: ReactNode

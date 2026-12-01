@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useViewerSync } from '../../state'
 
 import { angleDeg, distanceMm, type Measurement } from './model/measure'
-import type { Plane, ViewerHandle, ViewState } from './model/types'
+import type { ViewerHandle, ViewState } from './model/types'
 
 const fmt = (v: number, d = 1) => v.toFixed(d)
 
@@ -18,7 +18,7 @@ export function MeasureLayer({ handle, view, items, draft }: { handle: ViewerHan
   return (
     <svg className="vp-measure" aria-label={t('vw.measurements')}>
       {visible.map((m) => {
-        const pts = m.points.map((p) => handle.canvasAt(p, m.tile as Plane)).filter((p): p is [number, number] => p !== null)
+        const pts = m.points.map((p) => handle.canvasAt(p, m.tile)).filter((p): p is [number, number] => p !== null)
         if (!pts.length) return null
         const last = pts[pts.length - 1]!
         let text = ''

@@ -6,7 +6,7 @@ import type { SchedulerStatus } from '../api'
 /** The run's `execution.scheduler`, when the runner wrote one */
 export function schedulerOf(execution: Record<string, unknown> | null | undefined): SchedulerStatus | null {
   const value = execution?.scheduler
-  return value && typeof value === 'object' && typeof (value as SchedulerStatus).state === 'string' ? (value as SchedulerStatus) : null
+  return value && typeof value === 'object' && typeof (value as SchedulerStatus).state === 'string' ? value : null
 }
 
 export function SchedulerLine({ status }: { status: SchedulerStatus }) {
