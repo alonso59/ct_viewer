@@ -41,8 +41,8 @@ export function ExtensionDetails({ params }: EditorProps<ExtensionParams>) {
       <dl className="props">
         {Object.entries(points).filter(([, ids]) => Array.isArray(ids) && ids.length).map(([point, ids]) => (
           <div key={point} style={{ display: 'contents' }}>
-            <dt>{t(`library.point.${point}`, { count: (ids as string[]).length })}</dt>
-            <dd className="mono">{(ids as string[]).join(', ')}</dd>
+            <dt>{t(`library.point.${point}`, { count: ids.length })}</dt>
+            <dd className="mono">{ids.join(', ')}</dd>
           </div>
         ))}
       </dl>

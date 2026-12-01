@@ -26,7 +26,7 @@ export function scansOf(items: ItemRecord[]): ScanInfo[] {
     const d = full.extra?.series_description
     return {
       idx: scanIdx,
-      phase: full.phase.canonical as Phase,
+      phase: full.phase.canonical,
       modality: full.modality ?? null,
       component: namedComponent(full),
       // a grouped series names its description once, on its heading
@@ -71,7 +71,7 @@ export function ItemSwitcher({ items, current, onPick }: { items: ItemRecord[]; 
       <Menu.Root>
         {/* names hold what the trigger and items show (WCAG 2.5.3) */}
         <Menu.Trigger className="scan-select" aria-label={[t('viewer.scanIndex', { scan: current.scan_idx }), current.phase.canonical, scans.length > 1 ? t('viewer.scanPosition', { n: at + 1, total: scans.length }) : null].filter(Boolean).join(' ')} title={t('viewer.scanPick')}>
-          <span className="mono">{current.scan_idx}</span> <PhaseChip phase={current.phase.canonical as Phase} /> {scans.length > 1 ? <span className="muted">{t('viewer.scanPosition', { n: at + 1, total: scans.length })}</span> : null}
+          <span className="mono">{current.scan_idx}</span> <PhaseChip phase={current.phase.canonical} /> {scans.length > 1 ? <span className="muted">{t('viewer.scanPosition', { n: at + 1, total: scans.length })}</span> : null}
           <Icon spec={codicon('chevron-down')} />
         </Menu.Trigger>
         <Menu.Portal>

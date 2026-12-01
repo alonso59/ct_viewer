@@ -40,7 +40,7 @@ export const viewerFocusProps: HTMLAttributes<HTMLDivElement> = {
   tabIndex: -1,
   onFocus: () => useViewerSync.setState({ viewerFocused: true }),
   onBlur: (e) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) useViewerSync.setState({ viewerFocused: false })
+    if (!e.currentTarget.contains(e.relatedTarget)) useViewerSync.setState({ viewerFocused: false })
   },
   onPointerDown: (e) => {
     if (!(e.target as HTMLElement).closest('button, input, select')) e.currentTarget.focus()
@@ -451,7 +451,7 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
             maximized={v.maximized === id}
             onMaximize={() => v.set({ maximized: v.maximized === id ? null : id })}
             onFit={() => handle?.fitView(id)}
-            onGoto={(i) => isPlane(id) && handle?.goto(id as Plane, i)}
+            onGoto={(i) => isPlane(id) && handle?.goto(id, i)}
             meshState={meshState}
             probe={local.scene3d.annotations !== 'none' && load.phase === 'ready' && active && local.hovered === id && isPlane(id) ? <ProbeReadout /> : null}
             bodyProps={{

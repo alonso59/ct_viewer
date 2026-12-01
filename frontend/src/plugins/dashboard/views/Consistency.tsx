@@ -37,7 +37,7 @@ export function ConsistencyView({ tableId }: ViewProps) {
   )
   const lines = useMemo(
     () =>
-      d && d.bias != null
+      d?.bias != null
         ? [
             { y: d.bias, label: t('dashboard.bias') },
             ...(d.loa_low != null ? [{ y: d.loa_low, label: t('dashboard.loa') }] : []),

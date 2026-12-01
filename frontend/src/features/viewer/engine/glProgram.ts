@@ -1,6 +1,6 @@
 // Small engine-owned programs share the NiiVue WebGL2 context.
 export function glProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
-  const program = gl.createProgram()!
+  const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const shader = gl.createShader(type)!
     gl.shaderSource(shader, source)
