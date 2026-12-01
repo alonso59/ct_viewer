@@ -61,7 +61,9 @@ export async function showView(page: Page, name: string): Promise<void> {
   // Clicking the group that is already shown hides the side bar, so decide from its state, not
   // from a tab that may not have rendered yet
   if ((await group.getAttribute('aria-current')) !== 'true') await group.click()
-  await expect(side.or(tab).first()).toBeVisible()
+  // CI Firefox renders WebGL in software: with viewers open the main thread renders the side bar
+  // late, so this gets the same 15 s as the two-reviewer spec's other waits
+  await expect(side.or(tab).first()).toBeVisible({ timeout: 15_000 })
   if (!(await side.isVisible())) await tab.click()
   await expect(side).toBeVisible()
 }
