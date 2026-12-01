@@ -115,7 +115,7 @@ def classify(
     bind = context.get("bind")
     if not isinstance(bind, dict) or "seg_artifact_id" not in bind:
         return "legacy-unverified"
-    mask = item.masks.get(seg_key) if item is not None else None
-    if item is None or mask is None or bind["seg_artifact_id"] != revision(seg, item):
+    if item is None or bind["seg_artifact_id"] != revision(seg, item):
         return "earlier-content"
-    return "current" if context.get("mask_fp") == mask.fp else "earlier-content"
+    mask = item.masks.get(seg_key)
+    return "current" if context.get("mask_fp") == (mask.fp if mask else None) else "earlier-content"
