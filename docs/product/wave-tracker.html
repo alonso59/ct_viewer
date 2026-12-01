@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Platform Programme Tracker</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -148,7 +149,9 @@ footer { color: var(--muted); font-size: 12.5px; }
         <button type="button" data-show="open" aria-pressed="true">Undecided</button>
         <button type="button" data-show="all" aria-pressed="false">All</button>
       </span>
+      <button type="button" id="dec-copy" hidden>Copy my choices</button>
     </div>
+    <pre id="dec-copied" hidden></pre>
     <div class="decide" id="decide"></div>
   </section>
 
@@ -448,6 +451,16 @@ const DATA = {
     ["W4-IA, W4-INS, W4-SET, W4-DB, W4-OBS, W4-CMT, W4-SAMPLE", "Wave 4b owner decisions", "All answered with the recommended option", "RESOLVED", "Owner, 2026-11-30 (tracker); built in pull requests 18-23"],
   ],
   // Open owner decisions; the first option is the recommendation.
+  // Answers saved in the published page, shown when this copy runs without its store (a local file).
+  decided: {
+    "W5-HPC": { choice: "first", note: "", decided_at: "2026-11-30" },
+    "W5-ROOTS": { choice: "enforce", note: "", decided_at: "2026-11-30" },
+    "W5-ENV": { choice: "deploy", note: "", decided_at: "2026-11-30" },
+    "W5-CSP": { choice: "enforce", note: "Checked in VS Code Simple Browser", decided_at: "2026-11-30" },
+    "W5-GPU": { choice: "contain", note: "Refined 2026-12-01: contain where possible", decided_at: "2026-12-01" },
+    "W5-UID": { choice: "document", note: "", decided_at: "2026-11-30" },
+    "O-5": { choice: "server", note: "", decided_at: "2026-11-30" },
+  },
   choices: [
     { id: "W5-HPC", t: "HPC branch (pull request 13): review and merge before the rest of Wave 5",
       why: "X6, the single run-protocol definition and H3 change the same runner and deployment files; doing them first would mean a second large conflict merge. Deploy effect: interrupted nnU-Net runs are refused on resume until the changes are accepted.",
@@ -473,6 +486,12 @@ const DATA = {
     { id: "O-5", t: "Collaborative server as a supported M2 mode",
       why: "Several reviewers already work through one shared project (comments, blind review, assignments). A supported collaborative server would need a network deployment profile; no accounts either way (R2).",
       opts: [["shared", "One server per user; collaboration through shared project folders"], ["server", "Support one shared server on a trusted network", "Adds a deployment profile and its tests"]] },
+    { id: "W5-RB9-HOST", t: "Session bus on this host (RB9)",
+      why: "Wave 5 hides the session bus from GPU runs where the host allows user namespaces. This host's AppArmor setting forbids them, so systemd skips the hiding and every GPU run logs the bus as reachable. Only an administrator can change that setting (outside Claude's rules, R4).",
+      opts: [["disclose", "Keep it disclosed on this host", "Only first-party tasks run; every GPU run logs it"], ["admin", "Ask an administrator to allow user namespaces for my user", "Then the bus is hidden for every GPU run; it widens what unprivileged programs may do on the host"]] },
+    { id: "W5-HIST", t: "Real project names in the public git history",
+      why: "An earlier committed copy of this tracker named three of your projects (project labels, no patient data). The current copy does not. Removing them from history means rewriting main and force-pushing; clones and forks that already have them keep them.",
+      opts: [["leave", "Leave the history as it is", "The names stay findable in old commits"], ["rewrite", "Rewrite the history", "Destructive: Claude prepares it, you confirm the force-push"]] },
   ],
   findings: [
     ["F-W4-01", "Open mode: after Close and Back, Chromium CI once showed the image's 404 card instead of 'This Open session has ended' (rerun green). The page kept the closed session's data from its cache.", "Fixed: a session closed in this tab is remembered as ended, so its URL shows the ended card with no request and no cached copy; a unit test recreates the race and fails on the old code."],
@@ -597,13 +616,14 @@ const draft = {};      // id -> {choice, note} the viewer has not saved yet
 let show = "open";
 let store = null;      // the decisions collection, once available
 let canWrite = false;
+let local = false;     // a copy opened without its store: choices stay in this browser
 const docId = (id) => id.replace(/[^A-Za-z0-9_-]/g, "_");
 const label = (c, k) => (c.opts.find((o) => o[0] === k) || [k, k])[1];
 
 function renderDecide() {
   const list = DATA.choices.filter((c) => show === "all" || !saved[c.id]);
   const nDone = DATA.choices.filter((c) => saved[c.id]).length;
-  const where = store ? (canWrite ? "" : " · read-only: only the owner saves") : " · saving is not available in this view";
+  const where = local ? " · saved in this browser: use Copy my choices and paste them to Claude" : store ? (canWrite ? "" : " · read-only: only the owner saves") : " · saving is not available in this view";
   $("dec-status").textContent = `${nDone} of ${DATA.choices.length} decided${where}`;
   if (!list.length) { $("decide").innerHTML = `<div class="note"><p>Every decision has a saved choice. Show “All” to review or change them.</p></div>`; return; }
   $("decide").innerHTML = list.map((c) => {
@@ -665,9 +685,42 @@ document.querySelectorAll(".dec-bar [data-show]").forEach((b) => b.addEventListe
 }));
 renderDecide();
 
+function openLocal() {
+  const KEY = "rw-tracker-decisions";
+  let mine = {};
+  try { mine = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (err) { mine = {}; }
+  for (const [id, v] of Object.entries({ ...(DATA.decided || {}), ...mine })) {
+    const c = DATA.choices.find((x) => x.id === id);
+    if (c && v && c.opts.some((o) => o[0] === v.choice)) saved[id] = v;
+  }
+  local = true;
+  canWrite = true;
+  store = { doc: (key) => ({ set: async (body) => {
+    const c = DATA.choices.find((x) => docId(x.id) === key);
+    saved[c.id] = body;
+    mine[c.id] = body;
+    try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (err) { /* kept for this visit only */ }
+    renderDecide();
+  } }) };
+  const copy = $("dec-copy");
+  copy.hidden = false;
+  copy.addEventListener("click", async () => {
+    const lines = Object.entries(mine).map(([id, v]) => {
+      const c = DATA.choices.find((x) => x.id === id);
+      return `${id}: ${c ? label(c, v.choice) : v.choice}${v.note ? ` (note: ${v.note})` : ""}`;
+    });
+    const text = lines.length ? "Tracker decisions:\n" + lines.join("\n") : "No choices saved in this browser yet.";
+    const out = $("dec-copied");
+    out.textContent = text;
+    out.hidden = false;
+    try { await navigator.clipboard.writeText(text); copy.textContent = "Copied"; } catch (err) { copy.textContent = "Copy the text below"; }
+  });
+  renderDecide();
+}
+
 (async () => {
   const db = await window.claude?.use?.("db");
-  if (!db) { renderDecide(); return; }
+  if (!db) { openLocal(); return; }
   const user = await window.claude.use("user");
   canWrite = (await user?.isOwner()) ?? false;
   store = db.collection("decisions");
