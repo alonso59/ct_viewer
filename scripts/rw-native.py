@@ -147,6 +147,7 @@ def prepare(args: argparse.Namespace) -> int:
     release = state / "releases" / tag
     if release.exists():
         raise SystemExit(f"{release} exists")
+    release.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="rw-native-", dir=state) as scratch:
         tree = Path(scratch) / "tree"
         tree.mkdir()

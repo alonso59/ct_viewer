@@ -192,6 +192,20 @@ def test_a_decision_on_a_reimported_set_reads_as_earlier_content(
     assert dclient.get(f"{API}/projects/{pid}/curation/state").json()["items"] == state_before
 
 
+def test_a_decision_on_a_scan_without_a_mask_stays_current(
+    dclient: TestClient,  # noqa: F811
+    data_root: Path,
+) -> None:
+    """Nothing changed since the decision, so it must not read as earlier content."""
+    pid = new_project(dclient)
+    do_import(dclient, pid, data_root)
+    body = {"item_id": "case_00013.01.complete.-", "target": "seg", "status": "accepted"}
+    response = dclient.post(f"{API}/projects/{pid}/curation/events", json=body, headers=HDR)
+    assert response.status_code == 201, response.text
+    report = binding_report(dclient, pid)
+    assert report["counts"] == {"current": 1, "earlier-content": 0, "legacy-unverified": 0}
+
+
 def test_an_unbound_historical_decision_reads_as_legacy_unverified(
     two_sets: tuple[TestClient, str],
 ) -> None:

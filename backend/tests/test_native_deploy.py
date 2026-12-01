@@ -149,3 +149,41 @@ def test_a_release_is_prepared_only_from_a_commit_on_main(
     with pytest.raises(SystemExit, match="abc1234 is not on origin/main"):
         tool.prepare(argparse.Namespace(state=tmp_path, node_env=None, python_env="rw"))
     assert not (tmp_path / "releases").exists()
+
+
+def test_the_first_release_is_prepared_in_an_empty_state_folder(
+    tmp_path: Path, tool: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+    import tarfile
+
+    files = tmp_path / "files"
+    for name in (
+        "backend/app/__init__.py",
+        "backend/tools/__init__.py",
+        "backend/requirements-ci.lock",
+        "plugins/manifest.json",
+        "scripts/container_app.py",
+        "frontend/dist/index.html",
+    ):
+        (files / name).parent.mkdir(parents=True, exist_ok=True)
+        (files / name).write_text("")
+
+    def run(*argv: str, **_: Any) -> None:
+        if "archive" in argv:
+            with tarfile.open(argv[argv.index("-o") + 1], "w") as tar:
+                for top in files.iterdir():
+                    tar.add(top, arcname=top.name)
+
+    monkeypatch.setattr(
+        tool.subprocess,
+        "run",
+        lambda argv, **_: subprocess.CompletedProcess(argv, 0, stdout="abc1234def\n"),
+    )
+    monkeypatch.setattr(tool, "run", run)
+    monkeypatch.setattr(tool, "build_web", lambda *_: None)
+    monkeypatch.setattr(tool, "python_env", lambda *_: tmp_path / "env")
+    state = tmp_path / "state"
+    state.mkdir()
+    assert tool.prepare(argparse.Namespace(state=state, node_env=None, python_env="rw")) == 0
+    assert [p.name for p in (state / "releases").glob("native-*-abc1234/release.json")]
