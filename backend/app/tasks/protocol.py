@@ -9,14 +9,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from plugins.protocol import CANCEL as CANCEL
+from plugins.protocol import JOB as JOB
+from plugins.protocol import PROGRESS as PROGRESS
+from plugins.protocol import PROTOCOL as PROTOCOL
+from plugins.protocol import RESULT as RESULT
+
 from app.core.fsio import atomic_write_json
 
-PROTOCOL = 1
-JOB, PROGRESS, RESULT, CANCEL, CLAIM, LOG, EXIT = (
-    "job.json",
-    "progress.jsonl",
-    "result.json",
-    "cancel",
+CLAIM, LOG, EXIT = (
     "claim",
     "task.log",
     "exit.json",  # the runner's record of the exit code (external runtime)
