@@ -6905,6 +6905,13 @@ export interface components {
              * @description Label table templates the pack offers
              */
             clinical_tables?: components["schemas"]["TableCreate"][];
+            /**
+             * Glossary
+             * @description Plain names of the codes the pack uses, e.g. `NP` → Nephrographic phase
+             */
+            glossary?: {
+                [key: string]: string;
+            };
         };
         /** Page[CaseSummary] */
         Page_CaseSummary_: {

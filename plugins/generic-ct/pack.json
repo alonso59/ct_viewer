@@ -46,6 +46,13 @@
     "DELAYED",
     "UNK"
   ],
+  "glossary": {
+    "NC": "Non-contrast phase",
+    "ART": "Arterial phase",
+    "PV": "Portal venous phase",
+    "DELAYED": "Delayed phase",
+    "UNK": "Phase not known"
+  },
   "target_profile": "generic",
   "radiomics_profile": null
 }

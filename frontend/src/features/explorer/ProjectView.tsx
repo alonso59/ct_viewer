@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import {
   useCase,
   useCases,
+  useGlossary,
   useImportHistory,
   useProject,
   useThumbItemId,
@@ -85,6 +86,7 @@ export function ProjectView() {
   const activeItemId = useViewerSync((s) => s.activeItemId)
   const activeCaseId = useViewerSync((s) => s.activeCaseId)
   const project = useProject(pid)
+  const glossary = useGlossary()
   const index = useImportHistory(pid).data?.index
   const { q, ...conditions } = filter
   const cases = useCases(pid, conditions)
@@ -327,7 +329,7 @@ export function ProjectView() {
                 >
                   <PhaseChip phase={it.phase.canonical} active />
                   {/* the part goes right after the scan number, so a narrow pane cuts the scope first */}
-                  <span className="item-label">{itemLabel(r.part ? { ...it, scan_idx: `${it.scan_idx} ${r.part}` } : it, t, r.underScan)}</span>
+                  <span className="item-label" title={it.scope === 'voi' ? glossary[`VOI ${it.side}`] : undefined}>{itemLabel(r.part ? { ...it, scan_idx: `${it.scan_idx} ${r.part}` } : it, t, r.underScan)}</span>
                   <ItemModality item={it} fallback={project.data?.default_modality} />
                   {it.warning_codes.length ? (
                     <span className="pv-warn pv-end" title={it.warning_codes.join(', ')}>
