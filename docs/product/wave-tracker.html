@@ -76,6 +76,7 @@ summary .t { font-weight: 600; min-width: 0; }
 .wave.now { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 .wave .k { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
 .wave p { font-size: 13.5px; color: var(--muted); }
+.wave .gate { margin-top: 6px; font-size: 12.5px; color: var(--fg); }
 .note { background: var(--accent-soft); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
 .note p { max-width: none; }
 footer { color: var(--muted); font-size: 12.5px; }
@@ -201,8 +202,8 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-12-01 (Wave 5 done except step 13, which waits for your cluster window)",
-  branch: "main f779028: Waves 0-4 and Wave 5 steps 1-12 and 14 merged (pull requests 13, 24-40; 38-40 are Firefox CI test fixes). Report: docs/archive/platform/WAVE5-REPORT.md. Next deploy: six roots in runtime.env, runner limits.gpus at most 2",
+  updated: "2026-12-01 (Waves 0, 4 and 5 closed; Wave 5 step 13 waits for your cluster window)",
+  branch: "main 67ee940: Waves 0-5 merged (pull requests 10-47). Open: Wave 5 step 13 (SLURM window), next-wave backlog in PLATFORM.md. Next deploy: six roots in runtime.env, runner limits.gpus at most 2",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -238,7 +239,7 @@ const DATA = {
     ["Consistent decision register and revised roadmap", "PASS", "PLATFORM.md §Decision register, §Waves; ROADMAP phase PX; make reqs: 0 errors"],
     ["Baseline verification report", "PASS", "Pristine d091ebd and branch head 73b2729: make -k check FULL_TESTS=1 PASS with the CI lock. Local only, not CI"],
     ["Release-critical CI weaknesses addressed or named as blockers", "PASS", "Branch green in CI including both browsers (https://github.com/alonso59/ct_viewer/actions/runs/46266260031); main still has no branch protection (admin, O-6)"],
-    ["Architecture-critical workflows have characterization tests", "FAIL", "Added: manifest hashes, zero-plugin import, integrity tests, id golden and URL snapshot (Wave 3). Missing: event, API surface and radiomics table goldens"],
+    ["Architecture-critical workflows have characterization tests", "PASS", "Manifest hashes, zero-plugin import, integrity tests, id golden and URL snapshot (Wave 3); session golden of event files, derived state and every GET body, and the radiomics table golden (TST-29, TST-30, pull request 45)"],
     ["Source-operations defect: regression test and verified fix", "PASS", "test_source_operations_stale_project.py failed (404) before, passes after; dev UI polling 200"],
     ["Critical security findings: fix, containment or explicit blocking status", "PASS", "RB2 fixed (NFR-19), RB3 empty roots fixed, S6 discovery fixed; RB9 and S6 environment disclosed as open with their milestone"],
     ["Existing project compatibility evaluated", "PASS", "Wave 1: stored format corpus v3.1.4 to v3.7.1 opened by HEAD (TST-27); was FAIL at the end of Wave 0"],
@@ -290,10 +291,10 @@ const DATA = {
       ["DONE", "Slice 4: data browser tab: subjects, studies, series (UI-32)"],
       ["DONE", "Slice 5: plugin settings, details tab, per-project switch (ADR-0071, PLG-10)"],
       ["DONE", "Slice 6: comment threads with pins, blind review, assignments, agreement (ADR-0072, CUR-23..26)"],
-      ["TODO", "Slice bar: position in mm on hover and mask ticks", "unscheduled"],
-      ["TODO", "Searchable settings editor with scope badges and reset", "unscheduled"],
-      ["TODO", "Drag and drop of cases and files", "unscheduled"],
-      ["TODO", "Glossary labels from packs", "unscheduled"],
+      ["DONE", "Slice bar: the hovered slice in mm and a band where the mask is (pull request 46)"],
+      ["MOVED", "Searchable settings editor with scope badges and reset", "next-wave backlog, spec first (owner 2026-12-01)"],
+      ["MOVED", "Drag and drop of cases and files", "next-wave backlog, spec first (owner 2026-12-01)"],
+      ["DONE", "Glossary labels from packs: code chips name their codes (API-28, pull request 47)"],
     ]},
     { id: "W3.0", t: "HPC integration (O-2)", s: "DONE", items: [
       ["DONE", "hpc/integration: one merge of main (a rebase replays the branch's own merges); original branch untouched"],
@@ -391,11 +392,11 @@ const DATA = {
       ["DONE", "Every wave runs in CI on a pushed branch; main protected: verify, both browsers and image required (O-6)"],
       ["MOVED", "CI-green rule in the release script", "Wave 5 step 7"],
     ]},
-    { id: "W0.3", t: "Characterization tests", s: "IN-PROGRESS", items: [
+    { id: "W0.3", t: "Characterization tests", s: "DONE", items: [
       ["DONE", "Pinned manifest hashes of all 9 shipped tasks"],
       ["DONE", "Zero-plugin: empty plugin folder boots; import without rw_dicom fails (strict xfail)"],
       ["DONE", "Item and case id golden and URL table snapshot (Wave 3, TST-28, UI-31)"],
-      ["TODO", "Remaining goldens: event records, API surface, radiomics table", "unscheduled"],
+      ["DONE", "Session golden (event files, derived state after a restart, every GET body; TST-29) and radiomics table golden (TST-30), pull request 45"],
     ]},
     { id: "W0.4", t: "Source-operations stale-project hotfix (RB4, H1)", s: "DONE", items: [
       ["DONE", "Regression tests: archived, unregistered, prune on start, one unreadable row"],
@@ -525,9 +526,9 @@ const DATA = {
     ["Wave 3", "Internal extension architecture and optional capability registration", false],
     ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
     ["Wave 5", "Deployment portability, security completion, HPC validation", true],
-    ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false],
-    ["M2", "Open-source research workbench: domain-independent core, extension boundaries, licence", false],
-    ["M3", "Open imaging research platform: public extension contracts, third-party trust", false],
+    ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false, "Gate met: Waves 0 and 1 closed, RB2–RB6 and RB8 fixed. Awaits your acceptance"],
+    ["M2", "Open-source research workbench: domain-independent core, extension boundaries, licence", false, "Open: SLURM acceptance (Wave 5 step 13), RP2 id grammar (ADR), demo datasets, user docs, reproducible release, institutional approval. Publication preview before it: RB1 licence and history scan (you), RB9 on your host"],
+    ["M3", "Open imaging research platform: public extension contracts, third-party trust", false, "Not planned yet: needs RP3 and its own ADRs after M2"],
   ],
 };
 
@@ -583,7 +584,7 @@ function progress(n) {
   };
 }
 const bar = (p) => `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}" aria-label="${p.pct}% done"><i style="width:${p.pct}%"></i></div>`;
-const WAVES = DATA.waves.map(([k, t, now]) => ({ k, t, now, n: /^Wave (\d)$/.exec(k)?.[1] }));
+const WAVES = DATA.waves.map(([k, t, now, gate]) => ({ k, t, now, gate, n: /^Wave (\d)$/.exec(k)?.[1] }));
 const list = (rows) => `<ul>${rows.join("")}</ul>`;
 $("gaps").innerHTML = WAVES.filter((w) => w.n !== undefined).map((w) => {
   const p = progress(+w.n);
@@ -604,7 +605,7 @@ $("gaps").innerHTML = WAVES.filter((w) => w.n !== undefined).map((w) => {
 
 $("waves").innerHTML = WAVES.map((w) => {
   const p = w.n !== undefined ? progress(+w.n) : null;
-  return `<div class="wave${w.now ? " now" : ""}"><span class="k">${w.k}${w.now ? " · current" : ""}</span><p>${esc(w.t)}</p>${p ? `<div class="pct"><span><b>${p.pct}%</b></span><span>${p.done} of ${p.total}</span></div>${bar(p)}` : ""}</div>`;
+  return `<div class="wave${w.now ? " now" : ""}"><span class="k">${w.k}${w.now ? " · current" : ""}</span><p>${esc(w.t)}</p>${p ? `<div class="pct"><span><b>${p.pct}%</b></span><span>${p.done} of ${p.total}</span></div>${bar(p)}` : ""}${w.gate ? `<p class="gate">${esc(w.gate)}</p>` : ""}</div>`;
 }).join("");
 
 $("foot").textContent = "Status values: PASS, FAIL, BLOCKED, NOT RUN for exit criteria; DONE, IN PROGRESS, TODO, MOVED (to a later wave) for work items. Research use only; no clinical claim.";

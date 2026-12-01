@@ -33,7 +33,7 @@ Order: **P7b → P7c → quality audit (all done) → P7d nnU-Net planning → P
 | P7k | Cohort dashboard: K1 read-only grid, K2 clinical & labels, K3 Timeline (ADR-0045/0046, COHORT.md) | ✅ K1–K3 2026-11-05, exit accepted by the owner (ADR-0049 for K3); COH-11 not built. Accepted 2026-11-04; independent of P7g–P7j (owner decision) |
 | P7l | Agent interface: agent origin, CTFlow commands, batch reassign, `rw-mcp` (ADR-0048) | ✅ 2026-11-05 (owner accepted the exit); independent of P7k |
 | P7m | Analysis tables for the dashboard; VOI lesion measurement and training profile (ADR-0060, ADR-0061) | 🟨 T0–T4 done; 3.7.0 deployed 2026-11-20 (`native-20261120-7fa7d6f`); research loader done; owner walkthrough (T5.1) pending |
-| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | ✅ Waves 0–5 merged into `main` (pull requests 10–41, CI green; reports in `docs/archive/platform/`); open: Wave 5 step 13, real SLURM acceptance, in the owner's cluster window; the next wave is not planned yet |
+| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | ✅ Waves 0–5 merged into `main` (pull requests 10–41, CI green; reports in `docs/archive/platform/`); Waves 0 and 4 closed 2026-12-01 (pull requests 42–47); open: Wave 5 step 13, real SLURM acceptance, in the owner's cluster window; the next wave is not planned yet (PLATFORM.md §Next-wave backlog) |
 | P8 | Electron shell | ⬜ Pending start (P7 closed 2026-11-11, R6) |
 
 Runbook steps 0–3 (bootstrap and parallel lanes) integrated 2026-09-23..24.

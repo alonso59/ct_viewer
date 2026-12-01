@@ -272,7 +272,7 @@ Acceptance (4a): each bug and carried item has a test that fails on the previous
 
 4a done, each with a test that fails on the previous code except the visual B6: the audit bugs B2 to B7 and B9, S15, the five carried items (cancel answers at once, TSK-21; resume with accepted changes, radiomics refusing like tasks; the read-only verifier, TSK-22; run lists counting later edits; phases in use for an open vocabulary) and the decision-free quick wins (slice bar, editable path bar). Decisions inside the approved direction: workspace conversions keep recording a changed identity (the converter verifies each unit on resume); the verifier is a tool; effective counts are a note, not a rewrite. Not done: the quick wins that need 4b decisions (one curation form, system events in History, glossary labels), mm on hover and mask ticks on the slice bar. 4b waits for the owner decisions W4-IA, W4-INS, W4-SET, W4-DB, W4-OBS, W4-CMT and W4-SAMPLE (programme tracker).
 
-Wave 4b (2026-11-30, pull requests 18 to 23): the owner chose the recommended option of all seven decisions; six slices built them (WAVE4-REPORT §H): sample CT and system events in History; the Inspector follows the tab with one curation form; seven activity-bar entries; the data browser; plugin settings, details and a per-project switch (ADR-0071); comment threads, blind review, assignments and agreement (ADR-0072). Not done: slice-bar mm and mask ticks, a searchable settings editor, drag and drop, pack glossary labels.
+Wave 4b (2026-11-30, pull requests 18 to 23): the owner chose the recommended option of all seven decisions; six slices built them (WAVE4-REPORT §H): sample CT and system events in History; the Inspector follows the tab with one curation form; seven activity-bar entries; the data browser; plugin settings, details and a per-project switch (ADR-0071); comment threads, blind review, assignments and agreement (ADR-0072). Closed 2026-12-01: the slice bar shows the hovered slice in mm and where the mask is (pull request 46), and code chips take their names from the pack glossary (API-28, pull request 47); the searchable settings editor and drag and drop moved to the next-wave backlog, each to be specified first (owner decision 2026-12-01).
 
 ## Wave 5 plan
 
@@ -299,3 +299,16 @@ Owner decisions taken 2026-11-30 (programme tracker): W5-HPC review the HPC bran
 14. **Collaborative laboratory server (O-5).** A deployment profile for one shared server on a trusted network: the native release bound to a named host, the host allowlist and data roots it needs, no accounts (R2: anyone who reaches the port can write, reviewer names are stamps), and a start check that refuses a non-loopback bind without the profile. Tests: the profile starts, a request by the server's name is accepted, an unlisted host is refused.
 
 Wave 5 status (2026-12-01, pull requests 13 and 24 to 40; WAVE5-REPORT): steps 1 to 12 and 14 merged with CI green. Step 11 is contained where the host allows user namespaces; on the owner's host the session bus stays reachable and each GPU run reports it (an administrator change closes it). Step 12 is recorded as not run (W5-UID). Not done: step 13, real SLURM acceptance, waits for the owner's cluster window (W5-SLURM); S2 sensitive view-link exports stay open. Two Firefox CI failures may hide product bugs (a dropped click on the label editor, a side-bar click overridden after a page load); the tests now retry (WAVE5-REPORT §E, §G).
+
+Wave 0 closed 2026-12-01: its last exit criterion, characterization of the architecture-critical workflows, passes with the session golden (TST-29) and the radiomics table golden (TST-30), pull request 45.
+
+## Next-wave backlog
+
+Not planned; a wave starts only after the owner confirms its plan.
+
+- Searchable settings editor with scope badges and reset; drag and drop of cases and files. Each needs a spec first (owner decision 2026-12-01).
+- Wave 5 step 13, real SLURM acceptance (M3, M4, M7, M8, M18), in the owner's cluster window.
+- S2, sensitive view-link exports.
+- RP2: two unpaired VOIs of one scan share an item id; widening the id grammar needs an ADR.
+- Two possible product bugs behind Firefox CI failures (WAVE5-REPORT §E): a click on "Edit label names and colors" that did not open the editor, and a side-bar click overridden right after a page load.
+- RB9 on the owner's host needs an administrator change (W5-RB9-HOST); RB1 (licence, security policy, history scan) is the owner's for the publication preview.
