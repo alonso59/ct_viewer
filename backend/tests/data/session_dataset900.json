@@ -1197,6 +1197,15 @@
        }
       ],
       "description": "Kidney / tumor / cyst labels, NC \u00b7 CMP \u00b7 NP \u00b7 EP phases with their aliases, organ focus kidneys.",
+      "glossary": {
+       "CMP": "Corticomedullary phase",
+       "EP": "Excretory phase",
+       "NC": "Non-contrast phase",
+       "NP": "Nephrographic phase",
+       "UNK": "Phase not known",
+       "VOI L": "Left kidney crop",
+       "VOI R": "Right kidney crop"
+      },
       "labels": [
        "kidney",
        "tumor",
@@ -1217,6 +1226,14 @@
      {
       "clinical_tables": [],
       "description": "NC \u00b7 EA \u00b7 LA \u00b7 PV \u00b7 DEL phases by time after injection, for any organ; organ-specific names (corticomedullary, pancreatic, nephrographic, excretory) are aliases.",
+      "glossary": {
+       "DEL": "Delayed phase",
+       "EA": "Early arterial phase",
+       "LA": "Late arterial phase",
+       "NC": "Non-contrast phase",
+       "PV": "Portal venous phase",
+       "UNK": "Phase not known"
+      },
       "labels": [],
       "pack_id": "ct-phases",
       "phase_vocabulary": [
@@ -1234,6 +1251,13 @@
      {
       "clinical_tables": [],
       "description": "NC \u00b7 ART \u00b7 PV \u00b7 DELAYED phases with their aliases; no labels, generic organ focus.",
+      "glossary": {
+       "ART": "Arterial phase",
+       "DELAYED": "Delayed phase",
+       "NC": "Non-contrast phase",
+       "PV": "Portal venous phase",
+       "UNK": "Phase not known"
+      },
       "labels": [],
       "pack_id": "generic-ct",
       "phase_vocabulary": [
