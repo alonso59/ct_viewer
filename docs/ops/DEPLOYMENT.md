@@ -33,6 +33,7 @@ Depends: ADR-0014, ADR-0016, ADR-0043, ADR-0051, backend/ARCHITECTURE.md, domain
 | OPS-23 | HPC deployment: the app and a light runner run in a native conda environment (§Native), never on a login node: on an approved service or submission node, or, where a site has none, inside a CPU scheduler job started and stopped from a login node (§HPC, ADR-0063). In a job the app is configured by one settings file, `rw.env`, and requires a session with the installation's code (`SESSION_CREDENTIAL_FILE`, ADR-0065) and writes its node and port to a private connection file in HOME. Heavy work runs only in scheduler allocations. GPU segmentation there needs OPS-20. Accepted only on a real cluster (HPC_ACCEPTANCE.md). | S |
 | OPS-24 | `rw-dicom` under a scheduler: `--state-dir` keeps the inventory on node-local disk while the output stays on shared storage, and losing it costs only a new header scan; the default memory budget is half of the job's allocation; SIGTERM stops dispatch and a new job resumes. The output's file system must support `flock`. | S |
 | OPS-25 | `scripts/rw-mcp.py` (CTF-24) runs with any Python 3, standard library only (R4), and resolves the app URL and reviewer like OPS-21. Register it with an MCP client as a stdio server, e.g. `claude mcp add rw -- python3 scripts/rw-mcp.py`. | S |
+| OPS-26 | Collaborative laboratory server (ADR-0074): `DEPLOYMENT_PROFILE=lab-server`, with `PUBLIC_BASE_URL` naming the server, lets the native release bind beyond loopback; the app serves that name, loopback and `ALLOWED_HOSTS` and refuses other Host names. No accounts (R2): anyone who reaches the port can read and write, and reviewer names are stamps. Without the profile a non-loopback `HOST` is refused at start, except in the image (its own network) and in a scheduler job (session code, ADR-0065). | S |
 
 ## Options (ADR-0043)
 
@@ -49,7 +50,8 @@ The OCI image is for CI and for local development under Docker (§Docker), not a
 |---|---|---|
 | `WORKSPACE_ROOT` | `/workspace` | Projects directory (rw) |
 | `ALLOWED_DATA_ROOTS` | *(required in the image and the native release)* | `:`-separated absolute dirs that data may come from; empty means unrestricted and is accepted only by the development server (`make dev-backend`) |
-| `HOST` | `0.0.0.0` in the image | Bind address; a native deployment binds `127.0.0.1` |
+| `HOST` | `0.0.0.0` in the image | Bind address; a native deployment binds `127.0.0.1`. Any other address needs `DEPLOYMENT_PROFILE=lab-server` (OPS-26) |
+| `DEPLOYMENT_PROFILE` | `local` | `lab-server`: one shared server on a trusted network, opened by its `PUBLIC_BASE_URL` (required with it). Anyone who reaches the port can read and write (OPS-26, ADR-0074) |
 | `PORT` | `8000` | Must be ≥ 1024 |
 | `PUBLIC_BASE_URL` | `http://localhost:{PORT}` | Used in share links (PRJ-03) |
 | `ALLOWED_HOSTS` | *(empty)* | Comma-separated extra host names the browser may use (NFR-19); loopback names, a non-wildcard `HOST` and the `PUBLIC_BASE_URL` host are always accepted. A server reached by a LAN name lists it here or in `PUBLIC_BASE_URL`; an app job not bound to loopback adds its node name (`rw-native.py run`) |
@@ -91,6 +93,19 @@ python3 scripts/rw-native.py rollback                                           
 ```
 
 Needs conda, a C compiler for PyRadiomics, and `npm` on `PATH` or a conda environment with Node (`conda create -n rwnode -c conda-forge nodejs=22`). `deploy` keeps `config/runtime.env` and adds `config/native.env` (`CONTAINER_MODE=0`, release paths, the real `HOST_ALLOCATION_ROOT`). `prepare` builds the commit at `HEAD`; uncommitted changes never ship.
+
+### Collaborative laboratory server
+
+One workstation that colleagues on a trusted network open by name (OPS-26). In `config/runtime.env` of the native deployment, next to the usual settings:
+
+```bash
+DEPLOYMENT_PROFILE=lab-server
+HOST=0.0.0.0                              # or the server's own address on that network
+PUBLIC_BASE_URL=http://labserver:5180     # the name colleagues open; other Host names are refused
+ALLOWED_DATA_ROOTS=/data/study-a:/data/study-b
+```
+
+Then `deploy` as usual. There are no accounts: everyone who reaches the port can read and write every project, and no TLS is provided, so use it only on a network whose users are trusted with the data.
 
 ## HPC (SLURM)
 
