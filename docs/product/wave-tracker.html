@@ -202,8 +202,8 @@ footer { color: var(--muted); font-size: 12.5px; }
 
 <script>
 const DATA = {
-  updated: "2026-12-01 (Waves 0, 4 and 5 closed; Wave 5 step 13 waits for your cluster window)",
-  branch: "main 67ee940: Waves 0-5 merged (pull requests 10-47). Open: Wave 5 step 13 (SLURM window), next-wave backlog in PLATFORM.md. Next deploy: six roots in runtime.env, runner limits.gpus at most 2",
+  updated: "2026-12-01 (Waves 0-5 closed; next wave not planned)",
+  branch: "main: Waves 0-5 closed (pull requests 10-49). Open: the next-wave backlog in PLATFORM.md, including the SLURM acceptance. Next deploy: six roots in runtime.env, runner limits.gpus at most 2",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -263,7 +263,7 @@ const DATA = {
       ["DONE", "10 H3: limits.gpus over 2 refused; one supervised start per poll, admission once per waiting job; wall-clock pause deadline (pull request 34)"],
       ["DONE", "11 GPU sandbox, contain where possible: attempts hide the session bus where the host allows it, check from inside and log it; the runner reports execution.session_bus. On this host: not contained (AppArmor), disclosed (pull request 35)"],
       ["DONE", "12 Peer-UID check recorded as not run (W5-UID); security profiles brought up to Wave 5 (pull request 36)"],
-      ["TODO", "13 Real SLURM acceptance (M3, M4, M7, M8, M18) in a cluster window: dates not given yet (W5-SLURM)", "you"],
+      ["MOVED", "13 Real SLURM acceptance (M3, M4, M7, M8, M18)", "next-wave backlog: Wave 5 closed with it open (W5-SLURM, owner 2026-12-01)"],
       ["DONE", "14 Laboratory server: DEPLOYMENT_PROFILE=lab-server with PUBLIC_BASE_URL; a non-loopback bind refused without it; ADR-0074, OPS-26 (pull request 37)"],
     ]},
     { id: "W4.1", t: "UX audit bugs and S15", s: "DONE", items: [
@@ -461,6 +461,9 @@ const DATA = {
     "W5-GPU": { choice: "contain", note: "Refined 2026-12-01: contain where possible", decided_at: "2026-12-01" },
     "W5-UID": { choice: "document", note: "", decided_at: "2026-11-30" },
     "O-5": { choice: "server", note: "", decided_at: "2026-11-30" },
+    "W5-SLURM": { choice: "open", note: "", decided_at: "2026-12-01" },
+    "W5-RB9-HOST": { choice: "disclose", note: "", decided_at: "2026-12-01" },
+    "W5-HIST": { choice: "leave", note: "", decided_at: "2026-12-01" },
   },
   choices: [
     { id: "W5-HPC", t: "HPC branch (pull request 13): review and merge before the rest of Wave 5",
@@ -525,7 +528,7 @@ const DATA = {
     ["Wave 2", "Domain-independent Scientific Core and generic data model", false],
     ["Wave 3", "Internal extension architecture and optional capability registration", false],
     ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
-    ["Wave 5", "Deployment portability, security completion, HPC validation", true],
+    ["Wave 5", "Deployment portability, security completion, HPC validation", false],
     ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false, "Gate met: Waves 0 and 1 closed, RB2–RB6 and RB8 fixed. Awaits your acceptance"],
     ["M2", "Open-source research workbench: domain-independent core, extension boundaries, licence", false, "Open: SLURM acceptance (Wave 5 step 13), RP2 id grammar (ADR), demo datasets, user docs, reproducible release, institutional approval. Publication preview before it: RB1 licence and history scan (you), RB9 on your host"],
     ["M3", "Open imaging research platform: public extension contracts, third-party trust", false, "Not planned yet: needs RP3 and its own ADRs after M2"],
