@@ -21,6 +21,6 @@ A characterization of the production build found no inline scripts, workers, `ev
 
 ## Consequences
 
-- No site, and no editor panel, can show the app in a frame. Open it in a browser tab, for example through VS Code's forwarded-port link (R7).
+- No other site can show the app in a frame. VS Code's Simple Browser panel does show it (checked by the owner on 2026-11-30), as does a browser tab opened from VS Code's forwarded-port link (R7).
 - A new dependency that needs another source fails the browser suite until this policy names it.
 - The development server serves no policy, since its hot reload uses inline scripts. Only the build is checked.

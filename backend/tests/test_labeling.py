@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import time
 from pathlib import Path
 from typing import Any
@@ -116,6 +117,7 @@ def test_cells_events_lww_history(client: TestClient, pid: str) -> None:
     assert size not in client.get(url, params={"q": CASE}).json()["items"][0]["values"]
     events = (ctx_of(client).workspace.project_dir(pid) / "events" / "labeling.jsonl").read_text()
     assert len(events.splitlines()) == 5  # append-only
+    assert {json.loads(line)["schema_version"] for line in events.splitlines()} == {1}
 
 
 def test_rename_keeps_id_and_hide_keeps_events(client: TestClient, pid: str) -> None:

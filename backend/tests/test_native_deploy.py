@@ -51,7 +51,7 @@ def test_rollback_to_a_native_release_points_its_environment_back(
     tool.restore(backup, state, tmp_path / "pool")
     env = (state / "config/native.env").read_text()
     old = state / "releases/old"
-    assert f"PYTHONPATH={old / 'backend'}:{old / 'plugins/dicom/src'}\n" in env
+    assert f"PYTHONPATH={old / 'backend'}:{old}:{old / 'plugins/dicom/src'}\n" in env
     assert f"STATIC_ROOT={old / 'static'}\n" in env
     assert "releases/new" not in env
     assert json.loads((state / "config/release.json").read_text()) == release

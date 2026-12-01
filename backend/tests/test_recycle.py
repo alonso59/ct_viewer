@@ -73,6 +73,7 @@ def test_CUR16_recycles_scan_and_all_metadata(client: TestClient, data_root: Pat
     )
     journal = read_jsonl(ctx.workspace.project_dir(pid) / "logs/recycle.jsonl")
     assert journal[-1]["recycle_id"] == response.json()["recycle_id"]
+    assert journal[-1]["schema_version"] == 1
     # Immutable import snapshots do not bring deleted scans back on analyzer activation.
     from app.api.v1.imports import ingest_service
 

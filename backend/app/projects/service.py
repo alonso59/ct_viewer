@@ -127,8 +127,16 @@ class Workspace:
         raw = read_json(self.registry_path)
         if not isinstance(raw, dict) or raw.get("format") != WORKSPACE_FORMAT:
             raise FormatVersionUnsupported(f"Not a {WORKSPACE_FORMAT} document")
-        if raw.get("format_version") != WORKSPACE_FORMAT_VERSION:
-            raise FormatVersionUnsupported("Unsupported workspace.json format_version")
+        version = raw.get("format_version")
+        if version != WORKSPACE_FORMAT_VERSION:
+            # Refused before any write, so the release that wrote it can still open it.
+            newer = isinstance(version, int) and version > WORKSPACE_FORMAT_VERSION
+            raise FormatVersionUnsupported(
+                f"workspace.json format_version {version} is newer than this release supports "
+                f"({WORKSPACE_FORMAT_VERSION}); start the release that wrote it"
+                if newer
+                else f"Unsupported workspace.json format_version {version!r}"
+            )
         entries = [WorkspaceEntry.model_validate(e) for e in raw.get("projects", [])]
         self._registry = {e.project_id: e for e in entries}
         return self._registry

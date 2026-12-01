@@ -243,12 +243,13 @@ def test_background_plan_without_dicom_preserves_the_refusal_and_next_actions(
 
 
 def test_api_schema_imports_before_builtin_plugin_path_setup() -> None:
-    """API-69 / BE-10: pytest's parent path must not hide OCI/API schema startup failures."""
+    """API-69 / BE-10: pytest's own path must not hide OCI/API schema startup failures; the
+    subprocess gets only the production path (the backend and the repo root, as the image)."""
     backend = Path(__file__).resolve().parents[1]
     process = subprocess.run(
         [sys.executable, "-c", "from app.main import create_app; create_app().openapi()"],
         cwd=backend,
-        env={**os.environ, "PYTHONPATH": str(backend)},
+        env={**os.environ, "PYTHONPATH": f"{backend}:{backend.parent}"},
         capture_output=True,
         text=True,
         timeout=15,
