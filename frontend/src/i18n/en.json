@@ -593,6 +593,7 @@
     "side": "Side",
     "sliceOf": "{{index}} · {{total}}",
     "markAt": "Pinned comment on slice {{slice}}",
+    "sliceMm": "{{index}} · {{mm}} mm",
     "tool": {
       "pan": "Move / pan",
       "window": "Window / level (drag)",

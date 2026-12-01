@@ -303,6 +303,27 @@
   pointer-events: auto;
   cursor: pointer;
 }
+/* Slices holding mask voxels: a thin band under the track (at least one tick wide) */
+.vp-mask-run {
+  position: absolute;
+  bottom: 3px;
+  min-width: 2px;
+  height: 2px;
+  background: var(--focus);
+}
+/* The slice under the pointer and its position in mm, above the track */
+.vp-slice-hover {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg-overlay);
+  color: var(--fg-viewport);
+  font-size: var(--fs-badge);
+  white-space: nowrap;
+  pointer-events: none;
+}
 .vp-slice-field {
   width: 4.5em;
   padding: 1px 4px;

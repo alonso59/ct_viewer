@@ -145,6 +145,10 @@ export interface ViewerHandle {
   resetView(): void
   /** Crosshair to the volume centre; zoom and pan stay */
   centerCrosshair(): void
+  /** 1-based slice runs of `plane` that hold a mask label (empty without a mask) */
+  maskSlices(plane: Plane): readonly [number, number][]
+  /** RAS mm along the axis `plane` steps through, at its 1-based slice `index` */
+  sliceMm(plane: Plane, index: number): number | null
   /** Default window for the loaded image (CT preset or 1st–99th percentile) */
   defaultWindow(): [number, number]
   onView(cb: (s: ViewState) => void): Unsubscribe

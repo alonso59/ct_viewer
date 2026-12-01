@@ -1,5 +1,5 @@
 // Engine math: texture mappings, 3D proxy grid, NIfTI writer (no WebGL needed)
-import { apply, fromGl, invert4, labelArray, mul4, niftiBytes, proxyGrid, resampleNearest, texMatrix, toGl, type Mat, type Vec3 } from './volumeMath'
+import { apply, fromGl, invert4, labelArray, maskExtent, mul4, niftiBytes, proxyGrid, resampleNearest, texMatrix, toGl, type Mat, type Vec3 } from './volumeMath'
 
 const I4: Mat = [
   [1, 0, 0, 0],
@@ -82,4 +82,18 @@ test('labelArray picks the smallest integer type and rejects non-labels', () => 
   expect(labelArray(Int16Array.from([0, 300]))).toBeInstanceOf(Uint16Array)
   expect(labelArray(Float32Array.from([0, 1.5]))).toBeNull()
   expect(labelArray(Int16Array.from([-1]))).toBeNull()
+})
+
+test('maskExtent lists the labels and, per RAS axis, the slices that hold them', () => {
+  // 3 × 2 × 4 voxels; label 2 at i=1, j=0, k=0..1 and label 5 at i=2, j=1, k=3
+  const data = new Uint8Array(3 * 2 * 4)
+  const at = (i: number, j: number, k: number) => i + j * 3 + k * 6
+  data[at(1, 0, 0)] = 2
+  data[at(1, 0, 1)] = 2
+  data[at(2, 1, 3)] = 5
+  expect(maskExtent(data, [3, 2, 4], I4)).toEqual({ values: [2, 5], slices: [[[2, 3]], [[1, 2]], [[1, 2], [4, 4]]] })
+  // LPS-like affine: x and y run backwards, so their slice order reverses; z is unchanged
+  const { slices } = maskExtent(data, [3, 2, 4], LPS)
+  expect(slices).toEqual([[[1, 2]], [[1, 2]], [[1, 2], [4, 4]]])
+  expect(maskExtent(new Uint8Array(4), [2, 2, 1], I4)).toEqual({ values: [], slices: [[], [], []] })
 })
