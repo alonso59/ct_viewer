@@ -452,6 +452,8 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
             onMaximize={() => v.set({ maximized: v.maximized === id ? null : id })}
             onFit={() => handle?.fitView(id)}
             onGoto={(i) => isPlane(id) && handle?.goto(id, i)}
+            maskSlices={isPlane(id) && hasMask ? handle?.maskSlices(id) : undefined}
+            sliceMm={isPlane(id) && handle ? (i) => handle.sliceMm(id, i) : undefined}
             meshState={meshState}
             probe={local.scene3d.annotations !== 'none' && load.phase === 'ready' && active && local.hovered === id && isPlane(id) ? <ProbeReadout /> : null}
             bodyProps={{

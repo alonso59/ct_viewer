@@ -134,3 +134,45 @@ export function labelArray(data: ArrayLike<number>): Uint8Array | Uint16Array | 
   if (max <= 255) return Uint8Array.from(data)
   return data instanceof Uint16Array ? data : Uint16Array.from(data)
 }
+
+/** 1-based runs of set flags: [first, last] slice of each run */
+function runs(flags: ArrayLike<number>): [number, number][] {
+  const out: [number, number][] = []
+  for (let i = 0; i < flags.length; i++) {
+    if (!flags[i]) continue
+    const last = out.at(-1)
+    if (last && last[1] === i) last[1] = i + 1
+    else out.push([i + 1, i + 1])
+  }
+  return out
+}
+
+/**
+ * The label values of a mask, and per RAS axis (x, y, z) the 1-based slice runs that hold any
+ * label. A voxel axis maps to the RAS axis its affine column points along most; a negative
+ * direction reverses the slice order, as the viewer's RAS reorientation does.
+ */
+export function maskExtent(labels: ArrayLike<number>, dims: Vec3, affine: Mat): { values: number[]; slices: [number, number][][] } {
+  const [nx, ny, nz] = dims
+  const hit = [new Uint8Array(nx), new Uint8Array(ny), new Uint8Array(nz)] as const
+  const present = new Set<number>()
+  let prev = 0
+  let idx = 0
+  for (let k = 0; k < nz; k++)
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++, idx++) {
+        const v = labels[idx]!
+        if (v === 0) continue
+        if (v !== prev) present.add((prev = v))
+        hit[0][i] = 1
+        hit[1][j] = 1
+        hit[2][k] = 1
+      }
+  const slices: [number, number][][] = [[], [], []]
+  for (let v = 0; v < 3; v++) {
+    const column = [0, 1, 2].map((r) => affine[r]![v]!)
+    const axis = column.reduce((best, x, r) => (Math.abs(x) > Math.abs(column[best]!) ? r : best), 0)
+    slices[axis] = runs(column[axis]! < 0 ? hit[v]!.slice().reverse() : hit[v]!)
+  }
+  return { values: [...present].sort((a, b) => a - b), slices }
+}

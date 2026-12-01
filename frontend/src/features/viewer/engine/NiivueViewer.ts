@@ -24,7 +24,7 @@ import { fetchVolume } from './fetchVolume'
 import { LoadGate, type Ticket } from './loadGate'
 import { SLICE_FRAG, SliceRenderer } from './sliceRenderer'
 import { SceneRenderer } from './sceneRenderer'
-import { apply, fromGl, invert4, labelArray, niftiBytes, proxyGrid, resampleNearest, texMatrix, toGl, type Mat, type Vec3 } from './volumeMath'
+import { apply, fromGl, invert4, labelArray, maskExtent, niftiBytes, proxyGrid, resampleNearest, texMatrix, toGl, type Mat, type Vec3 } from './volumeMath'
 
 type Typed = Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array
 
@@ -161,6 +161,8 @@ export class NiivueViewer implements ViewerHandle {
   readonly stats = { frames: 0, lastFrameMs: 0, sync: false }
   maskError: string | null = null
   maskLabels: readonly number[] = []
+  /** Per RAS axis, the 1-based slice runs that hold a label */
+  private maskRuns: [number, number][][] = [[], [], []]
 
   /** Each instance owns its canvas: a context lost on dispose can never be reused */
   constructor(host: HTMLElement) {
@@ -207,6 +209,7 @@ export class NiivueViewer implements ViewerHandle {
     if (!ticket.check()) return
     this.maskError = null
     this.maskLabels = []
+    this.maskRuns = [[], [], []]
     const maskBytes = opts.maskUrl ? fetchVolume(opts.maskUrl, undefined, opts.signal) : null
     // A failed mask must not fail the image; it is reported through `maskError`
     maskBytes?.catch(() => undefined)
@@ -258,15 +261,11 @@ export class NiivueViewer implements ViewerHandle {
     const labels = labelArray(mf.data)
     if (!labels) throw new Error('The segmentation does not contain integer labels')
     if (stale()) return
-    // Masks are long runs of one value, so the set is touched only at run boundaries
-    const present = new Set<number>()
-    let prev = -1
-    for (let i = 0; i < labels.length; i++) if (labels[i] !== prev) present.add(prev = labels[i]!)
-    present.delete(0)
-    const values = [...present].sort((a, b) => a - b)
+    const { values, slices } = maskExtent(labels, mf.dims, mf.affine)
     const max = values.at(-1) ?? 0
     this.maskMax = max
     this.maskLabels = values
+    this.maskRuns = slices
     this.mask = { ...mf, data: labels, slope: 1, inter: 0 }
     this.slices!.setLabel(labels, mf.dims)
 
@@ -751,6 +750,18 @@ export class NiivueViewer implements ViewerHandle {
 
   centerCrosshair(): void {
     if (this.image) this.setFrac([0.5, 0.5, 0.5])
+  }
+
+  maskSlices(plane: Plane): readonly [number, number][] {
+    return this.maskRuns[PLANE_AXIS[plane]]!
+  }
+
+  sliceMm(plane: Plane, index: number): number | null {
+    if (!this.image) return null
+    const axis = PLANE_AXIS[plane]
+    const frac = this.crosshair
+    frac[axis] = this.centre(index - 1, axis)
+    return this.nv.frac2mm(frac, 0, true)[axis] ?? null
   }
 
   private emitView() {
