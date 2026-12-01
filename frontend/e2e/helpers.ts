@@ -58,14 +58,17 @@ export async function showView(page: Page, name: string): Promise<void> {
   if (await side.isVisible()) return
   const tab = page.getByRole('tablist', { name: 'Views of this group' }).getByRole('tab', { name, exact: true })
   const group = page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: VIEW_GROUP[name] ?? name, exact: true })
-  // Clicking the group that is already shown hides the side bar, so decide from its state, not
-  // from a tab that may not have rendered yet
-  if ((await group.getAttribute('aria-current')) !== 'true') await group.click()
-  // CI Firefox renders WebGL in software: with viewers open the main thread renders the side bar
-  // late, so this gets the same 15 s as the two-reviewer spec's other waits
-  await expect(side.or(tab).first()).toBeVisible({ timeout: 15_000 })
-  if (!(await side.isVisible())) await tab.click()
-  await expect(side).toBeVisible()
+  // Clicking the group that is already shown hides the side bar, so each try decides from its
+  // state, not from a tab that may not have rendered yet. Right after a page load the workbench
+  // can still switch the side bar to the route's own view after our click, and CI Firefox (WebGL
+  // in software) renders late, so the choice is made again until the view shows.
+  await expect(async () => {
+    if (await side.isVisible()) return
+    if ((await group.getAttribute('aria-current')) !== 'true') await group.click()
+    await expect(side.or(tab).first()).toBeVisible({ timeout: 5_000 })
+    if (!(await side.isVisible())) await tab.click()
+    await expect(side).toBeVisible({ timeout: 5_000 })
+  }).toPass({ timeout: 30_000 })
 }
 
 export async function converterDestination(target: Page | BrowserContext, folder = process.env.E2E_DATASETS!): Promise<void> {
