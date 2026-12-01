@@ -33,7 +33,7 @@ Order: **P7b → P7c → quality audit (all done) → P7d nnU-Net planning → P
 | P7k | Cohort dashboard: K1 read-only grid, K2 clinical & labels, K3 Timeline (ADR-0045/0046, COHORT.md) | ✅ K1–K3 2026-11-05, exit accepted by the owner (ADR-0049 for K3); COH-11 not built. Accepted 2026-11-04; independent of P7g–P7j (owner decision) |
 | P7l | Agent interface: agent origin, CTFlow commands, batch reassign, `rw-mcp` (ADR-0048) | ✅ 2026-11-05 (owner accepted the exit); independent of P7k |
 | P7m | Analysis tables for the dashboard; VOI lesion measurement and training profile (ADR-0060, ADR-0061) | 🟨 T0–T4 done; 3.7.0 deployed 2026-11-20 (`native-20261120-7fa7d6f`); research loader done; owner walkthrough (T5.1) pending |
-| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | 🟨 Waves 0–2 merged into `main` 2026-11-30 (pull requests 10–12, CI green); Wave 3 merged (pull request 14); HPC integration draft (pull request 13); nothing deployed; evidence in the wave reports |
+| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | ✅ Waves 0–5 merged into `main` (pull requests 10–41, CI green; reports in `docs/archive/platform/`); open: Wave 5 step 13, real SLURM acceptance, in the owner's cluster window; the next wave is not planned yet |
 | P8 | Electron shell | ⬜ Pending start (P7 closed 2026-11-11, R6) |
 
 Runbook steps 0–3 (bootstrap and parallel lanes) integrated 2026-09-23..24.
@@ -177,8 +177,10 @@ Owner-approved direction and sequencing 2026-11-29; waves, milestones, principle
 - [x] Wave 2: domain-independent core and generic data model on branch `wave2/core-data-model` (PLATFORM.md §Wave 2 status lists what is carried forward)
 - [x] Wave 2 exit: decisions accepted and CI green (2026-11-29); merged 2026-11-30
 - [x] Wave 3: extension boundaries and the open items of Waves 0–2 on branch `wave3/extension-boundaries` (PLATFORM.md §Wave 3 status)
-- [ ] Wave 3 exit: CI green and merged; the HPC integration (O-2, draft pull request 13) reviewed by the owner
-- [ ] Waves 3–5 (PLATFORM.md §Waves)
+- [x] Wave 3 exit: CI green and merged (pull request 14)
+- [x] Wave 4: research workbench UX (4a pull requests 15–17, 4b pull requests 18–23; WAVE4-REPORT)
+- [x] Wave 5: deployment portability, security completion, HPC integration (pull requests 13, 24–41; WAVE5-REPORT)
+- [ ] Wave 5 step 13: real SLURM acceptance (M3, M4, M7, M8, M18) in the owner's cluster window
 **Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
 ### Open after P7
