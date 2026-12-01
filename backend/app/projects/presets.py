@@ -39,6 +39,7 @@ class Pack:
     plugin: str = ""
     target_profile: str = "generic"
     clinical_tables: tuple[dict[str, Any], ...] = ()  # label table templates (`TableCreate` bodies)
+    glossary: dict[str, str] = field(default_factory=dict)  # a code as shown -> its plain name
 
 
 def parse_pack(raw: dict[str, Any], plugin: str) -> Pack:
@@ -56,8 +57,9 @@ def parse_pack(raw: dict[str, Any], plugin: str) -> Pack:
             plugin=plugin,
             target_profile=str(raw.get("target_profile") or "generic"),
             clinical_tables=tuple(raw.get("clinical_tables") or ()),
+            glossary={str(k): str(v) for k, v in (raw.get("glossary") or {}).items()},
         )
-    except (KeyError, TypeError) as exc:
+    except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"invalid pack: {exc}") from None
 
 

@@ -1,10 +1,11 @@
 import { isCancelledError, keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { requireReviewer, useReviewer } from '../state'
 import { api } from './client'
 import { POLL_MS, useConnection } from './connection'
 import { keys } from './keys'
+import { queryClient } from './queryClient'
 import { isViewPid } from './view'
 import { isTaskRunPending } from './taskStatus'
 import type { CaseFilter, LogKind } from './surface'
@@ -529,6 +530,13 @@ export const useLabelHistory = (pid: string, tid: string, target: string | null,
     enabled: enabled(pid, tid) && !!target && !!col,
   })
 export const usePacks = () => useQuery({ queryKey: keys.packs(), queryFn: () => api.listPacks(), staleTime: 60_000 })
+
+/** Plain names of the codes the packs use (`NP` → Nephrographic phase); the first pack naming a code wins */
+export function useGlossary(): Readonly<Record<string, string>> {
+  // The app's client, not the context's: code chips also render outside a query provider
+  const { data } = useQuery({ queryKey: keys.packs(), queryFn: () => api.listPacks(), staleTime: 60_000 }, queryClient)
+  return useMemo(() => Object.assign({}, ...[...(data ?? [])].reverse().map((p) => p.glossary ?? {})), [data])
+}
 
 export function useApplyPack(pid: string) {
   const qc = useQueryClient()

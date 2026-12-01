@@ -52,6 +52,10 @@ class PackInfo(BaseModel):
     clinical_tables: list[TableCreate] = Field(
         default_factory=list, description="Label table templates the pack offers"
     )
+    glossary: dict[str, str] = Field(
+        default_factory=dict,
+        description="Plain names of the codes the pack uses, e.g. `NP` → Nephrographic phase",
+    )
 
 
 class PackApply(BaseModel):
@@ -165,6 +169,7 @@ def list_packs(ctx: Ctx) -> list[PackInfo]:
             phase_vocabulary=list(p.phase_vocabulary),
             target_profile=p.target_profile,
             clinical_tables=[TableCreate.model_validate(t) for t in p.clinical_tables],
+            glossary=dict(p.glossary),
         )
         for p in ctx.plugins.packs.values()
     ]

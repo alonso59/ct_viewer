@@ -1,7 +1,7 @@
 // Primer "Label" pills for curation status, phase and QC severity.
 import { useTranslation } from 'react-i18next'
 
-import type { CaseRollup, CaseSummary, Phase } from '../api'
+import { useGlossary, type CaseRollup, type CaseSummary, type Phase } from '../api'
 import { Icon } from '../theme'
 
 type Tone = 'ok' | 'warn' | 'error' | 'done' | 'accent' | undefined
@@ -67,10 +67,11 @@ export function CaseRollupBadge({ summary, compact }: { summary: Rollup; compact
 
 export function PhaseChip({ phase, active, onClick }: { phase: Phase; active?: boolean; onClick?: () => void }) {
   const { t } = useTranslation()
+  const name = useGlossary()[phase] ?? t(`phase.${phase}`, { defaultValue: phase })
   const tone = phase === 'UNK' ? 'warn' : active ? 'accent' : undefined
   if (!onClick)
     return (
-      <span className="badge" data-tone={tone} data-phase={phase} title={t(`phase.${phase}`, { defaultValue: phase })}>
+      <span className="badge" data-tone={tone} data-phase={phase} title={name}>
         {phase}
       </span>
     )
@@ -81,7 +82,7 @@ export function PhaseChip({ phase, active, onClick }: { phase: Phase; active?: b
       data-tone={tone}
       data-phase={phase}
       aria-pressed={active}
-      title={t(`phase.${phase}`, { defaultValue: phase })}
+      title={name}
       onClick={onClick}
       style={{ cursor: 'pointer' }}
     >
