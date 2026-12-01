@@ -217,7 +217,8 @@ def test_app_imports_without_engine() -> None:
         "import app.main, app.api.v1.radiomics, app.radiomics.service, app.radiomics.worker\n"
         "assert 'radiomics' not in [m for m, v in sys.modules.items() if v is not None]\n"
     )
-    subprocess.run([sys.executable, "-c", code], cwd=BACKEND, check=True)
+    env = {**os.environ, "PYTHONPATH": f"{BACKEND}{os.pathsep}{BACKEND.parent}"}  # as production
+    subprocess.run([sys.executable, "-c", code], cwd=BACKEND, env=env, check=True)
 
 
 def test_profiles_crud(client: TestClient, proj: str) -> None:

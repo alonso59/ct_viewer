@@ -8,6 +8,7 @@ own note, never a silent update of the expected value.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -118,6 +119,7 @@ def test_core_runs_without_the_dicom_extension_library() -> None:
     done = subprocess.run(
         [sys.executable, "-c", NO_DICOM],
         cwd=REPO / "backend",
+        env={**os.environ, "PYTHONPATH": f"{REPO / 'backend'}{os.pathsep}{REPO}"},  # as production
         capture_output=True,
         text=True,
         timeout=120,
