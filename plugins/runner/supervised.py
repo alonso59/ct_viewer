@@ -69,6 +69,7 @@ class Supervisor:
         )
         self.record: dict[str, Any] | None = None
         self.last_error = ""
+        self.session_bus: dict[str, Any] | None = None  # None: not checked (no user-service attempts)
         # The job whose admission passed: a job waiting for GPUs is not re-hashed on every poll.
         # The task verifies its identity again at launch.
         self.admitted: tuple[str, int] | None = None
@@ -116,6 +117,7 @@ class Supervisor:
 
         self.verify_allocation_policy()
         report = run_probe(unprivileged=True)
+        self.session_bus = report.get("session_bus")
         if not report["ready"]:
             raise ValueError("unprivileged containment failed: " + ", ".join(report.get("blockers", [])))
         self.recover()

@@ -230,6 +230,10 @@ class Runner:
         self.supervisor = configured_supervisor(deployment, workspace) if deployment else None
         if self.supervisor:
             self.supervisor.verify()
+            if bus := self.supervisor.session_bus:
+                reachable = ", ".join(bus["reachable"] or ["unknown"])
+                state = "contained" if bus["contained"] else f"reachable from GPU attempts ({reachable})"
+                print(f"[rw-runner] session bus: {state}", flush=True)
         self.reports: dict[str, Any] = {}
         self.manifests = checked_manifests(load_manifests(plugins, tasks), self.supervisor, self.reports)
         self.scheduled = (
@@ -268,6 +272,7 @@ class Runner:
                 "execution": {
                     "backend": self.supervisor.config["backend"],
                     "limits": self.supervisor.config["limits"],
+                    "session_bus": self.supervisor.session_bus,
                     "gpus_per_run": self.supervisor.config["limits"]["gpus"],
                     "allocation": self.supervisor.pool.identity(),
                     **self.supervisor.capabilities,
