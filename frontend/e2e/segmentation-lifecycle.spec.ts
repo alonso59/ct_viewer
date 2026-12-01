@@ -96,8 +96,14 @@ test('mask sets restore after reindex and reimport without editing source data; 
   expect(next.import_id).not.toBe(first.import_id)
   expect((await sets()).filter((set) => set.seg_id === 'reviewed')).toHaveLength(1)
 
-  await manager.getByRole('button', { name: 'Edit label names and colors…' }).click()
-  await page.getByRole('tab', { name: 'Labels', exact: true }).click()
+  // The click lands while the open viewer reloads the reimported set (software WebGL in CI
+  // Firefox), and once in a few runs the editor did not open; opening it again only activates it
+  const labelsTab = page.getByRole('tab', { name: 'Labels', exact: true })
+  await expect(async () => {
+    await manager.getByRole('button', { name: 'Edit label names and colors…' }).click()
+    await expect(labelsTab).toBeVisible({ timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+  await labelsTab.click()
   const removeLabel = page.getByRole('button', { name: 'Remove label kidney from the catalog' })
   await removeLabel.click()
   await page.getByRole('button', { name: 'Discard my changes' }).click()
