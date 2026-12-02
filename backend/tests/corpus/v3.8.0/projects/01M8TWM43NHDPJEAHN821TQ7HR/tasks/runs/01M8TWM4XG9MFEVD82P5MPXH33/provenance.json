@@ -1,0 +1,35 @@
+{
+  "format": "rw-provenance/1",
+  "run_id": "01M8TWM4XG9MFEVD82P5MPXH33",
+  "attempt_log": [
+    {
+      "attempt": 1,
+      "job_id": "01M8TWM4XKRVH9FGDFRYK85D7C",
+      "at": "2026-12-02T08:06:05Z",
+      "task": {
+        "id": "segment.threshold",
+        "version": "0.1.0"
+      },
+      "manifest_hash": "sha256:7db1b14ff2ed2da96bcb6bb35c5703047d2a9d4df808a10872a993e9a662de0c",
+      "code_sha256": "sha256:9a65b7c9f147cc2a433a8c154b544205d44c66a6448022baaeddcf27a54b24e0",
+      "environment": {
+        "app_version": "3.7.1",
+        "release": null,
+        "commit": null,
+        "lock_sha256": "sha256:b767577a46ee2324c3147440ef59f0dbf4a0dabcf746849c0e35bb3ff1b672e5"
+      },
+      "settings_hash": "sha256:8ef9a2fd88d2ea6fd9d418901011d0a53c9466fc122307f2d3b84a36c8f7bbc9",
+      "inputs": {
+        "seg_id": null,
+        "n": 1,
+        "sha256": "sha256:265e55b4276b62e5aff42b9ae798183f116dff9bef3f9dbd8e96908c1179f3c6"
+      },
+      "host": {
+        "python": "3.12.3",
+        "implementation": "cpython",
+        "system": "Linux",
+        "machine": "x86_64"
+      }
+    }
+  ]
+}

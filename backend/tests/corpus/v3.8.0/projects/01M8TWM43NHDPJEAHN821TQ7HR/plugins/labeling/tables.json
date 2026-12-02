@@ -1,0 +1,32 @@
+{
+  "tables": [
+    {
+      "table_id": "01M8TWM4SC9EMJJVZ77FT1KGGQ",
+      "slug": "corpus",
+      "name": "corpus",
+      "level": "case",
+      "columns": [
+        {
+          "column_id": "01M8TWM4SC9EMJJVZ77FT1KGGR",
+          "slug": "grade",
+          "name": "Grade",
+          "type": "category",
+          "levels": [
+            "G1",
+            "G2"
+          ],
+          "unit": null,
+          "min": null,
+          "max": null,
+          "description": "",
+          "default": null,
+          "hidden": false,
+          "ref": null
+        }
+      ],
+      "hidden": false,
+      "created_at": "2026-12-02T08:06:05Z",
+      "updated_at": "2026-12-02T08:06:05Z"
+    }
+  ]
+}

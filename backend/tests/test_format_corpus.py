@@ -19,6 +19,7 @@ from app.main import create_app
 
 API = "/api/v1"
 CORPUS = Path(__file__).parent / "corpus"
+UNBOUND = {"v3.1.4", "v3.5.2", "v3.6.1", "v3.7.1"}  # written before decisions were bound
 
 
 def opened(tmp_path: Path, tag: str, data_root: Path) -> tuple[TestClient, str]:
@@ -59,8 +60,12 @@ def test_head_opens_a_project_an_earlier_release_wrote(
         assert len(items) == 95
         assert client.get(f"{API}/projects/{pid}/curation/state").json()["n_events"] == 1
         report = client.get(f"{API}/projects/{pid}/curation/binding").json()
-        assert report["counts"]["legacy-unverified"] == 1  # no binding is invented for history
-        assert report["by_actor"] == {"unrecorded": 1}
+        if tag in UNBOUND:
+            assert report["counts"]["legacy-unverified"] == 1  # no binding is invented for history
+            assert report["by_actor"] == {"unrecorded": 1}
+        else:
+            assert report["counts"]["current"] == 1
+            assert report["by_actor"] == {"system": 1}
         [run] = client.get(f"{API}/projects/{pid}/task-runs").json()
         detail = client.get(f"{API}/projects/{pid}/task-runs/{run['run_id']}")
         assert detail.status_code == 200 and detail.json()["status"] == "completed"
