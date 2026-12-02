@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-02T08:06:05Z",
+  "n_events": 1,
+  "items": [
+    {
+      "item_id": "case_00001.01.complete.-",
+      "case_id": "case_00001",
+      "status": "accepted",
+      "reviewer": "format-corpus",
+      "at": "2026-12-02T08:06:05Z",
+      "event_id": "01M8TWM4S2JE8G6WVS3XCCC368",
+      "targets": [
+        {
+          "target": "seg",
+          "scan_idx": null,
+          "seg_id": "imported",
+          "status": "accepted",
+          "priority": "medium",
+          "comment": "",
+          "reviewer": "format-corpus",
+          "at": "2026-12-02T08:06:05Z",
+          "event_id": "01M8TWM4S2JE8G6WVS3XCCC368",
+          "add_to_queue": false,
+          "proposed_side": null
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "case_00001",
+      "status": "accepted",
+      "reviewer": "format-corpus",
+      "at": "2026-12-02T08:06:05Z",
+      "event_id": "01M8TWM4S2JE8G6WVS3XCCC368",
+      "last_reviewed_at": "2026-12-02T08:06:05Z",
+      "n_items_reviewed": 1,
+      "targets": []
+    }
+  ]
+}
