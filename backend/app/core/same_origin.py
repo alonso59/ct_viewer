@@ -18,13 +18,14 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.core.errors import PROBLEM_MEDIA_TYPE, SLUGS
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-# Everything the app loads is its own: no inline or remote scripts. Decoders compile WebAssembly
-# embedded as data: URLs; viewer snapshots and downloads are data: and blob: URLs; no site frames
-# the app (clickjacking).
+# Everything the app loads is its own: no inline or remote scripts. Inline styles are allowed:
+# menus and dialogs add a style element to lock page scrolling, and a style cannot run code.
+# Decoders compile WebAssembly embedded as data: URLs; viewer snapshots and downloads are data:
+# and blob: URLs; no site frames the app (clickjacking).
 CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
-    "style-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self' data: blob:",

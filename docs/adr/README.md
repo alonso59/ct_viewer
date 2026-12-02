@@ -78,6 +78,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0070 | Workspace trust profiles and a browser request guard | Accepted (amends 0004; amended by 0074) |
 | 0071 | Plugin settings from the manifest, extension details and a per-project switch | Accepted (extends 0067; raises PLG-10 to M) |
 | 0072 | Anchored comments, threads and several observers in review | Accepted (extends 0068) |
-| 0073 | Content Security Policy and framing | Accepted (extends 0070) |
+| 0073 | Content Security Policy and framing | Accepted (extends 0070; amended by 0075) |
 | 0074 | Collaborative laboratory server profile | Accepted (amends 0070 §4) |
+| 0075 | Inline styles under the Content Security Policy | Accepted (amends 0073 §1) |
 
