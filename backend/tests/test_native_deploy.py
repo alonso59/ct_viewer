@@ -89,6 +89,25 @@ def test_a_deploy_refuses_roots_that_expose_app_state_or_leave_a_project_out(
     assert tool.root_problems(behind_hidden, [kept]) == []
 
 
+def test_the_root_check_reads_an_archived_project_from_its_listing(tool: ModuleType) -> None:
+    """An archived project cannot be opened (404), so its dataset folder comes from the list."""
+
+    class Listing:
+        def rows(self, path: str) -> list[dict[str, Any]]:
+            active = {"project_id": "P1", "name": "open", "dataset_root": None}
+            archived = {"project_id": "P2", "name": "old", "dataset_root": "/data/old"}
+            return [archived] if path.endswith("archived=true") else [active]
+
+        def get(self, path: str) -> dict[str, Any]:
+            assert path == "/projects/P1", f"{path} is archived and answers 404"
+            return {"roots": [{"path": "/data/open"}]}
+
+    assert tool.project_paths(Listing()) == [
+        {"project_id": "P1", "name": "open", "paths": ["/data/open"]},
+        {"project_id": "P2", "name": "old", "paths": ["/data/old"]},
+    ]
+
+
 def test_runner_readiness_is_what_fresh_heartbeats_advertise(
     tmp_path: Path, tool: ModuleType
 ) -> None:
