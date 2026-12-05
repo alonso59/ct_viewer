@@ -23,10 +23,10 @@
         "title": "GPUs",
         "type": "array",
         "items": {"type": "string", "enum": ["0", "1", "2", "3", "4", "5", "6", "7"]},
-        "maxItems": 2,
+        "maxItems": 8,
         "uniqueItems": true,
         "default": [],
-        "x-help": "Pick up to 2 GPUs, or leave empty for automatic selection of ready GPUs. Green is ready, yellow is shared with other work, red cannot be used."
+        "x-help": "Pick GPUs, or leave empty to use every ready GPU the server allows a run. Green is ready, yellow is shared with other work, red cannot be used."
       },
       "compute_profile": {
         "title": "Compute profile",

@@ -303,6 +303,27 @@ def test_partition_postprocess_provenance_and_immutable_sources(tmp_path: Path) 
     assert str(tmp_path / "source") not in serialized
 
 
+def test_a_run_splits_across_every_visible_gpu(tmp_path: Path) -> None:
+    results, profiles = make_model(tmp_path)
+    items = make_images(tmp_path, 8)
+    job_dir, output = tmp_path / "job", tmp_path / "derived"
+    write_job(job_dir, items, output)
+    gpus = [str(index) for index in range(8)]
+    env = plugin_env(
+        tmp_path / "fake",
+        results,
+        profiles,
+        CUDA_VISIBLE_DEVICES=",".join(gpus),
+        RW_CPU_WORKERS="24",
+    )
+    assert run_plugin(job_dir, env).returncode == 0
+    calls = read_jsonl(Path(env["FAKE_NNUNET_LOG"]))
+    predicts = [call for call in calls if call["tool"] == "nnUNetv2_predict"]
+    assert sorted(call["cuda"] for call in predicts) == gpus
+    assert all(call["args"][call["args"].index("-num_parts") + 1] == "8" for call in predicts)
+    assert json.loads((job_dir / "result.json").read_text())["provenance"]["effective_gpus"] == gpus
+
+
 def test_partial_failure_geometry_rejection_and_resume_skip(tmp_path: Path) -> None:
     results, profiles = make_model(tmp_path)
     items = make_images(tmp_path, 4)

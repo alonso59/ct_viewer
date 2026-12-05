@@ -20,12 +20,10 @@ from typing import Any
 try:
     from plugins.nnunet.profile import Predictor, Profile, load_profile
     from plugins.protocol import Job, pause_expired
-    from plugins.runner.gpu import MAX_ATTEMPT_GPUS, MAX_GPUS
 except ImportError:  # runner cwd is plugins/nnunet
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from plugins.nnunet.profile import Predictor, Profile, load_profile
     from plugins.protocol import Job, pause_expired
-    from plugins.runner.gpu import MAX_ATTEMPT_GPUS, MAX_GPUS
 
 VERSION = "0.1.0"
 PREDICT = "nnUNetv2_predict"
@@ -63,8 +61,8 @@ def _on_signal(_signum: int, _frame: Any) -> None:
 def _gpu_ids() -> list[str]:
     raw = os.environ.get("CUDA_VISIBLE_DEVICES", "")
     values = [value.strip() for value in raw.split(",") if value.strip()]
-    if not 1 <= len(values) <= MAX_ATTEMPT_GPUS or len(set(values)) != len(values) or "-1" in values:
-        raise ValueError(f"CUDA_VISIBLE_DEVICES must expose 1 to {MAX_ATTEMPT_GPUS} distinct GPUs")
+    if not values or len(set(values)) != len(values) or "-1" in values:
+        raise ValueError("CUDA_VISIBLE_DEVICES must expose distinct GPUs")
     return values
 
 
@@ -103,8 +101,8 @@ def _stage(job: Job, scratch: Path) -> list[Staged]:
 
 def _worker_counts(profile: Profile, parts: int) -> tuple[int, int]:
     budget = int(os.environ.get("RW_CPU_WORKERS", "12"))
-    if not 3 * parts <= budget <= 12:
-        raise ValueError("CPU worker budget must allow one predictor, preprocessor and exporter per GPU (maximum 12)")
+    if budget < 3 * parts:
+        raise ValueError("CPU worker budget must allow one predictor, preprocessor and exporter per GPU")
     per_kind = (budget - parts) // (2 * parts)
     return min(profile.preprocessing_per_gpu, per_kind), min(profile.export_per_gpu, per_kind)
 
@@ -406,7 +404,7 @@ def _execute(job: Job, profile: Profile, gpus: list[str]) -> dict[str, Any]:
             "part_assignments": {},
             "commands": [],
         }
-    parts = min(len(staged), len(gpus), MAX_GPUS, int(os.environ.get("RW_CPU_WORKERS", "12")) // 3)
+    parts = min(len(staged), len(gpus), int(os.environ.get("RW_CPU_WORKERS", "12")) // 3)
     if parts < 1:
         raise ValueError("nnU-Net requires a CPU worker budget of at least 3")
     predictor = profile.predictors[0]

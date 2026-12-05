@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -58,9 +59,9 @@ def test_unknown_backend_is_refused(backend: str) -> None:
     "field,value",
     [
         ("gpus", 0),
-        ("gpus", 3),
-        ("gpus", 5),
+        ("gpus", 9),
         ("cpus", 0),
+        ("cpus", max(12, os.cpu_count() or 1) + 1),
         ("memory_mb", -1),
         ("tasks", True),
         ("seconds", "unlimited"),
@@ -71,6 +72,13 @@ def test_unbounded_or_ambiguous_resource_requests_are_refused(field: str, value:
     raw["limits"][field] = value
     with pytest.raises(ValueError, match=field):
         validate_config(raw)
+
+
+def test_a_run_may_take_every_pool_gpu_and_every_host_cpu() -> None:
+    raw = config()
+    raw["limits"]["gpus"] = 8
+    raw["limits"]["cpus"] = max(12, os.cpu_count() or 1)
+    assert validate_config(raw)["limits"]["gpus"] == 8
 
 
 @pytest.mark.parametrize(
