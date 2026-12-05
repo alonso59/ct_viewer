@@ -184,7 +184,7 @@ Owner-approved direction and sequencing 2026-11-29; waves, milestones, principle
 - [x] M1 accepted by the owner 2026-12-02, after a review of main on a copy of the production workspace (two fixes, pull request 50; inline styles, ADR-0075)
 - [x] Release 3.8.0: tag `v3.8.0`, format corpus `v3.8.0`; v3.7.1 opened a project 3.8.0 wrote and its rollback copy (reverse check, 2026-12-02)
 - [x] Release 3.8.1: a run may use every GPU of the server (ADR-0076), tag `v3.8.1`
-- [ ] Deploy 3.8.1 on the GPU server; HPC test by the owner
+- [ ] Deploy 3.8.1 on the GPU server (an nnU-Net run paused before it resumes only with its changes accepted: the nnU-Net manifest hash changed); HPC test by the owner
 **Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
 ### Open after P7

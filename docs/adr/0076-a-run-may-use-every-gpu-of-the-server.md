@@ -23,3 +23,4 @@ The owner's GPU server has 8 GPUs, 64 CPUs and 503 GiB of RAM, and the owner wan
 - One run can hold every GPU of the pool, and a second run waits until devices are free. Sharing is now set by the operator through `limits.gpus`, not by the code.
 - The CPU and memory budget must grow with the GPU count. The run's cgroup enforces `limits.cpus` and `limits.memory_mb`, so 8 parts need at least 24 CPUs and enough memory for 8 predictors.
 - A deployment file written for 3.8.0 (`limits.gpus` at most 2) stays valid.
+- The nnU-Net `task.json` changes (the GPU picker's maximum and help), a declared manifest-hash break: an nnU-Net run paused or interrupted before the upgrade resumes only after its changes are accepted.
