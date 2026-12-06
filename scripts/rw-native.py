@@ -444,14 +444,18 @@ def root_problems(env: dict[str, str], projects: list[dict[str, Any]]) -> list[s
 
 
 def project_paths(api: Api) -> list[dict[str, Any]]:
-    """Every registered project, archived included, with the folders it reads or writes."""
-    rows = {r["project_id"]: r for r in [*api.rows("/projects"), *api.rows("/projects?archived=true")]}
+    """Every registered project, archived included, with the folders it reads or writes.
+
+    An archived project cannot be opened, so only the dataset folder of its listing is known.
+    """
     out = []
-    for pid, row in rows.items():
-        paths = [r["path"] for r in api.get(f"/projects/{pid}").get("roots", [])]
-        if row.get("dataset_root"):
-            paths.append(row["dataset_root"])
-        out.append({"project_id": pid, "name": row["name"], "paths": paths})
+    for archived in (False, True):
+        for row in api.rows(f"/projects?archived={str(archived).lower()}"):
+            pid = row["project_id"]
+            paths = [] if archived else [r["path"] for r in api.get(f"/projects/{pid}").get("roots", [])]
+            if row.get("dataset_root"):
+                paths.append(row["dataset_root"])
+            out.append({"project_id": pid, "name": row["name"], "paths": paths})
     return out
 
 

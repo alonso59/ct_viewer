@@ -124,6 +124,9 @@ def _gpu_fields(info: TaskInfo) -> None:
         if isinstance(d, dict) and isinstance(d.get("index"), str)
     ]
     ids = schema.get("properties", {}).get("gpu_ids")
+    cap = (execution.get("limits") or {}).get("gpus")
+    if isinstance(ids, dict) and type(cap) is int and cap >= 1:
+        ids["maxItems"] = min(ids.get("maxItems", cap), cap)
     if isinstance(ids, dict) and isinstance(ids.get("items"), dict) and devices:
         ids["items"]["enum"] = [d["index"] for d in devices]
         ids["items"]["x-enumNames"] = [_gpu_label(d) for d in devices]

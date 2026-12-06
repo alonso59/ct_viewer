@@ -81,4 +81,5 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0073 | Content Security Policy and framing | Accepted (extends 0070; amended by 0075) |
 | 0074 | Collaborative laboratory server profile | Accepted (amends 0070 §4) |
 | 0075 | Inline styles under the Content Security Policy | Accepted (amends 0073 §1) |
+| 0076 | A run may use every GPU of the server | Accepted (amends the GPU maximum of 0033 §3 and Wave 5 step 10) |
 

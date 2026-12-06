@@ -33,7 +33,7 @@ Order: **P7b → P7c → quality audit (all done) → P7d nnU-Net planning → P
 | P7k | Cohort dashboard: K1 read-only grid, K2 clinical & labels, K3 Timeline (ADR-0045/0046, COHORT.md) | ✅ K1–K3 2026-11-05, exit accepted by the owner (ADR-0049 for K3); COH-11 not built. Accepted 2026-11-04; independent of P7g–P7j (owner decision) |
 | P7l | Agent interface: agent origin, CTFlow commands, batch reassign, `rw-mcp` (ADR-0048) | ✅ 2026-11-05 (owner accepted the exit); independent of P7k |
 | P7m | Analysis tables for the dashboard; VOI lesion measurement and training profile (ADR-0060, ADR-0061) | 🟨 T0–T4 done; 3.7.0 deployed 2026-11-20 (`native-20261120-7fa7d6f`); research loader done; owner walkthrough (T5.1) pending |
-| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | ✅ Waves 0–5 closed 2026-12-01 (pull requests 10–49, CI green; reports in `docs/archive/platform/`); Wave 5 closed with its real SLURM acceptance open (owner decision W5-SLURM); M1 accepted by the owner 2026-12-02; release 3.8.0 (tag `v3.8.0`) not deployed yet; the next wave is not planned yet (PLATFORM.md §Next-wave backlog) |
+| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | ✅ Waves 0–5 closed 2026-12-01 (pull requests 10–49, CI green; reports in `docs/archive/platform/`); Wave 5 closed with its real SLURM acceptance open (owner decision W5-SLURM); M1 accepted by the owner 2026-12-02; release 3.8.1 (tag `v3.8.1`: 3.8.0 plus every GPU of the server for one run, ADR-0076); the next wave is not planned yet (PLATFORM.md §Next-wave backlog) |
 | P8 | Electron shell | ⬜ Pending start (P7 closed 2026-11-11, R6) |
 
 Runbook steps 0–3 (bootstrap and parallel lanes) integrated 2026-09-23..24.
@@ -183,7 +183,8 @@ Owner-approved direction and sequencing 2026-11-29; waves, milestones, principle
 - [ ] Wave 5 step 13: real SLURM acceptance (M3, M4, M7, M8, M18); Wave 5 closed with it open (W5-SLURM), now in PLATFORM.md §Next-wave backlog
 - [x] M1 accepted by the owner 2026-12-02, after a review of main on a copy of the production workspace (two fixes, pull request 50; inline styles, ADR-0075)
 - [x] Release 3.8.0: tag `v3.8.0`, format corpus `v3.8.0`; v3.7.1 opened a project 3.8.0 wrote and its rollback copy (reverse check, 2026-12-02)
-- [ ] Deploy 3.8.0 (owner: `rw-native.py prepare`, then `deploy`)
+- [x] Release 3.8.1: a run may use every GPU of the server (ADR-0076), tag `v3.8.1`
+- [ ] Deploy 3.8.1 on the GPU server (an nnU-Net run paused before it resumes only with its changes accepted: the nnU-Net manifest hash changed); HPC test by the owner
 **Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
 ### Open after P7

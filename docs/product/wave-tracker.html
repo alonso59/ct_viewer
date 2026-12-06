@@ -203,7 +203,7 @@ footer { color: var(--muted); font-size: 12.5px; }
 <script>
 const DATA = {
   updated: "2026-12-02 (M1 accepted; release 3.8.0; next wave not planned)",
-  branch: "main: Waves 0-5 closed (pull requests 10-51), M1 accepted, release 3.8.0 (tag v3.8.0, not deployed yet). Open: the next-wave backlog in PLATFORM.md, including the SLURM acceptance. Next deploy: six roots in runtime.env, runner limits.gpus at most 2",
+  branch: "main: Waves 0-5 closed (pull requests 10-51), M1 accepted, release 3.8.1 (tag v3.8.1; every GPU of the server for one run, ADR-0076). Open: the next-wave backlog in PLATFORM.md, including the SLURM acceptance. Next deploy: six roots in runtime.env, runner limits.gpus at most 2",
   baseline: "main 4fda735 (Waves 0-2 merged, protected: verify, chromium, firefox, image required)",
   dev: "API 127.0.0.1:8020 · Vite 127.0.0.1:5190 · workspace .workspace/wave0 (synthetic fixtures only)",
   prod: "127.0.0.1:5180 · native-conda · not touched",
@@ -529,7 +529,7 @@ const DATA = {
     ["Wave 3", "Internal extension architecture and optional capability registration", false],
     ["Wave 4", "Research workbench UX, collaboration and onboarding", false],
     ["Wave 5", "Deployment portability, security completion, HPC validation", false],
-    ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false, "Accepted by you 2026-12-02, released as 3.8.0. Gate: Waves 0 and 1 closed, RB2–RB6 and RB8 fixed"],
+    ["M1", "Research-grade internal platform: integrity, recoverable execution, CI, explicit limits", false, "Accepted by you 2026-12-02, released as 3.8.0 and 3.8.1. Gate: Waves 0 and 1 closed, RB2–RB6 and RB8 fixed"],
     ["M2", "Open-source research workbench: domain-independent core, extension boundaries, licence", false, "Open: SLURM acceptance (Wave 5 step 13), RP2 id grammar (ADR), demo datasets, user docs, reproducible release, institutional approval. Publication preview before it: RB1 licence and history scan (you), RB9 on your host"],
     ["M3", "Open imaging research platform: public extension contracts, third-party trust", false, "Not planned yet: needs RP3 and its own ADRs after M2"],
   ],

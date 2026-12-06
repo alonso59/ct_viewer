@@ -32,7 +32,8 @@ SHIPPED_MANIFEST_HASHES = {
     "dicom.convert": "ebbb0cfd688ceb6d95fe2b4dcd5ced004b76a383a883b9608c4c7199a87f3d66",
     "radiomics.pyradiomics": "3eed6bc9691c25917abc17a7dae5c281542714eb38ae45a68ce678945241d27a",
     "regions.derive": "1e37317d8e719efde2a6b02bab6428122330d8442e660ccfeccc07ca9c7e1987",
-    "segment.nnunet": "98d69bc44a5befe3baeed32e5761a2d7c1abb41a2f4f046288b1ee6d196baf4a",
+    # Declared break: the GPU picker's maximum and help (ADR-0076, release 3.8.1)
+    "segment.nnunet": "a0acd3de266556bc48719bf3c57113f96816c1f2ffffae5f6a0598d74e5ba4d4",
     "segment.threshold": "e1d6dec604e42f54dad0e4417ef3bf44c38a1089f72bbba34b61d88a45526500",
     "voi.extract": "ac170782dfb4d949f95893f8903e3cb7f24e278eb514a883cf4c9946fbb458a1",
 }
