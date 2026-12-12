@@ -1,12 +1,13 @@
-import { createElement, lazy, Suspense, useEffect } from 'react'
+import { createElement, Suspense, useEffect } from 'react'
 
 import { isViewPid, useSourceOperation } from '../../api'
+import { lazyWithStrings } from '../../lib'
 import { useWorkbench } from '../../shell'
 import type { FrontendPlugin } from '../host'
 import { useImportWizard } from '../../features/import'
 import { useConverter } from './store'
 
-const Overlay = lazy(() => Promise.all([import('./ConverterOverlay'), import('../../i18n/lazy')]).then(([m]) => m))
+const Overlay = lazyWithStrings(() => import('./ConverterOverlay'))
 
 function ConverterHost() {
   const viewOnly = isViewPid(useWorkbench((s) => s.pid))

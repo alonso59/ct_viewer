@@ -1,5 +1,5 @@
 // One-time registration of all contributions; activity bar and panel order come from `order`.
-import { createElement, lazy, Suspense } from 'react'
+import { createElement, Suspense } from 'react'
 
 import i18n from '../i18n'
 import { registerCohort } from '../features/cohort'
@@ -14,6 +14,7 @@ import { registerLibrary } from '../features/library'
 import { registerProjects } from '../features/projects'
 import { registerVariables } from '../features/variables'
 import { registerViewer } from '../features/viewer'
+import { lazyWithStrings } from '../lib'
 import { activatePlugins, FIRST_PARTY } from '../plugins'
 import {
   closeActiveEditor,
@@ -32,11 +33,10 @@ import { SettingsView } from './Settings'
 import { LiveStatus, ProjectStatus, ReviewerStatus } from './StatusItems'
 
 // The design reference tab and its strings load on first open
-const Design = lazy(() => Promise.all([import('./DesignReference'), import('../i18n/lazy')]).then(([m]) => ({ default: m.DesignReference })))
-const DesignReference = () => createElement(Design)
+const DesignReference = lazyWithStrings(async () => ({ default: (await import('./DesignReference')).DesignReference }))
 
 // Help › About / Keyboard shortcuts load with their strings on first open
-const Help = lazy(() => Promise.all([import('./HelpDialogs'), import('../i18n/lazy')]).then(([m]) => m))
+const Help = lazyWithStrings(() => import('./HelpDialogs'))
 function HelpDialogs() {
   const open = useHelp((s) => s.open)
   return open ? createElement(Suspense, { fallback: null }, createElement(Help)) : null

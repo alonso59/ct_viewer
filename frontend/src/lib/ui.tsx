@@ -1,11 +1,16 @@
 // Shared UI primitives on Radix, styled by tokens. No domain logic.
 import * as RDialog from '@radix-ui/react-dialog'
 import * as RTooltip from '@radix-ui/react-tooltip'
-import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { forwardRef, lazy, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type InputHTMLAttributes, type KeyboardEvent, type LazyExoticComponent, type ReactNode } from 'react'
 
 import { Icon, type IconSpec } from '../theme'
 import i18n from '../i18n'
 import { fmtInt, parseNum } from './format'
+
+/** A component that loads on first render, together with the strings kept out of the initial bundle */
+export function lazyWithStrings<P extends object>(load: () => Promise<{ default: ComponentType<P> }>): LazyExoticComponent<ComponentType<P>> {
+  return lazy(async () => (await Promise.all([load(), import('../i18n/lazy')]))[0])
+}
 
 export function Tooltip({ label, shortcut, children, side = 'bottom' }: {
   label: ReactNode

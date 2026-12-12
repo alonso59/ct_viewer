@@ -13,7 +13,6 @@ import {
   useVariables,
   type CaseSummary,
   type ItemRecord,
-  type LabelDef,
   type Variable,
 } from '../../api'
 import { effectiveModality, groupScans, ModalityTag, modalityKey, modalityText, namedComponent, PhaseChip, rollupTitle, scanGroupLabel, SliceThumb, StatusIcon, ProblemCard, useAnnounce, type ScanGroup } from '../../lib'
@@ -28,9 +27,9 @@ import { activeFilterCount, useExplorer, useExplorerPrefs, usePrefs } from './st
 import { colorable, columnable, formatValue, levelColor, levelColors } from './vars'
 import './explorer.css'
 
-function CaseThumb({ pid, c, labels }: { pid: string; c: CaseSummary; labels?: LabelDef[] }) {
+function CaseThumb({ pid, c }: { pid: string; c: CaseSummary }) {
   const itemId = useThumbItemId(pid, c)
-  return <SliceThumb pid={pid} itemId={itemId} labels={labels} size="var(--thumb-row)" />
+  return <SliceThumb pid={pid} itemId={itemId} size="var(--thumb-row)" />
 }
 
 /** `name value` chips for the chosen variable columns */
@@ -378,7 +377,7 @@ export function ProjectView() {
                 >
                   <Icon spec={codicon(open ? 'chevron-down' : 'chevron-right')} />
                 </button>
-                {density === 'thumbnails' ? <CaseThumb pid={pid} c={c} labels={project.data?.label_map} /> : null}
+                {density === 'thumbnails' ? <CaseThumb pid={pid} c={c} /> : null}
                 <span className="pv-case-body">
                   <span className="pv-case-line">
                     <span className="mono panel-size">{c.case_id}</span>

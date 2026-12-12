@@ -11,9 +11,7 @@ import { DashboardsView } from './DashboardsView'
 
 // ECharts stays out of the initial bundle
 const DashboardEditor = lazy(() => import('./DashboardEditor').then((m) => ({ default: m.DashboardEditor })))
-// Kept out of the initial chunk too; the panel has no Suspense boundary of its own
-const MeasurementsLazy = lazy(() => import('./MeasurementsPanel').then((m) => ({ default: m.MeasurementsPanel })))
-const MeasurementsPanel = () => createElement(Suspense, { fallback: null }, createElement(MeasurementsLazy))
+const MeasurementsPanel = lazy(() => import('./MeasurementsPanel').then((m) => ({ default: m.MeasurementsPanel })))
 
 // A column summary for other views; the chart loads on first use
 const ValueSummaryLazy = lazy(() => import('./ValueSummary').then((m) => ({ default: m.ValueSummary })))

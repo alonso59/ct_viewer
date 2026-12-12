@@ -1,14 +1,11 @@
+import { lazyWithStrings } from '../../lib'
 import { registry, useWorkbench } from '../../shell'
 import { useLayout } from '../../state'
 import { codicon } from '../../theme'
 import { useVariablesUi } from './store'
-import { createElement, lazy, Suspense } from 'react'
 
-const load = () => Promise.all([import('./VariablesView'), import('../../i18n/lazy')]).then(([m]) => m)
-const View = lazy(() => load().then((m) => ({ default: m.VariablesView })))
-const Actions = lazy(() => load().then((m) => ({ default: m.VariablesActions })))
-const VariablesView = () => createElement(Suspense, { fallback: null }, createElement(View))
-const VariablesActions = () => createElement(Suspense, { fallback: null }, createElement(Actions))
+const VariablesView = lazyWithStrings(async () => ({ default: (await import('./VariablesView')).VariablesView }))
+const VariablesActions = lazyWithStrings(async () => ({ default: (await import('./VariablesView')).VariablesActions }))
 
 export function registerVariables() {
   registry.view({

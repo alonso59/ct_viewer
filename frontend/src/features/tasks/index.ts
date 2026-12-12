@@ -1,29 +1,22 @@
-import { createElement, lazy, Suspense, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { keys, queryClient, useTaskRuns, useTasks, type TaskList } from '../../api'
 import i18n from '../../i18n'
+import { lazyWithStrings } from '../../lib'
 import { notify, registry, useWorkbench } from '../../shell'
 import { codicon } from '../../theme'
 import { openTask, syncTaskCommands } from './commands'
 import type { TaskParams } from './TaskEditor'
 
-const View = lazy(() => Promise.all([import('./TasksView'), import('../../i18n/lazy')]).then(([m]) => m))
-const Editor = lazy(() => Promise.all([import('./TaskEditor'), import('../../i18n/lazy')]).then(([m]) => m))
-
-function LazyView() {
-  return createElement(Suspense, { fallback: null }, createElement(View))
-}
-
-function LazyEditor(props: { params: TaskParams; panelId: string; active: boolean }) {
-  return createElement(Suspense, { fallback: null }, createElement(Editor, props))
-}
+const View = lazyWithStrings(() => import('./TasksView'))
+const Editor = lazyWithStrings(() => import('./TaskEditor'))
 
 export function registerTasks() {
-  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: codicon('run-all'), order: 55, component: LazyView, hideImageSection: true })
+  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: codicon('run-all'), order: 55, component: View, hideImageSection: true })
   registry.editor<TaskParams>({
     type: 'task',
     writes: true,
-    component: LazyEditor,
+    component: Editor,
     id: (p) => `task:${p.taskId}`,
     // the manifest title; the id until the task list has loaded (the editor renames the tab then)
     title: (p) => queryClient.getQueryData<TaskList>(keys.tasks())?.tasks.find((x) => x.manifest.id === p.taskId)?.manifest.title ?? p.taskId,

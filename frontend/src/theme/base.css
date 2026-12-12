@@ -722,50 +722,6 @@ kbd.key {
   }
 }
 
-.dv-rw {
-  --dv-group-view-background-color: var(--bg-editor);
-  --dv-tabs-and-actions-container-background-color: var(--bg-tab-inactive);
-  --dv-tabs-and-actions-container-height: var(--h-tab);
-  --dv-tabs-and-actions-container-font-size: var(--fs-ui);
-  --dv-activegroup-visiblepanel-tab-background-color: var(--bg-tab-active);
-  --dv-activegroup-hiddenpanel-tab-background-color: var(--bg-tab-inactive);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg-tab-active);
-  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--bg-tab-inactive);
-  --dv-activegroup-visiblepanel-tab-color: var(--fg);
-  --dv-activegroup-hiddenpanel-tab-color: var(--fg-muted);
-  --dv-inactivegroup-visiblepanel-tab-color: var(--fg-muted);
-  --dv-inactivegroup-hiddenpanel-tab-color: var(--fg-muted);
-  --dv-tab-divider-color: var(--border);
-  --dv-separator-border: var(--border);
-  --dv-paneview-header-border-color: var(--border);
-  --dv-paneview-active-outline-color: var(--focus);
-  --dv-drag-over-background-color: var(--bg-drop);
-  --dv-drag-over-border-color: var(--focus);
-  --dv-sash-color: transparent;
-  --dv-active-sash-color: var(--focus);
-  --dv-icon-hover-background-color: var(--bg-hover);
-  --dv-scrollbar-background-color: var(--border);
-  --dv-context-menu-background-color: var(--bg-overlay);
-  --dv-context-menu-color: var(--fg);
-  --dv-edge-dock-indicator-color: var(--focus);
-  --dv-floating-box-shadow: var(--shadow-overlay);
-  --dv-floating-border: 1px solid var(--border);
-  color-scheme: inherit;
-}
-.dv-rw .dv-tabs-and-actions-container {
-  border-bottom: var(--border-width) solid var(--border);
-}
-.dv-rw .dv-tab {
-  padding: 0;
-  border-right: var(--border-width) solid var(--border);
-}
-.dv-rw .dv-tab.dv-active-tab {
-  box-shadow: inset 0 2px 0 var(--tab-active-indicator);
-}
-.dv-rw .dv-inactive-group .dv-tab.dv-active-tab {
-  box-shadow: inset 0 2px 0 var(--border);
-}
-
 .brand-mark {
   display: block;
   flex: none;

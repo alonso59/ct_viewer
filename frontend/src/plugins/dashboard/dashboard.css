@@ -56,7 +56,7 @@
   min-height: 0;
   position: relative;
 }
-.db-dock .dv-tab {
+.dv-rw.db-dock .dv-tab {
   padding: 0 var(--sp-3);
   font-size: var(--fs-panel);
 }

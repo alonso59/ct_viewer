@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, keys, useArchivedTaskRuns, useCase, useJobs, useStaleLive, useProject, useSegmentations, useTaskRuns, useTasks, type TaskEstimate, type TaskInfo, type TaskRunOutput, type TaskRunSummary } from '../../api'
@@ -240,7 +240,7 @@ function RunResults({ pid, info, runId }: { pid: string; info: TaskInfo; runId: 
         </p>
       ) : null}
       {run?.error ? <p className="field-error" role="alert">{run.error}</p> : null}
-      {Results ? <Results pid={pid} runId={runId} /> : null}
+      {Results ? <Suspense fallback={null}><Results pid={pid} runId={runId} /></Suspense> : null}
     </div>
   )
 }
@@ -404,7 +404,7 @@ function Body({ pid, info, hidden }: { pid: string; info: TaskInfo; hidden?: boo
 
       <Section title={t('tasks.settings')}>
         {m.runtime.type === 'external' && m.resources?.gpu && m.resources.gpu !== 'none' ? <GpuAvailability info={info} /> : null}
-        {ext?.settings ? <ext.settings pid={pid} values={values} onChange={setValues} segId={segId} /> : <SchemaForm schema={m.settings_schema} values={values} errors={errors} showAllErrors={invalid} onChange={setValues} />}
+        {ext?.settings ? <Suspense fallback={null}><ext.settings pid={pid} values={values} onChange={setValues} segId={segId} /></Suspense> : <SchemaForm schema={m.settings_schema} values={values} errors={errors} showAllErrors={invalid} onChange={setValues} />}
       </Section>
 
       <Section title={t('tasks.preflight')}>
@@ -428,7 +428,7 @@ function Body({ pid, info, hidden }: { pid: string; info: TaskInfo; hidden?: boo
             ) : null}
           </>
         ) : null}
-        {ext?.review ? <ext.review pid={pid} values={values} onChange={setValues} segId={segId ?? project?.default_seg ?? null} itemIds={pre?.ready_item_ids ?? null} /> : null}
+        {ext?.review ? <Suspense fallback={null}><ext.review pid={pid} values={values} onChange={setValues} segId={segId ?? project?.default_seg ?? null} itemIds={pre?.ready_item_ids ?? null} /></Suspense> : null}
         <div className="task-run-actions">
           <button type="button" className="btn" disabled={selecting || estimating} onClick={() => void doEstimate()}>{t(estimating ? 'tasks.estimating' : 'tasks.estimate')}</button>
           <ConfirmInline

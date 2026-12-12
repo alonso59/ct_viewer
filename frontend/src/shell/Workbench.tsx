@@ -18,7 +18,6 @@ import { registry } from './registry'
 import { Toasts } from './Toasts'
 import { ToolBar } from './ToolBar'
 import { useWorkbench } from './workbenchStore'
-import './shell.css'
 
 // dockview (the editor area) loads with the first project workbench, not with the home
 const EditorArea = lazy(() => import('./EditorArea').then((m) => ({ default: m.EditorArea })))

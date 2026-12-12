@@ -1,5 +1,4 @@
 import '@vscode/codicons/dist/codicon.css'
-import 'dockview-react/dist/styles/dockview.css'
 import './tokens.css'
 import './base.css'
 

@@ -1,4 +1,4 @@
-import { createElement, lazy, Suspense, useCallback, useEffect, type ComponentType } from 'react'
+import { lazy, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import i18n from '../../i18n'
@@ -12,13 +12,11 @@ import { activeSegOf, noteTheirs, submitDecision, trackActiveItem, useDraft } fr
 import { statusOf } from './model'
 
 // Curation UI stays out of the initial bundle; shortcuts only need ./decision.
-// Editors render inside the editor area's Suspense; views and panel tabs get their own boundary.
 const QueueEditor = lazy(() => import('./QueueEditor').then((m) => ({ default: m.QueueEditor })))
-const suspended = (C: ComponentType) => () => createElement(Suspense, { fallback: null }, createElement(C))
-const CurationView = suspended(lazy(() => import('./CurationView').then((m) => ({ default: m.CurationView }))))
-const InspectorCuration = suspended(lazy(() => import('./CurationForm').then((m) => ({ default: m.CurationForm }))))
-const HistoryView = suspended(lazy(() => import('./History').then((m) => ({ default: m.HistoryView }))))
-const HistoryPanel = suspended(lazy(() => import('./History').then((m) => ({ default: m.HistoryPanel }))))
+const CurationView = lazy(() => import('./CurationView').then((m) => ({ default: m.CurationView })))
+const InspectorCuration = lazy(() => import('./CurationForm').then((m) => ({ default: m.CurationForm })))
+const HistoryView = lazy(() => import('./History').then((m) => ({ default: m.HistoryView })))
+const HistoryPanel = lazy(() => import('./History').then((m) => ({ default: m.HistoryPanel })))
 
 /** Mount once in the workbench: shows "updated by" toasts for other reviewers' events. */
 export function useCurationRuntime(pid: string) {

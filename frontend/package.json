@@ -12,7 +12,6 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "gen:api": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
-    "mock:slices": "node scripts/mock-slices.mjs",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {

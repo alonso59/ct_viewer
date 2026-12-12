@@ -5,7 +5,6 @@
 frontend/src/api/schema.d.ts
 frontend/src/api/openapi.json
 frontend/src/api/mock/recorded.json
-frontend/src/api/mock/slices.json
 backend/tests/openapi.snapshot.json
 
 # Lock files

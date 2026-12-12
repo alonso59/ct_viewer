@@ -1,7 +1,7 @@
 // NiiVue lives only in ./engine.
 import i18n from '../../i18n'
 import { keys, queryClient, type Project, type SegmentationSet } from '../../api'
-import { announce } from '../../lib'
+import { announce, lazyWithStrings } from '../../lib'
 import { openEditor, refreshUrl, registry, toast, useWorkbench } from '../../shell'
 import { segChoiceFor, useViewerSync, type ViewerTool, type ViewportId } from '../../state'
 import { codicon, ct } from '../../theme'
@@ -19,9 +19,9 @@ import { LayoutMenu, OverlayToggles, ResetAndSnapshot, screenshot, ToolGroup, Wi
 import { createElement, lazy, Suspense, type ComponentType } from 'react'
 
 // The CT tools beyond the basics load with their strings on first render
-const ctTools = () => Promise.all([import('./CtTools'), import('../../i18n/lazy')]).then(([m]) => m)
+const ctTools = () => import('./CtTools')
 const lazyTool = (pick: (m: Awaited<ReturnType<typeof ctTools>>) => ComponentType): ComponentType => {
-  const C = lazy(() => ctTools().then((m) => ({ default: pick(m) })))
+  const C = lazyWithStrings(async () => ({ default: pick(await ctTools()) }))
   return () => createElement(Suspense, { fallback: null }, createElement(C))
 }
 /** The whole CT tool bar, for Open mode */
@@ -56,7 +56,7 @@ const RecycleBinPanel = lazy(() => import('./RecycleBinPanel'))
 export function registerViewer() {
   registry.editor({
     type: 'segmentations', writes: true,
-    component: () => createElement(Suspense, { fallback: null }, createElement(SegmentationPanel)),
+    component: SegmentationPanel,
     id: () => 'segmentations', title: () => i18n.t('segmentation.title'), icon: () => codicon('layers'),
     path: (pid) => `/p/${pid}/segmentations`,
     match: (path) => path === '/segmentations' ? {} : null,
@@ -64,7 +64,7 @@ export function registerViewer() {
   registry.command({ id: 'viewer.segmentations', writes: true, title: 'segmentation.manage', category: 'cat.project', menuGroup: 3, run: () => openEditor('segmentations', {}) })
   registry.editor({
     type: 'recycle-bin', writes: true,
-    component: () => createElement(Suspense, { fallback: null }, createElement(RecycleBinPanel)),
+    component: RecycleBinPanel,
     id: () => 'recycle-bin', title: () => i18n.t('recycleBin.title'), icon: () => codicon('trash'),
     path: (pid) => `/p/${pid}/recycle-bin`,
     match: (path) => path === '/recycle-bin' ? {} : null,

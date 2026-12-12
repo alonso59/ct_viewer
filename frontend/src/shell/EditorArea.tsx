@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 
 import { Icon, codicon } from '../theme'
+import '../theme/dockview.css'
 import { registry } from './registry'
 import { flushPendingOpen, openEditor, pinEditor, requeueOpen, toast, useWorkbench, type EditorParams } from './workbenchStore'
 

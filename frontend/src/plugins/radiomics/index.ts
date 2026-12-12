@@ -1,9 +1,12 @@
+import { lazy } from 'react'
+
 import i18n from '../../i18n'
 import { openEditor, registry } from '../../shell'
 import { codicon } from '../../theme'
 import { revealView, type FrontendPlugin } from '../host'
-import { LazySettingsEditor } from './LazySettingsEditor'
-import { RadiomicsView } from './RadiomicsView'
+
+const RadiomicsView = lazy(() => import('./RadiomicsView').then((m) => ({ default: m.RadiomicsView })))
+const SettingsEditor = lazy(() => import('./SettingsEditor').then((m) => ({ default: m.SettingsEditor })))
 
 export const plugin: FrontendPlugin = {
   id: 'radiomics',
@@ -12,7 +15,7 @@ export const plugin: FrontendPlugin = {
     registry.editor({
       type: 'radiomics',
       writes: true,
-      component: LazySettingsEditor,
+      component: SettingsEditor,
       id: () => 'radiomics',
       title: () => i18n.t('rad.title'),
       icon: () => codicon('beaker'),

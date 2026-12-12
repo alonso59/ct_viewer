@@ -6,7 +6,6 @@ export { caseOfItem } from './surface'
 export { ProblemError } from './problem'
 export { useConnection, useStaleLive } from './connection'
 export { keys } from './keys'
-export { loadSlices } from './mock/slices'
 export { queryClient } from './queryClient'
 export { isViewPid, viewPath, viewPid } from './view'
 

@@ -16,6 +16,7 @@ import { FilterBar } from './FilterBar'
 import { useDashboardStore, useTableDashboard } from './store'
 import { ItemMenu, PANELS, type PanelId } from './views'
 import { usePid } from './views/common'
+import '../../theme/dockview.css'
 import './dashboard.css'
 
 export interface TableParams {

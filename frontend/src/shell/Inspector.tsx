@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { Suspense, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useLayout } from '../state'
@@ -35,7 +35,9 @@ export function Inspector() {
                 <Icon spec={codicon(open ? 'chevron-down' : 'chevron-right')} />{t(title)}
               </button>
               <div id={`inspector-${id}`} className="inspector-body" hidden={!open}>
-                <C />
+                <Suspense fallback={null}>
+                  <C />
+                </Suspense>
               </div>
             </section>
           )

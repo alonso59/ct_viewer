@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Suspense, useEffect, useRef, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconButton } from '../lib'
@@ -90,7 +90,7 @@ export function Panel() {
           </div>
         </div>
         {/* focusable, so the keyboard can scroll a tab with nothing focusable in it */}
-        <div className="panel-body" id="panel-body" role="tabpanel" tabIndex={0} aria-labelledby={active ? `panel-tab-${active.id}` : undefined}>{Body ? <Body /> : null}</div>
+        <div className="panel-body" id="panel-body" role="tabpanel" tabIndex={0} aria-labelledby={active ? `panel-tab-${active.id}` : undefined}>{Body ? <Suspense fallback={null}><Body /></Suspense> : null}</div>
       </section>
     </>
   )

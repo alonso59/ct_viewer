@@ -1,10 +1,9 @@
-import { Suspense, createElement, lazy } from 'react'
+import { lazy } from 'react'
 
 import { registry } from '../../shell'
 
 // The console and its strings stay out of the initial bundle (NFR-07)
-const ConsoleLazy = lazy(() => import('./ConsolePanel').then((m) => ({ default: m.ConsolePanel })))
-const ConsolePanel = () => createElement(Suspense, { fallback: null }, createElement(ConsoleLazy))
+const ConsolePanel = lazy(() => import('./ConsolePanel').then((m) => ({ default: m.ConsolePanel })))
 
 export function registerConsole() {
   // it starts runs: hidden on view-only links (UI-26)

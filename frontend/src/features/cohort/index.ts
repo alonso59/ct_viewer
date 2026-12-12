@@ -1,14 +1,11 @@
 import i18n from '../../i18n'
 import { openEditor, registry, useWorkbench } from '../../shell'
+import { lazyWithStrings } from '../../lib'
 import { codicon } from '../../theme'
-import { createElement, lazy, Suspense } from 'react'
 import { useCohort } from './store'
 
-// The cohort view and editor load with their strings on first use
-const withStrings = <T,>(mod: () => Promise<T>) => Promise.all([mod(), import('../../i18n/lazy')]).then(([m]) => m as T)
-const CohortView = lazy(() => withStrings(() => import('./CohortView')).then((m) => ({ default: m.CohortView })))
-const CohortEditor = lazy(() => withStrings(() => import('./CohortEditor')).then((m) => ({ default: m.CohortEditor })))
-const CohortViewSuspended = () => createElement(Suspense, { fallback: null }, createElement(CohortView))
+const CohortView = lazyWithStrings(async () => ({ default: (await import('./CohortView')).CohortView }))
+const CohortEditor = lazyWithStrings(async () => ({ default: (await import('./CohortEditor')).CohortEditor }))
 
 export function registerCohort() {
   // Opening a project shows its own open group and pins
@@ -20,7 +17,7 @@ export function registerCohort() {
     title: 'view.cohort',
     icon: codicon('table'),
     order: 15,
-    component: CohortViewSuspended,
+    component: CohortView,
     hideImageSection: true,
   })
   registry.editor({

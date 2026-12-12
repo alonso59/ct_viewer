@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { Suspense, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useLayout } from '../state'
@@ -22,10 +22,13 @@ export function SideBar() {
       <aside className="sidebar" style={{ width }} aria-label={t(view.title)}>
         <div className="sidebar-header">
           <span>{t(view.title)}</span>
-          <div className="sidebar-header-actions">{Actions ? <Actions /> : null}</div>
+          <div className="sidebar-header-actions">{Actions ? <Suspense fallback={null}><Actions /></Suspense> : null}</div>
         </div>
+        {/* views and their actions may load on first show, each without blanking the other */}
         <div className="sidebar-body">
-          <View />
+          <Suspense fallback={null}>
+            <View />
+          </Suspense>
         </div>
         {!view.hideImageSection && registry.imageSection.length > 0 ? (
           <section className="sidebar-section" aria-label={t('view.image')}>

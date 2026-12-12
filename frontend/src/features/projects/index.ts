@@ -2,14 +2,16 @@
 import i18n from '../../i18n'
 import { api, keys, queryClient, type Project } from '../../api'
 import { openEditor, registry, useWorkbench } from '../../shell'
+import { lazyWithStrings } from '../../lib'
 import { codicon } from '../../theme'
 import { computeHashes, exportBundle } from './actions'
 import { ArchiveDialog, copyEditLink, copyViewLink, QuickOpenProjects } from './share'
 import { useProjectDialogs } from './store'
 import { LabelsView } from './LabelsView'
-import { LazyProjectSettings } from './settings/LazyProjectSettings'
 import type { SettingsParams } from './settings/ProjectSettings'
 import { WelcomeEditor } from './WelcomeEditor'
+
+const ProjectSettings = lazyWithStrings(() => import('./settings/ProjectSettings'))
 
 export { WorkspaceHome } from './WorkspaceHome'
 export { RelinkDialog } from './RelinkDialog'
@@ -35,7 +37,7 @@ export function registerProjects() {
   registry.editor<SettingsParams>({
     type: 'settings',
     writes: true,
-    component: LazyProjectSettings,
+    component: ProjectSettings,
     id: () => 'settings',
     title: () => i18n.t('psettings.open'),
     icon: () => codicon('settings'),

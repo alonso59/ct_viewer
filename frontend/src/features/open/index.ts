@@ -1,13 +1,14 @@
-import { createElement, lazy, Suspense } from 'react'
+import { createElement, Suspense } from 'react'
 
+import { lazyWithStrings } from '../../lib'
 import { registry } from '../../shell'
 import { useOpenDialog } from './store'
 
 export { useOpenDialog } from './store'
 export { openPath } from '../../lib'
 
-const Route = lazy(() => Promise.all([import('./OpenRoute'), import('../../i18n/lazy')]).then(([m]) => m))
-const Dialog = lazy(() => Promise.all([import('./OpenDialog'), import('../../i18n/lazy')]).then(([m]) => m))
+const Route = lazyWithStrings(() => import('./OpenRoute'))
+const Dialog = lazyWithStrings(() => import('./OpenDialog'))
 
 export function OpenRoute() {
   return createElement(Suspense, { fallback: null }, createElement(Route))
