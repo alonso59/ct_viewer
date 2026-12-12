@@ -189,7 +189,7 @@ class RecycleService:
         image_names = {p.name for p in images}
         affected = {pid: target}
         # A dataset may be open in several projects. Update every active consumer together.
-        for project in self.workspace.list():
+        for project in self.workspace.list(strict=True):
             other = project.project_id
             if other == pid:
                 continue
@@ -210,7 +210,7 @@ class RecycleService:
                 else:
                     scans = {(i.case_id, i.scan_idx) for i in matched}
                     affected[other] = [i for i in indexed if (i.case_id, i.scan_idx) in scans]
-        for project in self.workspace.list(archived=True):
+        for project in self.workspace.list(archived=True, strict=True):
             pdir = self.workspace.folder(project.project_id)
             if not (pdir / "project.json").is_file():
                 continue  # its folder is gone, so it cannot use this scan
@@ -372,7 +372,7 @@ class RecycleService:
                 self._prune_jsonl(plan, path, ids, metadata_scans(target, scope))
         # Never move a volume used by an unrelated scan (including a shared segmentation).
         moved_names = {p.name for p in plan.moves}
-        for project in self.workspace.list():
+        for project in self.workspace.list(strict=True):
             other = project.project_id
             r = self.workspace.resolver(other)
             removed_ids = {i.item_id for i in affected.get(other, [])}
@@ -584,7 +584,7 @@ class RecycleService:
             raise ValidationProblem("Confirm moving the selection to the recycle bin")
         async with self.workspace.locks("_recycle"), AsyncExitStack() as locks:
             # Lock every active project: sharing and output registration cannot race us.
-            pids = sorted(p.project_id for p in self.workspace.list())
+            pids = sorted(p.project_id for p in self.workspace.list(strict=True))
             for other in pids:
                 await locks.enter_async_context(self.workspace.locks(other))
             self.index.get_item(pid, iid)

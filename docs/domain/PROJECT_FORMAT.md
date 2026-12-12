@@ -15,7 +15,7 @@ Depends: ADR-0002, ADR-0004, ADR-0005, ADR-0014, ADR-0015, ADR-0019, ADR-0020, A
 | ID | Requirement | Pri |
 |---|---|---|
 | PRJ-01 | "New Project" creates a ULID `project_id`, a folder, and `project.json`. | M |
-| PRJ-02 | Workspace home lists projects: name, case count, last opened, curation progress. | M |
+| PRJ-02 | Workspace home lists projects: name, case count, last opened, curation progress. A project the server cannot read (its dataset folder left the allowed roots, or its folder is unreadable) is left out and logged, so the others and the server still start. While an active project is unreadable, recycling, restoring and permanently deleting scans are refused, naming it; an unreadable archived project blocks only recycling. | M |
 | PRJ-03 | Every project has a share link `{PUBLIC_BASE_URL}/p/{project_id}`; deep links add `/case/{case_id}` and `?item={item_id}`. | M |
 | PRJ-04 | Items store image paths as `ALIAS:relative/posix/path`, never as absolute paths. | M |
 | PRJ-05 | "Relink" edits an alias's root path and verifies it on a sample of items via quick fingerprint. | M |

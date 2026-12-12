@@ -20,7 +20,7 @@ export function ProjectSwitcher({ pid }: { pid: string }) {
       <Menu.Root>
         <Menu.Trigger className="titlebar-brand" aria-label={current ? t('projects.switchNamed', { name: current.name }) : t('projects.switch')}>
           <BrandMark size={18} />
-          {current?.name ?? t(list.isError ? 'projects.unavailable' : 'common.loading')}
+          {current?.name ?? t(list.isPending ? 'common.loading' : 'projects.unavailable')}
           <Icon spec={codicon('chevron-down')} />
         </Menu.Trigger>
         <Menu.Portal>

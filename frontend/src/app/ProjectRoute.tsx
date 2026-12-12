@@ -12,7 +12,7 @@ import { logEvent } from '../features/jobs'
 import { ProjectSwitcher, RelinkDialog, ShareMenu, useProjectDialogs, useRootsCheck } from '../features/projects'
 import { TaskCommands } from '../features/tasks'
 import { applyProjectDisplay } from '../features/viewer'
-import { registry, ShellOverlays, Workbench } from '../shell'
+import { ShellOverlays, Workbench } from '../shell'
 import { BrandMark } from '../theme'
 import { ProblemCard } from '../lib'
 import { ProjectTitle } from './useDocumentTitle'
@@ -62,7 +62,6 @@ function ViewOnlyBrand({ name }: { name: string }) {
 export function ProjectRoute() {
   const { pid = '' } = useParams()
   const readOnly = isViewPid(pid)
-  registry.setReadOnly(readOnly) // before the workbench renders its contributions
   const project = useProject(pid)
   const relink = useRootsCheck(readOnly ? '' : pid)
   const relinkAsked = useProjectDialogs((s) => s.relink === pid)

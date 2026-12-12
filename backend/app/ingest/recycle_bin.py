@@ -365,7 +365,7 @@ class RecycleBinService(RecycleService):
         if not request.confirmed:
             raise ValidationProblem("Confirm restoring the scan")
         async with self.workspace.locks("_recycle"), AsyncExitStack() as locks:
-            for other in sorted(p.project_id for p in self.workspace.list()):
+            for other in sorted(p.project_id for p in self.workspace.list(strict=True)):
                 await locks.enter_async_context(self.workspace.locks(other))
             public, folder, manifest, moves, writes = self._restore_plan(pid, rid)
             if self._busy(public.projects):
@@ -395,7 +395,8 @@ class RecycleBinService(RecycleService):
         if not request.confirmed:
             raise ValidationProblem("Confirm deleting the scan permanently")
         async with self.workspace.locks("_recycle"), AsyncExitStack() as locks:
-            for other in sorted(p.project_id for p in self.workspace.list()):
+            active = {p.project_id for p in self.workspace.list(strict=True)}
+            for other in sorted(active):
                 await locks.enter_async_context(self.workspace.locks(other))
             self._entry(pid, rid)
             folder = self._bin(pid, rid)
@@ -403,7 +404,6 @@ class RecycleBinService(RecycleService):
             if folder is not None:
                 projects.update(read_json(folder / MANIFEST).get("items", {}))
                 shutil.rmtree(folder)
-            active = {p.project_id for p in self.workspace.list()}
             for other in sorted(projects & active):
                 journal = self.workspace.project_dir(other) / JOURNAL
                 rows = [

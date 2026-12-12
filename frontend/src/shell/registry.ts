@@ -184,7 +184,7 @@ class Registry {
   /** Replaced (never mutated) on change, so it is a stable snapshot for `useSyncExternalStore` */
   outputChannels: readonly OutputChannelContribution[] = []
   private readonly channelListeners = new Set<() => void>()
-  /** Set by the workbench of a view-only link; contributions with `writes` are hidden */
+  /** True on a view-only link (the app sets it from the URL on every route); contributions with `writes` are hidden */
   readOnly = false
 
   setReadOnly(on: boolean) {

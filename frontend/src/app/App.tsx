@@ -1,13 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useMatch, useParams } from 'react-router'
 
-import { queryClient, useHealth, viewPid } from '../api'
+import { isViewPid, queryClient, useHealth, viewPid } from '../api'
 import { OpenDialogHost, OpenRoute } from '../features/open'
 import { WorkspaceHome } from '../features/projects'
 import { ErrorBoundary } from '../lib'
 import { configureViewer } from '../features/viewer'
-import { ShellOverlays, ShellProviders, useGlobalKeybindings } from '../shell'
+import { registry, ShellOverlays, ShellProviders, useGlobalKeybindings } from '../shell'
 import { useSettings } from '../state'
 import { applyTheme } from '../theme'
 import { bootstrap } from './bootstrap'
@@ -39,6 +39,12 @@ function ViewerConfig() {
   return null
 }
 
+/** Rendered before the routes, so every route (and leaving a view-only link) sees the right flag */
+function ReadOnlyFlag() {
+  registry.setReadOnly(isViewPid(useMatch('/p/:pid/*')?.params.pid)) // the pid ProjectRoute receives
+  return null
+}
+
 function Keys() {
   useGlobalKeybindings()
   return null
@@ -56,6 +62,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ShellProviders>
         <BrowserRouter>
+          <ReadOnlyFlag />
           <Theme />
           <Keys />
           <ViewerConfig />

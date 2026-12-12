@@ -38,3 +38,17 @@ test('the command palette works on the workspace home', async () => {
   fireEvent.keyDown(window, { code: 'KeyP', key: 'P', ctrlKey: true, shiftKey: true })
   expect(useWorkbench.getState().palette).toBeNull()
 })
+
+// Read-only follows the pid the router matches, and is cleared on leaving a view-only link
+test.each([
+  ['/', false],
+  ['/p/view-abc/case/x', true],
+  ['/P/view-abc', true],
+  ['/p/view%2Dabc', true],
+])('%s is read-only: %s', async (path, readOnly) => {
+  const { registry } = await import('../shell')
+  registry.setReadOnly(!readOnly) // left over from the previous route
+  window.history.pushState(null, '', path)
+  render(<App />)
+  expect(registry.readOnly).toBe(readOnly)
+})

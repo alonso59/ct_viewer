@@ -10,6 +10,7 @@ import asyncio
 import builtins
 import hashlib
 import json
+import logging
 import re
 import secrets
 import shutil
@@ -28,6 +29,7 @@ from app.core.errors import (
     NotFound,
     PreconditionFailed,
     PreconditionRequired,
+    Problem,
     RootsOverlap,
     ValidationProblem,
 )
@@ -59,6 +61,8 @@ from app.projects.models import (
     WorkspaceEntry,
 )
 from app.projects.presets import get_pack, pack_fields
+
+log = logging.getLogger("app.projects")
 
 WORKSPACE_FORMAT: Final = "radiology-workbench-workspace"
 WORKSPACE_FORMAT_VERSION: Final = 1
@@ -227,9 +231,24 @@ class Workspace:
             share_url=self.share_url(project_id),
         )
 
-    def list(self, *, archived: bool = False) -> list[ProjectSummary]:
-        rows = [self.summary(e.project_id) for e in tuple(self._entries().values())]
-        rows = [r for r in rows if r.archived == archived]
+    def list(self, *, archived: bool = False, strict: bool = False) -> list[ProjectSummary]:
+        """An unreadable project (root no longer allowed, folder unreadable) is left out and
+        logged, so it cannot take the others down; `strict` raises instead."""
+        rows = []
+        for e in tuple(self._entries().values()):
+            if e.archived != archived:
+                continue
+            try:
+                rows.append(self.summary(e.project_id))
+            except (Problem, OSError, ValueError) as exc:
+                if strict:
+                    raise ValidationProblem(
+                        f"Project {e.name!r} cannot be read; make it readable again first"
+                    ) from exc
+                log.warning(  # the class only: the message may hold a host path
+                    "Project left out: unreadable",
+                    extra={"project_id": e.project_id, "error": type(exc).__name__},
+                )
         rows.sort(key=lambda r: r.last_opened_at or r.created_at, reverse=True)
         return rows
 
@@ -238,13 +257,18 @@ class Workspace:
         project's task tree `{derived root}/{project_id}/`, archived projects included."""
         roots = [realpath(d) for d in self.settings.dataset_roots]
         for pid, entry in tuple(self._entries().items()):
-            # an archived project is not `get`-able, but its task tree stays reserved
-            if not entry.archived:
-                cfg = self.get(pid)
-            elif (self._folder(entry) / PROJECT_FILE).is_file():
-                cfg = self._load(self._folder(entry))
-            else:
-                continue  # its folder is gone; nothing records its derived root
+            try:
+                # an archived project is not `get`-able, but its task tree stays reserved
+                if not entry.archived:
+                    cfg = self.get(pid)
+                elif (self._folder(entry) / PROJECT_FILE).is_file():
+                    cfg = self._load(self._folder(entry))
+                else:
+                    continue  # its folder is gone; nothing records its derived root
+            except (Problem, OSError, ValueError):
+                # unreadable: its derived root is unknown, so reserve its id under every one
+                roots += [realpath(r / pid) for r in self.derived_guard.allowed_roots]
+                continue
             root = cfg.derived_root()
             if root is not None:
                 roots.append(realpath(Path(root.path) / pid))
@@ -294,7 +318,10 @@ class Workspace:
             for e in tuple(self._entries().values()):
                 if e.archived:
                     continue
-                t = self.get(e.project_id).view_token
+                try:
+                    t = self.get(e.project_id).view_token
+                except (Problem, OSError, ValueError):
+                    continue  # one unreadable project must not break every other link
                 if t is not None and secrets.compare_digest(t, token):
                     return e.project_id
         raise NotFound("Unknown or revoked view-only link")
@@ -349,7 +376,10 @@ class Workspace:
         version = check_version(raw)
         if version < FORMAT_VERSION:
             shutil.copy2(path, path.with_name(f"{PROJECT_FILE}.v{version}.bak"))
-            raw = migrate(raw, version)
+            try:
+                raw = migrate(raw, version)
+            except (KeyError, TypeError, AttributeError, ValueError):
+                raise ValidationProblem("project.json is invalid") from None
         try:
             cfg = ProjectConfig.model_validate(raw)
         except ValidationError as exc:
@@ -471,7 +501,15 @@ class Workspace:
             if cfg.project_id != folder.name or not cfg.dataset_root:
                 raise ValidationProblem("Invalid dataset project identity")
             existing = self._entries().get(cfg.project_id)
-            if existing and existing.dataset_root != str(root) and self._folder(existing).exists():
+            if (
+                existing
+                and existing.dataset_root != str(root)
+                # an old folder the server may no longer read cannot keep the id
+                and (
+                    not existing.dataset_root or self.guard.is_allowed(Path(existing.dataset_root))
+                )
+                and self._folder(existing).exists()
+            ):
                 raise ValidationProblem("A different folder already owns this project ID")
             async with self.locks(cfg.project_id):
                 old = realpath(Path(cfg.dataset_root))
@@ -833,7 +871,7 @@ def _active_items(path: Path) -> dict[str, list[str]]:
         return hit[1]
     out: dict[str, list[str]] = {}
     for r in iter_jsonl(path):
-        if r.get("status") == "active":
+        if isinstance(r, dict) and r.get("status") == "active":
             out.setdefault(str(r.get("case_id")), []).append(str(r.get("item_id")))
     _active_cache[path] = (sig, out)
     while len(_active_cache) > 16:
@@ -844,7 +882,11 @@ def _active_items(path: Path) -> dict[str, list[str]]:
 def _case_ids(path: Path) -> tuple[set[str], set[str]]:
     """Counted case ids in `index/cases.jsonl` (case count and curation-progress denominator)
     and the all-excluded ones (`n_items` 0)."""
-    return split_cases((str(r.get("case_id")), r.get("n_items") == 0) for r in iter_jsonl(path))
+    return split_cases(
+        (str(r.get("case_id")), r.get("n_items") == 0)
+        for r in iter_jsonl(path)
+        if isinstance(r, dict)
+    )
 
 
 def _purge(cache: Path) -> None:
