@@ -1,6 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
 
 import { useLayout } from '../state'
 import { Icon, codicon } from '../theme'
@@ -62,7 +63,7 @@ const LAYOUT_ITEMS = [
 /** One "Layout" menu with the side bar, panel and inspector as check items */
 function LayoutMenu() {
   const { t } = useTranslation()
-  const layout = useLayout()
+  const shown = useLayout(useShallow((s) => ({ sidebarVisible: s.sidebarVisible, panelVisible: s.panelVisible, inspectorVisible: s.inspectorVisible })))
   return (
     <Menu.Root>
       <Menu.Trigger className="titlebar-menu titlebar-layout" aria-label={t('shell.layout.menu')}>
@@ -75,8 +76,8 @@ function LayoutMenu() {
           {LAYOUT_ITEMS.map((it) => {
             const c = registry.commands.get(it.cmd)
             return (
-              <Menu.CheckboxItem key={it.key} className="menu-item" checked={layout[it.key]} onCheckedChange={() => layout.toggle(it.key)}>
-                <span className="menu-check">{layout[it.key] ? <Icon spec={codicon('check')} /> : null}</span>
+              <Menu.CheckboxItem key={it.key} className="menu-item" checked={shown[it.key]} onCheckedChange={() => useLayout.getState().toggle(it.key)}>
+                <span className="menu-check">{shown[it.key] ? <Icon spec={codicon('check')} /> : null}</span>
                 {t(it.label)}
                 <span className="kbd">{c ? formatChord(bindingOf(c)) : null}</span>
               </Menu.CheckboxItem>

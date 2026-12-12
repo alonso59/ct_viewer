@@ -109,3 +109,17 @@ test('search disables selection of the previous page until the matching page arr
   fireEvent.click(screen.getByText('Paste or edit item IDs'))
   expect(screen.getByRole('textbox', { name: 'Paste or edit item IDs' })).toHaveValue(rows[1]!.item_id)
 })
+
+test('typing a filter lists items once, for the finished text, from the first page', async () => {
+  const list = vi.spyOn(api, 'listItems').mockResolvedValue({ items: rows, total: 3, next_cursor: '2' } as ItemPage)
+  show()
+  const next = await screen.findByRole('button', { name: 'Next page' })
+  await waitFor(() => expect(next).toBeEnabled())
+  fireEvent.click(next)
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith('p', expect.objectContaining({ cursor: '2' })))
+  list.mockClear()
+  const phase = screen.getByRole('textbox', { name: 'Phase' })
+  for (const value of ['a', 'ar', 'art']) fireEvent.change(phase, { target: { value } })
+  await waitFor(() => expect(list).toHaveBeenCalledWith('p', expect.objectContaining({ phase: 'art', cursor: undefined })))
+  expect(list).toHaveBeenCalledTimes(1)
+})

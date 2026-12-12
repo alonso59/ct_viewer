@@ -3,9 +3,9 @@ import { useRef, useState } from 'react'
 /** Pixels an arrow key moves a sash */
 export const SASH_STEP = 16
 
-/** Drag handle between regions. `onDrag` receives the pixel delta since the drag started; an arrow
- *  key is a drag of `SASH_STEP` in its direction, Enter restores the default size. */
-export function Sash({ direction, label, value, min, max, onStart, onDrag, onReset }: {
+/** Drag handle between regions. `onDrag` receives the pixel delta since the drag started and `onEnd`
+ *  runs when it stops; an arrow key is a drag of `SASH_STEP` in its direction, Enter restores the default size. */
+export function Sash({ direction, label, value, min, max, onStart, onDrag, onEnd, onReset }: {
   direction: 'v' | 'h'
   label: string
   /** Size of the region it resizes, in px */
@@ -14,6 +14,7 @@ export function Sash({ direction, label, value, min, max, onStart, onDrag, onRes
   max: number
   onStart: () => void
   onDrag: (delta: number) => void
+  onEnd: () => void
   onReset: () => void
 }) {
   const origin = useRef(0)
@@ -36,6 +37,7 @@ export function Sash({ direction, label, value, min, max, onStart, onDrag, onRes
           e.preventDefault()
           onStart()
           onDrag(delta)
+          onEnd()
         } else if (e.key === 'Enter') {
           e.preventDefault()
           onReset()
@@ -51,7 +53,11 @@ export function Sash({ direction, label, value, min, max, onStart, onDrag, onRes
         if (!dragging) return
         onDrag((direction === 'v' ? e.clientX : e.clientY) - origin.current)
       }}
-      onPointerUp={() => setDragging(false)}
+      onPointerUp={() => {
+        if (!dragging) return
+        setDragging(false)
+        onEnd()
+      }}
     />
   )
 }

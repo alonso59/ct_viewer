@@ -11,7 +11,8 @@ import { activeFilterCount, useExplorer } from './store'
 export function SearchView() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const { filter, setFilter, clearFilter } = useExplorer()
+  const filter = useExplorer((s) => s.filter)
+  const { setFilter, clearFilter } = useExplorer.getState()
   const matches = useCases(pid, filter)
   const filtered = activeFilterCount(filter) > 0 || !!filter.q
   useAnnounce(filtered && matches.data ? t('explorer.caseCount', { count: matches.data.length }) : null)

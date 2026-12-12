@@ -72,7 +72,6 @@ interface ViewerSyncState {
   /** The set whose mask is on screen for the active item, i.e. the `seg_id` of mask
    *  decisions; null = no mask shown (set by the case editor) */
   shownSeg: string | null
-  viewerFocused: boolean
   tool: ViewerTool
   layout: LayoutId
   maximized: ViewportId | null
@@ -85,7 +84,6 @@ interface ViewerSyncState {
   overlayOpacity: number
   labelVisibility: Record<number, boolean>
   labelOpacity: Record<number, number>
-  cursor: CursorReadout | null
   resetToken: number
   /** Display-only modality chosen for items without one, keyed by `modalityKey(item)` */
   modalityOverride: Record<string, string>
@@ -121,7 +119,6 @@ export const useViewerSync = create<ViewerSyncState>()(persist((set, get) => ({
     segChoice: { ...s.segChoice, [`${pid}:${scope ?? s.activeItemScope}`]: segId },
   })),
   shownSeg: null,
-  viewerFocused: false,
   tool: 'crosshair',
   layout: 'four-up',
   maximized: null,
@@ -134,7 +131,6 @@ export const useViewerSync = create<ViewerSyncState>()(persist((set, get) => ({
   overlayOpacity: 1,
   labelVisibility: {},
   labelOpacity: {},
-  cursor: null,
   resetToken: 0,
   modalityOverride: {},
   activeModality: null,

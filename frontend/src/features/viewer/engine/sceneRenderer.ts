@@ -29,6 +29,8 @@ uniform vec4 lineColor;
 out vec4 color;
 void main() { color = lineColor; }`
 
+const BOUNDS_COLOR = [1, 0, 1, 0.55]
+
 export class SceneRenderer {
   readonly emptyVolume: WebGLTexture
   private backgroundProgram: WebGLProgram
@@ -75,11 +77,38 @@ export class SceneRenderer {
 
   guides(mvp: Float32Array, fracToMM: Mat, cross: Vec3, scene: Scene3DOptions) {
     const gl = this.gl
+    // One upload for every segment; consecutive segments of one colour share a draw call,
+    // in the order they were added (blending makes the order visible where lines cross)
+    const points: number[] = []
+    const runs: { color: number[]; first: number; count: number }[] = []
     const segment = (a: Vec3, b: Vec3, color: number[]) => {
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...apply(fracToMM, a), ...apply(fracToMM, b)]), gl.STREAM_DRAW)
-      gl.uniform4fv(gl.getUniformLocation(this.lineProgram, 'lineColor'), color)
-      gl.drawArrays(gl.LINES, 0, 2)
+      const last = runs.at(-1)
+      if (last?.color === color) last.count += 2
+      else runs.push({ color, first: points.length / 3, count: 2 })
+      points.push(...apply(fracToMM, a), ...apply(fracToMM, b))
     }
+    for (const plane of PLANES) {
+      const axis = PLANE_AXIS[plane]
+      if (scene.bounds) {
+        for (const [u, v] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+          const other = ([0, 1, 2] as const).filter((a) => a !== axis)
+          const a: Vec3 = [0, 0, 0]
+          a[other[0]!] = u!; a[other[1]!] = v!
+          const b = [...a] as Vec3; b[axis] = 1
+          segment(a, b, BOUNDS_COLOR)
+        }
+      }
+      if (scene.axes) {
+        const a = [...cross] as Vec3; a[axis] = 0
+        const b = [...cross] as Vec3; b[axis] = 1
+        segment(a, b, this.colors[plane]!)
+      }
+      if (scene.planes[plane] !== 'off') {
+        const corners = planeCorners(axis, cross[axis])
+        for (let i = 0; i < 4; i++) segment(corners[i]!, corners[(i + 1) % 4]!, this.colors[plane]!)
+      }
+    }
+    if (!runs.length) return
     withGLState(gl, () => {
       gl.useProgram(this.lineProgram)
       gl.uniformMatrix4fv(gl.getUniformLocation(this.lineProgram, 'mvp'), false, mvp)
@@ -92,26 +121,11 @@ export class SceneRenderer {
       gl.depthMask(false)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-      for (const plane of PLANES) {
-        const axis = PLANE_AXIS[plane]
-        if (scene.bounds) {
-          for (const [u, v] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
-            const other = ([0, 1, 2] as const).filter((a) => a !== axis)
-            const a: Vec3 = [0, 0, 0]
-            a[other[0]!] = u!; a[other[1]!] = v!
-            const b = [...a] as Vec3; b[axis] = 1
-            segment(a, b, [1, 0, 1, 0.55])
-          }
-        }
-        if (scene.axes) {
-          const a = [...cross] as Vec3; a[axis] = 0
-          const b = [...cross] as Vec3; b[axis] = 1
-          segment(a, b, this.colors[plane]!)
-        }
-        if (scene.planes[plane] !== 'off') {
-          const corners = planeCorners(axis, cross[axis])
-          for (let i = 0; i < 4; i++) segment(corners[i]!, corners[(i + 1) % 4]!, this.colors[plane]!)
-        }
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STREAM_DRAW)
+      const lineColor = gl.getUniformLocation(this.lineProgram, 'lineColor')
+      for (const run of runs) {
+        gl.uniform4fv(lineColor, run.color)
+        gl.drawArrays(gl.LINES, run.first, run.count)
       }
     })
   }

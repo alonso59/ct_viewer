@@ -25,7 +25,7 @@ import { ActiveFilterChips, FilterFields, PhaseFilter } from './FilterControls'
 import { itemLabel } from './itemLabel'
 import { openFromExplorer } from './navigate'
 import { activeFilterCount, useExplorer, useExplorerPrefs, usePrefs } from './store'
-import { colorable, columnable, formatValue, levelColor } from './vars'
+import { colorable, columnable, formatValue, levelColor, levelColors } from './vars'
 import './explorer.css'
 
 function CaseThumb({ pid, c, labels }: { pid: string; c: CaseSummary; labels?: LabelDef[] }) {
@@ -80,7 +80,10 @@ function ItemModality({ item, fallback }: { item: ItemRecord; fallback: string |
 export function ProjectView() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const { filter, setFilter, expanded, collapsed, toggle, toggleGroup, setOrder } = useExplorer()
+  const filter = useExplorer((s) => s.filter)
+  const expanded = useExplorer((s) => s.expanded)
+  const collapsed = useExplorer((s) => s.collapsed)
+  const { setFilter, toggle, toggleGroup, setOrder } = useExplorer.getState()
   const density = useSettings((s) => s.rowDensity)
   const activeItemId = useViewerSync((s) => s.activeItemId)
   const activeCaseId = useViewerSync((s) => s.activeCaseId)
@@ -100,6 +103,7 @@ export function ProjectView() {
   const byName = new Map(variables.map((v) => [v.name, v]))
   const columns = prefs.columns.map((n) => byName.get(n)).filter((v): v is Variable => v !== undefined && v.visible)
   const colorVar = prefs.colorBy ? byName.get(prefs.colorBy) : undefined
+  const colors = useMemo(() => (colorVar ? levelColors(colorVar) : null), [colorVar])
   const [itemsByCase, setItemsByCase] = useState<Record<string, ItemRecord[]>>({})
   const [cursor, setCursor] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -241,7 +245,7 @@ export function ProjectView() {
         </div>
       ) : null}
       <ActiveFilterChips />
-      {colorVar ? <ColorLegend v={colorVar} /> : null}
+      {colorVar && colors ? <ColorLegend name={colorVar.name} colors={colors} /> : null}
       {itemIds ? <ItemFilterChip ids={itemIds} /> : null}
       {activeFilterCount(filter) > 0 ? (
         <div className="muted row pv-active-filters">
@@ -340,7 +344,7 @@ export function ProjectView() {
             }
             const c = r.c
             const open = expanded[c.case_id] === true
-            const swatch = colorVar ? levelColor(colorVar, c.variables[colorVar.name] ?? null) : null
+            const swatch = colorVar && colors ? levelColor(colors, c.variables[colorVar.name] ?? null) : null
             return (
               <div
                 key={c.case_id}
@@ -488,15 +492,14 @@ function ColumnsMenu() {
 }
 
 /** Legend for the colour-by variable, under the filter box */
-function ColorLegend({ v }: { v: Variable }) {
-  const levels = [...(v.profile.levels ?? [])].sort((a, b) => a.value.localeCompare(b.value, 'en', { numeric: true }))
+function ColorLegend({ name, colors }: { name: string; colors: Map<string, string> }) {
   return (
-    <div className="color-legend" aria-label={v.name}>
-      <span className="muted">{v.name}</span>
-      {levels.map((l) => (
-        <span key={l.value} className="color-legend-item">
-          <span className="dot" style={{ background: levelColor(v, l.value) ?? undefined }} />
-          {l.value}
+    <div className="color-legend" aria-label={name}>
+      <span className="muted">{name}</span>
+      {[...colors].map(([value, color]) => (
+        <span key={value} className="color-legend-item">
+          <span className="dot" style={{ background: color }} />
+          {value}
         </span>
       ))}
     </div>
@@ -507,7 +510,7 @@ export function ProjectViewActions() {
   const { t } = useTranslation()
   const density = useSettings((s) => s.rowDensity)
   const set = useSettings((s) => s.set)
-  const { expanded } = useExplorer()
+  const anyExpanded = useExplorer((s) => Object.values(s.expanded).some(Boolean))
   return (
     <>
       <ColumnsMenu />
@@ -525,7 +528,7 @@ export function ProjectViewActions() {
         className="icon-btn"
         aria-label={t('explorer.collapseAll')}
         title={t('explorer.collapseAll')}
-        disabled={!Object.values(expanded).some(Boolean)}
+        disabled={!anyExpanded}
         onClick={() => useExplorer.setState({ expanded: {} })}
       >
         <Icon spec={codicon('collapse-all')} />

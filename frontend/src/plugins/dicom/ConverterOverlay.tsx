@@ -134,8 +134,9 @@ function useElapsed(since: number | null) {
 }
 
 /** The scan or analysis stages with the current one's counter, so a long scan is visibly alive */
-function ScanPanel({ count, elapsed, onCancel, onMinimize, onOutput, opening = false, discovering = false, children }: { count: StageCount; elapsed: number | null; onCancel: () => void; onMinimize: () => void; onOutput?: () => void; opening?: boolean; discovering?: boolean; children?: ReactNode }) {
+function ScanPanel({ count, since, onCancel, onMinimize, onOutput, opening = false, discovering = false, children }: { count: StageCount; since: number | null; onCancel: () => void; onMinimize: () => void; onOutput?: () => void; opening?: boolean; discovering?: boolean; children?: ReactNode }) {
   const { t } = useTranslation()
+  const elapsed = useElapsed(since)
   const stages: readonly string[] = opening ? ['listing', 'opening'] : discovering ? ['listing'] : SCAN_STAGES
   // Scanning the source is the first stage of every flow; its own sub-steps are not listed.
   const at = stages.indexOf(SOURCE_SCAN.includes(count.stage) ? stages[0]! : count.stage)
@@ -224,7 +225,8 @@ export default function ConverterOverlay() {
   const importStage = operation?.import_context?.step
   const isSourceOnly = isOpening || isDiscovering
   const title = t(isOpening ? 'open.backgroundTitle' : isDiscovering ? importStage === 'index' ? 'import.indexing' : importStage === 'previewing' ? 'import.preparingPreview' : 'import.backgroundTitle' : 'conv.title')
-  const operations = useSourceOperations().data ?? []
+  // Minimized, the window shows no recent-operations list, so it stops polling it
+  const operations = useSourceOperations(!minimized).data ?? []
   const project = useProject(pid ?? '').data
   const manifest = useTasks().data?.tasks.find((x) => x.manifest.id === 'dicom.convert')?.manifest
   const profiles = (manifest?.settings_schema?.properties as Record<string, { enum?: string[] }> | undefined)?.target_profile?.enum ?? ['generic']
@@ -259,7 +261,7 @@ export default function ConverterOverlay() {
   const scanProgress = useEstimateProgress(scan?.id ?? null).data
   // An operation can run many attempts over days and carries no attempt start, so only a scan started here is timed.
   // server operations count from their creation; a local scan from its start
-  const elapsed = useElapsed(operation ? (isTaskRunPending(operation.status) ? Date.parse(operation.created_at) : null) : scan?.started ?? null)
+  const since = operation ? (isTaskRunPending(operation.status) ? Date.parse(operation.created_at) : null) : scan?.started ?? null
   const inventoryCounts = operation?.summary?.complete && (!isTaskRunPending(operation.status) || linked) ? operation.summary : operation?.progress
   const shownError = error ?? (operation?.problem ? toProblemError(Number(operation.problem.status ?? 500), operation.problem, operation.error ?? t('problemTitle.unknown')) : operation?.error && operation.status !== 'waiting_for_resources' ? new Error(operation.error) : null)
   useEffect(() => {
@@ -591,7 +593,7 @@ export default function ConverterOverlay() {
           {isSourceOnly ? <div className="conv-body">
             {/* opening names the file or folder, not its server path (the path is the tooltip) */}
             <code className="conv-path" title={source ?? undefined}>{isOpening ? source?.split('/').filter(Boolean).at(-1) : source}</code>
-            {working && scanCount ? <ScanPanel opening={isOpening} discovering={isDiscovering} count={operation.stage === 'import_index' ? { stage: 'import_index', done: operation.progress?.done ?? 0, total: operation.progress?.total ?? 0 } : scanCount} elapsed={elapsed} onCancel={cancelScan} onMinimize={c.minimize} /> : operation.stage === 'opened' && operation.status === 'completed' ? <>
+            {working && scanCount ? <ScanPanel opening={isOpening} discovering={isDiscovering} count={operation.stage === 'import_index' ? { stage: 'import_index', done: operation.progress?.done ?? 0, total: operation.progress?.total ?? 0 } : scanCount} since={since} onCancel={cancelScan} onMinimize={c.minimize} /> : operation.stage === 'opened' && operation.status === 'completed' ? <>
               <p>{t('open.prepared')}</p>
               <button type="button" className="btn btn-primary" disabled={busy || prepared.isPending} onClick={showOpen}>{t('open.openPrepared')}</button>
             </> : isDiscovering && operation.status === 'completed' ? <>
@@ -677,7 +679,7 @@ export default function ConverterOverlay() {
                 </div>
               ) : null}
               {working ? (
-                scanCount ? <ScanPanel count={scanCount} elapsed={elapsed} onCancel={cancelScan} onMinimize={c.minimize} onOutput={showLog}>{operation ? <DiscoveryNotes operation={operation} /> : null}</ScanPanel>
+                scanCount ? <ScanPanel count={scanCount} since={since} onCancel={cancelScan} onMinimize={c.minimize} onOutput={showLog}>{operation ? <DiscoveryNotes operation={operation} /> : null}</ScanPanel>
                   : <p role="status">{t('conv.connecting')}</p>
               ) : batchMode && target === 'dataset' ? <>
                 {previewPlan ? <BatchPreview plan={previewPlan} /> : <p role="status">{t('common.loading')}</p>}

@@ -53,7 +53,12 @@ export const useExplorer = create<ExplorerState>()(persist((set) => ({
       void _drop
       return { filter: ids ? { ...rest, itemIds: [...new Set(ids)] } : rest }
     }),
-  toggle: (cid, open) => set((s) => ({ expanded: { ...s.expanded, [cid]: open ?? !s.expanded[cid] } })),
+  // a collapsed case drops its key, so the kept state holds only open cases
+  toggle: (cid, open) =>
+    set((s) => {
+      const { [cid]: was, ...rest } = s.expanded
+      return { expanded: (open ?? !was) ? { ...rest, [cid]: true } : rest }
+    }),
   toggleGroup: (path, open) =>
     set((s) => {
       const { [path]: was, ...rest } = s.collapsed

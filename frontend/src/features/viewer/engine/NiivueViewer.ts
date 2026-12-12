@@ -24,9 +24,7 @@ import { fetchVolume } from './fetchVolume'
 import { LoadGate, type Ticket } from './loadGate'
 import { SLICE_FRAG, SliceRenderer } from './sliceRenderer'
 import { SceneRenderer } from './sceneRenderer'
-import { apply, fromGl, invert4, labelArray, niftiBytes, proxyGrid, resampleNearest, texMatrix, toGl, type Mat, type Vec3 } from './volumeMath'
-
-type Typed = Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array
+import { apply, fromGl, invert4, labelArray, niftiBytes, proxyGrid, resampleNearest, roiStats, texMatrix, toGl, type Full, type Mat, type Vec3 } from './volumeMath'
 
 /** 3D proxy budget: 256×256×300 for the reference volume */
 const PROXY_VOXELS = 24_000_000
@@ -93,16 +91,6 @@ class TiledNiivue extends Niivue {
   }
 }
 
-/** A full-resolution volume kept on the CPU for readouts (the GPU copy lives in SliceRenderer) */
-interface Full {
-  data: Typed
-  dims: Vec3
-  affine: Mat
-  inv: Mat | null
-  slope: number
-  inter: number
-}
-
 async function parse(bytes: ArrayBuffer, name: string): Promise<NVImage> {
   return NVImage.loadFromUrl({ url: name, name, buffer: bytes, colormap: 'gray', trustCalMinMax: false })
 }
@@ -112,7 +100,7 @@ function full(img: NVImage): Full {
   const affine = (hdr.affine as unknown as Mat).map((r) => [...r])
   const slope = hdr.scl_slope && Number.isFinite(hdr.scl_slope) ? hdr.scl_slope : 1
   const inter = Number.isFinite(hdr.scl_inter) ? hdr.scl_inter : 0
-  return { data: img.img as unknown as Typed, dims: [hdr.dims[1] ?? 1, hdr.dims[2] ?? 1, hdr.dims[3] ?? 1], affine, inv: invert4(affine), slope, inter }
+  return { data: img.img as unknown as Full['data'], dims: [hdr.dims[1] ?? 1, hdr.dims[2] ?? 1, hdr.dims[3] ?? 1], affine, inv: invert4(affine), slope, inter }
 }
 
 function sample(v: Full, ijk: Vec3): number | null {
@@ -150,6 +138,9 @@ export class NiivueViewer implements ViewerHandle {
   private wl = 50
   private cursorCbs = new Set<(r: CursorReadout | null) => void>()
   private viewCbs = new Set<(s: ViewState) => void>()
+  private lastView = ''
+  /** NiiVue's 'volume' sampler of its render program (its own uniform parser misses it) */
+  private volumeSampler: { program: WebGLProgram; location: WebGLUniformLocation | null; unit: number } | null = null
   private dirty = { volume: false, draw: false }
   private raf = 0
   private timer3d = 0
@@ -255,15 +246,10 @@ export class NiivueViewer implements ViewerHandle {
     if (stale()) return
     const m = await parse(bytes, `${item.item_id}_mask.nii`)
     const mf = full(m)
-    const labels = labelArray(mf.data)
-    if (!labels) throw new Error('The segmentation does not contain integer labels')
+    const parsed = labelArray(mf.data)
+    if (!parsed) throw new Error('The segmentation does not contain integer labels')
     if (stale()) return
-    // Masks are long runs of one value, so the set is touched only at run boundaries
-    const present = new Set<number>()
-    let prev = -1
-    for (let i = 0; i < labels.length; i++) if (labels[i] !== prev) present.add(prev = labels[i]!)
-    present.delete(0)
-    const values = [...present].sort((a, b) => a - b)
+    const { data: labels, values } = parsed
     const max = values.at(-1) ?? 0
     this.maskMax = max
     this.maskLabels = values
@@ -317,7 +303,8 @@ export class NiivueViewer implements ViewerHandle {
     if (this.raf) return
     this.raf = requestAnimationFrame(() => {
       this.raf = 0
-      if (this.disposed) return
+      // A hidden tab keeps its pending work: setTiles schedules it again once the tab is shown
+      if (this.disposed || !this.canvas.clientWidth) return
       const t0 = performance.now()
       if (this.dirty.volume) this.nv.updateGLVolume()
       else if (this.dirty.draw) this.nv.drawScene()
@@ -435,9 +422,13 @@ export class NiivueViewer implements ViewerHandle {
     gl.bindTexture(gl.TEXTURE_3D, renderer.emptyVolume)
     gl.activeTexture(gl.TEXTURE0)
     // NiiVue's uniform parser omits the first name in `uniform sampler3D volume, overlay`.
-    const volumeSampler = gl.getUniformLocation(shader.program, 'volume')
+    // getUniform is a synchronous GPU readback, so the unit is read once per program.
+    if (this.volumeSampler?.program !== shader.program) {
+      const location = gl.getUniformLocation(shader.program, 'volume')
+      this.volumeSampler = { program: shader.program, location, unit: location ? (gl.getUniform(shader.program, location) as number) : 0 }
+    }
+    const { location: volumeSampler, unit: volumeUnit } = this.volumeSampler
     if (!volumeSampler) return draw()
-    const volumeUnit = gl.getUniform(shader.program, volumeSampler) as number
     gl.uniform1i(volumeSampler, hideCT ? 15 : volumeUnit)
     gl.uniform1f(shader.uniforms.backOpacity!, this.render3d.opacity)
     gl.uniform1f(shader.uniforms.overlays!, this.render3d.mask && !surfaceReady ? nv.volumes.length - 1 : 0)
@@ -547,39 +538,8 @@ export class NiivueViewer implements ViewerHandle {
   }
 
   roiStats(tile: Plane, center: Vec3, radiusMm: number): RoiStats | null {
-    const v = this.image
-    if (!v?.inv || radiusMm <= 0) return null
-    const r = Math.min(radiusMm, 150)
     const axis = PLANE_AXIS[tile]
-    // Voxel size per native axis (column norms of the affine)
-    const size = [0, 1, 2].map((c) => Math.hypot(v.affine[0]![c]!, v.affine[1]![c]!, v.affine[2]![c]!) || 1)
-    const c = apply(v.inv, center)
-    const lo = [0, 1, 2].map((a) => Math.max(0, Math.floor(c[a]! - r / size[a]! - 1)))
-    const hi = [0, 1, 2].map((a) => Math.min(v.dims[a]! - 1, Math.ceil(c[a]! + r / size[a]! + 1)))
-    const halfSlice = this.pixRAS[axis] / 2
-    let n = 0
-    let sum = 0
-    let sq = 0
-    let min = Infinity
-    let max = -Infinity
-    for (let k = lo[2]!; k <= hi[2]!; k++)
-      for (let j = lo[1]!; j <= hi[1]!; j++)
-        for (let i = lo[0]!; i <= hi[0]!; i++) {
-          const p = apply(v.affine, [i, j, k])
-          if (Math.abs(p[axis] - center[axis]) > halfSlice) continue
-          const d2 = [0, 1, 2].reduce((s, a) => (a === axis ? s : s + (p[a]! - center[a]!) ** 2), 0)
-          if (d2 > r * r) continue
-          const val = sample(v, [i, j, k])
-          if (val === null) continue
-          n++
-          sum += val
-          sq += val * val
-          if (val < min) min = val
-          if (val > max) max = val
-        }
-    if (!n) return null
-    const mean = sum / n
-    return { n, mean, sd: Math.sqrt(Math.max(0, sq / n - mean * mean)), min, max, areaMm2: Math.PI * r * r }
+    return this.image ? roiStats(this.image, axis, this.pixRAS[axis] / 2, center, radiusMm) : null
   }
 
   private get crosshair(): Vec3 {
@@ -768,6 +728,12 @@ export class NiivueViewer implements ViewerHandle {
     }
     const mm = this.nv.frac2mm(frac, 0, true)
     const s: ViewState = { planes, ras: [mm[0] ?? 0, mm[1] ?? 0, mm[2] ?? 0] }
+    // Most frames (3D orbit, W/L, label styling) leave the 2D views as they were. Tiles, pans and
+    // the convention are in the key too: measurements are placed from them even when the
+    // crosshair is out of view.
+    const key = JSON.stringify([s, this.tiles, this.nv.planePan, this.nv.opts.isRadiologicalConvention])
+    if (key === this.lastView) return
+    this.lastView = key
     for (const cb of this.viewCbs) cb(s)
   }
 
@@ -778,6 +744,7 @@ export class NiivueViewer implements ViewerHandle {
 
   onView(cb: (s: ViewState) => void): Unsubscribe {
     this.viewCbs.add(cb)
+    this.lastView = ''
     this.emitView()
     return () => this.viewCbs.delete(cb)
   }

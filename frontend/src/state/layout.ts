@@ -57,6 +57,8 @@ interface Store extends LayoutState {
   setPanelContent: (tab: string, has: boolean) => void
   load: (pid: string) => void
   set: (patch: Partial<LayoutState>) => void
+  /** Writes the layout to storage; a sash drag changes the size unsaved and persists once at its end */
+  persist: () => void
   toggle: (k: 'sidebarVisible' | 'panelVisible' | 'inspectorVisible' | 'imageSectionOpen') => void
   showView: (id: string) => void
   showPanelTab: (id: string) => void
@@ -119,6 +121,7 @@ export const useLayout = create<Store>()((set, get) => ({
     set({ ...patch, ...extra })
     save(get())
   },
+  persist: () => save(get()),
   toggle: (k) => get().set({ [k]: !get()[k] }),
   // Clicking the active view's icon collapses the side bar, like VS Code
   showView: (id) => {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, keys, useArchivedTaskRuns, useCase, useJobs, useStaleLive, useProject, useSegmentations, useTaskRuns, useTasks, type TaskEstimate, type TaskInfo, type TaskRunOutput, type TaskRunSummary } from '../../api'
-import { Button, ConfirmInline, Progress, ProblemCard, RadioSeg, RunStatusBadge, fmtAgo, fmtDuration } from '../../lib'
+import { Button, ConfirmInline, Progress, ProblemCard, RadioSeg, RunStatusBadge, fmtAgo, fmtDuration, useDebounced } from '../../lib'
 import { openEditor, registry, toast, useWorkbench, type EditorProps, toastProblem } from '../../shell'
 import { useLayout, useReviewer, useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
@@ -286,16 +286,19 @@ function Body({ pid, info, hidden }: { pid: string; info: TaskInfo; hidden?: boo
     () => selectionFor(mode, explorer, list, { ...(readsMasks && segId ? { seg_id: segId } : {}), ...(m.input === 'source' ? { source } : {}) }),
     [mode, explorer, list, readsMasks, segId, m.input, source],
   )
-  const settings = toSettings(values)
+  const settings = useMemo(() => toSettings(values), [values])
   const errors = check(m.settings_schema, values)
   const invalid = Object.keys(errors).length > 0
+  const typed = useMemo(() => ({ selection, settings }), [selection, settings])
+  const checked = useDebounced(typed)
   const preflight = useQuery({
-    queryKey: keys.taskPreflight(pid, m.id, { selection, settings }),
-    queryFn: () => api.preflightTask(pid, m.id, selection, settings),
+    queryKey: keys.taskPreflight(pid, m.id, checked),
+    queryFn: () => api.preflightTask(pid, m.id, checked.selection, checked.settings),
     enabled: m.input !== 'source' || !!source,
     retry: false,
   })
-  const pre = preflight.data
+  // An answer for inputs the user has since changed must not unlock Run
+  const pre = checked === typed ? preflight.data : undefined
   const runBlocked = invalid
     ? 'reason.fixSettings'
     : m.input === 'source' && !source

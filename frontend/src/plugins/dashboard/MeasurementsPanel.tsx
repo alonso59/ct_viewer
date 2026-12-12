@@ -1,5 +1,5 @@
 // Features of the active item from the selected run, with a robust z against the run's items of the same label.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useFeatures, useProject, useRuns } from '../../api'
@@ -29,17 +29,21 @@ export function MeasurementsPanel() {
   const [wantedLabel, setLabel] = useState<number | null>(null)
   const labelOfItem = (itemRows ?? []).map((f) => f.label)
   const label = wantedLabel ?? runLabels.find((l) => labelOfItem.includes(l.value))?.value ?? runLabels[0]?.value ?? null
-  // Per-feature values of the run for this label (population for the robust z)
-  const population = new Map<string, number[]>()
-  for (const f of all ?? []) {
-    if (f.label !== label || f.value === null) continue
-    const list = population.get(f.feature)
-    if (list) list.push(f.value)
-    else population.set(f.feature, [f.value])
-  }
+  // Per label and feature, the robust z against the run's values
+  const zOf = useMemo(() => {
+    const population = new Map<string, number[]>()
+    for (const f of all ?? []) {
+      if (f.value === null) continue
+      const key = `${f.label}/${f.feature}`
+      const list = population.get(key)
+      if (list) list.push(f.value)
+      else population.set(key, [f.value])
+    }
+    return new Map([...population].map(([key, values]) => [key, robustZ(values)]))
+  }, [all])
   const rows = (itemRows ?? [])
     .filter((f) => f.label === label)
-    .map((f) => ({ ...f, z: f.value === null ? null : robustZ(population.get(f.feature) ?? [])(f.value) }))
+    .map((f) => ({ ...f, z: f.value === null ? null : zOf.get(`${label}/${f.feature}`)?.(f.value) ?? 0 }))
     .sort((a, b) => a.feature.localeCompare(b.feature))
 
   if (!runs.length) return <div className="empty">{t('measurements.noRuns')}</div>

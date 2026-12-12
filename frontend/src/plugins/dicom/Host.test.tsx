@@ -17,7 +17,7 @@ async function mount(selected = false) {
   const record = await api.getSourceOperation('01JSYNTHOPENBACKGROUND00000')
   const cached: SourceOperation = { ...record, status: 'running', stage: 'discovering' }
   const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
-  qc.setQueryData(keys.sourceOperations(), [cached])
+  qc.setQueryData(keys.sourceOperation(cached.operation_id), cached)
   if (selected) {
     useConverter.getState().attach(record.operation_id, true)
     useConverter.setState({ open: false })
@@ -43,7 +43,7 @@ test('restores the explicitly retained ID and minimized preference', async () =>
   qc.clear()
 })
 
-test('close stays closed even while the list still says the operation is running', async () => {
+test('close stays closed even while the cached record still says the operation is running', async () => {
   const { view, qc } = await mount(true)
   act(() => useConverter.getState().close())
   expect(useConverter.getState()).toMatchObject({ open: false, operationId: null })

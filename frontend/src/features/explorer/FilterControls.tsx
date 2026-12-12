@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { API_MODE, CASE_ROLLUPS, PHASES, useProject, useVariables, type Variable } from '../../api'
+import { CASE_ROLLUPS, PHASES, useProject, useVariables, type Variable } from '../../api'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { useExplorer } from './store'
@@ -47,16 +47,17 @@ function RangeFilter({ v, value, onChange }: { v: Variable; value: string | unde
 export function PhaseFilter() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const { filter, setFilter } = useExplorer()
+  const phase = useExplorer((s) => s.filter.phase)
   const vocabulary = useProject(pid).data?.phase_vocabulary ?? []
   const phases = vocabulary.length ? PHASES.filter((p) => vocabulary.includes(p)) : PHASES
-  return <Select label={t('search.phase')} value={filter.phase} options={phases.map((p) => ({ v: p, l: t('search.phaseOption', { code: p, name: t(`phase.${p}`) }) }))} onChange={(phase) => setFilter({ phase })} />
+  return <Select label={t('search.phase')} value={phase} options={phases.map((p) => ({ v: p, l: t('search.phaseOption', { code: p, name: t(`phase.${p}`) }) }))} onChange={(v) => useExplorer.getState().setFilter({ phase: v })} />
 }
 
 export function FilterFields() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const { filter, setFilter, setVarFilter } = useExplorer()
+  const filter = useExplorer((s) => s.filter)
+  const { setFilter, setVarFilter } = useExplorer.getState()
   const vars = filterable(useVariables(pid).data ?? [])
   return (
     <>
@@ -83,12 +84,10 @@ export function FilterFields() {
           <RangeFilter key={`${v.name}:${filter.vars?.[v.name] ?? ''}`} v={v} value={filter.vars?.[v.name]} onChange={(spec) => setVarFilter(v.name, spec)} />
         ),
       )}
-      {API_MODE === 'mock' ? (
-        <label className="check">
-          <input type="checkbox" checked={filter.showExcluded === true} onChange={(e) => setFilter({ showExcluded: e.target.checked })} />
-          {t('search.showExcluded')}
-        </label>
-      ) : null}
+      <label className="check">
+        <input type="checkbox" checked={filter.showExcluded === true} onChange={(e) => setFilter({ showExcluded: e.target.checked })} />
+        {t('search.showExcluded')}
+      </label>
     </>
   )
 }
@@ -96,7 +95,8 @@ export function FilterFields() {
 /** Case-level conditions stay visible even when the filter panel is collapsed. */
 export function ActiveFilterChips() {
   const { t } = useTranslation()
-  const { filter, setFilter, setVarFilter } = useExplorer()
+  const filter = useExplorer((s) => s.filter)
+  const { setFilter, setVarFilter } = useExplorer.getState()
   const chips: { key: string; label: string; clear: () => void }[] = []
   if (filter.phase) chips.push({ key: 'phase', label: t('search.chip', { name: t('search.phase'), value: filter.phase }), clear: () => setFilter({ phase: '' }) })
   if (filter.status) chips.push({ key: 'status', label: t('search.chip', { name: t('search.status'), value: t(`status.${filter.status}`) }), clear: () => setFilter({ status: '' }) })

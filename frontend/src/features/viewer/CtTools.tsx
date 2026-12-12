@@ -3,11 +3,12 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
 
 import { Dialog, IconButton, NumberInput, itemName, modalityText, namedComponent, toolbarKeyDown } from '../../lib'
 import { useViewerSync, type ViewerDisplay, type ViewerTool } from '../../state'
 import { Icon, codicon } from '../../theme'
-import { useViewerLocal } from './local'
+import { useViewerRuntime } from './local'
 import { dicomWindowOf } from './model/wl'
 import { LayoutMenu, OverlayToggles, ResetAndSnapshot, ToolGroup, WindowPresets, useEnabled, useShown } from './Tools'
 
@@ -20,8 +21,8 @@ const MEASURE: { id: ViewerTool; icon: string }[] = [
 
 export function WindowInputs() {
   const { t } = useTranslation()
-  const { ww, wl, setWindow } = useViewerSync()
-  const item = useViewerLocal((s) => s.info?.item)
+  const { ww, wl, setWindow } = useViewerSync(useShallow(({ ww, wl, setWindow }) => ({ ww, wl, setWindow })))
+  const item = useViewerRuntime((s) => s.info?.item)
   const header = item ? dicomWindowOf(item) : null
   const enabled = useEnabled()
   const shown = useShown()
@@ -123,7 +124,7 @@ function tagValue(el: unknown): string {
 /** NIfTI header facts of the item and, on demand, its DICOM tags */
 export function HeaderInfo() {
   const { t } = useTranslation()
-  const info = useViewerLocal((s) => s.info)
+  const info = useViewerRuntime((s) => s.info)
   const enabled = useEnabled()
   const [open, setOpen] = useState(false)
   const [tags, setTags] = useState<Record<string, unknown> | null>(null)

@@ -7,9 +7,8 @@ import { registry, type ViewContribution } from './registry'
 
 function Item({ v }: { v: ViewContribution }) {
   const { t } = useTranslation()
-  const { activeView, sidebarVisible, showView } = useLayout()
+  const current = useLayout((s) => s.activeView === v.id && s.sidebarVisible)
   const badge = v.useBadge?.() ?? null
-  const current = activeView === v.id && sidebarVisible
   return (
     <Tooltip label={t(v.title)} side="right">
       <button
@@ -17,7 +16,7 @@ function Item({ v }: { v: ViewContribution }) {
         className="activitybar-item"
         aria-label={t(v.title)}
         aria-current={current}
-        onClick={() => showView(v.id)}
+        onClick={() => useLayout.getState().showView(v.id)}
       >
         <Icon spec={v.icon} size={24} />
         {badge ? <span className="activitybar-badge">{badge}</span> : null}

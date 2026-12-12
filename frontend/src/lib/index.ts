@@ -13,3 +13,4 @@ export { MODALITY_CHOICES, effectiveModality, modalityKey, modalityText, namedCo
 export { toolbarKeyDown } from './toolbarKeys'
 export { groupScans, scanGroupLabel, type ScanGroup } from './scanGroups'
 export { announce, useAnnounce } from './announce'
+export { useDebounced } from './useDebounced'

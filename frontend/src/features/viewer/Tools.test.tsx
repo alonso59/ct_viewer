@@ -7,12 +7,12 @@ import '../../i18n'
 import { ShellProviders, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 import { OverlayToggles, ToolGroup } from './Tools'
-import { useViewerLocal } from './local'
+import { useViewerRuntime } from './local'
 import type { ViewerHandle } from './model/types'
 
 afterEach(() => {
   useWorkbench.setState({ active: null })
-  useViewerLocal.setState({ active: null })
+  useViewerRuntime.setState({ active: null })
 })
 
 test('no viewer tools on a non-viewer editor (dashboard, settings, empty project)', () => {
@@ -27,7 +27,7 @@ test('a case tab shows them (disabled until its viewer is ready), then the activ
   const ui = () => <ShellProviders><ToolGroup /></ShellProviders>
   const { rerender } = render(ui())
   expect(screen.getByRole('button', { name: /Crosshair/ })).toBeDisabled()
-  useViewerLocal.setState({ active: {} as ViewerHandle })
+  useViewerRuntime.setState({ active: {} as ViewerHandle })
   rerender(ui())
   expect(screen.getByRole('button', { name: /Crosshair/ })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: /pan/ })).toHaveAttribute('aria-pressed', 'false')

@@ -39,12 +39,14 @@ function ContentProbe({ p }: { p: PanelTabContribution }) {
 /** Bottom panel (VS Code): Measurements · Problems · History · Output · Jobs */
 export function Panel() {
   const { t } = useTranslation()
-  const layout = useLayout()
-  const height = layout.panelHeight ?? panelAutoHeight()
+  const visible = useLayout((s) => s.panelVisible)
+  const height = useLayout((s) => s.panelHeight) ?? panelAutoHeight()
+  const activePanelTab = useLayout((s) => s.activePanelTab)
   const start = useRef(height)
-  if (!layout.panelVisible) return null
+  if (!visible) return null
+  const { set, showPanelTab } = useLayout.getState()
   const tabs = registry.panelTabs.filter((p) => registry.allowed(p))
-  const active = tabs.find((p) => p.id === layout.activePanelTab) ?? tabs[0]
+  const active = tabs.find((p) => p.id === activePanelTab) ?? tabs[0]
   const Body = active?.component
   const maxed = height > window.innerHeight * 0.6
   // one Tab stop on the selected tab; the arrows select the next one (WAI-ARIA tabs)
@@ -54,7 +56,7 @@ export function Panel() {
     const next = to === null ? undefined : tabs[(to + tabs.length) % tabs.length]
     if (!next) return
     e.preventDefault()
-    layout.showPanelTab(next.id)
+    showPanelTab(next.id)
     document.getElementById(`panel-tab-${next.id}`)?.focus()
   }
   return (
@@ -66,24 +68,25 @@ export function Panel() {
         min={100}
         max={window.innerHeight - 200}
         onStart={() => (start.current = height)}
-        onDrag={(d) => layout.set({ panelHeight: Math.min(window.innerHeight - 200, Math.max(100, start.current - d)) })}
-        onReset={() => layout.resetSize('panelHeight')}
+        onDrag={(d) => useLayout.setState({ panelHeight: Math.min(window.innerHeight - 200, Math.max(100, start.current - d)) })}
+        onEnd={() => useLayout.getState().persist()}
+        onReset={() => useLayout.getState().resetSize('panelHeight')}
       />
       <section className="panel" style={{ height }} aria-label={t('shell.panel')}>
         <div className="panel-tabs">
           {/* the tablist holds only tabs; the panel's own buttons sit beside it */}
           <div className="panel-tablist" role="tablist" aria-label={t('shell.panel')} onKeyDown={onTabKey}>
             {tabs.map((p) => (
-              <Tab key={p.id} p={p} selected={p.id === active?.id} onSelect={() => layout.showPanelTab(p.id)} />
+              <Tab key={p.id} p={p} selected={p.id === active?.id} onSelect={() => showPanelTab(p.id)} />
             ))}
           </div>
           <div className="panel-actions">
             <IconButton
               icon={codicon(maxed ? 'chevron-down' : 'chevron-up')}
               label={t(maxed ? 'shell.restorePanel' : 'shell.maximizePanel')}
-              onClick={() => layout.set({ panelHeight: maxed ? null : window.innerHeight - 240 })}
+              onClick={() => set({ panelHeight: maxed ? null : window.innerHeight - 240 })}
             />
-            <IconButton icon={codicon('close')} label={t('shell.closePanel')} onClick={() => layout.set({ panelVisible: false })} />
+            <IconButton icon={codicon('close')} label={t('shell.closePanel')} onClick={() => set({ panelVisible: false })} />
           </div>
         </div>
         {/* focusable, so the keyboard can scroll a tab with nothing focusable in it */}

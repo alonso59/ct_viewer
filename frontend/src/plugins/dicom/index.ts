@@ -1,6 +1,6 @@
 import { createElement, lazy, Suspense, useEffect } from 'react'
 
-import { isViewPid, useSourceOperations } from '../../api'
+import { isViewPid, useSourceOperation } from '../../api'
 import { useWorkbench } from '../../shell'
 import type { FrontendPlugin } from '../host'
 import { useImportWizard } from '../../features/import'
@@ -15,12 +15,11 @@ function ConverterHost() {
   const selected = useConverter((s) => s.operationId)
   const minimized = useConverter((s) => s.minimized)
   const importOpen = useImportWizard((s) => s.pid !== null)
-  const operations = useSourceOperations(!viewOnly).data
+  const restored = useSourceOperation(viewOnly ? null : selected).data
   useEffect(() => {
-    if (viewOnly || open || importOpen || !selected || !operations) return
-    const restored = operations.find((operation) => operation.operation_id === selected)
-    if (restored) useConverter.getState().attach(restored.operation_id, minimized)
-  }, [viewOnly, open, importOpen, operations, selected, minimized])
+    if (viewOnly || open || importOpen || !restored) return
+    useConverter.getState().attach(restored.operation_id, minimized)
+  }, [viewOnly, open, importOpen, restored, minimized])
   return open && !viewOnly ? createElement(Suspense, { fallback: null }, createElement(Overlay, { key: session })) : null
 }
 

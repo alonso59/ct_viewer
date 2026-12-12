@@ -9,7 +9,7 @@ import { CaseEditor, type CaseParams } from './CaseEditor'
 import { ImageSection } from './ImageSection'
 import { LayersSection, WindowSection } from './Inspector'
 import { CursorStatus, WindowStatus } from './StatusItems'
-import { useViewerLocal } from './local'
+import { useViewerRuntime } from './local'
 import { cursorParts } from './readout'
 import type { ViewerContext, ViewerHandle } from './model/types'
 import { isLayoutId, isPlane, visibleViewports } from './model/layouts'
@@ -35,7 +35,7 @@ export type { ViewerContext } from './model/types'
 
 /** Viewer context of the visible case tab, for curation events (`context.viewer`) */
 export function getViewerContext(): ViewerContext | null {
-  return useViewerLocal.getState().active?.snapshot() ?? null
+  return useViewerRuntime.getState().active?.snapshot() ?? null
 }
 
 const segSets = (): SegmentationSet[] => {
@@ -109,7 +109,7 @@ export function registerViewer() {
   registry.status({ id: 'viewer.wl', align: 'right', order: 20, component: WindowStatus })
 
   // A viewer is visible: a case tab or Open mode (shortcuts work in both)
-  const isCase = () => useViewerLocal.getState().active !== null
+  const isCase = () => useViewerRuntime.getState().active !== null
   // `when: 'viewer'` keys need a shown viewer, not DOM focus inside it
   registry.context('viewer', () => useWorkbench.getState().active?.type === 'case' || isCase())
   const both = ['project', 'open'] as const
@@ -130,13 +130,13 @@ export function registerViewer() {
   // Keys act on the view under the pointer, else the view holding focus, else the maximized one;
   // with none of these, Fit fits every visible view and the other keys act on the first one
   const focusedView = () => (document.activeElement?.closest<HTMLElement>('[data-viewport]')?.dataset.viewport ?? null) as ViewportId | null
-  const target = () => useViewerLocal.getState().hovered ?? focusedView() ?? useViewerSync.getState().maximized
+  const target = () => useViewerRuntime.getState().hovered ?? focusedView() ?? useViewerSync.getState().maximized
   const keyTarget = () => {
     const s = useViewerSync.getState()
     return target() ?? visibleViewports(s.layout, s.maximized)[0]
   }
   const fit = () => {
-    const h = useViewerLocal.getState().active
+    const h = useViewerRuntime.getState().active
     const tile = target()
     if (!h) return
     if (tile) h.fitView(tile)
@@ -180,7 +180,7 @@ export function registerViewer() {
       ...(inMenu ? { menuGroup: 1 } : { menu: false }),
       enabled: isCase,
       run: () => {
-        const h = useViewerLocal.getState().active
+        const h = useViewerRuntime.getState().active
         const tile = keyTarget()
         if (h && tile) run(h, tile)
       },
@@ -197,7 +197,7 @@ export function registerViewer() {
     enabled: () => isCase() && isMeasureKind(useViewerSync.getState().tool),
     run: () => {
       const tile = keyTarget()
-      if (tile && isPlane(tile)) useViewerLocal.setState({ pointAt: { tile } })
+      if (tile && isPlane(tile)) useViewerRuntime.setState({ pointAt: { tile } })
     },
   })
   registry.command({ id: 'viewer.restore', title: 'viewer.restore', category: 'cat.viewer', keybinding: 'esc', when: 'viewer', scope: [...both], menu: false, enabled: () => useViewerSync.getState().maximized !== null, run: () => useViewerSync.setState({ maximized: null }) })
@@ -212,8 +212,8 @@ export function registerViewer() {
     keywords: ['kw.hu'],
     menuGroup: 4,
     run: () => {
-      const s = useViewerSync.getState()
-      announce(s.cursor ? cursorParts(s.cursor, { modality: s.activeModality?.value }, i18n.t).join(' · ') : i18n.t('status.cursorIdle'))
+      const { cursor } = useViewerRuntime.getState()
+      announce(cursor ? cursorParts(cursor, { modality: useViewerSync.getState().activeModality?.value }, i18n.t).join(' · ') : i18n.t('status.cursorIdle'))
     },
   })
   registry.command({ id: 'viewer.screenshot', title: 'viewer.screenshot', category: 'cat.viewer', scope: [...both], menuGroup: 1, enabled: isCase, run: () => void screenshot() })

@@ -1,23 +1,24 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
 
 import { IconButton } from '../../lib'
 import { bindingOf, formatChord, registry, runCommand, useWorkbench } from '../../shell'
 import { useViewerSync, WL_PRESETS, type LayoutId, type ViewerTool } from '../../state'
 import { CtIcon, Icon, codicon, ct, type CtIconName, type IconSpec } from '../../theme'
-import { useViewerLocal } from './local'
+import { useViewerLocal, useViewerRuntime } from './local'
 import { ModalityBadge } from './ModalityBadge'
 import { applyAutoWindow } from './window'
 
 /** HU presets fit CT only; any other image gets its percentile window */
 export const useCtWindowing = () => useViewerSync((s) => (s.activeModality?.value ?? 'CT') === 'CT')
 export function autoWindow() {
-  const handle = useViewerLocal.getState().active
+  const handle = useViewerRuntime.getState().active
   if (handle) applyAutoWindow(handle)
 }
 
 // Enabled while a viewer is visible: a case tab or Open mode
-export const useEnabled = () => useViewerLocal((s) => s.active !== null)
+export const useEnabled = () => useViewerRuntime((s) => s.active !== null)
 /** The viewer group is shown only while the active editor is a viewer (a case
  *  tab, also while it loads, or Open mode); other editors leave the tool bar empty */
 export const useShown = () => {
@@ -99,7 +100,7 @@ export function LayoutMenu() {
 
 export function OverlayToggles() {
   const { t } = useTranslation()
-  const { overlay, outline, crosshair, set } = useViewerSync()
+  const { overlay, outline, crosshair, set } = useViewerSync(useShallow(({ overlay, outline, crosshair, set }) => ({ overlay, outline, crosshair, set })))
   const linkZoom = useViewerLocal((s) => s.linkZoom)
   const enabled = useEnabled()
   const shown = useShown()
@@ -117,7 +118,7 @@ export function OverlayToggles() {
 
 export function WindowPresets() {
   const { t } = useTranslation()
-  const { preset, ww, wl, setPreset, customPresets, setWindow } = useViewerSync()
+  const { preset, ww, wl, setPreset, customPresets, setWindow } = useViewerSync(useShallow(({ preset, ww, wl, setPreset, customPresets, setWindow }) => ({ preset, ww, wl, setPreset, customPresets, setWindow })))
   const enabled = useEnabled()
   const custom = customPresets.find((p) => p.ww === ww && p.wl === wl)
   const ctWindowing = useCtWindowing()
@@ -177,7 +178,7 @@ export function ResetAndSnapshot() {
 
 /** PNG of the visible viewports as rendered by the engine (download, no network) */
 export async function screenshot() {
-  const blob = await useViewerLocal.getState().active?.screenshot()
+  const blob = await useViewerRuntime.getState().active?.screenshot()
   if (!blob) return
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

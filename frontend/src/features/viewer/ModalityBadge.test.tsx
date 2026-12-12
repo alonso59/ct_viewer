@@ -6,7 +6,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import '../../i18n'
 import { ShellProviders, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
-import { useViewerLocal } from './local'
+import { useViewerRuntime } from './local'
 import { ModalityBadge } from './ModalityBadge'
 import type { ViewerHandle } from './model/types'
 import { WindowPresets } from './Tools'
@@ -21,7 +21,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   useWorkbench.setState({ active: null })
-  useViewerLocal.setState({ active: null })
+  useViewerRuntime.setState({ active: null })
   useViewerSync.setState({ activeModality: null, customPresets: [] })
 })
 
@@ -48,7 +48,7 @@ test('an assumed modality is marked and can be changed', () => {
 
 test('HU presets only for CT; any other image gets the percentile window', () => {
   const defaultWindow = vi.fn((): [number, number] => [800, 300])
-  useViewerLocal.setState({ active: { defaultWindow } as unknown as ViewerHandle })
+  useViewerRuntime.setState({ active: { defaultWindow } as unknown as ViewerHandle })
   show('MR')
   render(<ShellProviders><WindowSection /></ShellProviders>)
   expect(screen.queryByRole('button', { name: 'Bone' })).toBeNull()
@@ -60,7 +60,7 @@ test('HU presets only for CT; any other image gets the percentile window', () =>
 test('the Inspector lists the project presets instead of the built-in ones (VW-25)', () => {
   show('CT')
   useViewerSync.setState({ customPresets: [{ name: 'Liver', ww: 150, wl: 90 }] })
-  useViewerLocal.setState({ active: {} as ViewerHandle })
+  useViewerRuntime.setState({ active: {} as ViewerHandle })
   render(<ShellProviders><WindowSection /></ShellProviders>)
   expect(screen.queryByRole('button', { name: 'Bone' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Liver' }))
@@ -68,7 +68,7 @@ test('the Inspector lists the project presets instead of the built-in ones (VW-2
 })
 
 test('the toolbar W/L menu offers Auto for MR', () => {
-  useViewerLocal.setState({ active: { defaultWindow: () => [10, 5] } as unknown as ViewerHandle })
+  useViewerRuntime.setState({ active: { defaultWindow: () => [10, 5] } as unknown as ViewerHandle })
   show('MR')
   render(<ShellProviders><WindowPresets /></ShellProviders>)
   expect(screen.getByText('MR')).toBeInTheDocument() // the badge sits next to W/L

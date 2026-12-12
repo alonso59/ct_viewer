@@ -280,6 +280,7 @@ export interface Api {
   resumeWorkspaceRun(rid: string, body?: RunAttemptControl): Promise<TaskRunStarted>
   retryFailedWorkspaceRun(rid: string, body: RunAttemptControl): Promise<TaskRunStarted>
   startSourceOperation(body: SourceOperationStart): Promise<SourceOperation>
+  /** The newest 50, for the recent-operations list */
   listSourceOperations(): Promise<SourceOperation[]>
   getSourceOperation(id: string): Promise<SourceOperation>
   sourceOperationDetection(id: string): Promise<DetectResult>

@@ -1,4 +1,5 @@
 // Pure volume helpers for the engine: affines, texture mappings, 3D proxy volumes. No NiiVue here.
+import type { RoiStats } from '../model/types'
 
 export type Mat = number[][]
 export type Vec3 = [number, number, number]
@@ -122,15 +123,88 @@ export function niftiBytes(data: Typed, dims: Vec3, affine: Mat, opts: { slope?:
   return buf
 }
 
-/** Integer label volume as the smallest unsigned integer array (null if not integral / negative) */
-export function labelArray(data: ArrayLike<number>): Uint8Array | Uint16Array | null {
-  let max = 0
+/** Integer label volume as the smallest unsigned integer array, with its non-zero labels in
+ *  ascending order (null if not integral / negative) */
+export function labelArray(data: ArrayLike<number>): { data: Uint8Array | Uint16Array; values: number[] } | null {
+  // Masks are long runs of one value, so values are checked and collected at run boundaries only
+  const present = new Set<number>()
+  let prev = NaN
   for (let i = 0; i < data.length; i++) {
     const x = data[i] ?? 0
+    if (x === prev) continue
     if (x < 0 || x !== Math.floor(x) || x > 65535) return null
-    if (x > max) max = x
+    present.add((prev = x))
   }
-  if (data instanceof Uint8Array) return data
-  if (max <= 255) return Uint8Array.from(data)
-  return data instanceof Uint16Array ? data : Uint16Array.from(data)
+  present.delete(0)
+  const values = [...present].sort((a, b) => a - b)
+  const max = values.at(-1) ?? 0
+  if (data instanceof Uint8Array) return { data, values }
+  if (max <= 255) return { data: Uint8Array.from(data), values }
+  return { data: data instanceof Uint16Array ? data : Uint16Array.from(data), values }
+}
+
+/** A volume kept on the CPU at full resolution (readouts, ROI statistics) */
+export interface Full {
+  data: Typed
+  dims: Vec3
+  affine: Mat
+  inv: Mat | null
+  slope: number
+  inter: number
+}
+
+/** Statistics of the voxels within `radiusMm` (at most 150) of `center` whose RAS coordinate
+ *  along `axis` is within `halfSlice` of the centre's */
+export function roiStats(v: Full, axis: 0 | 1 | 2, halfSlice: number, center: Vec3, radiusMm: number): RoiStats | null {
+  if (!v.inv || radiusMm <= 0) return null
+  const r = Math.min(radiusMm, 150)
+  const A = v.affine
+  // Voxel size per native axis (column norms of the affine)
+  const size = [0, 1, 2].map((c) => Math.hypot(A[0]![c]!, A[1]![c]!, A[2]![c]!) || 1)
+  const c = apply(v.inv, center)
+  const lo = [0, 1, 2].map((a) => Math.max(0, Math.floor(c[a]! - r / size[a]! - 1)))
+  const hi = [0, 1, 2].map((a) => Math.min(v.dims[a]! - 1, Math.ceil(c[a]! + r / size[a]! + 1)))
+  // Narrow the native axis that moves most along `axis` to the indices that can reach the slab,
+  // whatever the other two indices are in the box (a margin of one covers rounding)
+  const row = A[axis]!
+  const slab = [0, 1, 2].reduce((best, a) => (Math.abs(row[a]!) > Math.abs(row[best]!) ? a : best), 0)
+  let bLo = row[3]! - center[axis]
+  let bHi = bLo
+  for (const a of [0, 1, 2]) {
+    if (a === slab) continue
+    bLo += Math.min(row[a]! * lo[a]!, row[a]! * hi[a]!)
+    bHi += Math.max(row[a]! * lo[a]!, row[a]! * hi[a]!)
+  }
+  const e1 = (-halfSlice - bHi) / row[slab]!
+  const e2 = (halfSlice - bLo) / row[slab]!
+  lo[slab] = Math.max(lo[slab]!, Math.floor(Math.min(e1, e2)) - 1)
+  hi[slab] = Math.min(hi[slab]!, Math.ceil(Math.max(e1, e2)) + 1)
+  const [u, w] = ([0, 1, 2] as const).filter((a) => a !== axis) as [0 | 1 | 2, 0 | 1 | 2]
+  const ru = A[u]!
+  const rw = A[w]!
+  const [nx, ny] = v.dims
+  let n = 0
+  let sum = 0
+  let sq = 0
+  let min = Infinity
+  let max = -Infinity
+  for (let k = lo[2]!; k <= hi[2]!; k++)
+    for (let j = lo[1]!; j <= hi[1]!; j++)
+      for (let i = lo[0]!; i <= hi[0]!; i++) {
+        // Same operation order as apply(), so the narrowing never changes which voxels count
+        const p = row[0]! * i + row[1]! * j + row[2]! * k + row[3]!
+        if (Math.abs(p - center[axis]) > halfSlice) continue
+        const pu = ru[0]! * i + ru[1]! * j + ru[2]! * k + ru[3]!
+        const pw = rw[0]! * i + rw[1]! * j + rw[2]! * k + rw[3]!
+        if ((pu - center[u]) ** 2 + (pw - center[w]) ** 2 > r * r) continue
+        const val = (v.data[i + j * nx + k * nx * ny] ?? 0) * v.slope + v.inter
+        n++
+        sum += val
+        sq += val * val
+        if (val < min) min = val
+        if (val > max) max = val
+      }
+  if (!n) return null
+  const mean = sum / n
+  return { n, mean, sd: Math.sqrt(Math.max(0, sq / n - mean * mean)), min, max, areaMm2: Math.PI * r * r }
 }

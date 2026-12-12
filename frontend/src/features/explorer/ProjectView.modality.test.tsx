@@ -3,7 +3,7 @@
 // without one shows the project default, marked as assumed.
 import * as RTooltip from '@radix-ui/react-tooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useMemo } from 'react'
 
 import '../../i18n'
@@ -12,6 +12,9 @@ import { DEMO_PID } from '../../api/mock/server'
 import { useWorkbench } from '../../shell'
 import { ProjectView } from './ProjectView'
 import { useExplorer } from './store'
+
+// The real API, as far as the filter controls can tell: none of them depends on the mock
+vi.mock('../../api', async (original) => ({ ...(await original<typeof import('../../api')>()), API_MODE: 'http' }))
 
 // Lay out all rows in jsdom; scroll geometry is verified in the browser.
 vi.mock('@tanstack/react-virtual', () => ({
@@ -68,6 +71,9 @@ test('scans left out upstream stay hidden until "show excluded" is on', async ()
   const scans = () => screen.getAllByRole('treeitem').filter((r) => r.classList.contains('pv-item'))
   await screen.findAllByText(/^Scan \d+ · /, {}, { timeout: 3_000 })
   expect(scans()).toHaveLength(real.items.length)
-  act(() => useExplorer.getState().setFilter({ showExcluded: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Show items excluded upstream' }))
   await waitFor(() => expect(scans()).toHaveLength(real.items.length + 1))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Show items excluded upstream' }))
+  await waitFor(() => expect(scans()).toHaveLength(real.items.length))
 })

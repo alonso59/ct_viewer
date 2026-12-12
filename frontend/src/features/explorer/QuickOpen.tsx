@@ -9,7 +9,7 @@ import { openFromExplorer } from './navigate'
 export function QuickOpenCases({ query, close }: { query: string; close: () => void }) {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const { data } = useCases(pid, { showExcluded: true })
+  const { data } = useCases(pid)
   const q = query.trim().toLowerCase().replace(/^case_?/, '')
   const list = (data ?? []).filter((c) => !q || c.case_id.includes(q) || (c.patient_id ?? '').toLowerCase().includes(q)).slice(0, 50)
   return (

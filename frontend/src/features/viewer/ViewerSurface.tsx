@@ -1,13 +1,14 @@
 // One case tab's viewer: a single engine canvas under the viewport frames.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
 
 import type { ItemRecord, LabelDef } from '../../api'
 import { effectiveModality, modalityKey, namedComponent, Progress, useAnnounce } from '../../lib'
 import { useViewerSync, WL_PRESETS } from '../../state'
 import { Icon, codicon } from '../../theme'
 import { createViewer, hasWebgl2, VolumeFetchError } from './engine'
-import { useViewerLocal } from './local'
+import { useViewerLocal, useViewerRuntime } from './local'
 import { useItemMemory } from './memory'
 import { fetchMesh } from './meshes'
 import { isPlane, visibleViewports } from './model/layouts'
@@ -38,10 +39,6 @@ export interface SurfaceProps {
 /** Focus handling of the viewer's container: `when: 'viewer'` shortcuts fire while it has focus */
 export const viewerFocusProps: HTMLAttributes<HTMLDivElement> = {
   tabIndex: -1,
-  onFocus: () => useViewerSync.setState({ viewerFocused: true }),
-  onBlur: (e) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) useViewerSync.setState({ viewerFocused: false })
-  },
   onPointerDown: (e) => {
     if (!(e.target as HTMLElement).closest('button, input, select')) e.currentTarget.focus()
   },
@@ -73,8 +70,9 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
   const space = useRef(false)
   const prev = useRef<{ geometry: ItemRecord['geometry']; ras: Vec3; modality: string } | null>(null)
 
-  const v = useViewerSync()
+  const v = useViewerSync(useShallow(({ layout, maximized, ww, wl, display, labelVisibility, labelOpacity, outline, overlay, overlayOpacity, resetToken, measureClear }) => ({ layout, maximized, ww, wl, display, labelVisibility, labelOpacity, outline, overlay, overlayOpacity, resetToken, measureClear })))
   const local = useViewerLocal()
+  const hovered = useViewerRuntime((s) => s.hovered)
   const labelsRef = useRef(labels)
   useEffect(() => {
     labelsRef.current = labels
@@ -202,7 +200,15 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
   useEffect(() => {
     if (!handle) return
     const offView = handle.onView(setView)
-    const offCursor = handle.onCursor((c) => useViewerSync.setState({ cursor: c && c.label ? { ...c, labelName: labelsRef.current.find((l) => l.value === c.label)?.name } : c }))
+    const offCursor = handle.onCursor((c) => {
+      const last = useViewerRuntime.getState().cursor
+      const labelName = c?.label ? labelsRef.current.find((l) => l.value === c.label)?.name : undefined
+      // Skip repeats, e.g. no readout on every move over the 3D view
+      const same = c === last || (!!c && !!last && c.value === last.value && c.label === last.label && labelName === last.labelName
+        && c.ijk.every((x, i) => x === last.ijk[i]) && c.ras.every((x, i) => x === last.ras[i]))
+      if (same) return
+      useViewerRuntime.setState({ cursor: c && c.label ? { ...c, labelName } : c })
+    })
     return () => {
       offView()
       offCursor()
@@ -244,9 +250,9 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
   }, [handle, v.resetToken, active])
   useEffect(() => {
     if (active && handle) {
-      useViewerLocal.setState({ active: handle, info: { item, tags } })
+      useViewerRuntime.setState({ active: handle, info: { item, tags } })
       return () => {
-        if (useViewerLocal.getState().active === handle) useViewerLocal.setState({ active: null, info: null })
+        if (useViewerRuntime.getState().active === handle) useViewerRuntime.setState({ active: null, info: null })
       }
     }
   }, [active, handle, item, tags])
@@ -269,13 +275,16 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
     setMeasures({ ...mine, items: [...mine.items, draft], draft: null })
   }
   // From the keyboard: a point at the crosshair of the requested view
+  const pointAt = useEffectEvent((tile: Plane) => {
+    const tool = useViewerSync.getState().tool
+    if (view && isMeasureKind(tool)) addPoint(tool, { tile, ras: view.ras })
+  })
   useEffect(() => {
     if (!active) return
-    return useViewerLocal.subscribe((s, prev) => {
-      const tool = useViewerSync.getState().tool
-      if (s.pointAt && s.pointAt !== prev.pointAt && view && isMeasureKind(tool)) addPoint(tool, { tile: s.pointAt.tile, ras: view.ras })
+    return useViewerRuntime.subscribe((s, prev) => {
+      if (s.pointAt && s.pointAt !== prev.pointAt) pointAt(s.pointAt.tile)
     })
-  })
+  }, [active])
 
   // Surface meshes are fetched only once requested, for the labels the decoded mask holds
   const maskLabels = load.maskLabels
@@ -441,22 +450,19 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
             hasMask={hasMask}
             canSurface={!!meshUrl}
             maximized={v.maximized === id}
-            onMaximize={() => v.set({ maximized: v.maximized === id ? null : id })}
+            onMaximize={() => useViewerSync.setState({ maximized: v.maximized === id ? null : id })}
             onFit={() => handle?.fitView(id)}
             onGoto={(i) => isPlane(id) && handle?.goto(id as Plane, i)}
             meshState={meshState}
-            probe={local.scene3d.annotations !== 'none' && load.phase === 'ready' && active && local.hovered === id && isPlane(id) ? <ProbeReadout /> : null}
+            probe={local.scene3d.annotations !== 'none' && load.phase === 'ready' && active && hovered === id && isPlane(id) ? <ProbeReadout /> : null}
             bodyProps={{
               onPointerDown: onPointerDown(id),
               onPointerMove,
               onPointerUp,
               onPointerCancel: onPointerUp,
               onLostPointerCapture: onPointerUp,
-              onPointerEnter: () => useViewerLocal.setState({ hovered: id }),
-              onPointerLeave: () => {
-                useViewerSync.setState({ cursor: null })
-                if (useViewerLocal.getState().hovered === id) useViewerLocal.setState({ hovered: null })
-              },
+              onPointerEnter: () => useViewerRuntime.setState({ hovered: id }),
+              onPointerLeave: () => useViewerRuntime.setState((s) => ({ cursor: null, hovered: s.hovered === id ? null : s.hovered })),
               onWheel: onWheel(id),
             }}
           />

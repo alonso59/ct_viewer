@@ -1,11 +1,11 @@
 // A run's lesions and training profile: the volume distribution with the size bin cuts, per bin the
 // counts, probabilities, patch budget, role priors and patch sizes. Edits recompute the profile from
 // the run's measured lesions (no volume is read) and can be saved as named variants.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, useSaveVoiProfile, useVoiProfile, useVoiProfiles, type VoiProfileSettings } from '../../api'
-import { Button, NumberInput, ProblemCard } from '../../lib'
+import { Button, NumberInput, ProblemCard, useDebounced } from '../../lib'
 import { openEditor, toast } from '../../shell'
 import { parsePercentiles, percentilesOf, type Values } from './model'
 
@@ -26,15 +26,6 @@ interface ProfileJson {
   suggested_patch_role_priors_by_size_bin: Record<string, Record<Role, number>>
   heuristic_patch_recommendations: Record<string, { recommended_min_patch_extent: number[]; recommended_context_patch_extent: number[]; recommended_min_patch_vox?: number[] }>
   warnings?: string[]
-}
-
-function useDebounced<T>(value: T, ms = 300): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return v
 }
 
 const pct = (p: number | undefined) => (p === undefined ? '—' : `${Math.round(p * 1000) / 10} %`)

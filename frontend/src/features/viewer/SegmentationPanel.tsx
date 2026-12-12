@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
 
 import { useProject, useSegmentations, useSetSegmentationLabelActive, type LabelDef } from '../../api'
 import { Dialog, ProblemCard, problemMessage } from '../../lib'
@@ -15,7 +16,7 @@ export default function SegmentationPanel() {
   const project = useProject(pid)
   const query = useSegmentations(pid)
   const sets = query.data ?? []
-  const viewer = useViewerSync()
+  const viewer = useViewerSync(useShallow(({ segChoice, activeItemScope, shownSeg, activeItemId, chooseSeg, set }) => ({ segChoice, activeItemScope, shownSeg, activeItemId, chooseSeg, set })))
   const selected = shownSet(sets, segChoiceFor(viewer.segChoice, pid, viewer.activeItemScope) ?? viewer.shownSeg ?? project.data?.default_seg)
   const change = useSetSegmentationLabelActive(pid)
   const [search, setSearch] = useState('')

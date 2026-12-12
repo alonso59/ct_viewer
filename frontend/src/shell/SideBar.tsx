@@ -8,15 +8,18 @@ import { Sash } from './Sash'
 
 export function SideBar() {
   const { t } = useTranslation()
-  const layout = useLayout()
-  const start = useRef(layout.sidebarWidth)
+  const visible = useLayout((s) => s.sidebarVisible)
+  const width = useLayout((s) => s.sidebarWidth)
+  const activeView = useLayout((s) => s.activeView)
+  const imageSectionOpen = useLayout((s) => s.imageSectionOpen)
+  const start = useRef(width)
   const views = registry.views.filter((v) => registry.allowed(v))
-  const view = views.find((v) => v.id === layout.activeView) ?? views[0]
-  if (!layout.sidebarVisible || !view) return null
+  const view = views.find((v) => v.id === activeView) ?? views[0]
+  if (!visible || !view) return null
   const { component: View, actions: Actions } = view
   return (
     <>
-      <aside className="sidebar" style={{ width: layout.sidebarWidth }} aria-label={t(view.title)}>
+      <aside className="sidebar" style={{ width }} aria-label={t(view.title)}>
         <div className="sidebar-header">
           <span>{t(view.title)}</span>
           <div className="sidebar-header-actions">{Actions ? <Actions /> : null}</div>
@@ -29,13 +32,13 @@ export function SideBar() {
             <button
               type="button"
               className="sidebar-section-toggle"
-              aria-expanded={layout.imageSectionOpen}
-              onClick={() => layout.toggle('imageSectionOpen')}
+              aria-expanded={imageSectionOpen}
+              onClick={() => useLayout.getState().toggle('imageSectionOpen')}
             >
-              <Icon spec={codicon(layout.imageSectionOpen ? 'chevron-down' : 'chevron-right')} />
+              <Icon spec={codicon(imageSectionOpen ? 'chevron-down' : 'chevron-right')} />
               {t('view.image')}
             </button>
-            {layout.imageSectionOpen
+            {imageSectionOpen
               ? registry.imageSection.map(({ id, component: C }) => <C key={id} />)
               : null}
           </section>
@@ -44,12 +47,13 @@ export function SideBar() {
       <Sash
         direction="v"
         label={t('shell.resizeSidebar')}
-        value={layout.sidebarWidth}
+        value={width}
         min={200}
         max={640}
-        onStart={() => (start.current = layout.sidebarWidth)}
-        onDrag={(d) => layout.set({ sidebarWidth: Math.min(640, Math.max(200, start.current + d)) })}
-        onReset={() => layout.resetSize('sidebarWidth')}
+        onStart={() => (start.current = width)}
+        onDrag={(d) => useLayout.setState({ sidebarWidth: Math.min(640, Math.max(200, start.current + d)) })}
+        onEnd={() => useLayout.getState().persist()}
+        onReset={() => useLayout.getState().resetSize('sidebarWidth')}
       />
     </>
   )

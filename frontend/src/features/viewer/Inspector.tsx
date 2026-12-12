@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
 
 import { useProject, useSegmentations } from '../../api'
 import { NumberInput } from '../../lib'
@@ -31,7 +32,7 @@ function Layers() {
   const pid = useWorkbench((s) => s.pid) ?? ''
   const project = useProject(pid).data
   const sets = useSegmentations(pid).data ?? []
-  const v = useViewerSync()
+  const v = useViewerSync(useShallow(({ shownSeg, segChoice, activeItemScope, labelVisibility, labelOpacity, overlay, overlayOpacity, set, chooseSeg, toggleLabel }) => ({ shownSeg, segChoice, activeItemScope, labelVisibility, labelOpacity, overlay, overlayOpacity, set, chooseSeg, toggleLabel })))
   const segmentation = shownSet(sets, v.shownSeg ?? segChoiceFor(v.segChoice, pid, v.activeItemScope) ?? project?.default_seg)
   const active = segmentation?.seg_id ?? ''
   const labels = shownLabels(project?.label_map ?? [], segmentation)
@@ -108,7 +109,7 @@ export function WindowSection() {
 
 function WindowLevel() {
   const { t } = useTranslation()
-  const { ww, wl, setWindow, setPreset, preset, customPresets } = useViewerSync()
+  const { ww, wl, setWindow, setPreset, preset, customPresets } = useViewerSync(useShallow(({ ww, wl, setWindow, setPreset, preset, customPresets }) => ({ ww, wl, setWindow, setPreset, preset, customPresets })))
   const ctWindowing = useCtWindowing()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -14,7 +14,7 @@ import { useLoadBudget } from '../budget'
 import { defaultItem } from '../CaseEditor'
 import { registerViewer } from '../index'
 import { LayersSection, WindowSection } from '../Inspector'
-import { useViewerLocal } from '../local'
+import { useViewerRuntime } from '../local'
 import { isLayoutId } from '../model/layouts'
 import { CursorStatus, WindowStatus } from '../StatusItems'
 import { LayoutMenu, OverlayToggles, ResetAndSnapshot, ToolGroup, WindowPresets } from '../Tools'
@@ -71,13 +71,12 @@ export function Harness() {
 
   useEffect(() => {
     useWorkbench.setState({ pid: DEMO_PID, active: { type: 'case', caseId } })
-    useViewerSync.setState({ viewerFocused: true })
   }, [caseId])
 
   // Bench hook (harness/bench.mjs)
   useEffect(
     () => {
-      return useViewerLocal.subscribe((s) => {
+      return useViewerRuntime.subscribe((s) => {
         ;(window as unknown as { __viewer?: unknown }).__viewer = s.active
       })
     },

@@ -90,7 +90,8 @@ export function Grid({ columns, rows, sort, onSort }: {
     if (i < 0) return
     virt.scrollToIndex(i, { align: 'center' })
   }, [focusCase, flat, virt])
-  const keys = useRowKeys(flat.map((f) => f.key))
+  const rowIds = useMemo(() => flat.map((f) => f.key), [flat])
+  const keys = useRowKeys(rowIds)
   const openMenu = useCellMenu((s) => s.open)
   // A variable cell keeps its column and value; the rest of the row opens without them
   const menu = (e: MouseEvent<HTMLElement>, target: Omit<CellTarget, 'x' | 'y'>) => {

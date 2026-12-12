@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, keys, type ItemFilter, type ItemPage } from '../../api'
-import { ProblemCard } from '../../lib'
+import { ProblemCard, useDebounced } from '../../lib'
 import { parseIds } from './model'
 
 type Row = ItemPage['items'][number]
@@ -31,18 +31,17 @@ export function ItemPicker({ pid, value, onChange, onBusyChange }: { pid: string
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const selected = useMemo(() => new Set(parseIds(value)), [value])
   useEffect(() => () => { version.current++; onBusyChange?.(false) }, [onBusyChange])
-  useEffect(() => { if (grid.current) grid.current.scrollTop = 0 }, [filters, pageSize, cursors])
-  useEffect(() => {
-    if (search.trim() === (filters.q ?? '')) return
-    const timer = setTimeout(() => {
-      setFilters((old) => old.q === search.trim() ? old : { ...old, q: search.trim() || undefined })
-      setCursors([])
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [search, filters.q])
-  const filter: ItemFilter = { ...filters, cursor: cursors.at(-1), limit: pageSize }
+  const typed = useMemo(() => (search.trim() ? { ...filters, q: search.trim() } : filters), [filters, search])
+  const applied = useDebounced(typed, 250)
+  const [pagedFilter, setPagedFilter] = useState(applied)
+  if (pagedFilter !== applied) {
+    setPagedFilter(applied)
+    setCursors([])
+  }
+  useEffect(() => { if (grid.current) grid.current.scrollTop = 0 }, [applied, pageSize, cursors])
+  const filter: ItemFilter = { ...applied, cursor: cursors.at(-1), limit: pageSize }
   const { data, error, isFetching, refetch } = useQuery({ queryKey: keys.items(pid, filter), queryFn: () => api.listItems(pid, filter), retry: false })
-  const selectionPending = isFetching || search.trim() !== (filters.q ?? '')
+  const selectionPending = isFetching || typed !== applied
   const rows = data?.items ?? []
   const groups = new Map<string, Row[]>()
   for (const row of rows) {
@@ -50,7 +49,7 @@ export function ItemPicker({ pid, value, onChange, onBusyChange }: { pid: string
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(row)
   }
-  const update = (patch: Partial<ItemFilter>) => { setFilters({ ...filters, ...patch }); setCursors([]) }
+  const update = (patch: Partial<ItemFilter>) => setFilters({ ...filters, ...patch })
   const toggle = (ids: string[], checked: boolean) => {
     const next = new Set(selected)
     for (const id of ids) { if (checked) next.add(id); else next.delete(id) }
@@ -62,7 +61,7 @@ export function ItemPicker({ pid, value, onChange, onBusyChange }: { pid: string
     return next
   })
   const pageIds = rows.map((row) => row.item_id)
-  const filterKey = JSON.stringify(filters)
+  const filterKey = JSON.stringify(applied)
   const matchingIds = bulk?.key === filterKey ? bulk.ids : null
   const allChecked = !!matchingIds?.length && matchingIds.length === data?.total && matchingIds.every((id) => selected.has(id))
   const someChecked = (matchingIds ?? pageIds).some((id) => selected.has(id))
@@ -70,7 +69,7 @@ export function ItemPicker({ pid, value, onChange, onBusyChange }: { pid: string
     const current = ++version.current
     setSelectionIntent(checked); onBusyChange?.(true); setSelectionError(null)
     try {
-      const ids = await api.listItemIds(pid, filters)
+      const ids = await api.listItemIds(pid, applied)
       if (current !== version.current) return
       setBulk({ key: filterKey, ids })
       toggle(ids, checked)

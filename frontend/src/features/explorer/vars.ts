@@ -13,13 +13,20 @@ export const colorable = (vars: Variable[]) => columnable(vars).filter(isCategor
 
 const CAT_COLORS = 8
 
-/** Stable colour per level: levels sorted by value, cycling through --cat-1..8 */
-export function levelColor(v: Variable, value: VariableValue): string | null {
-  if (value === null || value === '') return null
-  const levels = (v.profile.levels ?? []).map((l) => l.value).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  const i = levels.indexOf(String(value))
-  return i < 0 ? null : `var(--cat-${(i % CAT_COLORS) + 1})`
+const byLevel = new Intl.Collator('en', { numeric: true })
+
+/** Stable colour per level: levels sorted by value, cycling through --cat-1..8; in legend order */
+export function levelColors(v: Variable): Map<string, string> {
+  const colors = new Map<string, string>()
+  const levels = (v.profile.levels ?? []).map((l) => l.value).sort(byLevel.compare)
+  levels.forEach((l, i) => {
+    if (!colors.has(l)) colors.set(l, `var(--cat-${(i % CAT_COLORS) + 1})`)
+  })
+  return colors
 }
+
+export const levelColor = (colors: Map<string, string>, value: VariableValue): string | null =>
+  value === null || value === '' ? null : colors.get(String(value)) ?? null
 
 export function formatValue(v: Variable | undefined, value: VariableValue): string {
   if (value === null || value === '') return '—'

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, isTaskRunPending, keys, useVoiRunResults, type TaskRunStatus, type VoiResult, type VoiResultsQuery, type VoiScanRow, type VoiSummary } from '../../api'
-import { Button, ItemName, ProblemCard, RadioSeg, fmt1, parseItemId } from '../../lib'
+import { Button, ItemName, ProblemCard, RadioSeg, fmt1, parseItemId, useDebounced } from '../../lib'
 import { toast } from '../../shell'
 import { boxMode, effectiveBox, fmtSize, regionOf, resampleOf, WARNING_CODES, type Values } from './model'
 import ProfilePanel from './Profile'
@@ -33,15 +33,6 @@ interface Nav {
 }
 
 const START: Nav = { view: null, q: '', confidence: null, review: false, warning: '', case: null, offset: 0 }
-
-function useDebounced<T>(value: T, ms = 300): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return v
-}
 
 const autoView = (s: VoiSummary | undefined): 'scans' | 'cases' => (s && s.n_cases > 0 && s.n_scans / s.n_cases >= SCANS_PER_CASE ? 'cases' : 'scans')
 const n0 = (n: number) => n.toLocaleString()

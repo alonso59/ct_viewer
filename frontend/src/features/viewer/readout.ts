@@ -3,7 +3,9 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
-import { useViewerSync, type CursorReadout } from '../../state'
+import { useViewerSync } from '../../state'
+import { useViewerRuntime } from './local'
+import type { CursorReadout } from './model/types'
 import { isCt } from './model/wl'
 
 export interface ReadoutOptions {
@@ -22,7 +24,7 @@ export function cursorParts(c: CursorReadout, { modality, emptyLabel = false }: 
 /** The readout of the store's cursor, or null when the pointer is outside the views */
 export function useCursorText(emptyLabel = false): string | null {
   const { t } = useTranslation()
-  const cursor = useViewerSync((s) => s.cursor)
+  const cursor = useViewerRuntime((s) => s.cursor)
   const modality = useViewerSync((s) => s.activeModality?.value)
   return cursor ? cursorParts(cursor, { modality, emptyLabel }, t).join(' · ') : null
 }

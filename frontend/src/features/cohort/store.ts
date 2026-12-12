@@ -114,7 +114,11 @@ export const useCohort = create<CohortState>()(persist((set) => ({
   })),
   setGroup: (group) => set({ group }),
   togglePin: (name) => set((s) => ({ pinned: s.pinned.includes(name) ? s.pinned.filter((p) => p !== name) : [...s.pinned, name] })),
-  toggleExpanded: (caseId, open) => set((s) => ({ expanded: { ...s.expanded, [caseId]: open ?? !s.expanded[caseId] } })),
+  // a collapsed case drops its key, so the kept state holds only open cases
+  toggleExpanded: (caseId, open) => set((s) => {
+    const { [caseId]: was, ...rest } = s.expanded
+    return { expanded: (open ?? !was) ? { ...rest, [caseId]: true } : rest }
+  }),
   addVarValue: (name, value) => set((s) => {
     const values = Array.isArray(value) ? value : [value]
     const cur = s.filters.vars[name] ?? []

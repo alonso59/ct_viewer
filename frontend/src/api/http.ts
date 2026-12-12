@@ -738,7 +738,7 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     resumeWorkspaceRun: (rid, body) => unwrap(client.POST('/api/v1/task-runs/{rid}/resume', { params: { path: { rid } }, body })),
     retryFailedWorkspaceRun: (rid, body) => unwrap(client.POST('/api/v1/task-runs/{rid}/retry-failed', { params: { path: { rid } }, body })),
     startSourceOperation: (body) => unwrap(client.POST('/api/v1/source-operations', { body })),
-    listSourceOperations: () => allPages((cursor) => unwrap(client.GET('/api/v1/source-operations', { params: { query: { cursor, limit: 50 } } }))),
+    listSourceOperations: async () => (await unwrap(client.GET('/api/v1/source-operations', { params: { query: { limit: 50 } } }))).items,
     sourceOperationDetection: (oid) => unwrap(client.GET('/api/v1/source-operations/{oid}/detection', { params: { path: { oid } } })),
     saveSourceImport: (oid, body) => unwrap(client.POST('/api/v1/source-operations/{oid}/import-draft', { params: { path: { oid } }, body })),
     prepareSourceImport: (oid, body) => unwrap(client.POST('/api/v1/source-operations/{oid}/import-preview', { params: { path: { oid } }, body })),

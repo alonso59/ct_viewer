@@ -115,6 +115,8 @@ export class SliceRenderer {
   private labMtx: Mat4 = new Float32Array(16)
   private step: [number, number, number] = [0, 0, 0]
   private invert = false
+  /** Uniform locations per program: prepare() runs for every 2D tile on every frame */
+  private locations = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>()
   private slab: { mode: number; half: [number, number, number] } = { mode: 0, half: [0, 0, 0] }
   private linear = true
   private planeProgram: WebGLProgram | null = null
@@ -245,7 +247,12 @@ export class SliceRenderer {
     gl.activeTexture(gl.TEXTURE0)
     const prev = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null
     gl.useProgram(program)
-    const u = (n: string) => gl.getUniformLocation(program, n)
+    const locations = this.locations.get(program) ?? new Map<string, WebGLUniformLocation | null>()
+    this.locations.set(program, locations)
+    const u = (n: string) => {
+      if (!locations.has(n)) locations.set(n, gl.getUniformLocation(program, n))
+      return locations.get(n) ?? null
+    }
     gl.uniform1i(u('rwImage'), UNIT.image)
     gl.uniform1i(u('rwLabel'), UNIT.label)
     gl.uniform1i(u('rwLut'), UNIT.lut)
