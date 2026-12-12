@@ -1,9 +1,9 @@
 # Radiology Workbench
 
 Local-first, browser-based CT workbench for dataset inspection, segmentation visualization (read-only),
-curation and radiomics. QuPath-style layout in a VS Code shell (GitHub Dark) with a 3D Slicer-style 2×2 viewer.
+curation and radiomics, with a 2×2 CT viewer. Layout and theme: [docs/frontend/UI_SHELL.md](docs/frontend/UI_SHELL.md).
 
-> **Status:** v3 rewrite in progress; see [docs/product/ROADMAP.md](docs/product/ROADMAP.md).
+> **Status:** see [docs/product/ROADMAP.md](docs/product/ROADMAP.md).
 > Documentation starts at [docs/INDEX.md](docs/INDEX.md). The v2 app and the original DICOM converter are kept locally in `legacy/` as read-only reference (not in git after tag `legacy-reference`).
 
 ## Quick start (development)

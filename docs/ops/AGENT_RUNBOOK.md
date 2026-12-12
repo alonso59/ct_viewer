@@ -6,8 +6,8 @@ Depends: product/ROADMAP.md.
 
 ## How it works
 
-- **Integration branch:** `v3`. Each lane works on its own branch in its own **git worktree**, so parallel sessions never share a working copy.
-- **Integrator:** the VS Code session. At the end of every step it merges the lane branches into `v3`, runs all checks, and stops for your approval (AGENTS.md workflow rule).
+- **Integration branch:** `main`. Each lane works on its own branch in its own **git worktree**, so parallel sessions never share a working copy.
+- **Integrator:** the VS Code session. At the end of every step it merges the lane branches into `main`, runs all checks, and stops for your approval (AGENTS.md workflow rule).
 - **Gate you cannot skip:** the P7 test of the native release on the remote server.
 - For long shell runs, switch the permission mode with `Shift+Tab` so the agent is not blocked on every edit.
 
@@ -25,17 +25,7 @@ Every lane may also tick its own lines in `product/ROADMAP.md`.
 
 | Step | Lane | Branch | Runs in | Owns |
 |---|---|---|---|---|
-| 0 | Bootstrap | `v3` | VS Code | Repo root, skeletons (done) |
-| 1 | P0.5 design + prototype | `lane/1-design` | VS Code | `frontend/**` except `frontend/src/features/viewer/engine/**` |
-| 1 | P1 backend core | `lane/1-backend` | Shell A | `backend/**` |
-| 2 | P2 shell + explorer | `lane/2-shell` | VS Code | `frontend/**` except `features/{viewer,curation,radiomics,dashboard}/**` |
-| 2 | P1b + P4-BE + P5-BE + P6-BE | `lane/2-backend` | Shell A | `backend/app/{variables,ingest,projects,curation,radiomics,analytics}/**`, `backend/tools/make_fixtures.py`, their routers in `backend/app/api/v1/`, their tests |
-| 2 | P3 viewer | `lane/2-viewer` | Shell B | `frontend/src/features/viewer/**`, `backend/app/imaging/mesh*` |
-| 3 | P4-FE + P6-FE | `lane/3-curation-dashboard` | VS Code | `frontend/src/features/{curation,dashboard}/**` |
-| 3 | P5-FE radiomics form | `lane/3-radiomics-ui` | Shell A | `frontend/src/features/radiomics/**` |
-| 3 | P7-prep packaging | `lane/3-packaging` | Shell B | `Dockerfile`, `.dockerignore`, `README.md` |
-| 4 | P7 remote verification | `v3` | Shell (remote server) | `scripts/**`, `docs/ops/DEPLOYMENT.md` (§Native) |
-| P7b | Waves 1–4, sequential | `v3` | one Claude shell session (user decision 2026-09-24) | per wave, see §P7b |
+| 4 | P7 remote verification | `main` | Shell (remote server) | `scripts/**`, `docs/ops/DEPLOYMENT.md` (§Native) |
 | 5 | P8 Electron | `lane/5-electron` | VS Code | `desktop/**` |
 
 Shared files that only the integrator edits: `Makefile`, `backend/pyproject.toml` dependency list, `frontend/package.json`/lockfile (lanes may add dependencies in their own branch; the integrator resolves lockfile conflicts at merge), `AGENTS.md`, `docs/INDEX.md`.
@@ -44,8 +34,8 @@ Shared files that only the integrator edits: `Makefile`, `backend/pyproject.toml
 
 ```bash
 cd <repo root>
-git worktree add "../wt/A" -b lane/<step>-A v3    # Shell A
-git worktree add "../wt/B" -b lane/<step>-B v3    # Shell B
+git worktree add "../wt/A" -b lane/<step>-A main  # Shell A
+git worktree add "../wt/B" -b lane/<step>-B main  # Shell B
 cd "../wt/A" && claude                           # then paste the lane prompt
 ```
 
@@ -79,7 +69,7 @@ Steps 0 to 3b, P7b, P7c and the P7c addendum are done; their prompts are frozen 
 
 ```text
 [LANE RULES]
-Lane: P7. You are on the remote no-sudo server. Branch: v3 (after I merge Step 3).
+Lane: P7. You are on the remote no-sudo server. Branch: main.
 Read: docs/ops/DEPLOYMENT.md, docs/ops/TESTING.md, docs/product/NFR.md.
 Owns: scripts/**, docs/ops/DEPLOYMENT.md (§Native only).
 1. Prepare and deploy a native release (scripts/rw-native.py prepare, then deploy).

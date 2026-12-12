@@ -179,4 +179,4 @@ Same host, data and tool as §S1 evidence; results `build/verification/p7i-s8/*.
 - Discovery stops gaining past 4 parsers: the coordinator's SQLite writes and result decoding dominate (profiled: parsing and JSON conversion are ~85% of serial discovery).
 - Conda: a fresh `conda create -n … python=3.12` plus `pip install -e 'plugins/dicom[yaml]'` installs without backend dependencies (SimpleITK 2.5.7, isal 1.9.1 resolved); `rw-dicom convert` of the 1,600-slice set took 4.5 s with 4 workers and a re-run reused all 8 series in 1.9 s.
 - Verification of this revision: `make check` (1,391 backend and 579 frontend tests, lint, typecheck, dead code, API types, bundle budget, requirements) and 25 Chromium e2e cases (converter, converter-recovery, g2-dicom, tasks-dicom, import-background, console) pass; the §Release gates cases are among them.
-- Still open: B06 lanes other than local ext4 (NFS, SMB, Docker Desktop); peak temporary disk; repeated large runs; the product image build and udocker run (CI).
+- Still open: B06 lanes other than local ext4 (NFS, SMB, Docker Desktop); peak temporary disk; repeated large runs; the product image build (CI).

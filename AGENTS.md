@@ -7,8 +7,8 @@ Entry point for Claude Code and Codex: global rules and routing only. Facts live
 Local-first, browser-based CT workbench: inspect NIfTI and DICOM volumes (single
 files open without a project), visualize segmentations (never edited in place),
 curate datasets, run tasks (DICOM conversion, metadata analyzers, radiomics,
-segmentation models such as nnU-Net), and review feature QC in a dashboard. QuPath-style layout in a VS Code shell (GitHub Dark,
-codicons) with a 3D Slicer-style 2×2 CT viewer.
+segmentation models such as nnU-Net), and review feature QC in a dashboard, around a 2×2 CT viewer. Layout and theme:
+`docs/frontend/UI_SHELL.md`.
 
 ## Start here
 
