@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 // PHS-01/04 helpers.
-import { guessAccept, guessRun, phaseOptions } from './model'
-
-test('phase options fall back to the default vocabulary', () => {
-  expect(phaseOptions(['NC', 'ART'])).toEqual(['NC', 'ART'])
-  expect(phaseOptions([])).toContain('NP')
-})
+import { guessAccept, guessRun } from './model'
 
 test('a guess can be accepted only from the active analyzer run', () => {
   expect(guessRun({ source: 'analyzer:R1' }, 'R1')).toBe('R1')

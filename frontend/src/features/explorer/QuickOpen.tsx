@@ -5,13 +5,14 @@ import { useCases } from '../../api'
 import { PhaseChip, StatusIcon } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { openFromExplorer } from './navigate'
+import { caseMatches } from './store'
 
 export function QuickOpenCases({ query, close }: { query: string; close: () => void }) {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
   const { data } = useCases(pid)
   const q = query.trim().toLowerCase().replace(/^case_?/, '')
-  const list = (data ?? []).filter((c) => !q || c.case_id.includes(q) || (c.patient_id ?? '').toLowerCase().includes(q)).slice(0, 50)
+  const list = (data ?? []).filter((c) => caseMatches(c, q)).slice(0, 50)
   return (
     <Command.Group heading={t('palette.cases')}>
       {list.map((c) => (

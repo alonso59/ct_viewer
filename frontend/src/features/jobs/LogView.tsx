@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { LogLine } from '../../api'
-import { ProblemCard } from '../../lib'
+import { ProblemCard, saveBlob } from '../../lib'
 import { toast } from '../../shell'
 import { Icon, codicon } from '../../theme'
 
@@ -78,13 +78,7 @@ export function LogView({ lines, first = 0, name, empty, loading = false, error,
       toast({ message: t('output.copyFailed') })
     }
   }
-  const download = () => {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([`${text()}\n`], { type: 'text/plain' }))
-    a.download = `${name.replace(/[^\w.-]+/g, '_')}.log`
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
+  const download = () => saveBlob(`${name.replace(/[^\w.-]+/g, '_')}.log`, new Blob([`${text()}\n`], { type: 'text/plain' }))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--sp-2)', padding: 'var(--sp-1) var(--sp-3)' }}>

@@ -5,7 +5,6 @@ import {
   defaultForm,
   featureCount,
   fromWire,
-  isSelectable,
   optionsByGroup,
   parseList,
   setFeatures,
@@ -143,12 +142,6 @@ describe('optionsByGroup / helpers', () => {
     expect([...g.keys()]).toEqual(schema.groups.map((x) => x.id))
     expect(g.get('discretization')?.map((o) => o.name)).toEqual(['binWidth', 'binCount'])
     expect([...g.values()].flat().length).toBe(schema.options.length)
-  })
-
-  test('isSelectable follows availability', () => {
-    const byName = Object.fromEntries(schema.filters.map((f) => [f.name, isSelectable(f)]))
-    expect(byName.LBP3D).toBe(false)
-    expect(byName.Original).toBe(true)
   })
 
   test('setters are immutable', () => {

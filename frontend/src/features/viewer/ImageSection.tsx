@@ -8,16 +8,15 @@ import { ItemName, PhaseChip, ProblemCard } from '../../lib'
 import { runCommand, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 
-/** `00100020` → `0010,0020` */
-const tagName = (k: string) => [k.slice(0, 4), k.slice(4)].join(',')
-
-/** DICOM JSON Model element → a short text value */
-const tagText = (v: unknown): string => {
-  const vals = (v as { Value?: unknown[] } | null)?.Value ?? []
-  return vals
-    .map((x) => (typeof x === 'object' && x !== null ? ((x as { Alphabetic?: string }).Alphabetic ?? JSON.stringify(x)) : String(x)))
-    .join('\\')
-    .slice(0, 120)
+/** DICOM JSON Model tags as `[gggg,eeee, VR, text]` rows (PS3.18 F.2: `Value` array, `Alphabetic` person names) */
+export function tagRows(json: Record<string, unknown>): [string, string, string][] {
+  return Object.entries(json)
+    .filter(([k]) => /^[0-9A-F]{8}$/.test(k))
+    .map(([k, v]) => {
+      const el = (v ?? {}) as { vr?: string; Value?: unknown[] }
+      const text = (el.Value ?? []).map((x) => (typeof x === 'object' && x !== null ? ((x as { Alphabetic?: string }).Alphabetic ?? JSON.stringify(x)) : String(x))).join('\\')
+      return [`${k.slice(0, 4)},${k.slice(4)}`, el.vr ?? '', text]
+    })
 }
 
 /** DICOM tags only on demand (they can hold PHI); `search` keeps the tags whose number or text contains it */
@@ -27,9 +26,9 @@ export function DicomTags({ pid, iid, search = '' }: { pid: string; iid: string;
   if (q.error) return <ProblemCard error={q.error} onRetry={() => void q.refetch()} />
   if (!q.data) return <span className="muted">{t('common.loading')}</span>
   const needle = search.trim().toLowerCase()
-  const rows = Object.entries(q.data)
-    .filter(([k]) => /^[0-9A-F]{8}$/.test(k))
-    .filter(([k, v]) => !needle || `${tagName(k)} ${tagText(v)}`.toLowerCase().includes(needle))
+  const rows = tagRows(q.data)
+    .map(([name, vr, text]) => [name, vr, text.slice(0, 120)] as const)
+    .filter(([name, , text]) => !needle || `${name} ${text}`.toLowerCase().includes(needle))
   // A reconstructed sidecar must not pass as a real DICOM header
   const partial = (q.data._provenance as { fidelity?: string } | undefined)?.fidelity === 'partial'
   return (
@@ -41,11 +40,11 @@ export function DicomTags({ pid, iid, search = '' }: { pid: string; iid: string;
       ) : null}
       <table className="table mono small">
         <tbody>
-          {rows.map(([k, v]) => (
-            <tr key={k}>
-              <td>{tagName(k)}</td>
-              <td>{(v as { vr?: string }).vr ?? ''}</td>
-              <td>{tagText(v)}</td>
+          {rows.map(([name, vr, text]) => (
+            <tr key={name}>
+              <td>{name}</td>
+              <td>{vr}</td>
+              <td>{text}</td>
             </tr>
           ))}
         </tbody>

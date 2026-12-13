@@ -3,8 +3,8 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { CURATION_STATUSES, PHASES, useProject, type ColorBy, type GlobalFilters, type Variable } from '../../api'
-import { NumberInput, toolbarKeyDown } from '../../lib'
+import { CURATION_STATUSES, type ColorBy, type GlobalFilters, type Variable } from '../../api'
+import { NumberInput, toolbarKeyDown, useProjectPhases } from '../../lib'
 import { Icon, codicon } from '../../theme'
 import { useDashboardStore, useTableDashboard } from './store'
 import { useLabelName, usePid, useVisibleVariables } from './views/common'
@@ -84,14 +84,13 @@ function VarFilter({ v, value, onChange }: { v: Variable; value: string[]; onCha
 export function FilterBar({ tableId, labels, trailing }: { tableId: string; labels: number[]; trailing?: ReactNode }) {
   const { t } = useTranslation()
   const pid = usePid()
-  const project = useProject(pid).data
   const { filters, colorBy, filterVars } = useTableDashboard(tableId)
   const setFilters = useDashboardStore((s) => s.setFilters)
   const patch = useDashboardStore((s) => s.patch)
   const vars = useVisibleVariables()
   const categorical = vars.filter((v) => v.type === 'categorical')
   const labelName = useLabelName()
-  const phases = project?.phase_vocabulary.length ? project.phase_vocabulary : PHASES
+  const phases = useProjectPhases(pid)
 
   const list = (k: ListKey): string[] => ((filters[k] ?? []) as (string | number)[]).map(String)
   const setList = (k: ListKey, v: string[]) => {

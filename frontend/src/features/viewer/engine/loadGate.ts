@@ -3,7 +3,7 @@
 // finishes last never replaces the newer image and a repeated `setMeshes` never adds a mesh twice.
 
 /** Thrown when a ticket's signal was aborted (callers ignore it like a fetch abort) */
-export const abortError = () => new DOMException('The load was superseded', 'AbortError')
+const abortError = () => new DOMException('The load was superseded', 'AbortError')
 
 export interface Ticket {
   /** true while this is the newest ticket, the gate is open and the signal is not aborted */

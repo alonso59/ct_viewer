@@ -8,7 +8,7 @@ import { itemName } from '../lib'
 import { registry, useWorkbench, type EditorParams } from '../shell'
 
 /** `parts` from the most specific to the least; the app name comes last */
-export function useDocumentTitle(...parts: (string | null | undefined)[]) {
+function useDocumentTitle(...parts: (string | null | undefined)[]) {
   const { t } = useTranslation()
   const title = [...parts, t('app.title')].filter(Boolean).join(' — ')
   useEffect(() => {

@@ -11,7 +11,6 @@ import { DEMO_PID } from '../../api/mock/server'
 import { useWorkbench } from '../../shell'
 import { useSettings, useViewerSync } from '../../state'
 import { ProjectView } from './ProjectView'
-import { SearchView } from './SearchView'
 import { useExplorer } from './store'
 import * as navigation from './navigate'
 
@@ -33,9 +32,9 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks())
 
-function mount(view = <ProjectView />) {
+function mount() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const result = render(<QueryClientProvider client={qc}><RTooltip.Provider>{view}</RTooltip.Provider></QueryClientProvider>)
+  const result = render(<QueryClientProvider client={qc}><RTooltip.Provider><ProjectView /></RTooltip.Provider></QueryClientProvider>)
   return { ...result, qc }
 }
 
@@ -110,9 +109,10 @@ test('PHS-03 / DB-04: phase hides other scan rows and intersects the dashboard s
   await waitFor(() => expect(itemRows()).toHaveLength(detail.items.length))
 })
 
-test('VAR-10: Search and Project use the same controls and keep their conditions', async () => {
-  const { unmount } = mount(<SearchView />)
+test('VAR-10: the Explorer keeps its conditions when it is shown again', async () => {
+  const { unmount } = mount()
   fireEvent.change(screen.getByRole('combobox', { name: 'Phase' }), { target: { value: 'NP' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
   const age = await screen.findByRole('textbox', { name: 'patient_age minimum' })
   fireEvent.change(age, { target: { value: '40' } })
   fireEvent.blur(age)
@@ -123,6 +123,16 @@ test('VAR-10: Search and Project use the same controls and keep their conditions
   expect(screen.getByRole('button', { name: 'Remove filter: patient_age: 40..' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
   expect(await screen.findByRole('textbox', { name: 'patient_age minimum' })).toHaveValue('40')
+})
+
+test('the phase filter offers the project vocabulary, custom phases included', async () => {
+  const project = await api.getProject(DEMO_PID)
+  vi.spyOn(api, 'getProject').mockResolvedValue({ ...project, phase_vocabulary: ['NC', 'EA', 'PV', 'LATE', 'UNK'] })
+  mount()
+  const phase = screen.getByRole('combobox', { name: 'Phase' })
+  await waitFor(() => expect([...phase.querySelectorAll('option')].map((o) => o.value)).toEqual(['', 'NC', 'EA', 'PV', 'LATE', 'UNK']))
+  // a code with no name of its own shows the code
+  expect(phase.querySelector('option[value="LATE"]')).toHaveTextContent('LATE · LATE')
 })
 
 test('PHS-01: case and scan phases stay read-only and colored during navigation', async () => {

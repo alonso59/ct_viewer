@@ -109,7 +109,7 @@ export function bootstrap() {
     run: () => useSettings.getState().set({ theme: useSettings.getState().theme === 'light' ? 'dark' : 'light' }),
   })
   // Every activity-bar view and panel tab has a command (checked by the registry test)
-  const viewKeys: Record<string, string> = { project: 'mod+shift+e', search: 'mod+shift+f' }
+  const viewKeys: Record<string, string> = { project: 'mod+shift+e' }
   for (const v of registry.views)
     cmd({ id: `view.show.${v.id}`, title: v.title, category: 'cat.showView', keybinding: viewKeys[v.id], writes: v.writes, run: () => useLayout.getState().set({ activeView: v.id, sidebarVisible: true }) })
   for (const p of registry.panelTabs)

@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
 import { useProject, useSegmentations } from '../../api'
-import { NumberInput } from '../../lib'
 import { openEditor, useWorkbench } from '../../shell'
-import { segChoiceFor, useViewerSync, WL_PRESETS } from '../../state'
+import { shownSegId, useViewerSync } from '../../state'
 import { shownLabels, shownSet } from './model/labels'
-import { autoWindow, useCtWindowing, useShown } from './Tools'
+import { usePresetChoices, useShown, WindowFields } from './Tools'
 
 function AllLabels({ checked, mixed, onChange, label }: { checked: boolean; mixed: boolean; onChange: (checked: boolean) => void; label: string }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -33,7 +32,7 @@ function Layers() {
   const project = useProject(pid).data
   const sets = useSegmentations(pid).data ?? []
   const v = useViewerSync(useShallow(({ shownSeg, segChoice, activeItemScope, labelVisibility, labelOpacity, overlay, overlayOpacity, set, chooseSeg, toggleLabel }) => ({ shownSeg, segChoice, activeItemScope, labelVisibility, labelOpacity, overlay, overlayOpacity, set, chooseSeg, toggleLabel })))
-  const segmentation = shownSet(sets, v.shownSeg ?? segChoiceFor(v.segChoice, pid, v.activeItemScope) ?? project?.default_seg)
+  const segmentation = shownSet(sets, shownSegId(v, pid, project?.default_seg))
   const active = segmentation?.seg_id ?? ''
   const labels = shownLabels(project?.label_map ?? [], segmentation)
   const visible = labels.filter((label) => v.labelVisibility[label.value] ?? label.visible).length
@@ -109,41 +108,18 @@ export function WindowSection() {
 
 function WindowLevel() {
   const { t } = useTranslation()
-  const { ww, wl, setWindow, setPreset, preset, customPresets } = useViewerSync(useShallow(({ ww, wl, setWindow, setPreset, preset, customPresets }) => ({ ww, wl, setWindow, setPreset, preset, customPresets })))
-  const ctWindowing = useCtWindowing()
+  const choices = usePresetChoices()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
-        <label className="field">
-          <span className="field-label">{t('viewer.width')}</span>
-          <NumberInput className="input input-sm num" style={{ width: '100%' }} value={ww} onChange={(n) => n != null && setWindow(n, wl)} />
-        </label>
-        <label className="field">
-          <span className="field-label">{t('viewer.level')}</span>
-          <NumberInput className="input input-sm num" style={{ width: '100%' }} value={wl} onChange={(n) => n != null && setWindow(ww, n)} />
-        </label>
+        <WindowFields />
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-        {!ctWindowing ? (
-          <button type="button" className="badge" title={t('viewer.wlAutoHelp')} onClick={autoWindow}>
-            {t('viewer.wlAuto')}
+        {choices.map((c) => (
+          <button key={c.key} type="button" className="badge" title={c.title} aria-pressed={c.on} data-tone={c.on ? 'accent' : undefined} onClick={c.apply}>
+            {c.label}
           </button>
-        ) : customPresets.length ? (
-          customPresets.map((p) => {
-            const on = p.ww === ww && p.wl === wl
-            return (
-              <button key={p.name} type="button" className="badge" aria-pressed={on} data-tone={on ? 'accent' : undefined} onClick={() => setWindow(p.ww, p.wl)}>
-                {p.name}
-              </button>
-            )
-          })
-        ) : (
-          (Object.keys(WL_PRESETS) as (keyof typeof WL_PRESETS)[]).map((p) => (
-            <button key={p} type="button" className="badge" aria-pressed={preset === p} data-tone={preset === p ? 'accent' : undefined} onClick={() => setPreset(p)}>
-              {t(`viewer.preset.${p}`)}
-            </button>
-          ))
-        )}
+        ))}
       </div>
       <span className="muted small">{t('viewer.wlHint')}</span>
     </div>

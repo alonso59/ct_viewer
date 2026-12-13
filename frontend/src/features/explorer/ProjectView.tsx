@@ -1,29 +1,31 @@
 // Study variables drive the row columns and colour; nothing here knows a field name.
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { useQueries, type UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
-  useCase,
+  api,
+  keys,
   useCases,
   useImportHistory,
   useProject,
   useThumbItemId,
   useVariables,
+  type CaseDetail,
   type CaseSummary,
   type ItemRecord,
   type Variable,
 } from '../../api'
-import { effectiveModality, groupScans, ModalityTag, modalityKey, modalityText, namedComponent, PhaseChip, rollupTitle, scanGroupLabel, SliceThumb, StatusIcon, ProblemCard, useAnnounce, type ScanGroup } from '../../lib'
+import { effectiveModality, groupScans, itemLabel, ModalityTag, modalityKey, modalityText, namedComponent, PhaseChip, rollupTitle, scanGroupLabel, SliceThumb, StatusIcon, ProblemCard, useAnnounce, type ScanGroup } from '../../lib'
 import { registry, runCommand, useWorkbench } from '../../shell'
 import { useSettings, useViewerSync } from '../../state'
 import { Icon, codicon, tokenPx } from '../../theme'
 import { CaseMenu, useCaseMenu } from './CaseMenu'
 import { ActiveFilterChips, FilterFields, PhaseFilter } from './FilterControls'
-import { itemLabel } from './itemLabel'
 import { openFromExplorer } from './navigate'
-import { activeFilterCount, useExplorer, useExplorerPrefs, usePrefs } from './store'
+import { activeFilterCount, caseMatches, useExplorer, useExplorerPrefs, usePrefs } from './store'
 import { colorable, columnable, formatValue, levelColor, levelColors } from './vars'
 import './explorer.css'
 
@@ -58,14 +60,9 @@ const rowDomId = (r: Row) =>
 /** Indent of a row below a case, as a CSS variable */
 const depth = (level: number) => ({ '--pv-depth': level - 2 }) as CSSProperties
 
-function ExpandedItems({ caseId, onItems }: { caseId: string; onItems: (cid: string, items: ItemRecord[]) => void }) {
-  const pid = useWorkbench((s) => s.pid) ?? ''
-  const { data } = useCase(pid, caseId)
-  useEffect(() => {
-    if (data) onItems(caseId, data.items)
-  }, [data, caseId, onItems])
-  return null
-}
+/** The items of each expanded case whose detail has loaded; module level, so the result stays stable */
+const itemsByCase = (results: UseQueryResult<CaseDetail>[]) =>
+  Object.fromEntries(results.flatMap((r) => (r.data ? [[r.data.summary.case_id, r.data.items] as const] : [])))
 
 /** The scan's modality, as the viewer shows it: known, or the project default marked as assumed */
 function ItemModality({ item, fallback }: { item: ItemRecord; fallback: string | undefined }) {
@@ -90,12 +87,9 @@ export function ProjectView() {
   const index = useImportHistory(pid).data?.index
   const { q, ...conditions } = filter
   const cases = useCases(pid, conditions)
-  const needle = (q ?? '').trim().toLowerCase()
-  const visibleCases = useMemo(() => needle
-    ? cases.data?.filter((c) => `${c.case_id}\n${c.patient_id ?? ''}`.toLowerCase().includes(needle))
-    : cases.data, [cases.data, needle])
+  const visibleCases = useMemo(() => cases.data?.filter((c) => caseMatches(c, q)), [cases.data, q])
   // a filter's result count is a milestone for screen readers
-  const filtered = activeFilterCount(filter) > 0 || !!needle
+  const filtered = activeFilterCount(filter) > 0 || !!q?.trim()
   useAnnounce(filtered && visibleCases ? t('explorer.caseCount', { count: visibleCases.length }) : null)
   const variables = useVariables(pid).data ?? []
   const prefs = usePrefs(pid)
@@ -103,15 +97,13 @@ export function ProjectView() {
   const columns = prefs.columns.map((n) => byName.get(n)).filter((v): v is Variable => v !== undefined && v.visible)
   const colorVar = prefs.colorBy ? byName.get(prefs.colorBy) : undefined
   const colors = useMemo(() => (colorVar ? levelColors(colorVar) : null), [colorVar])
-  const [itemsByCase, setItemsByCase] = useState<Record<string, ItemRecord[]>>({})
+  const expandedItems = useQueries({
+    queries: Object.keys(expanded).filter((cid) => expanded[cid]).map((cid) => ({ queryKey: keys.case(pid, cid), queryFn: () => api.getCase(pid, cid), enabled: !!pid })),
+    combine: itemsByCase,
+  })
   const [cursor, setCursor] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
-
-  const onItems = useMemo(
-    () => (cid: string, items: ItemRecord[]) => setItemsByCase((m) => (m[cid] === items ? m : { ...m, [cid]: items })),
-    [],
-  )
 
   useEffect(() => {
     if (visibleCases) setOrder(visibleCases.map((c) => c.case_id))
@@ -125,7 +117,7 @@ export function ProjectView() {
     for (const c of visibleCases ?? []) {
       out.push({ kind: 'case', c })
       if (expanded[c.case_id]) {
-        const items = itemsByCase[c.case_id]
+        const items = expandedItems[c.case_id]
         if (!items) {
           out.push({ kind: 'loading', caseId: c.case_id })
           continue
@@ -156,7 +148,7 @@ export function ProjectView() {
       }
     }
     return out
-  }, [visibleCases, expanded, collapsed, itemsByCase, itemIds, phase, showExcluded])
+  }, [visibleCases, expanded, collapsed, expandedItems, itemIds, phase, showExcluded])
 
   // Row heights come from the interface-size tokens, read on every render; the fallback, for a
   // document without the tokens, follows the size too
@@ -409,11 +401,6 @@ export function ProjectView() {
             )
           })}
         </div>
-        {Object.keys(expanded)
-          .filter((k) => expanded[k])
-          .map((cid) => (
-            <ExpandedItems key={cid} caseId={cid} onItems={onItems} />
-          ))}
       </div>
       {/* no count before the cases are in: "0 cases" would be wrong while loading */}
       <div className="muted pv-footer">
@@ -425,7 +412,7 @@ export function ProjectView() {
 }
 
 /** The Explorer shows only the items sent from a dashboard selection; clearable */
-export function ItemFilterChip({ ids }: { ids: string[] }) {
+function ItemFilterChip({ ids }: { ids: string[] }) {
   const { t } = useTranslation()
   return (
     <div className="pv-chip-row">

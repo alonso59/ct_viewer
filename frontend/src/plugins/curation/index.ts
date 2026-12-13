@@ -69,7 +69,7 @@ const hasItem = () => {
   return a?.type === 'case' && a.caseId === activeCaseId && activeItemId !== null
 }
 
-export function registerCuration() {
+function registerCuration() {
   registry.view({ id: 'curation', writes: true, title: 'view.curation', icon: codicon('checklist'), order: 30, component: CurationView })
   registry.view({ id: 'history', title: 'view.history', icon: codicon('history'), order: 50, component: HistoryView })
   registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration })

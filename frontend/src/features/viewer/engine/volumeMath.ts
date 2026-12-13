@@ -1,9 +1,8 @@
 // Pure volume helpers for the engine: affines, texture mappings, 3D proxy volumes. No NiiVue here.
-import type { RoiStats } from '../model/types'
+import type { RoiStats, Vec3 } from '../model/types'
 
 export type Mat = number[][]
-export type Vec3 = [number, number, number]
-type Typed = Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array
+export type Typed = Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array
 
 export function invert4(m: Mat): Mat | null {
   // Gauss-Jordan on a 4×4 (affines are tiny; clarity over speed)

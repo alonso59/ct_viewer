@@ -1,5 +1,6 @@
 // Engine math: texture mappings, 3D proxy grid, NIfTI writer (no WebGL needed)
-import { apply, fromGl, invert4, labelArray, mul4, niftiBytes, proxyGrid, resampleNearest, roiStats, texMatrix, toGl, type Full, type Mat, type Vec3 } from './volumeMath'
+import { apply, fromGl, invert4, labelArray, mul4, niftiBytes, proxyGrid, resampleNearest, roiStats, texMatrix, toGl, type Full, type Mat } from './volumeMath'
+import type { Vec3 } from '../model/types'
 
 const I4: Mat = [
   [1, 0, 0, 0],

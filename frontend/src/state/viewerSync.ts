@@ -25,6 +25,9 @@ export const WL_PRESETS = {
 } as const
 type WlPreset = keyof typeof WL_PRESETS | 'custom'
 
+/** The built-in preset with exactly this window, if any */
+export const presetOf = (ww: number, wl: number) => (Object.keys(WL_PRESETS) as (keyof typeof WL_PRESETS)[]).find((p) => WL_PRESETS[p][0] === ww && WL_PRESETS[p][1] === wl)
+
 /** Display options of the 2D tiles (project `display` or Open-mode defaults) */
 export interface ViewerDisplay {
   invert: boolean
@@ -45,6 +48,11 @@ export function resolveSeg(masks: Record<string, unknown>, chosen: string | unde
 export function segChoiceFor(choices: Record<string, string>, pid: string, scope: ItemScope, hasImported = false): string | undefined {
   const legacy = choices[pid]
   return choices[`${pid}:${scope}`] ?? (scope === 'complete' && (legacy !== 'imported' || hasImported) ? legacy : undefined)
+}
+
+/** The set whose labels the viewer shows: the one on screen, else the stored choice, else the default */
+export function shownSegId(s: Pick<ViewerSyncState, 'shownSeg' | 'segChoice' | 'activeItemScope'>, pid: string, defaultSeg: string | undefined): string | undefined {
+  return s.shownSeg ?? segChoiceFor(s.segChoice, pid, s.activeItemScope) ?? defaultSeg
 }
 
 interface WindowPreset {

@@ -27,16 +27,14 @@
 .case-header-end {
   flex: 1;
 }
+/* The danger fill of .btn-danger on an icon button */
 .icon-btn.recycle-scan-button {
-  background: var(--recycle-button-bg);
-  color: var(--recycle-button-fg);
+  background: var(--btn-danger);
+  color: var(--fg-on-emphasis);
 }
 .icon-btn.recycle-scan-button:hover:not(:disabled) {
-  background: var(--recycle-button-hover);
-  color: var(--recycle-button-fg);
-}
-.icon-btn.recycle-scan-button:active:not(:disabled) {
-  background: var(--recycle-button-active);
+  background: var(--btn-danger-hover);
+  color: var(--fg-on-emphasis);
 }
 .case-id {
   font-weight: var(--fw-semibold);

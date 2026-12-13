@@ -19,7 +19,7 @@ import {
   type UnitSpec,
   type Variable,
 } from '../../../api'
-import { fmtInt, fmtValue, itemName, knownPhase, useRowKeys } from '../../../lib'
+import { fmtInt, fmtValue, itemName, knownPhase, saveBlob, toCsv, useRowKeys, type CsvRows } from '../../../lib'
 import { toast, useWorkbench } from '../../../shell'
 import { Icon, codicon, token } from '../../../theme'
 import { openInContext, openItem } from '../../../features/explorer'
@@ -36,25 +36,13 @@ export function asStatus(s: string | null | undefined): CurationStatus {
   return (CURATION_STATUSES as readonly string[]).includes(s ?? '') ? (s as CurationStatus) : 'not_reviewed'
 }
 
-function download(name: string, href: string) {
-  const a = document.createElement('a')
-  a.href = href
-  a.download = name
-  a.click()
-}
-export type CsvRows = (string | number | null | undefined)[][]
-function downloadCsv(name: string, rows: CsvRows) {
-  const esc = (v: string | number | null | undefined) => {
-    const s = v == null ? '' : String(v)
-    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
-  }
-  const url = URL.createObjectURL(new Blob([`${rows.map((r) => r.map(esc).join(',')).join('\n')}\n`], { type: 'text/csv' }))
-  download(`${name}.csv`, url)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+export type { CsvRows }
 const IMAGE_FILES: Record<ChartImageKind, string> = { png: 'png', 'png-light': 'light.png', svg: 'svg' }
 function downloadImage(name: string, chart: ChartInstance, kind: ChartImageKind) {
-  download(`${name}.${IMAGE_FILES[kind]}`, chartImage(chart, kind))
+  const a = document.createElement('a')
+  a.href = chartImage(chart, kind)
+  a.download = `${name}.${IMAGE_FILES[kind]}`
+  a.click()
 }
 
 function ProblemState({ error }: { error: unknown }) {
@@ -176,7 +164,7 @@ export function ViewFrame({ name, controls, chart, csv, query, empty, children }
           ))
           : null}
         {csv ? (
-          <button type="button" className="icon-btn" title={t('dashboard.exportCsv')} aria-label={t('dashboard.exportCsv')} disabled={!query?.data} onClick={() => downloadCsv(name, csv())}>
+          <button type="button" className="icon-btn" title={t('dashboard.exportCsv')} aria-label={t('dashboard.exportCsv')} disabled={!query?.data} onClick={() => saveBlob(`${name}.csv`, new Blob([toCsv(csv())], { type: 'text/csv' }))}>
             <Icon spec={codicon('export')} />
           </button>
         ) : null}

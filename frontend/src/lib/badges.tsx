@@ -6,7 +6,7 @@ import { Icon } from '../theme'
 
 type Tone = 'ok' | 'warn' | 'error' | 'done' | 'accent' | undefined
 
-export const STATUS_TONE: Record<CaseRollup, Tone> = {
+const STATUS_TONE: Record<CaseRollup, Tone> = {
   accepted: 'ok',
   needs_minor_correction: 'warn',
   wrong_side_suspected: 'warn',
@@ -131,7 +131,7 @@ export const RUN_STATES = [
 ] as const
 export type RunState = (typeof RUN_STATES)[number]
 
-export const RUN_TONE: Record<RunState, Tone> = {
+const RUN_TONE: Record<RunState, Tone> = {
   queued: undefined,
   waiting_for_runner: 'warn',
   waiting_for_resources: 'warn',
@@ -149,7 +149,7 @@ export const RUN_TONE: Record<RunState, Tone> = {
 }
 
 /** Job or run status → the shared state; a job's `succeeded` reads as Completed */
-export function runState(status: string): RunState {
+function runState(status: string): RunState {
   if (status === 'succeeded') return 'completed'
   return (RUN_STATES as readonly string[]).includes(status) ? (status as RunState) : 'failed'
 }

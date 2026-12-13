@@ -197,7 +197,7 @@ export const organLabelsOf = (values: Values, region: Pick<VoiRegion, 'organ'> |
   const chosen = strList(values.organ_labels)
   return chosen?.length ? chosen : [...(region?.organ ?? [])]
 }
-export const DEFAULT_PERCENTILES = [20, 50, 80, 95]
+const DEFAULT_PERCENTILES = [20, 50, 80, 95]
 export const percentilesOf = (values: Values): number[] =>
   Array.isArray(values.bin_percentiles) && values.bin_percentiles.every((p) => typeof p === 'number') && values.bin_percentiles.length
     ? (values.bin_percentiles as number[])

@@ -23,12 +23,8 @@ export function dicomWindowOf(item: Pick<ItemRecord, 'extra'>): [number, number]
 }
 
 /** Right-drag: horizontal = width, vertical = level (up = brighter → lower level) */
-export function dragWindow(start: [number, number], dx: number, dy: number, range: number): [number, number] {
-  // Scale with the data range so MR (0..4000) and CT (−1024..3071) both feel natural
-  const k = Math.max(0.5, range / 1000)
-  const ww = Math.max(1, Math.round(start[0] + dx * 2 * k))
-  const wl = Math.round(start[1] - dy * k)
-  return [ww, wl]
+export function dragWindow(start: [number, number], dx: number, dy: number): [number, number] {
+  return [Math.max(1, Math.round(start[0] + dx * 2)), Math.round(start[1] - dy)]
 }
 
 /**

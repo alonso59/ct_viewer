@@ -19,7 +19,7 @@ test('persists only the selected operation ID and window preference', () => {
 
 test('attaches a server operation without restoring browser-owned progress or source paths', () => {
   useConverter.getState().attach('server-operation', true)
-  expect(useConverter.getState()).toMatchObject({ operationId: 'server-operation', open: true, minimized: true, source: null, scan: null, run: null })
+  expect(useConverter.getState()).toMatchObject({ operationId: 'server-operation', open: true, minimized: true, source: null })
 })
 
 test('starting another draft is explicit and clears the selected reference', () => {

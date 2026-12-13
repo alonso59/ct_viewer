@@ -2,17 +2,16 @@
 // in memory for the visible item only (never persisted).
 import { useTranslation } from 'react-i18next'
 
-import { useViewerSync } from '../../state'
-
 import { angleDeg, distanceMm, type Measurement } from './model/measure'
 import type { Plane, ViewerHandle, ViewState } from './model/types'
+import { useCtWindowing } from './Tools'
 
 const fmt = (v: number, d = 1) => v.toFixed(d)
 
 export function MeasureLayer({ handle, view, items, draft }: { handle: ViewerHandle | null; view: ViewState | null; items: Measurement[]; draft: Measurement | null }) {
   const { t } = useTranslation()
   // ROI statistics are Hounsfield units only on CT; other images have no physical unit
-  const unit = useViewerSync((s) => (s.activeModality?.value ?? 'CT') === 'CT') ? ` ${t('vw.huUnit')}` : ''
+  const unit = useCtWindowing() ? ` ${t('vw.huUnit')}` : ''
   if (!handle || !view) return null
   const visible = [...items, ...(draft ? [draft] : [])].filter((m) => view.planes[m.tile]?.index === m.slice)
   return (

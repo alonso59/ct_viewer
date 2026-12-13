@@ -73,17 +73,14 @@ export const keys = {
   batchPlan: (id: string) => ['source-batches', id] as const,
   sourceOperation: (id: string) => ['source-operations', id] as const,
   sourcePlan: (id: string, attempt: number | null, cursor: string | undefined, action?: 'convert' | 'skip') => ['source-operations', id, 'plan', attempt, cursor, action] as const,
-  workspaceRun: (rid: string) => ['workspace-runs', rid] as const,
   logs: (kind: LogKind, ref: string) => ['logs', kind, ref] as const,
   consoleCommands: () => ['consoleCommands'] as const,
-  estimateProgress: (eid: string) => ['task-estimates', eid] as const,
   layers: (pid: string) => ['project', pid, 'layers'] as const,
   segmentations: (pid: string, removed = false) => removed
     ? ['project', pid, 'segmentations', 'removed'] as const
     : ['project', pid, 'segmentations'] as const,
   taskRuns: (pid: string) => ['project', pid, 'task-runs'] as const,
   archivedTaskRuns: (pid: string) => ['project', pid, 'task-runs', 'archived'] as const,
-  taskRun: (pid: string, rid: string) => ['project', pid, 'task-runs', rid] as const,
   taskRunOutputs: (pid: string, rid: string) => ['project', pid, 'task-runs', rid, 'outputs'] as const,
   taskPreflight: (pid: string, tid: string, selection: unknown) => ['project', pid, 'task-preflight', tid, selection] as const,
 }

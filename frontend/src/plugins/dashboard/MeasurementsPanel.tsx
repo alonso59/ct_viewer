@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useFeatures, useProject, useRuns } from '../../api'
+import { FINISHED, useFeatures, useProject, useRuns } from '../../api'
 import { ItemName, featureUnit, fmt1, fmtValue, robustZ } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
@@ -15,7 +15,7 @@ export function MeasurementsPanel() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
   const iid = useViewerSync((s) => s.activeItemId)
-  const runs = (useRuns(pid).data ?? []).filter((r) => r.status === 'completed' || r.status === 'completed_with_errors')
+  const runs = (useRuns(pid).data ?? []).filter((r) => FINISHED.includes(r.status))
   const [runId, setRunId] = useState<string | null>(null)
   const run = runs.find((r) => r.run_id === runId) ?? runs[0]
   const rid = run?.run_id ?? null

@@ -1,6 +1,6 @@
 // VW-01/04/05/07 pure viewer logic
 import { lutRows, lutWidth, niivueLut, hexToRgb } from './labels'
-import { CROSS, LAYOUT_IDS, isLayoutId, visibleViewports } from './layouts'
+import { CROSS, isLayoutId, visibleViewports } from './layouts'
 import type { LabelStyle } from './types'
 import { dragWindow, isCt, keepsWindow, percentileWindow, sameGeometry, windowToRange } from './wl'
 
@@ -39,7 +39,7 @@ describe('labels (VW-07)', () => {
 
 describe('layouts (VW-01/02/04)', () => {
   test('all layouts known; URL values validated', () => {
-    expect(LAYOUT_IDS).toContain('four-up')
+    expect(isLayoutId('four-up')).toBe(true)
     expect(isLayoutId('conventional')).toBe(true)
     expect(isLayoutId('bogus')).toBe(false)
     expect(isLayoutId(null)).toBe(false)
@@ -77,9 +77,9 @@ describe('window / level (VW-05)', () => {
   })
 
   test('drag: right = wider, up = higher level; width never below 1', () => {
-    expect(dragWindow([400, 50], 10, 0, 1000)).toEqual([420, 50])
-    expect(dragWindow([400, 50], 0, -10, 1000)).toEqual([400, 60])
-    expect(dragWindow([10, 0], -1000, 0, 1000)[0]).toBe(1)
+    expect(dragWindow([400, 50], 10, 0)).toEqual([420, 50])
+    expect(dragWindow([400, 50], 0, -10)).toEqual([400, 60])
+    expect(dragWindow([10, 0], -1000, 0)[0]).toBe(1)
   })
 
   test('percentile window spans the 1st–99th percentile', () => {

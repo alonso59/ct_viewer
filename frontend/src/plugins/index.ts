@@ -12,5 +12,5 @@ import { plugin as regions } from './regions'
 import { plugin as voi } from './voi'
 
 export const FIRST_PARTY: FrontendPlugin[] = [dicom, analyzers, curation, labeling, radiomics, regions, dashboard, nnunet, voi, ...packs]
-export { activatePlugins, isActive, openerOf, type FrontendPlugin } from './host'
+export { activatePlugins, type FrontendPlugin } from './host'
 export { useCurationRuntime } from './curation'

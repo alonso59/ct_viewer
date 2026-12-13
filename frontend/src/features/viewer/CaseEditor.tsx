@@ -23,12 +23,10 @@ export interface CaseParams {
 
 /** Volumes are streamed as the original file bytes */
 const API = '/api/v1'
-export const itemUrl = (pid: string, iid: string, what: 'image' | 'mask') => viewPath(`${API}/projects/${encodeURIComponent(pid)}/items/${encodeURIComponent(iid)}/${what}`)
-export const meshUrlOf = (pid: string, iid: string, seg?: string) => (label: number) =>
-  viewPath(`${API}/projects/${encodeURIComponent(pid)}/items/${encodeURIComponent(iid)}/mesh/${label}?smooth=1${seg ? `&seg=${encodeURIComponent(seg)}` : ''}`)
+const itemUrl = (pid: string, iid: string, what: 'image' | 'mask') => viewPath(`${API}/projects/${encodeURIComponent(pid)}/items/${encodeURIComponent(iid)}/${what}`)
 
 /** Warning codes that mean the image cannot be opened at all */
-export const FATAL_CODES = ['missing_path', 'unreadable_file', 'outside_root']
+const FATAL_CODES = ['missing_path', 'unreadable_file', 'outside_root']
 
 export function defaultItem(items: ItemRecord[]): ItemRecord | undefined {
   const complete = items.filter((i) => i.scope === 'complete' && i.status !== 'excluded_upstream')
@@ -82,7 +80,10 @@ export function CaseEditor({ params, panelId, active }: EditorProps<CaseParams>)
   const segmentation = sets?.find((s) => s.seg_id === segId)
   const mapping = segmentation?.label_mapping
   const removedKey = segmentation?.removed_labels?.join(',') ?? ''
-  const meshUrl = useMemo(() => (label: number) => `${meshUrlOf(pid, iid, segId)(label)}&labels=${encodeURIComponent(removedKey)}`, [pid, iid, segId, removedKey])
+  const meshUrl = useMemo(
+    () => (label: number) => viewPath(`${API}/projects/${encodeURIComponent(pid)}/items/${encodeURIComponent(iid)}/mesh/${label}?smooth=1${segId ? `&seg=${encodeURIComponent(segId)}` : ''}&labels=${encodeURIComponent(removedKey)}`),
+    [pid, iid, segId, removedKey],
+  )
   const labels = useMemo(() => setLabels(project.data?.label_map ?? [], mapping).filter((label) => !segmentation?.removed_labels?.includes(label.value)), [project.data, mapping, segmentation])
   const shown = useMemo(() => (current ? { ...current, mask: current.masks[segId] ?? null } : null), [current, segId])
 

@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next'
 
 import type { ResultRow, TestChoice } from '../../../api'
 import { fmtInt, fmtNum, useRowKeys } from '../../../lib'
+import { fmtP } from '../analysis/model'
 import { ValueFlag } from './common'
 
 export type TestMode = 'auto' | 'default' | 'alternative'
-
-export const fmtP = (p: number | null | undefined) => (p == null ? '—' : p < 0.001 ? p.toExponential(1) : fmtNum(p))
 
 export function TestSwitch({ value, onChange }: { value: TestMode; onChange: (m: TestMode) => void }) {
   const { t } = useTranslation()
@@ -26,14 +25,14 @@ export function TestResult({ choice, row }: { choice?: TestChoice; row: ResultRo
   const test = row?.test ?? choice?.default_test
   return (
     <div className="db-test">
-      <strong>{test ? t(`dashboard.testName.${test}`) : t('dashboard.test.none')}</strong>
+      <strong>{test ? t(`analysis.test.${test}`) : t('dashboard.test.none')}</strong>
       <span className="muted">{row?.reason ?? choice?.reason}</span>
       {row ? (
         <span className="num">
           {t('dashboard.test.stats', {
             n: fmtInt(row.n),
             effect: row.effect != null ? fmtNum(row.effect) : '—',
-            effectName: row.effect_name ? t(`dashboard.effect.${row.effect_name}`) : '',
+            effectName: row.effect_name ? t(`analysis.effect.${row.effect_name}`) : '',
             p: fmtP(row.p),
             q: fmtP(row.q),
           })}

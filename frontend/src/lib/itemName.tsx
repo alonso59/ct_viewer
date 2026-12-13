@@ -30,12 +30,21 @@ export function knownPhase(pid: string, id: string): string | null {
   return c?.items.find((i) => i.item_id === id)?.phase.canonical ?? null
 }
 
+/** "Full" for the complete scan, "VOI L" for a VOI, plain "VOI" when it has no side */
+export const scopeLabel = (t: TFunction, scope: string, side: string): string =>
+  scope === 'complete' ? t('item.full') : side === '-' ? t('item.voi') : t('item.voiSide', { side })
+
 /** "case · phase · scope · side": the phase when known, else the scan number ("Scan 01") */
 export function itemName(id: string, t: TFunction, phase?: string | null): string {
   const p = parseItemId(id)
   if (!p) return id
-  const scope = p.scope === 'complete' ? t('item.full') : t('item.voiSide', { side: p.side })
-  return t('item.name', { case: p.case_id, part: phase ?? t('item.scanShort', { scan: p.scan_idx }), scope })
+  return t('item.name', { case: p.case_id, part: phase ?? t('item.scanShort', { scan: p.scan_idx }), scope: scopeLabel(t, p.scope, p.side) })
+}
+
+/** "Scan 01 · Full" / "Scan 01 · VOI L"; under a scan row only the scope */
+export function itemLabel(it: Pick<ItemRecord, 'scan_idx' | 'scope' | 'side'>, t: TFunction, underScan = false): string {
+  const scope = scopeLabel(t, it.scope, it.side)
+  return underScan ? scope : t('item.label', { scan: it.scan_idx, scope })
 }
 
 /** An item's name in one truncated line; the raw id in the tooltip (copy keeps using the id) */

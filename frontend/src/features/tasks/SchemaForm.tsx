@@ -7,7 +7,7 @@ import { fieldTitle, fields, type FieldSchema } from './schema'
 
 /** Help, default and error are linked to the field; an error shows once the field is left (or chosen),
  *  never while typing */
-export const STATE_ICON = { ready: 'pass-filled', warning: 'warning', unavailable: 'error' } as const
+const STATE_ICON = { ready: 'pass-filled', warning: 'warning', unavailable: 'error' } as const
 
 function Field({ name, schema, required, value, error, onChange, onLeave }: {
   name: string

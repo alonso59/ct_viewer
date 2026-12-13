@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { parseItemId } from '../../lib'
 
-import { type CurationStateRow, type CurationStatus, type ItemRecord, type LabelDef } from '../../api'
+import { isMaskTarget, targetSeg, type CurationStateRow, type CurationStatus, type ItemRecord, type LabelDef } from '../../api'
 
 /** Targets: the whole mask, each label of the project map, VOI mask, side, case */
 export function targetsFor(item: Pick<ItemRecord, 'scope'> | undefined, labels: Pick<LabelDef, 'value' | 'name'>[]): string[] {
@@ -25,11 +25,6 @@ export function targetName(target: string, labels: Pick<LabelDef, 'value' | 'nam
   return key ? t(key) : target
 }
 
-/** Mask targets carry `seg_id` */
-export const isMask = (t: string) => t === 'seg' || t === 'voi_mask' || t.startsWith('label:')
-/** A row's set: mask targets without one mean `imported` */
-const rowSeg = (r: CurationStateRow) => (isMask(r.target) ? (r.seg_id ?? 'imported') : null)
-
 function appliesTo(row: CurationStateRow, itemId: string | null, caseId: string | null): boolean {
   if (row.case_id !== caseId) return false
   if (row.target === 'case') return true
@@ -42,7 +37,7 @@ function appliesTo(row: CurationStateRow, itemId: string | null, caseId: string 
 export function decisionsFor(rows: CurationStateRow[], itemId: string | null, caseId: string | null, seg: string): CurationStateRow[] {
   if (!caseId) return []
   return rows
-    .filter((r) => appliesTo(r, itemId, caseId) && (!isMask(r.target) || rowSeg(r) === seg))
+    .filter((r) => appliesTo(r, itemId, caseId) && (!isMaskTarget(r.target) || targetSeg(r.target, r.seg_id) === seg))
     .sort((a, b) => b.at.localeCompare(a.at))
 }
 
@@ -50,9 +45,9 @@ export function decisionsFor(rows: CurationStateRow[], itemId: string | null, ca
  *  targets have a set */
 /** The current decision for an item (or the case) and target; mask targets per segmentation set */
 export function rowOf(rows: CurationStateRow[], itemId: string | null, caseId: string | null, target: string, seg: string): CurationStateRow | undefined {
-  const want = isMask(target) ? seg : null
+  const want = isMaskTarget(target) ? seg : null
   return rows.find((r) =>
-    r.target === target && appliesTo(r, itemId, caseId) && rowSeg(r) === want,
+    r.target === target && appliesTo(r, itemId, caseId) && targetSeg(r.target, r.seg_id) === want,
   )
 }
 

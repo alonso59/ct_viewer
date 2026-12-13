@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, keys, ReviewerCancelled, useRecycleScan, type ItemRecord } from '../../api'
-import { Dialog, ProblemCard } from '../../lib'
+import { Dialog, ProblemCard, scopeLabel } from '../../lib'
 import { registry } from '../../shell'
 import { Icon, codicon } from '../../theme'
 
@@ -14,7 +14,7 @@ export function RecycleScan({ pid, item, onRecycled }: { pid: string; item: Item
   const [wholeScan, setWholeScan] = useState(false)
   const scope = canRecycleVoi && !wholeScan ? 'voi' : 'scan'
   const buttonLabel = t(scope === 'voi' ? 'recycle.voiButton' : 'recycle.button')
-  const voiName = item.side === '-' ? t('item.voi') : t('item.voiSide', { side: item.side })
+  const voiName = scopeLabel(t, 'voi', item.side)
   const plan = useQuery({ queryKey: keys.recycle(pid, item.item_id, scope), queryFn: () => api.previewRecycle(pid, item.item_id, scope), enabled: open, staleTime: 0 })
   const recycle = useRecycleScan(pid, item.item_id, scope)
   if (registry.readOnly) return null

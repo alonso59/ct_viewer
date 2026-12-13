@@ -2,17 +2,18 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
-import { IconButton } from '../../lib'
+import { IconButton, NumberInput, saveBlob } from '../../lib'
 import { bindingOf, formatChord, registry, runCommand, useWorkbench } from '../../shell'
 import { useViewerSync, WL_PRESETS, type LayoutId, type ViewerTool } from '../../state'
 import { CtIcon, Icon, codicon, ct, type CtIconName, type IconSpec } from '../../theme'
 import { useViewerLocal, useViewerRuntime } from './local'
 import { ModalityBadge } from './ModalityBadge'
+import { isCt } from './model/wl'
 import { applyAutoWindow } from './window'
 
 /** HU presets fit CT only; any other image gets its percentile window */
-export const useCtWindowing = () => useViewerSync((s) => (s.activeModality?.value ?? 'CT') === 'CT')
-export function autoWindow() {
+export const useCtWindowing = () => useViewerSync((s) => isCt({ modality: s.activeModality?.value ?? null }))
+function autoWindow() {
   const handle = useViewerRuntime.getState().active
   if (handle) applyAutoWindow(handle)
 }
@@ -56,7 +57,7 @@ export function ToolGroup() {
   )
 }
 
-export const LAYOUT_ICONS: Record<LayoutId, CtIconName> = {
+const LAYOUT_ICONS: Record<LayoutId, CtIconName> = {
   'four-up': 'layout-four-up',
   conventional: 'layout-conventional',
   'three-mpr': 'layout-three-mpr',
@@ -116,12 +117,65 @@ export function OverlayToggles() {
   )
 }
 
-export function WindowPresets() {
+interface PresetChoice {
+  key: string
+  label: string
+  title?: string
+  values?: readonly [number, number]
+  /** Unset for the percentile window, which is computed, not a fixed choice */
+  on?: boolean
+  apply: () => void
+}
+
+/** W/L choices for the visible image: its percentile window unless CT, else the project presets or the built-in ones */
+export function usePresetChoices(): PresetChoice[] {
   const { t } = useTranslation()
   const { preset, ww, wl, setPreset, customPresets, setWindow } = useViewerSync(useShallow(({ preset, ww, wl, setPreset, customPresets, setWindow }) => ({ preset, ww, wl, setPreset, customPresets, setWindow })))
+  const ctWindowing = useCtWindowing()
+  if (!ctWindowing) return [{ key: 'auto', label: t('viewer.wlAuto'), title: t('viewer.wlAutoHelp'), apply: autoWindow }]
+  if (customPresets.length) return customPresets.map((p) => ({ key: p.name, label: p.name, values: [p.ww, p.wl], on: p.ww === ww && p.wl === wl, apply: () => setWindow(p.ww, p.wl) }))
+  return (Object.keys(WL_PRESETS) as (keyof typeof WL_PRESETS)[]).map((p) => ({ key: p, label: t(`viewer.preset.${p}`), values: WL_PRESETS[p], on: preset === p, apply: () => setPreset(p) }))
+}
+
+/** Width and level inputs: labelled fields in the inspector, compact in the tool bar */
+export function WindowFields({ toolbar = false }: { toolbar?: boolean }) {
+  const { t } = useTranslation()
+  const { ww, wl, setWindow } = useViewerSync(useShallow(({ ww, wl, setWindow }) => ({ ww, wl, setWindow })))
+  const enabled = useEnabled()
+  return (['ww', 'wl'] as const).map((k) => {
+    const width = k === 'ww'
+    const name = toolbar ? t(width ? 'ct.ww' : 'ct.wlLevel') : t(width ? 'viewer.width' : 'viewer.level')
+    const input = (
+      <NumberInput
+        className="input input-sm num"
+        style={toolbar ? undefined : { width: '100%' }}
+        min={width ? 1 : undefined}
+        aria-label={name}
+        disabled={toolbar && !enabled}
+        value={width ? ww : wl}
+        onChange={(n) => n != null && setWindow(width ? n : ww, width ? wl : n)}
+      />
+    )
+    return toolbar ? (
+      <label key={k} className="toolbar-num" title={name}>
+        {t(width ? 'ct.w' : 'ct.l')}
+        {input}
+      </label>
+    ) : (
+      <label key={k} className="field">
+        <span className="field-label">{name}</span>
+        {input}
+      </label>
+    )
+  })
+}
+
+export function WindowPresets() {
+  const { t } = useTranslation()
+  const { preset, ww, wl, customPresets } = useViewerSync(useShallow(({ preset, ww, wl, customPresets }) => ({ preset, ww, wl, customPresets })))
+  const choices = usePresetChoices()
   const enabled = useEnabled()
   const custom = customPresets.find((p) => p.ww === ww && p.wl === wl)
-  const ctWindowing = useCtWindowing()
   const shown = useShown()
   if (!shown) return null
   return (
@@ -135,23 +189,12 @@ export function WindowPresets() {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content className="overlay menu" sideOffset={4} align="start">
-            {!ctWindowing ? (
-              <Menu.Item className="menu-item" title={t('viewer.wlAutoHelp')} onSelect={autoWindow}>
-                {t('viewer.wlAuto')}
+            {choices.map((c) => (
+              <Menu.Item key={c.key} className="menu-item" title={c.title} onSelect={c.apply}>
+                {c.label}
+                {c.values ? <span className="kbd">{t('viewer.wlValues', { ww: c.values[0], wl: c.values[1] })}</span> : null}
               </Menu.Item>
-            ) : customPresets.length
-              ? customPresets.map((p) => (
-                  <Menu.Item key={p.name} className="menu-item" onSelect={() => setWindow(p.ww, p.wl)}>
-                    {p.name}
-                    <span className="kbd">{t('viewer.wlValues', { ww: p.ww, wl: p.wl })}</span>
-                  </Menu.Item>
-                ))
-              : (Object.keys(WL_PRESETS) as (keyof typeof WL_PRESETS)[]).map((p) => (
-                  <Menu.Item key={p} className="menu-item" onSelect={() => setPreset(p)}>
-                    {t(`viewer.preset.${p}`)}
-                    <span className="kbd">{t('viewer.wlValues', { ww: WL_PRESETS[p][0], wl: WL_PRESETS[p][1] })}</span>
-                  </Menu.Item>
-                ))}
+            ))}
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
@@ -180,11 +223,5 @@ export function ResetAndSnapshot() {
 export async function screenshot() {
   const blob = await useViewerRuntime.getState().active?.screenshot()
   if (!blob) return
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  const { activeItemId } = useViewerSync.getState()
-  a.download = `${activeItemId ?? 'viewer'}.png`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  saveBlob(`${useViewerSync.getState().activeItemId ?? 'viewer'}.png`, blob)
 }

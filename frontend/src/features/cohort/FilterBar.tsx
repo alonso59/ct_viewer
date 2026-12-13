@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { PHASES, useProject } from '../../api'
+import { useProjectPhases } from '../../lib'
 import { showFiltersInExplorer } from '../explorer'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
@@ -33,14 +33,13 @@ function TextFilter({ value, onCommit }: { value: string; onCommit: (q: string) 
 export function FilterBar() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const vocabulary = useProject(pid).data?.phase_vocabulary ?? []
+  const phases = useProjectPhases(pid)
   const filters = useCohort((s) => s.filters)
   const removeVarValue = useCohort((s) => s.removeVarValue)
   const setPhase = useCohort((s) => s.setPhase)
   const setQ = useCohort((s) => s.setQ)
   const clearFilters = useCohort((s) => s.clearFilters)
   const setBalance = useCohort((s) => s.setBalance)
-  const phases = vocabulary.length ? PHASES.filter((p) => vocabulary.includes(p)) : PHASES
   const chips: { key: string; label: string; clear: () => void }[] = []
   for (const [name, values] of Object.entries(filters.vars))
     for (const value of values)
@@ -60,7 +59,7 @@ export function FilterBar() {
       <select className="select input-sm" aria-label={t('search.phase')} value={filters.phase} onChange={(e) => setPhase(e.target.value)}>
         <option value="">{t('search.any')}</option>
         {phases.map((p) => (
-          <option key={p} value={p}>{t('search.phaseOption', { code: p, name: t(`phase.${p}`) })}</option>
+          <option key={p} value={p}>{t('search.phaseOption', { code: p, name: t(`phase.${p}`, { defaultValue: p }) })}</option>
         ))}
       </select>
       {chips.map((chip) => (

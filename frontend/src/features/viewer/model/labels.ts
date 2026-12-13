@@ -36,7 +36,7 @@ export function lutRows(labels: LabelStyle[], width: number): Uint8Array {
 /** LUT width covering every value in the mask and the label map */
 export const lutWidth = (labels: LabelStyle[], maxValue: number) => Math.max(2, maxValue + 1, ...labels.map((l) => l.value + 1))
 
-export interface LabelLut {
+interface LabelLut {
   R: number[]
   G: number[]
   B: number[]

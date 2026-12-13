@@ -5,6 +5,8 @@ export {
   useViewerSync,
   resolveSeg,
   segChoiceFor,
+  shownSegId,
+  presetOf,
   WL_PRESETS,
   type LayoutId,
   type ViewerTool,

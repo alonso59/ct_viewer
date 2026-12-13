@@ -12,8 +12,8 @@ export const MAX_ERRORS = 50
 export const IMPORTABLE = new Set<string>(['metadata-v1', 'nifti-files'])
 const ALIAS_RE = /^[A-Z][A-Z0-9_]{0,15}$/
 
-export const normPath = (p: string) => p.replace(/\/+$/, '') || '/'
-export const parentOf = (p: string) => p.slice(0, p.lastIndexOf('/')) || '/'
+const normPath = (p: string) => p.replace(/\/+$/, '') || '/'
+const parentOf = (p: string) => p.slice(0, p.lastIndexOf('/')) || '/'
 
 /** Where the wizard starts: a prefill (Open mode's "Create project from this") skips the root step */
 export function initialState(prefill: WizardPrefill | null): { step: Step; dir: string | null; file: string | null } {

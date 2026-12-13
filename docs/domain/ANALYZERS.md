@@ -32,7 +32,7 @@ Code and term lists: `plugins/analyzers/` (ported from `legacy/convert/policy.py
 
 - Phase resolution order is owned by INPUT_METADATA §Phase resolution; the active `analyzer.phase` run is one step in it, and `phase_source` names the winner (`analyzer:{run_id}`). A native phase selection (PHASE.md, PHS-03) joins on top at read time and wins over all of it.
 - `target_match` and `readiness` become study variables (VAR-*), usable in filters and task selection (TSK-03).
-- The Image view shows each annotation with confidence and evidence; Search can filter "low-confidence phase".
+- The Image view shows each annotation with confidence and evidence.
 
 ## Implementation notes
 

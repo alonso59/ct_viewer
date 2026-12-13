@@ -170,7 +170,6 @@ test('UI-28 restores a conversion from the server using its stored opaque ID', a
   expect(await screen.findByRole('button', { name: 'Show the result' })).toBeInTheDocument()
   expect(get).toHaveBeenCalledWith(operation.operation_id)
   expect(useConverter.getState().source).toBe(operation.source)
-  expect(useConverter.getState().run?.rid).toBe(operation.conversion_run_id)
   useConverter.getState().close()
   vi.restoreAllMocks()
 })
@@ -190,7 +189,6 @@ test.each([false, true])('UI-28 resumes the same interrupted server operation (p
   await waitFor(() => expect(resume).toHaveBeenCalledWith(interrupted.operation_id, command))
   expect(await screen.findByRole('button', { name: 'Cancel conversion' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Show the result' })).toBeNull()
-  expect(useConverter.getState().run?.rid).toBe(completed.conversion_run_id)
 })
 
 test.each([false, true])('D23 retries only recorded failures and shows pending work (pending receipt: %s)', async (pending) => {
@@ -527,11 +525,11 @@ test.each([
   ['cancelling', 'Cancelling…'],
   ['cleanup_pending', 'Stopping…'],
 ] as const)('keeps %s active until the server confirms completion', async (status, label) => {
-  const [run] = await api.listWorkspaceRuns()
-  const poll = vi.spyOn(api, 'getWorkspaceRun').mockResolvedValue({ ...run!, status })
-  useConverter.getState().close()
-  useConverter.getState().show({ source: '/data/dicom/P900', pid: null })
-  useConverter.getState().patch({ step: 'run', run: { kind: 'dataset', rid: run!.run_id } })
+  const completed = await recordedOperation()
+  if (!completed.conversion_run) throw new Error('Missing recorded conversion run')
+  const at = (s: SourceOperation['status']): SourceOperation => ({ ...completed, status: s, phase_run: null, conversion_run: { ...completed.conversion_run!, status: s } })
+  const poll = vi.spyOn(api, 'getSourceOperation').mockResolvedValue(at(status))
+  useConverter.getState().attach(completed.operation_id)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const rendered = render(
     <QueryClientProvider client={qc}><MemoryRouter><ConverterOverlay /></MemoryRouter></QueryClientProvider>,
@@ -540,7 +538,7 @@ test.each([
     expect(await screen.findByText(label)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show the result' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Cancel conversion' })).toBeInTheDocument()
-    poll.mockResolvedValue({ ...run!, status: 'cancelled' })
+    poll.mockResolvedValue(at('completed'))
     expect(await screen.findByRole('button', { name: 'Show the result' }, { timeout: 2500 })).toBeInTheDocument()
   } finally {
     rendered.unmount()

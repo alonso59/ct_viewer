@@ -39,7 +39,7 @@ Depends: frontend/ARCHITECTURE.md, ADR-0008, ADR-0010, ADR-0023, ADR-0028. Viewe
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-AB = activity bar. The left pane has a QuPath-style split: the active view on top, and a compact **Image** properties section below it (collapsible). Image is also a full activity-bar view; views that need the height (Search, Radiomics, Dashboards, Settings) hide the section.
+AB = activity bar. The left pane has a QuPath-style split: the active view on top, and a compact **Image** properties section below it (collapsible). Image is also a full activity-bar view; views that need the height (Radiomics, Dashboards, Settings) hide the section.
 An optional right **Inspector** (curation form, labels of the case / scan (LBL-03), layers, W/L) toggles with `Ctrl/Cmd+Alt+B`; it starts visible, with independently collapsible sections and persisted per-project choices (UI-13).
 
 ## Left pane views (activity bar)
@@ -54,7 +54,6 @@ An optional right **Inspector** (curation form, labels of the case / scan (LBL-0
 | Radiomics | `beaker` | — | Profiles, runs, "New run" |
 | Tasks | `run-all` | Run analysis / scripts | Every task (TSK-01) with availability; runs with status, and every waiting state (queued, waiting for the runner, waiting for GPUs or memory) with a reason line; a missing runner is said in user words with the start command under Details for administrators; outputs; annotation runs with Activate (ANZ-04) |
 | Dashboards | `graph` | — | Completed runs → dashboard tab (views + Analysis panel, DB-08) |
-| Search | `search` | — | Advanced filters on any visible variable, phase, status, warnings, VOI |
 | Variables | `symbol-variable` | — | Variable catalog (VAR-*): type/level/missing %, Review badges, visibility, tags, derived variables, external table import |
 | Labeling | `table` | — | Label tables of the project with fill progress (LBL-08); opens the table tab |
 | Plugin Library | `extensions` | Extensions | Every installed plugin with status and **Open** (UI-22, PLG-05) |
@@ -130,7 +129,7 @@ DCM-16 overall/stage progress is labeled separately. A memory wait shows its est
 Background refusals retain UI-18 actions, including Open/import for detected NIfTI and choosing another source.
 Remaining UI/browser acceptance is tracked in DICOM_JOB_PLAN.md; this checkpoint is not production certification.
 
-Implementation (UI-23, UI-26): New project asks for a name and the default modality (CT · MR · Mixed). The settings tab (`/p/{pid}/settings`, Project › Project settings, Welcome) saves only the changed fields with the ETag of the version the form was loaded from; a 412 shows "Reload and reapply" (the same changes on the fresh version) and "Discard my changes". Labels import `.ctbl` / ITK-SNAP / `dataset.json` in the browser (`settings/labelFiles.ts`) and merge by value. View-only (`/v/{token}` redirects to `/p/view-{token}`): contributions flagged `writes` are hidden (views Curation, Tasks, Radiomics, Dashboards, Variables, Labels, Plugin Library; the curation inspector section; editors task, radiomics, table (and its former name run), queue, settings; every data-changing command and shortcut); Project, Search, Image, History, the viewer tools and the panels stay.
+Implementation (UI-23, UI-26): New project asks for a name and the default modality (CT · MR · Mixed). The settings tab (`/p/{pid}/settings`, Project › Project settings, Welcome) saves only the changed fields with the ETag of the version the form was loaded from; a 412 shows "Reload and reapply" (the same changes on the fresh version) and "Discard my changes". Labels import `.ctbl` / ITK-SNAP / `dataset.json` in the browser (`settings/labelFiles.ts`) and merge by value. View-only (`/v/{token}` redirects to `/p/view-{token}`): contributions flagged `writes` are hidden (views Curation, Tasks, Radiomics, Dashboards, Variables, Labels, Plugin Library; the curation inspector section; editors task, radiomics, table (and its former name run), queue, settings; every data-changing command and shortcut); Project, Image, History, the viewer tools and the panels stay.
 
 Implementation (tasks): the Tasks view (activity bar) lists every task by kind with runner status and the recent runs; a task tab (`/p/{pid}/tasks/{task_id}`) has Selection (all active / current Explorer filter / item list; a segmentation set when the task reads masks; a folder or file for source tasks), Settings (the schema form), Preflight (counts, reasons, suggested tasks, the derived-folder prompt of UI-19), Estimate, Run, and the task's runs with their outputs (annotation runs can be activated per field). The Image view shows DICOM tags on demand. Open mode has Save as NIfTI… and Add to project…; the import wizard runs `dicom.convert` for DICOM sources.
 
@@ -163,7 +162,7 @@ Implementation (Open mode, import): "Open file or folder…" is on the workspace
 | `1`–`9` | Toggle label visibility* | `L` | Cycle viewer layout* |
 | `M` / `W` / `C` / `Z` | Tools: move/pan, window-level, crosshair, zoom* | `R` | Reset all views* (VW-10) |
 | `F` | Fit the view under the pointer* (VW-26) | `Esc` | Restore a maximized view* |
-| `Ctrl/Cmd+,` | Settings | `Ctrl/Cmd+Shift+E` / `F` | Explorer / Search view |
+| `Ctrl/Cmd+,` | Settings | `Ctrl/Cmd+Shift+E` | Explorer view |
 | `F6` / `Shift+F6` | Focus next / previous region (UI-01) | `H` | Read the value under the cursor aloud* (FE-08) |
 | `=` / `-` | Zoom in / out*† (VW-06) | `.` / `,` | Next / previous slice*† (VW-03) |
 | `Shift`+arrows | Move the image*† (VW-06) | `Ctrl/Cmd+Shift`+arrows | Rotate the 3D view* (VW-09) |
@@ -223,8 +222,8 @@ Values follow the GitHub Dark Default VS Code theme; check them against the pinn
 ## Implementation notes
 
 - The Explorer has a "Columns and colour" menu: extra columns and a colour stripe + legend from any visible case-level variable (VAR-10). The share link is the current deep link.
-- The Explorer (UI-08) has a quick phase selector and a collapsible Filters panel beside the text search. Text matches case and patient IDs within the loaded cohort, immediately updating rows, counts and navigation without another cohort request; other conditions still use the shared API filters. It shares Search’s case-level review status, warnings, VOI and variable controls (VAR-10); conditions combine with text and item-id filters. Active conditions appear as individually removable chips, with Clear filters to reset all. A phase filter uses PHS-03 and also hides nonmatching scan/item rows in expanded cases; the dashboard item-id filter still intersects those rows. Filtering changes only the view.
-- The Explorer and Search views show a clearable "N items" chip while an item-id filter is active (set by the dashboard's "Send to Explorer", DB-04).
+- The Explorer (UI-08) has a quick phase selector and a collapsible Filters panel beside the text search. Text matches case and patient IDs within the loaded cohort, immediately updating rows, counts and navigation without another cohort request; other conditions still use the shared API filters. The Filters panel holds the case-level review status, warnings, VOI and variable controls (VAR-10); conditions combine with text and item-id filters. The phase selector here, in Cohort, in the dashboard filters and in the radiomics selection lists the project's phase vocabulary in its order (custom phases included), or the default codes when the vocabulary is empty. Active conditions appear as individually removable chips, with Clear filters to reset all. A phase filter uses PHS-03 and also hides nonmatching scan/item rows in expanded cases; the dashboard item-id filter still intersects those rows. Filtering changes only the view.
+- The Explorer shows a clearable "N items" chip while an item-id filter is active (set by the dashboard's "Send to Explorer", DB-04).
 - Bundles (PRJ-08/09): "Export bundle" on each home project card, on Welcome and in the palette (`project.exportBundle`); "Import project bundle…" on the home opens a report dialog (id change, per-alias resolve) with Relink when needed. "Compute full hashes" / "Recompute all" (IMP-09) on Welcome and in the palette; progress in the Jobs panel.
 - Mock mode (TESTING §Mock API) shows one demo project, changes nothing on writes and has no server events. Its Settings › Prototype section (reset tabs and layout) exists only with `VITE_API_MODE=mock`.
 - Radiomics settings tab: left nav (Selection + schema groups with error badges), the form, and a side panel (validation list, summary, estimate, Run). The Radiomics view lists runs (progress, cancel, resume, failures, exports) and profiles.

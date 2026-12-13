@@ -12,7 +12,7 @@ import { commandChord } from './Tools'
 import { CROSS, ORIENTATION, isPlane } from './model/layouts'
 import type { Plane, PlaneView, Vec3 } from './model/types'
 
-export const PLANE_COLOR: Record<ViewportId, string> = {
+const PLANE_COLOR: Record<ViewportId, string> = {
   axial: 'var(--plane-axial)',
   sagittal: 'var(--plane-sagittal)',
   coronal: 'var(--plane-coronal)',

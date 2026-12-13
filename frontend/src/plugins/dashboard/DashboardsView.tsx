@@ -1,12 +1,11 @@
 // Left pane Dashboards view: finished analysis tables by kind (radiomics runs, VOI lesions, …) → dashboard tab
 import { useTranslation } from 'react-i18next'
 
-import { useTables, type RunStatus, type TableSummary } from '../../api'
+import { FINISHED, useTables, type TableSummary } from '../../api'
 import { fmtAgo } from '../../lib'
 import { openEditor, useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 
-const DONE: string[] = ['completed', 'completed_with_errors'] satisfies RunStatus[]
 const KNOWN_KINDS = new Set(['radiomics', 'voi_lesions'])
 
 function TableRow({ table }: { table: TableSummary }) {
@@ -33,7 +32,7 @@ function TableRow({ table }: { table: TableSummary }) {
 export function DashboardsView() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const tables = (useTables(pid).data ?? []).filter((r) => DONE.includes(r.status))
+  const tables = (useTables(pid).data ?? []).filter((r) => FINISHED.includes(r.status))
   if (!tables.length)
     return (
       <div className="empty">

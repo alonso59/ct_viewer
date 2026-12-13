@@ -1,8 +1,8 @@
-// Shared Explorer filters: Search and the Project panel use the same state.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { CASE_ROLLUPS, PHASES, useProject, useVariables, type Variable } from '../../api'
+import { CASE_ROLLUPS, useVariables, type Variable } from '../../api'
+import { useProjectPhases } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { useExplorer } from './store'
@@ -48,9 +48,8 @@ export function PhaseFilter() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
   const phase = useExplorer((s) => s.filter.phase)
-  const vocabulary = useProject(pid).data?.phase_vocabulary ?? []
-  const phases = vocabulary.length ? PHASES.filter((p) => vocabulary.includes(p)) : PHASES
-  return <Select label={t('search.phase')} value={phase} options={phases.map((p) => ({ v: p, l: t('search.phaseOption', { code: p, name: t(`phase.${p}`) }) }))} onChange={(v) => useExplorer.getState().setFilter({ phase: v })} />
+  const phases = useProjectPhases(pid)
+  return <Select label={t('search.phase')} value={phase} options={phases.map((p) => ({ v: p, l: t('search.phaseOption', { code: p, name: t(`phase.${p}`, { defaultValue: p }) }) }))} onChange={(v) => useExplorer.getState().setFilter({ phase: v })} />
 }
 
 export function FilterFields() {

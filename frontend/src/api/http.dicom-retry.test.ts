@@ -13,10 +13,8 @@ test('D23 failed-series controls keep native and source-operation attempt fences
   const command = { expected_attempt: 2, expected_revision: 10, expected_run_attempt: 3 }
   await api.retryFailedSourceOperation('source', command)
   await api.retryFailedTaskRun('project', 'conversion', { expected_attempt: 3 })
-  await api.retryFailedWorkspaceRun('conversion', { expected_attempt: 4 })
   expect(requests).toEqual([
     { path: '/api/v1/source-operations/source/retry-failed', body: command },
     { path: '/api/v1/projects/project/task-runs/conversion/retry-failed', body: { expected_attempt: 3 } },
-    { path: '/api/v1/task-runs/conversion/retry-failed', body: { expected_attempt: 4 } },
   ])
 })

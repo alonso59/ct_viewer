@@ -3,14 +3,14 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useShallow } from 'zustand/react/shallow'
 
 import { Dialog, IconButton, NumberInput, itemName, modalityText, namedComponent, toolbarKeyDown } from '../../lib'
 import { useViewerSync, type ViewerDisplay, type ViewerTool } from '../../state'
 import { Icon, codicon } from '../../theme'
+import { tagRows } from './ImageSection'
 import { useViewerRuntime } from './local'
 import { dicomWindowOf } from './model/wl'
-import { LayoutMenu, OverlayToggles, ResetAndSnapshot, ToolGroup, WindowPresets, useEnabled, useShown } from './Tools'
+import { LayoutMenu, OverlayToggles, ResetAndSnapshot, ToolGroup, WindowFields, WindowPresets, useEnabled, useShown } from './Tools'
 
 const SLABS: ViewerDisplay['slab']['mode'][] = ['none', 'mip', 'minip', 'avg']
 const MEASURE: { id: ViewerTool; icon: string }[] = [
@@ -21,7 +21,7 @@ const MEASURE: { id: ViewerTool; icon: string }[] = [
 
 export function WindowInputs() {
   const { t } = useTranslation()
-  const { ww, wl, setWindow } = useViewerSync(useShallow(({ ww, wl, setWindow }) => ({ ww, wl, setWindow })))
+  const setWindow = useViewerSync((s) => s.setWindow)
   const item = useViewerRuntime((s) => s.info?.item)
   const header = item ? dicomWindowOf(item) : null
   const enabled = useEnabled()
@@ -29,14 +29,7 @@ export function WindowInputs() {
   if (!shown) return null
   return (
     <>
-      <label className="toolbar-num" title={t('ct.ww')}>
-        {t('ct.w')}
-        <NumberInput className="input input-sm num" min={1} aria-label={t('ct.ww')} disabled={!enabled} value={ww} onChange={(n) => n != null && setWindow(n || 1, wl)} />
-      </label>
-      <label className="toolbar-num" title={t('ct.wlLevel')}>
-        {t('ct.l')}
-        <NumberInput className="input input-sm num" aria-label={t('ct.wlLevel')} disabled={!enabled} value={wl} onChange={(n) => n != null && setWindow(ww, n)} />
-      </label>
+      <WindowFields toolbar />
       {header ? (
         <button type="button" className="btn btn-sm" disabled={!enabled} title={t('ct.dicomWindowHelp', { ww: header[0], wl: header[1] })} onClick={() => setWindow(header[0], header[1])}>
           {t('ct.dicomWindow')}
@@ -115,12 +108,6 @@ function Row({ k, v }: { k: string; v: string }) {
   )
 }
 
-/** A DICOM JSON value as text (PS3.18 F.2: `Value` array, `Alphabetic` person names) */
-function tagValue(el: unknown): string {
-  const vals = (el as { Value?: unknown[] } | undefined)?.Value ?? []
-  return vals.map((x) => (typeof x === 'object' && x !== null ? ((x as { Alphabetic?: string }).Alphabetic ?? JSON.stringify(x)) : String(x))).join(' \\ ')
-}
-
 /** NIfTI header facts of the item and, on demand, its DICOM tags */
 export function HeaderInfo() {
   const { t } = useTranslation()
@@ -155,7 +142,7 @@ export function HeaderInfo() {
               <div className="ct-tags">
                 <table className="ct-header">
                   <tbody>
-                    {Object.entries(tags).filter(([k]) => /^[0-9A-F]{8}$/.test(k)).map(([k, el]) => <Row key={k} k={`(${k.slice(0, 4)},${k.slice(4)}) ${(el as { vr?: string }).vr ?? ''}`} v={tagValue(el)} />)}
+                    {tagRows(tags).map(([name, vr, text]) => <Row key={name} k={`(${name}) ${vr}`} v={text} />)}
                   </tbody>
                 </table>
               </div>

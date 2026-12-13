@@ -1,7 +1,7 @@
 // Shell layout state, persisted per project.
 import { create } from 'zustand'
 
-export interface LayoutState {
+interface LayoutState {
   sidebarVisible: boolean
   sidebarWidth: number
   imageSectionOpen: boolean

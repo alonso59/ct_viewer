@@ -2,7 +2,7 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
-import { isTaskRunPending, type ConversionTimeEstimate, type SourceOperation, type TaskRunStatus } from '../../api'
+import { isTaskRunPending, type ConversionTimeEstimate, type SourceOperation, type TaskEstimate, type TaskRunStatus } from '../../api'
 import { fmtBytes, fmtEtaRange, fmtInt, IndeterminateProgress, Progress } from '../../lib'
 
 type RunProgress = Record<string, number | string | null | undefined> | null | undefined
@@ -63,6 +63,43 @@ export function countLabel(t: TFunction, { stage, done, total }: StageCount): st
   const name = t(`conv.stageName.${stage}`, { defaultValue: t(`conv.status.${stage}`, { defaultValue: stage }) })
   if (total > 0) return t('conv.countOf', { name, done: fmtInt(done), total: fmtInt(total) })
   return done > 0 ? t('conv.countSoFar', { name, done: fmtInt(done) }) : name
+}
+
+/** What the converter window is doing, for its progress panel and its minimized chip */
+export interface Activity {
+  label: string
+  done: number
+  total: number
+  finished: boolean
+  tone?: 'ok' | 'warn' | 'error'
+}
+
+const RUN_WAITING: readonly string[] = ['waiting_for_resources', 'cancelling', 'cleanup_pending', 'reconciling']
+
+/** `scanCount`: the operation's own counter; `estimate`: the finished dry run on show, if any */
+export function deriveActivity(t: TFunction, { connecting, operation, scanCount, runProgress, estimate }: {
+  connecting: boolean
+  operation: SourceOperation | undefined
+  scanCount: StageCount | null
+  runProgress: RunProgress
+  estimate: TaskEstimate | null
+}): Activity | null {
+  if (connecting) return { label: t('conv.connecting'), done: 0, total: 0, finished: false }
+  if (operation && scanCount && !operation.conversion_run && operation.stage !== 'ready') {
+    const finished = !isTaskRunPending(operation.status)
+    return { label: finished ? t(CONV_STATUS[operation.status]) : countLabel(t, scanCount), done: scanCount.done, total: scanCount.total, finished, tone: finished && operation.status !== 'completed' ? 'error' : undefined }
+  }
+  if (operation?.conversion_run) {
+    const status = operation.status
+    if (!isTaskRunPending(status)) {
+      const tone = status === 'completed' ? 'ok' : status === 'completed_with_errors' ? 'warn' : 'error'
+      return { label: t(CONV_STATUS[status]), done: Number(runProgress?.done ?? 0), total: Number(runProgress?.total ?? 0), finished: true, tone }
+    }
+    const count = runCount(runProgress)
+    return { label: RUN_WAITING.includes(status) ? t(CONV_STATUS[status]) : countLabel(t, count), done: count.done, total: count.total, finished: false }
+  }
+  if (estimate) return { label: t('conv.dryRunDone', { n: estimate.n_units }), done: 1, total: 1, finished: true, tone: 'ok' }
+  return null
 }
 
 /** A stage's bar and label; the bar is indeterminate until the stage knows its end */

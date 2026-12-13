@@ -4,16 +4,7 @@ import i18n from '../../i18n'
 import { ProblemError, api, keys, queryClient } from '../../api'
 import { toast } from '../../shell'
 import { useLayout } from '../../state'
-import { problemMessage } from '../../lib'
-
-function saveBlob(name: string, blob: Blob) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = name
-  a.click()
-  // Revoke after the click has started the download (Firefox needs the URL a moment longer)
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
+import { problemMessage, saveBlob } from '../../lib'
 
 /** Download the project bundle (`.zip`, no image data) */
 export async function exportBundle(pid: string): Promise<void> {

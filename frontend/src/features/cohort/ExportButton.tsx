@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Variable } from '../../api'
+import { saveBlob } from '../../lib'
 import { toast, useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { allRows } from './allRows'
@@ -21,12 +22,7 @@ export function ExportButton({ columns }: { columns: Variable[] }) {
     setBusy(true)
     try {
       const rows = await allRows(pid, columns.map((v) => v.name), filters, sort)
-      const url = URL.createObjectURL(new Blob([gridCsv(columns, rows, withSensitive)], { type: 'text/csv' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'cohort.csv'
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      saveBlob('cohort.csv', new Blob([gridCsv(columns, rows, withSensitive)], { type: 'text/csv' }))
     } catch {
       toast({ message: t('cohort.export.failed'), tone: 'error' })
     } finally {

@@ -17,7 +17,6 @@ import { flushPendingOpen, openEditor, pinEditor, requeueOpen, toast, useWorkben
 const THEME = { name: 'rw', className: 'dockview-theme-dark dv-rw', gap: 0 }
 const tabsKey = (pid: string) => `rw.tabs.${pid}`
 
-/** The saved dockview layout of one project's editor tabs, or null (none, unreadable) */
 /** The saved tabs of a project; null when none (or no storage); throws when they cannot be read */
 export function loadTabs(pid: string): unknown {
   let saved: string | null

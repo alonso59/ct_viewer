@@ -33,8 +33,6 @@ export function activatePlugins(plugins: FrontendPlugin[]) {
   }
 }
 
-export const isActive = (id: string) => active.has(id)
-
 /** Open handler for a Library entry, or null when the plugin has no UI surface here. */
 export function openerOf(id: string): (() => void) | null {
   return active.get(id)?.open ?? null

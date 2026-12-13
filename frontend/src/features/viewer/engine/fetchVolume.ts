@@ -25,14 +25,14 @@ async function problem(res: Response): Promise<VolumeFetchError> {
   return new VolumeFetchError(res.status, code, title || `HTTP ${res.status}`)
 }
 
-/** Returns the uncompressed bytes and whether the payload was gzip */
-export async function fetchVolume(url: string, onProgress?: (p: LoadProgress) => void, signal?: AbortSignal): Promise<{ bytes: ArrayBuffer; gzip: boolean }> {
+/** Returns the uncompressed bytes */
+export async function fetchVolume(url: string, onProgress?: (p: LoadProgress) => void, signal?: AbortSignal): Promise<ArrayBuffer> {
   const res = await fetch(url, { signal })
   if (!res.ok) throw await problem(res)
   const len = Number(res.headers.get('content-length'))
   const total = Number.isFinite(len) && len > 0 ? len : null
   const body = res.body
-  if (!body) return { bytes: await res.arrayBuffer(), gzip: false }
+  if (!body) return res.arrayBuffer()
 
   const reader = body.getReader()
   const first = await reader.read()
@@ -66,5 +66,5 @@ export async function fetchVolume(url: string, onProgress?: (p: LoadProgress) =>
     },
   })
   const stream = gzip ? counted.pipeThrough(new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>) : counted
-  return { bytes: await new Response(stream).arrayBuffer(), gzip }
+  return new Response(stream).arrayBuffer()
 }

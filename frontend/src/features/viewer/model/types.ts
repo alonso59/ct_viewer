@@ -63,7 +63,7 @@ export interface LoadOptions {
 }
 
 /** Slab projection over a thickness in mm (2D tiles) */
-export type SlabMode = 'none' | 'mip' | 'minip' | 'avg'
+type SlabMode = 'none' | 'mip' | 'minip' | 'avg'
 
 export interface DisplayOptions {
   invert: boolean
@@ -115,9 +115,7 @@ export interface ViewerHandle {
   readonly maskError: string | null
   /** Nonzero values of the loaded mask, ascending; empty until it is in */
   readonly maskLabels: readonly number[]
-  setLayout(id: LayoutId): void
   setWindow(ww: number, wl: number): void
-  setLabel(value: number, p: { visible?: boolean; opacity?: number; outline?: boolean; color?: string }): void
   setCrosshair(ras: Vec3): void
   onCursor(cb: (r: CursorReadout | null) => void): Unsubscribe
   snapshot(): ViewerContext
@@ -126,7 +124,6 @@ export interface ViewerHandle {
   setTiles(tiles: TileRect[]): void
   setLabels(labels: LabelStyle[]): void
   setOverlay(p: { visible?: boolean; opacity?: number }): void
-  setCrosshairVisible(v: boolean): void
   setLinkedZoom(linked: boolean): void
   setRender(p: Render3DOptions): void
   setMeshes(meshes: MeshSpec[]): Promise<void>

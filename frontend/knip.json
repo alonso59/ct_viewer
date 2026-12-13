@@ -9,5 +9,5 @@
   ],
   "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts", "host-e2e/**/*.ts", "scripts/**/*.mjs"],
   "ignore": ["src/api/schema.d.ts"],
-  "ignoreExportsUsedInFile": true
+  "ignoreExportsUsedInFile": false
 }

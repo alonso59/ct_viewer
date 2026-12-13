@@ -2,7 +2,7 @@
 // the engine reads each viewport body's rect, so the DOM is the single source of tile geometry.
 import type { LayoutId, Plane, ViewportId } from './types'
 
-export const LAYOUT_VIEWPORTS: Record<LayoutId, ViewportId[]> = {
+const LAYOUT_VIEWPORTS: Record<LayoutId, ViewportId[]> = {
   'four-up': ['axial', 'sagittal', 'coronal', '3d'],
   conventional: ['axial', 'sagittal', 'coronal', '3d'],
   'three-mpr': ['axial', 'sagittal', 'coronal'],
@@ -12,7 +12,6 @@ export const LAYOUT_VIEWPORTS: Record<LayoutId, ViewportId[]> = {
   'one-up-3d': ['3d'],
 }
 
-export const LAYOUT_IDS = Object.keys(LAYOUT_VIEWPORTS) as LayoutId[]
 export const isLayoutId = (s: string | null | undefined): s is LayoutId => !!s && s in LAYOUT_VIEWPORTS
 
 export const PLANES: Plane[] = ['axial', 'sagittal', 'coronal']
@@ -36,8 +35,6 @@ export const ORIENTATION: Record<Plane, [string, string, string, string]> = {
 }
 
 /** Viewports shown for a layout, honouring a maximized viewport */
-export function visibleViewports(layout: LayoutId, maximized: ViewportId | null, has3d = true): ViewportId[] {
-  if (maximized) return [maximized]
-  const vps = LAYOUT_VIEWPORTS[layout]
-  return has3d ? vps : vps.filter((v) => v !== '3d' || vps.length === 1)
+export function visibleViewports(layout: LayoutId, maximized: ViewportId | null): ViewportId[] {
+  return maximized ? [maximized] : LAYOUT_VIEWPORTS[layout]
 }

@@ -9,4 +9,4 @@ export { keys } from './keys'
 export { queryClient } from './queryClient'
 export { isViewPid, viewPath, viewPid } from './view'
 
-export { isTaskRunPending } from './taskStatus'
+export { FINISHED, isTaskRunPending } from './taskStatus'

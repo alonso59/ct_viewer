@@ -6,21 +6,15 @@ import { persist } from 'zustand/middleware'
 
 export const STEPS = ['source', 'settings', 'estimate', 'run', 'result'] as const
 export type Step = (typeof STEPS)[number]
-export type Target = 'project' | 'dataset'
+type Target = 'project' | 'dataset'
 
-export interface ConvSettings {
+interface ConvSettings {
   target_profile: string
   phase_analyzer: boolean
   anonymize: 'none' | 'basic'
   name: string
   /** Folder the new dataset folder is created in */
   destination: string
-}
-
-/** A dry run in flight: `id` names it for `api.estimateProgress` */
-export interface Scan {
-  id: string
-  started: number
 }
 
 export interface Draft {
@@ -36,12 +30,10 @@ export interface Draft {
   /** Into a project: add series converted by the current readers next to series from other reader versions (DCM-31) */
   allowMixedVersions: boolean
   error: unknown
-  scan: Scan | null
   /** "Convert in batches" in the settings step, with the batch size and the plan previewed for these exact inputs */
   batchMode: boolean
   batchSize: number
   batchPreview: { planId: string; key: string } | null
-  run: { kind: Target; rid: string } | null
 }
 
 interface ConverterState extends Draft {
@@ -66,7 +58,7 @@ interface ConverterState extends Draft {
   newOperation: () => void
 }
 
-export const DEFAULT_BATCH_SIZE = 40
+const DEFAULT_BATCH_SIZE = 40
 
 const pad = (n: number) => String(n).padStart(2, '0')
 /** The suggested dataset name; never the source folder's, which is often a patient's name */
@@ -102,11 +94,9 @@ const draft = (source: string | null, pid: string | null): Draft => ({
   settings: { target_profile: 'generic', phase_analyzer: true, anonymize: 'none', name: defaultDatasetName(), destination: defaultDestination(source) },
   allowMixedVersions: false,
   error: null,
-  scan: null,
   batchMode: false,
   batchSize: DEFAULT_BATCH_SIZE,
   batchPreview: null,
-  run: null,
 })
 
 export const useConverter = create<ConverterState>()(persist((set) => ({

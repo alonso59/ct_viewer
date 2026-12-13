@@ -2,20 +2,12 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, CURATION_STATUSES, QUEUE_STATUSES, ReviewerCancelled, useCurationExports, useImportV2, useProject, useQueue, useSegmentations, type CurationStatus, type QueueRow, type V2ImportReport } from '../../api'
-import { Dialog, ItemName, PhaseChip, ProblemCard, StatusBadge, fmtAgo, midEllipsis, useRowKeys } from '../../lib'
+import { Dialog, ItemName, PhaseChip, ProblemCard, StatusBadge, fmtAgo, midEllipsis, saveBlob, useRowKeys } from '../../lib'
 import { toast, useWorkbench, toastProblem } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { openInContext } from '../../features/explorer'
 import { targetName } from './model'
 import '../../i18n/lazy'
-
-function download(name: string, blob: Blob) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(a.href)
-}
 
 /** Copy to the clipboard; plain-http hosts have no clipboard API, so show the text instead */
 async function copy(text: string, t: (k: string, o?: Record<string, unknown>) => string) {
@@ -140,7 +132,7 @@ export function QueueEditor() {
   const exportCsv = async (only?: CurationStatus) => {
     setBusyCsv(true)
     try {
-      download(only ? `correction_queue_${only}.csv` : 'correction_queue.csv', await api.queueCsv(pid, only))
+      saveBlob(only ? `correction_queue_${only}.csv` : 'correction_queue.csv', await api.queueCsv(pid, only))
       toast({ message: t('queue.exported', { count: only ? rows.length : (data?.length ?? 0) }), tone: 'ok' })
     } catch (e) {
       toastProblem(e, t('common.error'))

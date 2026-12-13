@@ -6,6 +6,7 @@
 // changes uniforms. NiiVue still owns layout, pan/zoom, picking and the 3D tile.
 
 import { glProgram, withGLState } from './glProgram'
+import type { Typed } from './volumeMath'
 
 /** Texture units NiiVue does not use (it stays below 10) */
 const UNIT = { image: 12, label: 13, lut: 14 } as const
@@ -89,12 +90,10 @@ void main(void) {
 }
 `
 
-type Typed = Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array
-
 const R16_EXT = 0x822a
 const R16_SNORM_EXT = 0x8f98
 
-export interface ImageSource {
+interface ImageSource {
   data: Typed
   dims: [number, number, number]
   slope: number
@@ -102,7 +101,7 @@ export interface ImageSource {
 }
 
 /** Column-major 4×4 */
-export type Mat4 = Float32Array
+type Mat4 = Float32Array
 
 export class SliceRenderer {
   private image: WebGLTexture | null = null

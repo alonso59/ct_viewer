@@ -132,7 +132,7 @@ Independent of P7k. Exit accepted 2026-11-05.
 
 ### P7k — Cohort dashboard (ADR-0045, ADR-0046, COHORT.md)
 
-Steps as COHORT.md; independent of P7g–P7j. After P7k, a separate cleanup decides the Search view.
+Steps as COHORT.md; independent of P7g–P7j. After P7k, a cleanup retired the Search view (the Explorer's Filters panel and Cohort cover it).
 - [x] Spec, ADR-0045 and ADR-0046 accepted, VAR-14 (2026-11-04)
 - [x] K1 C1 Origin and category in the catalog (VAR-14)
 - [x] K1 C2 Read endpoints (rows, summary)

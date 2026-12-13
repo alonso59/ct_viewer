@@ -9,7 +9,7 @@ export function parseNumbers(text: string): number[] | null {
   const nums = parts.map(Number)
   return nums.every(Number.isFinite) ? nums : null
 }
-export const parseLabels = (text: string) => text.split(',').map((s) => s.trim()).filter(Boolean)
+const parseLabels = (text: string) => text.split(',').map((s) => s.trim()).filter(Boolean)
 
 /** Default bin labels: "<50", "≥50" for one threshold; "Q1..Qn" for quantiles; ranges otherwise */
 export function defaultLabels(thresholds: number[] | null, quantiles: number | null): string[] {

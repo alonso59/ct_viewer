@@ -4,7 +4,6 @@ import type { RunStatus, RunSummary } from './model/types'
 export const ACTIVE: RunStatus[] = ['queued', 'running']
 /** Interrupted (server restart) and cancelled runs resume, skipping finished part files */
 export const RESUMABLE: RunStatus[] = ['interrupted', 'cancelled']
-export const DONE: RunStatus[] = ['completed', 'completed_with_errors']
 
 /** Live progress of an active run from its job (patched by SSE `job.progress`) */
 export function runProgress(r: RunSummary, jobs: Job[]): { done: number; total: number; eta: number | null } | null {

@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next'
 
 import i18n from '../../i18n'
 import { api, appendPhaseNow, keys, PHASES, queryClient, ReviewerCancelled, useProjectEvents, type CaseDetail, type Project, type ServerEvent } from '../../api'
+import { phaseOptions } from '../../lib'
 import { registry, toast, useWorkbench, toastProblem } from '../../shell'
 import { useViewerSync } from '../../state'
-import { phaseOptions } from './model'
 
 export { PhaseHistoryButton, PhaseSelect } from './PhaseSelect'
 

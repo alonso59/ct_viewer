@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { api, ReviewerCancelled, useCombineRuns, useJobs, useProfiles, useRadiomicsSchema, useRunControl, useRunErrors, useRuns, type Job } from '../../api'
+import { api, FINISHED, ReviewerCancelled, useCombineRuns, useJobs, useProfiles, useRadiomicsSchema, useRunControl, useRunErrors, useRuns, type Job } from '../../api'
 import { ConfirmInline, Dialog, IconButton, ItemName, ProblemCard, Progress, RunStatusBadge, fmtAgo, fmtDuration, problemMessage, useRowKeys } from '../../lib'
 import { openEditor, toast, useWorkbench, toastProblem } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { openInContext } from '../../features/explorer'
-import { ACTIVE, DONE, RESUMABLE, runProgress } from './runs'
+import { ACTIVE, RESUMABLE, runProgress } from './runs'
 import { fromWire } from './model/settings'
 import type { RunSummary } from './model/types'
 import { useDraft } from './store'
@@ -107,7 +107,7 @@ function RunRow({ pid, run, jobs, onErrors }: { pid: string; run: RunSummary; jo
   const c = run.counts
   const act = (action: 'cancel' | 'resume') =>
     control.mutateAsync({ rid: run.run_id, action }).catch((e: unknown) => toastProblem(e, t('common.error')))
-  const done = DONE.includes(run.status)
+  const done = FINISHED.includes(run.status)
   return (
     <li className="list-row list-row-2" data-status={run.status}>
       <div className="list-row-title">
@@ -176,7 +176,7 @@ export function RadiomicsView() {
   const [errorsOf, setErrorsOf] = useState<RunSummary | null>(null)
   const [combining, setCombining] = useState(false)
   const list = [...(runs.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const finished = list.filter((r) => DONE.includes(r.status))
+  const finished = list.filter((r) => FINISHED.includes(r.status))
   return (
     <div className="rad-view">
       <div className="rad-view-pad">

@@ -7,6 +7,7 @@ import { POLL_MS, useConnection } from './connection'
 import { keys } from './keys'
 import { isTaskRunPending } from './taskStatus'
 import type { CaseFilter, LogKind } from './surface'
+import { targetSeg } from './types'
 import type {
   AnalysisSpec,
   CaseSummary,
@@ -307,7 +308,7 @@ export function useUpdateProject(pid: string) {
 
 /** Workspace task runs, newest first (the converted datasets on the home) */
 export const useWorkspaceRuns = () => useQuery({ queryKey: keys.workspaceRuns(), queryFn: () => api.listWorkspaceRuns() })
-export const useSourceOperations = (on: boolean) => useQuery({ queryKey: keys.sourceOperations(), queryFn: () => api.listSourceOperations(), enabled: on, refetchInterval: 3000 })
+export const useSourceOperations = () => useQuery({ queryKey: keys.sourceOperations(), queryFn: () => api.listSourceOperations(), refetchInterval: 3000 })
 export const useSourceOperation = (id: string | null) => useQuery({
   queryKey: keys.sourceOperation(id ?? ''), queryFn: () => api.getSourceOperation(id ?? ''), enabled: !!id,
   refetchInterval: (q) => isTaskRunPending(q.state.data?.status) || isTaskRunPending(q.state.data?.phase_run?.status) ? 800 : false,
@@ -341,13 +342,6 @@ export const useSourcePlan = (id: string | null, attempt: number | null, cursor?
   queryKey: keys.sourcePlan(id ?? '', attempt, cursor, action),
   queryFn: () => api.sourceOperationPlan(id ?? '', { cursor, action }), enabled: !!id && attempt !== null,
 })
-export const useWorkspaceRun = (rid: string | null) =>
-  useQuery({
-    queryKey: keys.workspaceRun(rid ?? ''),
-    queryFn: () => api.getWorkspaceRun(rid ?? ''),
-    enabled: !!rid,
-    refetchInterval: (q) => (isTaskRunPending(q.state.data?.status) ? 800 : false),
-  })
 /** Lines kept by a log stream; older ones are dropped */
 const LOG_KEEP = 5000
 /** `first`: the sequence number of `lines[0]` (older lines were dropped), for stable row keys */
@@ -371,9 +365,6 @@ export function useLogStream(kind: LogKind, ref: string, { enabled: on = true, p
 }
 /** The CTFlow command catalog: it changes only with the installed tasks */
 export const useConsoleCommands = () => useQuery({ queryKey: keys.consoleCommands(), queryFn: () => api.consoleCommands(), staleTime: 5 * 60_000 })
-/** A named dry run's stage while it runs; `not-found` before it starts and after it returned */
-export const useEstimateProgress = (eid: string | null) =>
-  useQuery({ queryKey: keys.estimateProgress(eid ?? ''), queryFn: () => api.estimateProgress(eid ?? ''), enabled: !!eid, retry: false, refetchInterval: 500 })
 export const useLayers = (pid: string) => useQuery({ queryKey: keys.layers(pid), queryFn: () => api.listLayers(pid), enabled: enabled(pid) })
 export const useVoiRegions = () => useQuery({ queryKey: keys.voiRegions(), queryFn: () => api.voiRegions(), staleTime: Infinity })
 /** One scan's VOI boxes, for `useQueries` over a selection; margin and size changes are answered
@@ -602,7 +593,7 @@ function invalidatePhase(qc: QueryClient, pid: string) {
 /** Invalidate like `invalidateQueries`, but also restart a *first* fetch that is still running:
  *  TanStack joins an in-flight fetch of a query without data instead of starting a new one, so
  *  an event that arrives during the first load would be lost. */
-export function refreshQueries(qc: QueryClient, queryKey: readonly unknown[]) {
+function refreshQueries(qc: QueryClient, queryKey: readonly unknown[]) {
   for (const q of qc.getQueryCache().findAll({ queryKey }))
     // silent = "a new fetch follows" (as TanStack's own cancelRefetch); only active queries refetch
     if (q.state.data === undefined && q.state.fetchStatus === 'fetching' && q.isActive()) void q.cancel({ silent: true })
@@ -614,10 +605,6 @@ function invalidateCuration(qc: QueryClient, pid: string) {
   for (const k of ['cases', 'case', 'events', 'curation'] as const) void refreshQueries(qc, ['project', pid, k])
   void refreshQueries(qc, keys.projects())
 }
-
-/** Mask targets carry a segmentation set; an event without one means `imported` */
-const segKey = (target: string, seg: string | null | undefined) =>
-  target === 'seg' || target === 'voi_mask' || target.startsWith('label:') ? (seg ?? 'imported') : null
 
 /** The derived curation-state row of one event, replacing the row of the same (item, target, seg_id) */
 export function upsertStateRow(rows: CurationStateRow[], ev: CurationEvent): CurationStateRow[] {
@@ -634,10 +621,10 @@ export function upsertStateRow(rows: CurationStateRow[], ev: CurationEvent): Cur
     event_id: ev.event_id,
     add_to_queue: ev.add_to_queue ?? false,
     proposed_side: ev.proposed_side ?? null,
-    seg_id: segKey(ev.target, ev.seg_id),
+    seg_id: targetSeg(ev.target, ev.seg_id),
   }
   const same = (r: CurationStateRow) =>
-    r.item_id === row.item_id && r.case_id === row.case_id && (r.scan_idx ?? null) === row.scan_idx && r.target === row.target && segKey(r.target, r.seg_id) === row.seg_id
+    r.item_id === row.item_id && r.case_id === row.case_id && (r.scan_idx ?? null) === row.scan_idx && r.target === row.target && targetSeg(r.target, r.seg_id) === row.seg_id
   return rows.some((r) => r.event_id === row.event_id) ? rows : [...rows.filter((r) => !same(r)), row]
 }
 
@@ -666,25 +653,16 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     )
     if (!known || e.event === 'job.finished') void qc.invalidateQueries({ queryKey: keys.allJobs() })
     if (e.event === 'job.finished') {
-      if (e.data.kind === 'radiomics') {
-        void qc.invalidateQueries({ queryKey: keys.runs(pid) })
-        void qc.invalidateQueries({ queryKey: keys.scope(pid, 'run') })
-        void qc.invalidateQueries({ queryKey: keys.tables(pid) })
-      }
+      if (e.data.kind === 'radiomics') invalidateRuns(qc, pid)
       if (e.data.kind === 'thumbnail') useConnection.getState().bumpThumbs()
       // A finished task run may have registered a segmentation set, annotations or an import
       if (e.data.kind === 'task') {
-        void qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
-        void qc.invalidateQueries({ queryKey: keys.tables(pid) })
-        void qc.invalidateQueries({ queryKey: keys.segmentations(pid) })
-        void qc.invalidateQueries({ queryKey: keys.scope(pid, 'case') })
-        void qc.invalidateQueries({ queryKey: keys.scope(pid, 'item') })
+        for (const queryKey of [keys.taskRuns(pid), keys.tables(pid), keys.segmentations(pid), keys.scope(pid, 'case'), keys.scope(pid, 'item')]) void qc.invalidateQueries({ queryKey })
       }
       if (e.data.kind === 'index') void qc.invalidateQueries({ queryKey: keys.imports(pid) })
       // Hash results are `image.sha256` / `mask.sha256` on item records
       if (e.data.kind === 'hash') {
-        void qc.invalidateQueries({ queryKey: keys.scope(pid, 'item') })
-        void qc.invalidateQueries({ queryKey: keys.scope(pid, 'case') })
+        for (const queryKey of [keys.scope(pid, 'item'), keys.scope(pid, 'case')]) void qc.invalidateQueries({ queryKey })
       }
     }
   }
@@ -700,11 +678,7 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     void qc.invalidateQueries({ queryKey: keys.allJobs() })
   }
   if (e.event === 'index.rebuilt') {
-    void qc.invalidateQueries({ queryKey: keys.project(pid) })
-    void qc.invalidateQueries({ queryKey: keys.projects() })
-    void qc.invalidateQueries({ queryKey: keys.segmentations(pid) })
-    void qc.invalidateQueries({ queryKey: keys.scope(pid, 'case') })
-    void qc.invalidateQueries({ queryKey: keys.scope(pid, 'item') })
+    for (const queryKey of [keys.project(pid), keys.projects(), keys.segmentations(pid), keys.scope(pid, 'case'), keys.scope(pid, 'item')]) void qc.invalidateQueries({ queryKey })
   }
   if (e.event === 'project.updated' && e.data.fields.includes('recycle')) {
     void refreshQueries(qc, keys.project(pid))
@@ -809,8 +783,6 @@ export function useTaskRuns(pid: string) {
 /** Archived supervised runs, fetched only when asked */
 export const useArchivedTaskRuns = (pid: string, on: boolean) =>
   useQuery({ queryKey: keys.archivedTaskRuns(pid), queryFn: () => api.listTaskRuns(pid, undefined, true), enabled: on && enabled(pid) })
-export const useTaskRun = (pid: string, rid: string | null) =>
-  useQuery({ queryKey: keys.taskRun(pid, rid ?? ''), queryFn: () => api.getTaskRun(pid, rid ?? ''), enabled: enabled(pid, rid), refetchInterval: (q) => q.state.data?.task.id === 'dicom.convert' && isTaskRunPending(q.state.data.status) ? 800 : false })
 
 export function useRecycleScan(pid: string, iid: string, scope: 'scan' | 'voi') {
   const qc = useQueryClient()

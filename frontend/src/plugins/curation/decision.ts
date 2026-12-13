@@ -3,12 +3,12 @@
 import { create } from 'zustand'
 
 import i18n from '../../i18n'
-import { api, keys, ProblemError, queryClient, type CurationContext, type CurationEvent, type CurationStateRow, type CurationStatus, type Priority, type Project } from '../../api'
+import { api, isMaskTarget, keys, ProblemError, queryClient, type CurationContext, type CurationEvent, type CurationStateRow, type CurationStatus, type Priority, type Project } from '../../api'
 import { parseItemId, fmtAgo, itemName, knownPhase, problemToastText } from '../../lib'
 import { toast, useWorkbench } from '../../shell'
 import { requireReviewer, useViewerSync } from '../../state'
 import { getViewerContext } from '../../features/viewer'
-import { isMask, rowOf, targetName } from './model'
+import { rowOf, targetName } from './model'
 
 // Draft shared by the left view, the inspector and the keyboard shortcuts. Target and priority are
 // working preferences; comment, queue flag and side belong to the item they were typed for.
@@ -36,9 +36,9 @@ type ItemDraft = Pick<Draft, 'comment' | 'addToQueue' | 'proposedSide'>
 const EMPTY: ItemDraft = { comment: '', addToQueue: false, proposedSide: '' }
 
 /** Another session's decision on a target since its item was opened (from the live events) */
-export interface TheirDecision { reviewer: string; status: CurationStatus; at: string }
+interface TheirDecision { reviewer: string; status: CurationStatus; at: string }
 const theirs = new Map<string, TheirDecision>()
-const decisionKey = (itemId: string | null, caseId: string, target: string, seg: string | null | undefined, scanIdx?: string | null) => `${target === 'scan' ? `${caseId}.${scanIdx}` : itemId ?? caseId}|${target}|${isMask(target) ? seg ?? '' : ''}`
+const decisionKey = (itemId: string | null, caseId: string, target: string, seg: string | null | undefined, scanIdx?: string | null) => `${target === 'scan' ? `${caseId}.${scanIdx}` : itemId ?? caseId}|${target}|${isMaskTarget(target) ? seg ?? '' : ''}`
 
 /** A live event from another session: writing over it asks first (Keep mine / Use theirs) */
 export function noteTheirs(e: Pick<CurationEvent, 'item_id' | 'case_id' | 'target' | 'seg_id' | 'scan_idx' | 'reviewer' | 'status' | 'at'>) {
@@ -119,7 +119,7 @@ export async function submitDecision(status: CurationStatus, over: { addToQueue?
   if (!pid || !activeCaseId) return
   const caseTarget = d.target === 'case' || !activeItemId
   const target = caseTarget ? 'case' : d.target
-  const seg = isMask(target) && shownSeg ? { seg_id: shownSeg } : {}
+  const seg = isMaskTarget(target) && shownSeg ? { seg_id: shownSeg } : {}
   const before = rowOf(queryClient.getQueryData<CurationStateRow[]>(keys.curationState(pid)) ?? [], activeItemId, activeCaseId, target, activeSegOf(pid))
   const key = decisionKey(caseTarget ? null : activeItemId, activeCaseId, target, activeSegOf(pid), activeItemId ? parseItemId(activeItemId)?.scan_idx : undefined)
   const other = theirs.get(key)

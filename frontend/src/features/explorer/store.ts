@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-import type { CaseFilter } from '../../api'
+import type { CaseFilter, CaseSummary } from '../../api'
 
 interface ProjectState {
   filter: CaseFilter
@@ -76,6 +76,10 @@ useExplorer.subscribe((s, prev) => {
 export const activeFilterCount = (f: CaseFilter) =>
   [f.phase, f.status, f.warning, f.voi, f.showExcluded, f.itemIds].filter(Boolean).length +
   Object.values(f.vars ?? {}).filter(Boolean).length
+
+/** The text filter, applied on the client: a substring of the case or patient id, in any letter case */
+export const caseMatches = (c: CaseSummary, q: string | undefined) =>
+  `${c.case_id}\n${c.patient_id ?? ''}`.toLowerCase().includes((q ?? '').trim().toLowerCase())
 
 interface ViewPrefs {
   columns: string[]

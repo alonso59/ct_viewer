@@ -3,7 +3,7 @@ import i18n from '../../i18n'
 import { keys, queryClient, type Project, type SegmentationSet } from '../../api'
 import { announce, lazyWithStrings } from '../../lib'
 import { openEditor, refreshUrl, registry, toast, useWorkbench } from '../../shell'
-import { segChoiceFor, useViewerSync, type ViewerTool, type ViewportId } from '../../state'
+import { segChoiceFor, shownSegId, useViewerSync, type ViewerTool, type ViewportId } from '../../state'
 import { codicon, ct } from '../../theme'
 import { CaseEditor, type CaseParams } from './CaseEditor'
 import { ImageSection } from './ImageSection'
@@ -47,7 +47,7 @@ const segSets = (): SegmentationSet[] => {
 function layerLabels(pid: string) {
   const project = queryClient.getQueryData<Project>(keys.project(pid))
   const v = useViewerSync.getState()
-  return shownLabels(project?.label_map ?? [], shownSet(segSets(), v.shownSeg ?? segChoiceFor(v.segChoice, pid, v.activeItemScope) ?? project?.default_seg))
+  return shownLabels(project?.label_map ?? [], shownSet(segSets(), shownSegId(v, pid, project?.default_seg)))
 }
 
 const SegmentationPanel = lazy(() => import('./SegmentationPanel'))

@@ -3,21 +3,13 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, type Analysis, type AnalysisExportFile, type LabelDef, type Recommendation, type ResultRow } from '../../../api'
-import { fmtInt, useRowKeys } from '../../../lib'
+import { fmtInt, saveBlob, useRowKeys } from '../../../lib'
 import { toast, useWorkbench } from '../../../shell'
 import { Icon, codicon } from '../../../theme'
 import { useDashboardStore } from '../store'
 import { Q_SIGNIFICANT, fmtP, fmtStat, sortResults, viewForResult } from './model'
 
 const EXPORTS: AnalysisExportFile[] = ['tidy', 'results', 'descriptives', 'spec']
-
-function download(name: string, blob: Blob) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
 
 function ExportMenu({ analysis }: { analysis: Analysis }) {
   const { t } = useTranslation()
@@ -26,7 +18,7 @@ function ExportMenu({ analysis }: { analysis: Analysis }) {
   const run = async (file: AnalysisExportFile) => {
     try {
       const blob = await api.exportAnalysis(pid, analysis.analysis_id, file)
-      download(file === 'spec' ? `${base}_spec.json` : `${base}_${file}.csv`, blob)
+      saveBlob(file === 'spec' ? `${base}_spec.json` : `${base}_${file}.csv`, blob)
     } catch {
       toast({ message: t('analysis.exportFailed'), tone: 'error' })
     }

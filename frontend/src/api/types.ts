@@ -6,8 +6,8 @@ type S = components['schemas']
 
 export type Phase = S['PhaseInfo']['canonical']
 export const PHASES: Phase[] = ['NC', 'CMP', 'NP', 'EP', 'UNK']
-export type Scope = S['Item']['scope']
-export type Side = S['Item']['side']
+type Scope = S['Item']['scope']
+type Side = S['Item']['side']
 export type RecycleBinEntry = S['RecycleBinEntry']
 
 /** Default modality of a neutral project */
@@ -138,6 +138,11 @@ export interface CurationStateRow {
   seg_id: string | null
 }
 
+/** Mask targets carry a segmentation set (`seg_id`) */
+export const isMaskTarget = (target: string) => target === 'seg' || target === 'voi_mask' || target.startsWith('label:')
+/** A decision's segmentation set: `imported` for a mask target without one (an old event); null for other targets */
+export const targetSeg = (target: string, seg: string | null | undefined) => (isMaskTarget(target) ? (seg ?? 'imported') : null)
+
 /** Absolute paths resolved by the server */
 export type QueueRow = Required<S['QueueRow']>
 /** Files written into the project's `exports/` */
@@ -146,7 +151,6 @@ export type V2ImportReport = S['V2ImportReport']
 
 export type SettingsSchema = S['SettingsSchema']
 export type OptionSpec = S['OptionSpec']
-export type FilterSpec = S['FilterSpec']
 export type FeatureClassSpec = S['FeatureClassSpec']
 /** Engine settings snapshot sent to validate, estimate and run, and stored in profiles */
 export type RadiomicsSettings = S['RadiomicsSettings']
@@ -196,10 +200,10 @@ export interface FeatureRow {
 export type Job = Required<S['JobInfo']>
 export type JobStatus = Job['status']
 /** `job.progress` / `job.finished` payloads */
-export type JobProgress = Pick<Job, 'job_id' | 'kind' | 'done' | 'total' | 'eta_s'>
-export type JobFinished = Pick<Job, 'job_id' | 'kind' | 'status' | 'ref'>
+type JobProgress = Pick<Job, 'job_id' | 'kind' | 'done' | 'total' | 'eta_s'>
+type JobFinished = Pick<Job, 'job_id' | 'kind' | 'status' | 'ref'>
 
-export type FsEntry = Required<S['FsEntry']>
+type FsEntry = Required<S['FsEntry']>
 export type FsListing = Omit<S['FsListing'], 'entries' | 'truncated'> & { entries: FsEntry[]; truncated: boolean }
 export type ImportPreview = S['ImportPreview']
 export type ImportHistory = S['ImportHistory']
@@ -243,18 +247,18 @@ export type AxisOrder = 'xyz' | 'zyx'
 type WireVariable = S['Variable']
 /** Derived definition that no longer builds, with the reason */
 export type BrokenDerived = S['BrokenDerived']
-export type VariableType = WireVariable['type']
+type VariableType = WireVariable['type']
 /** Types a user can pick when confirming or overriding an inference (`VariableOverride.type`) */
 export const OVERRIDE_TYPES = ['continuous', 'categorical', 'date', 'identifier', 'text'] as const satisfies readonly NonNullable<S['VariableOverride']['type']>[]
 export type OverrideType = (typeof OVERRIDE_TYPES)[number]
 export const VARIABLE_TAGS = ['confounder', 'outcome', 'sensitive'] as const satisfies readonly NonNullable<WireVariable['tags']>[number][]
 export type VariableTag = (typeof VARIABLE_TAGS)[number]
-export type VariableSource = WireVariable['source']
-export type VariableGroup = WireVariable['group']
+type VariableSource = WireVariable['source']
+type VariableGroup = WireVariable['group']
 export type VariableOrigin = WireVariable['origin']
 export type VariableCategory = NonNullable<WireVariable['category']>
 
-export interface VariableProfile {
+interface VariableProfile {
   missing_pct: number
   n_distinct: number
   examples: string[]
@@ -329,7 +333,7 @@ export type AnalysisExportFile = 'tidy' | 'results' | 'descriptives' | 'spec'
 type Body<T, K extends keyof T = never> = Partial<T> & Pick<T, K>
 
 /** Dashboard `{view}` → request body / response */
-export interface DashboardViews {
+interface DashboardViews {
   'run-overview': { req: Body<S['RunOverviewRequest']>; res: S['RunOverviewResponse'] }
   'feature-distribution': { req: Body<S['FeatureDistributionRequest'], 'feature'>; res: S['FeatureDistributionResponse'] }
   'missing-matrix': { req: Body<S['MissingMatrixRequest']>; res: S['MissingMatrixResponse'] }
@@ -374,17 +378,14 @@ export type ServerEvent =
 export type RootRole = S['PathRoot']['role']
 export type SegmentationSet = S['SegmentationSet']
 export type SegmentationInfo = S['SegmentationInfo']
-export type SegmentationPatch = S['SegmentationPatch']
 export type SegmentationImportRequest = S['SegmentationImportRequest']
 export type SegmentationImportStarted = S['SegmentationImportStarted']
 export type TaskInfo = S['TaskInfo']
 export type TaskList = S['TaskList']
 export type TaskSelection = S['TaskSelection']
-export type TaskValidateResult = S['TaskValidateResult']
 export type PreflightResult = S['PreflightResult']
 export type TaskEstimate = S['TaskEstimate']
 export type ConversionTimeEstimate = S['ConversionTimeEstimate']
-export type EstimateProgress = S['EstimateProgress']
 export type TaskRunRequest = S['TaskRunRequest']
 export type TaskRunStarted = S['TaskRunStarted']
 export type RunAttemptControl = S['RunAttemptControl']
@@ -392,9 +393,7 @@ export type RunAttemptControl = S['RunAttemptControl']
 export type TaskRunSummary = S['TaskRunListItem']
 export type TaskRunDetail = S['TaskRunDetail']
 export type TaskRunStatus = TaskRunSummary['status']
-export type TaskItemError = S['TaskItemError']
 export type TaskRunOutput = S['TaskRunOutput']
-export type AnnotationRow = S['AnnotationRow']
 export type AnnotationSources = S['AnnotationSources']
 export type SaveOpenBody = S['SaveBody']
 export type SavedOpen = S['Saved']
@@ -402,7 +401,6 @@ export type SavedOpen = S['Saved']
 export type PluginInfo = S['PluginInfo']
 export type PluginList = S['PluginList']
 export type WorkspaceRun = S['WorkspaceRun']
-export type WorkspaceRunRequest = S['WorkspaceRunRequest']
 export type SourceOperation = S['SourceOperation']
 export type SourceOperationStart = S['SourceOperationStart']
 export type SourceOperationControl = S['SourceOperationControl']
@@ -414,7 +412,6 @@ export type SourcePlanPage = S['SourcePlanPage']
 export type SourceBatchPlan = S['SourceBatchPlan']
 export type SourceBatch = S['SourceBatch']
 export type BatchPlanCreate = S['BatchPlanCreate']
-export type InventoryPage = S['InventoryPage']
 export type LogPage = S['LogPage']
 export type LogLine = S['LogLine']
 export type ConsoleCommand = S['CommandInfo']

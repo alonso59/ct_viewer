@@ -23,7 +23,7 @@ export const useConnection = create<ConnectionStore>()((set) => ({
 }))
 
 /** After this long without the stream, live views say their updates are paused and poll instead */
-export const STALE_MS = 10_000
+const STALE_MS = 10_000
 /** Live views poll this often while the stream is down */
 export const POLL_MS = 3_000
 

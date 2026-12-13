@@ -23,16 +23,13 @@ function show(prefill: WizardPrefill) {
 afterEach(() => { useConverter.getState().close(); useImportWizard.getState().close(); vi.restoreAllMocks() })
 
 test('reuses completed detection rather than rescanning when returning to the wizard', async () => {
-  const legacy = vi.spyOn(api, 'detectSource')
   show({ path: '/open-data/images', kind: 'folder', discoveryId: ID, alias: 'IMAGES' })
   await screen.findByText('503 NIfTI files')
-  expect(legacy).not.toHaveBeenCalled()
 })
 
 test('starts discovery with its project and import choices, then opens the shared window', async () => {
   const record = await api.getSourceOperation(ID)
   const start = vi.spyOn(api, 'startSourceOperation').mockResolvedValue({ ...record, project_id: DEMO_PID })
-  const legacy = vi.spyOn(api, 'detectSource')
   plugin.activate({ registry, revealView: () => undefined })
   show({ path: '/open-data/images', alias: 'SCANS', add: true, modality: 'MR', options: { include: ['0000.nii.gz'] } })
   await waitFor(() => expect(start).toHaveBeenCalled())
@@ -41,7 +38,6 @@ test('starts discovery with its project and import choices, then opens the share
     import_context: { alias: 'SCANS', adapter: null, add: true, options: { include: ['0000.nii.gz'], modality: 'MR' }, reconstruct: false, anonymize: false, step: 'detect' },
     idempotency_key: expect.any(String),
   }))
-  expect(legacy).not.toHaveBeenCalled()
   expect(useConverter.getState().operationId).toBe(ID)
 })
 

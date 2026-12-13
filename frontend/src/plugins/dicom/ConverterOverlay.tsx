@@ -8,13 +8,10 @@ import { useNavigate } from 'react-router'
 
 import {
   api,
-  useEstimateProgress,
   useProject,
   useProjects,
-  useTaskRun,
   useTasks,
   isTaskRunPending,
-  useWorkspaceRun,
   useWorkspaceRuns,
   useSourceOperation,
   useSourceOperations,
@@ -32,7 +29,7 @@ import { Icon, codicon } from '../../theme'
 import { datasetSlug, defaultDatasetName, defaultDestination, rememberDestination, STEPS, useConverter, type Draft, type Step } from './store'
 import { BatchBoard, BatchPlanList } from './BatchBoard'
 import { BatchPreview } from './BatchPreview'
-import { ConversionTime, CONV_STATUS, countLabel, DiscoveryNotes, operationCount, preparingKey, runCount, type StageCount } from './OperationProgress'
+import { ConversionTime, CONV_STATUS, countLabel, deriveActivity, DiscoveryNotes, operationCount, preparingKey, type Activity, type StageCount } from './OperationProgress'
 import { showOperationOutput } from './output'
 import { PhasePanel } from './PhasePanel'
 import './converter.css'
@@ -41,20 +38,11 @@ import './converter.css'
 const SCAN_STAGES = ['check', 'listing', 'reading', 'planning'] as const
 const SOURCE_SCAN = ['counting', 'scanning', 'verifying']
 
-/** Names a dry run (`progress_id`); `crypto.randomUUID` needs a secure context, a LAN http URL isn't */
-const scanId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+/** An idempotency key for starting an operation; `crypto.randomUUID` needs a secure context, a LAN http URL isn't */
+const newRequestKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 
 /** The batch preview belongs to these inputs; changing any of them makes it stale */
 const batchKeyOf = (d: Pick<Draft, 'source' | 'batchSize' | 'settings'>) => JSON.stringify([d.source, d.batchSize, d.settings])
-
-/** What the window is doing, for its progress panel and its minimized chip */
-interface Activity {
-  label: string
-  done: number
-  total: number
-  finished: boolean
-  tone?: 'ok' | 'warn' | 'error'
-}
 
 function StepBar({ step }: { step: Step }) {
   const { t } = useTranslation()
@@ -165,6 +153,27 @@ function ScanPanel({ count, since, onCancel, onMinimize, onOutput, opening = fal
   )
 }
 
+/** The recent operations to reattach to; the window unmounts it while minimized, so it polls only while shown.
+ *  `board`: a batch plan is shown, so no operation is selected */
+function RecentOperations({ operationId, board, onAttach }: { operationId: string | null; board: boolean; onAttach: (id: string) => void }) {
+  const { t } = useTranslation()
+  const operations = useSourceOperations().data ?? []
+  return (
+    <label className="conv-row"><span className="muted">{t('conv.recentOperations')}</span>
+      <select className="input" aria-label={t('conv.recentOperations')} value={board ? '' : operationId ?? ''} onChange={(e) => { if (e.target.value) onAttach(e.target.value) }}>
+        <option value="" disabled>{t('conv.chooseOperation')}</option>
+        {operationId && !operations.some((value) => value.operation_id === operationId) ? <option value={operationId}>{t('conv.currentOperation')}</option> : null}
+        {operations.map((value) => {
+          const preparing = preparingKey(value)
+          const status = preparing ? t(`conv.batches.status.${preparing}`) : t(CONV_STATUS[value.status])
+          const name = value.dataset_name ?? value.source.split('/').at(-1)
+          return <option key={value.operation_id} value={value.operation_id}>{t('conv.operationOption', { name, status, date: fmtDate(value.created_at) })}</option>
+        })}
+      </select>
+    </label>
+  )
+}
+
 /** `resumable`: a stopped conversion continues from the resume controls below instead of a result page */
 function RunPanel({ activity, resumable, onResult, onCancel, onOutput, children }: { activity: Activity; resumable: boolean; onResult: () => void; onCancel: () => void; onOutput?: () => void; children?: ReactNode }) {
   const { t } = useTranslation()
@@ -213,7 +222,7 @@ export default function ConverterOverlay() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const c = useConverter()
-  const { pid, close, createFrom, patch, step, source, browse, target, settings, allowMixedVersions, error, scan, run, minimized, operationId, batchPlanId, batchMode, batchSize, batchPreview } = c
+  const { pid, close, createFrom, patch, step, source, browse, target, settings, allowMixedVersions, error, minimized, operationId, batchPlanId, batchMode, batchSize, batchPreview } = c
   const qc = useQueryClient()
   const operationQuery = useSourceOperation(operationId)
   const operation = operationQuery.data
@@ -225,8 +234,6 @@ export default function ConverterOverlay() {
   const importStage = operation?.import_context?.step
   const isSourceOnly = isOpening || isDiscovering
   const title = t(isOpening ? 'open.backgroundTitle' : isDiscovering ? importStage === 'index' ? 'import.indexing' : importStage === 'previewing' ? 'import.preparingPreview' : 'import.backgroundTitle' : 'conv.title')
-  // Minimized, the window shows no recent-operations list, so it stops polling it
-  const operations = useSourceOperations(!minimized).data ?? []
   const project = useProject(pid ?? '').data
   const manifest = useTasks().data?.tasks.find((x) => x.manifest.id === 'dicom.convert')?.manifest
   const profiles = (manifest?.settings_schema?.properties as Record<string, { enum?: string[] }> | undefined)?.target_profile?.enum ?? ['generic']
@@ -244,24 +251,21 @@ export default function ConverterOverlay() {
   const clash = target === 'dataset' && taken.has(inDestination(slug)) ? { name: slug } : null
   let nextFree = slug
   for (let n = 1; taken.has(inDestination(nextFree)); n++) nextFree = `${slug}-${n}`
-  const legacyWorkspace = useWorkspaceRun(!operationId && run?.kind === 'dataset' ? run.rid : null).data
-  const legacyProject = useTaskRun(pid ?? '', !operationId && run?.kind === 'project' ? run.rid : null).data
   const linked = operation?.conversion_run
+  const runKind = linked ? (operation?.project_id ? 'project' : 'dataset') : null
   const phase = operation?.phase_run
   const phasePending = !!phase && isTaskRunPending(phase.status)
-  const ws = linked && 'dataset_dir' in linked ? linked : legacyWorkspace
-  const prun = linked && 'runtime' in linked ? linked : legacyProject
+  const ws = linked && 'dataset_dir' in linked ? linked : undefined
+  const prun = linked && 'runtime' in linked ? linked : undefined
   const resourceWait = ws?.resource_wait ?? prun?.resource_wait
-  const conversionTime = run || linked ? ws?.conversion_time ?? prun?.conversion_time : step === 'estimate' ? estimate?.conversion_time : null
+  const conversionTime = linked ? ws?.conversion_time ?? prun?.conversion_time : step === 'estimate' ? estimate?.conversion_time : null
   const intoProject = target === 'project' && !!pid
   const needsDerived = intoProject && !!project && !project.path_roots.some((r) => r.role === 'derived')
   const taskSettings = { target_profile: settings.target_profile, phase_analyzer: settings.phase_analyzer, anonymize: settings.anonymize }
   const datasetDestination = intoProject ? {} : { destination: destination || null }
   const setSettings = (s: Partial<Draft['settings']>) => patch({ requestKey: null, settings: { ...settings, ...s } })
-  const scanProgress = useEstimateProgress(scan?.id ?? null).data
-  // An operation can run many attempts over days and carries no attempt start, so only a scan started here is timed.
-  // server operations count from their creation; a local scan from its start
-  const since = operation ? (isTaskRunPending(operation.status) ? Date.parse(operation.created_at) : null) : scan?.started ?? null
+  // An operation can run many attempts over days and carries no attempt start, so it is timed from its creation
+  const since = operation && isTaskRunPending(operation.status) ? Date.parse(operation.created_at) : null
   const inventoryCounts = operation?.summary?.complete && (!isTaskRunPending(operation.status) || linked) ? operation.summary : operation?.progress
   const shownError = error ?? (operation?.problem ? toProblemError(Number(operation.problem.status ?? 500), operation.problem, operation.error ?? t('problemTitle.unknown')) : operation?.error && operation.status !== 'waiting_for_resources' ? new Error(operation.error) : null)
   useEffect(() => {
@@ -279,7 +283,6 @@ export default function ConverterOverlay() {
         name: native && 'dataset_dir' in native ? native.name : operation.dataset_name ?? current.settings.name,
         destination: operation.dataset_destination ?? (current.settings.destination || defaultDestination(operation.source)),
       },
-      run: native ? { kind: operation.project_id ? 'project' : 'dataset', rid: native.run_id } : null,
       step: native ? current.step === 'result' && !isTaskRunPending(native.status) ? 'result' : 'run'
         : operation.work_kind === 'convert' ? 'run' : operation.stage === 'ready' ? 'estimate' : 'settings',
     })
@@ -329,7 +332,7 @@ export default function ConverterOverlay() {
     if (c.autoOpen && !minimized && operation?.stage === 'opened' && operation.status === 'completed') void showOpen()
   }, [c.autoOpen, minimized, operation, showOpen])
 
-  const runStatus = operation?.status ?? (run?.kind === 'dataset' ? ws?.status : prun?.status)
+  const runStatus = operation?.status
   const memoryMessage = runStatus !== 'waiting_for_resources' ? null
     : resourceWait?.reason === 'unknown_geometry' ? t('conv.memoryUnknown')
     : resourceWait?.reason === 'memory_budget' && typeof resourceWait.required_mb === 'number' && typeof resourceWait.budget_mb === 'number'
@@ -344,30 +347,12 @@ export default function ConverterOverlay() {
   // The counter that means something right now, so a bar never reads "0 / 0" or "N / 0"
   const scanCount: StageCount | null = operation
     ? ['cancelling', 'cleanup_pending'].includes(operation.status) ? { stage: operation.status, done: 0, total: 0 } : operationCount(operation)
-    : scan ? { stage: scanProgress?.stage ?? 'check', done: scanProgress?.done ?? 0, total: scanProgress?.stage === 'reading' || scanProgress?.stage === 'planning' ? scanProgress.total ?? 0 : 0 } : null
-  const runProgress = (run?.kind === 'dataset' ? ws?.progress : prun?.progress) as Record<string, number | string | null | undefined> | undefined
-  let activity: Activity | null = null
-  if ((busy && !operation && !run && !scan) || (operationId && !operation && !lost)) {
-    activity = { label: t('conv.connecting'), done: 0, total: 0, finished: false }
-  } else if (operation && scanCount && !linked && operation.stage !== 'ready') {
-    const finished = !isTaskRunPending(operation.status)
-    activity = { label: finished ? t(CONV_STATUS[operation.status]) : countLabel(t, scanCount), done: scanCount.done, total: scanCount.total, finished, tone: finished && operation.status !== 'completed' ? 'error' : undefined }
-  } else if (scan && scanCount) {
-    activity = { label: countLabel(t, scanCount), done: scanCount.done, total: scanCount.total, finished: false }
-  } else if (run) {
-    const count = runCount(runProgress)
-    if (runFinished) {
-      const tone = runStatus === 'completed' ? 'ok' : runStatus === 'completed_with_errors' ? 'warn' : 'error'
-      const p = runProgress
-      activity = { label: t(CONV_STATUS[runStatus]), done: Number(p?.done ?? 0), total: Number(p?.total ?? 0), finished: true, tone }
-    } else if (runStatus === 'waiting_for_resources' || runStatus === 'cancelling' || runStatus === 'cleanup_pending' || runStatus === 'reconciling') {
-      activity = { label: t(CONV_STATUS[runStatus]), done: count.done, total: count.total, finished: false }
-    } else {
-      activity = { label: countLabel(t, count), done: count.done, total: count.total, finished: false }
-    }
-  } else if (estimate && step === 'estimate') {
-    activity = { label: t('conv.dryRunDone', { n: estimate.n_units }), done: 1, total: 1, finished: true, tone: 'ok' }
-  }
+    : null
+  const runProgress = (runKind === 'dataset' ? ws?.progress : prun?.progress) as Record<string, number | string | null | undefined> | undefined
+  const activity = deriveActivity(t, {
+    connecting: (busy && !operation) || (!!operationId && !operation && !lost),
+    operation, scanCount, runProgress, estimate: step === 'estimate' ? estimate : null,
+  })
   const planDone = plan?.batches.filter((b) => b.status === 'completed').length ?? 0
   const planActivity: Activity | null = plan ? {
     label: t('conv.batches.chip', { done: planDone, total: plan.batches.length }), done: planDone, total: plan.batches.length,
@@ -380,10 +365,10 @@ export default function ConverterOverlay() {
   } : activity)
   // Screen readers hear milestones only: what runs now and how it ended, never the counters
   const milestone = chipActivity === activity && activity && !activity.finished
-    ? `${title}: ${scanCount && !run ? countLabel(t, { ...scanCount, done: 0, total: 0 }) : run && runStatus ? t(CONV_STATUS[runStatus]) : activity.label}`
+    ? `${title}: ${scanCount && !linked ? countLabel(t, { ...scanCount, done: 0, total: 0 }) : linked && runStatus ? t(CONV_STATUS[runStatus]) : activity.label}`
     : chipActivity ? `${title}: ${chipActivity.label}` : null
   useAnnounce(milestone)
-  const working = busy || prepared.isPending || phasePending || plan?.status === 'running' || (operationId ? (!operation && !lost) || (!!operation && isTaskRunPending(operation.status)) : !!scan || (!!run && !runFinished))
+  const working = busy || prepared.isPending || phasePending || plan?.status === 'running' || (!!operationId && ((!operation && !lost) || (!!operation && isTaskRunPending(operation.status))))
   useEffect(() => {
     useConverter.setState({ working })
   }, [working])
@@ -425,11 +410,11 @@ export default function ConverterOverlay() {
       patch({ step: 'settings' })
       return
     }
-    const requestKey = useConverter.getState().requestKey ?? scanId()
+    const requestKey = useConverter.getState().requestKey ?? newRequestKey()
     patch({ requestKey })
     const value = await api.startSourceOperation({ path: source, project_id: intoProject ? pid : null, purpose: 'convert', prepare_plan: true, settings: taskSettings, name: settings.name.trim() || null, ...datasetDestination, idempotency_key: requestKey })
     saveOperation(value)
-    patch({ operationId: value.operation_id, run: null, scan: null, step: 'settings' })
+    patch({ operationId: value.operation_id, step: 'settings' })
   })
   const control = (action: 'cancel' | 'resume' | 'retry_failed') => guard(async () => {
     if (!operation) return
@@ -484,39 +469,23 @@ export default function ConverterOverlay() {
   /** After the size warning or the limit error: stop this scan and plan the source in batches instead */
   const suggestBatches = () => guard(async () => {
     if (operation && isTaskRunPending(operation.status)) await control('cancel')
-    patch({ operationId: null, requestKey: null, run: null, scan: null, step: 'settings', target: 'dataset', pid: null, batchMode: true })
+    patch({ operationId: null, requestKey: null, step: 'settings', target: 'dataset', pid: null, batchMode: true })
     await createPreview()
   })
   const start = () =>
     guard(async () => {
-      if (!source) return
+      if (!source || !operation) return
       if (!intoProject && destination) rememberDestination(destination)
-      if (operation) {
-        const generation = operation.summary?.generation
-        if (typeof generation !== 'string' || !operation.plan_attempt) throw new Error(t('conv.planChanged'))
-        saveOperation(await api.convertSourceOperation(operation.operation_id, { expected_revision: operation.revision, expected_attempt: operation.attempt, inventory_generation: generation, plan_attempt: operation.plan_attempt, name: settings.name.trim() || null, ...(operation.project_id ? {} : { destination: destination || null }), ...(operation.project_id && allowMixedVersions ? { allow_mixed_versions: true } : {}) }))
-        patch({ step: 'run' })
-        return
-      }
-      const selection = { source }
-      if (intoProject && pid) {
-        const r = await api.startTaskRun(pid, { task_id: 'dicom.convert', settings: taskSettings, selection, ...(allowMixedVersions ? { allow_mixed_versions: true } : {}) })
-        patch({ run: { kind: 'project', rid: r.run_id }, step: 'run' })
-      } else {
-        const r = await api.startWorkspaceRun({ task_id: 'dicom.convert', settings: taskSettings, selection, name: settings.name.trim() || null, ...datasetDestination })
-        patch({ run: { kind: 'dataset', rid: r.run_id }, step: 'run' })
-      }
+      const generation = operation.summary?.generation
+      if (typeof generation !== 'string' || !operation.plan_attempt) throw new Error(t('conv.planChanged'))
+      saveOperation(await api.convertSourceOperation(operation.operation_id, { expected_revision: operation.revision, expected_attempt: operation.attempt, inventory_generation: generation, plan_attempt: operation.plan_attempt, name: settings.name.trim() || null, ...(operation.project_id ? {} : { destination: destination || null }), ...(operation.project_id && allowMixedVersions ? { allow_mixed_versions: true } : {}) }))
+      patch({ step: 'run' })
     })
   // DCM-34: the committed series of a project conversion with failures, only on request
   const registerConverted = (projectId: string, runId: string) => guard(async () => {
     await api.registerConvertedRun(projectId, runId)
     void qc.invalidateQueries({ queryKey: keys.taskRuns(projectId) })
   })
-  const cancelRun = () => operation ? control('cancel') : guard(async () => {
-      if (!run) return
-      if (run.kind === 'project' && pid) await api.cancelTaskRun(pid, run.rid)
-      else await api.cancelWorkspaceRun(run.rid)
-    })
   const onOpenChange = (o: boolean) => {
     if (o) return
     if (working) c.minimize()
@@ -561,18 +530,7 @@ export default function ConverterOverlay() {
       >
         <div className="conv">
           <div className="conv-row">
-            <label className="conv-row"><span className="muted">{t('conv.recentOperations')}</span>
-              <select className="input" aria-label={t('conv.recentOperations')} value={batchPlanId ? '' : operationId ?? ''} onChange={(e) => { if (e.target.value) c.attach(e.target.value) }}>
-                <option value="" disabled>{t('conv.chooseOperation')}</option>
-                {operationId && !operations.some((value) => value.operation_id === operationId) ? <option value={operationId}>{t('conv.currentOperation')}</option> : null}
-                {operations.map((value) => {
-                  const preparing = preparingKey(value)
-                  const status = preparing ? t(`conv.batches.status.${preparing}`) : t(CONV_STATUS[value.status])
-                  const name = value.dataset_name ?? value.source.split('/').at(-1)
-                  return <option key={value.operation_id} value={value.operation_id}>{t('conv.operationOption', { name, status, date: fmtDate(value.created_at) })}</option>
-                })}
-              </select>
-            </label>
+            <RecentOperations operationId={operationId} board={!!batchPlanId} onAttach={(id) => c.attach(id)} />
             <button type="button" className="btn btn-sm" disabled={busy} onClick={c.newOperation}>{t('conv.newOperation')}</button>
           </div>
           {batchPlanId ? <BatchBoard planId={batchPlanId} onNew={c.newOperation} onProjectClosed={close} onOpenOperation={(id) => c.attach(id)} /> : <>
@@ -712,12 +670,12 @@ export default function ConverterOverlay() {
               </div>
             </div>
           ) : null}
-          {step === 'run' && activity ? <RunPanel activity={activity} resumable={!!resumable} onOutput={showLog} onResult={() => patch({ step: 'result' })} onCancel={() => void cancelRun()}>
+          {step === 'run' && activity ? <RunPanel activity={activity} resumable={!!resumable} onOutput={showLog} onResult={() => patch({ step: 'result' })} onCancel={() => void control('cancel')}>
             {runProgress?.stage === 'converting' || Number(runProgress?.bytes_total ?? 0) > 0 || conversionTime?.basis === 'history' ? <ConversionTime value={conversionTime} progress={runProgress} /> : null}
           </RunPanel> : null}
           {step === 'run' && memoryMessage ? <p className="muted conv-help" role="status">{memoryMessage}</p> : null}
           {step === 'run' && runStatus !== 'waiting_for_resources' && (ws?.error || prun?.error) ? <div className="error-card">{ws?.error ?? prun?.error}</div> : null}
-          {step === 'result' && run?.kind === 'dataset' && ws ? (
+          {step === 'result' && runKind === 'dataset' && ws ? (
             <div className="conv-body" data-testid="conv-result">
               <p>{t(ws.status === 'completed' ? 'conv.datasetReady' : 'conv.datasetPartial', { name: ws.name })}</p>
               <p className="mono conv-path">{dataset}</p>
@@ -736,7 +694,7 @@ export default function ConverterOverlay() {
               <NewProjectDialog open={creating} onOpenChange={setCreating} onCreated={close} prefill={{ path: dataset }} />
             </div>
           ) : null}
-          {step === 'result' && run?.kind === 'project' ? (
+          {step === 'result' && runKind === 'project' ? (
             <div className="conv-body">
               <p>{t(runStatus === 'completed' && !prun?.error ? 'conv.projectDone' : 'conv.projectPartial')}</p>
               <div className="conv-row conv-actions"><button type="button" className="btn btn-primary" onClick={close}>{t('conv.close')}</button></div>

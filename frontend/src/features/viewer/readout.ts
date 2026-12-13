@@ -8,7 +8,7 @@ import { useViewerRuntime } from './local'
 import type { CursorReadout } from './model/types'
 import { isCt } from './model/wl'
 
-export interface ReadoutOptions {
+interface ReadoutOptions {
   /** The visible item's effective modality; unknown reads as CT */
   modality: string | null | undefined
   /** Show "label —" when the voxel has no label (the status bar keeps a stable width) */

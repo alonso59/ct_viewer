@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import type { ItemRecord, LabelDef } from '../../api'
 import { effectiveModality, modalityKey, namedComponent, Progress, useAnnounce } from '../../lib'
-import { useViewerSync, WL_PRESETS } from '../../state'
+import { presetOf, useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
 import { createViewer, hasWebgl2, VolumeFetchError } from './engine'
 import { useViewerLocal, useViewerRuntime } from './local'
@@ -20,7 +20,7 @@ import { NEEDED, isMeasureKind, type MeasureKind, type Measurement } from './mod
 import { Viewport, type MeshState } from './Viewport'
 import { useCursorText } from './readout'
 
-export interface SurfaceProps {
+interface SurfaceProps {
   item: ItemRecord
   imageUrl: string
   maskUrl?: string
@@ -137,7 +137,7 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
             s.set({ labelVisibility: saved.labels })
           }
           const header = s.useDicomWindow ? dicomWindowOf(item) : null
-          const preset = saved && (Object.keys(WL_PRESETS) as (keyof typeof WL_PRESETS)[]).find((p) => WL_PRESETS[p][0] === saved.ww && WL_PRESETS[p][1] === saved.wl)
+          const preset = saved && presetOf(saved.ww, saved.wl)
           if (keepWindow) return update({ phase: 'ready' })
           if (preset) s.setPreset(preset)
           else if (saved) s.setWindow(saved.ww, saved.wl)
@@ -326,9 +326,6 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
     ro.observe(el)
     return () => ro.disconnect()
   }, [measure, v.layout, v.maximized])
-  useEffect(() => {
-    handle?.setLayout(v.layout)
-  }, [handle, v.layout])
 
   // Space+drag pans
   useEffect(() => {
@@ -384,7 +381,7 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
     d.last = [e.clientX, e.clientY]
     if (d.mode === 'pick') handle.pick(x, y)
     else if (d.mode === 'window') {
-      const [ww, wl] = dragWindow(d.start, dx, dy, 1000)
+      const [ww, wl] = dragWindow(d.start, dx, dy)
       useViewerSync.getState().setWindow(ww, wl)
     } else if (d.mode === 'pan') {
       handle.pan(d.tile, stepX, stepY)

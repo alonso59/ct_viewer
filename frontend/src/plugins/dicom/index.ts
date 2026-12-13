@@ -25,7 +25,7 @@ function ConverterHost() {
 }
 
 /** Opens the converter; inside a project it can convert into that project. */
-export const openConverter = (source?: string | null) => useConverter.getState().show({ source, pid: useWorkbench.getState().pid })
+const openConverter = (source?: string | null) => useConverter.getState().show({ source, pid: useWorkbench.getState().pid })
 
 export const plugin: FrontendPlugin = {
   id: 'dicom',

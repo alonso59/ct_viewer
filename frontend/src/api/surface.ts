@@ -71,7 +71,6 @@ import type {
   RunSummary,
   RunAttemptControl,
   Selection,
-  AnnotationRow,
   AnnotationSources,
   AxisOrder,
   SaveOpenBody,
@@ -84,7 +83,6 @@ import type {
   SegmentationInfo,
   SegmentationImportRequest,
   SegmentationImportStarted,
-  SegmentationPatch,
   ServerEvent,
   PluginList,
   LabelCellEvent,
@@ -101,7 +99,6 @@ import type {
   PhaseExport,
   LayerInfo,
   WorkspaceRun,
-  WorkspaceRunRequest,
   SourceOperation,
   SourceOperationStart,
   SourceImportCommit,
@@ -112,11 +109,7 @@ import type {
   SourceBatchPlan,
   SourcePlanPage,
   LogPage,
-  InventoryPage,
-  EstimateProgress,
   TaskEstimate,
-  TaskInfo,
-  TaskItemError,
   TaskList,
   TaskRunDetail,
   TaskRunOutput,
@@ -124,7 +117,6 @@ import type {
   TaskRunStarted,
   TaskRunSummary,
   TaskSelection,
-  TaskValidateResult,
   SettingsSchema,
   StartRunBody,
   V2ImportReport,
@@ -194,15 +186,11 @@ export interface Api {
   relinkRoot(pid: string, alias: string, path: string): Promise<RelinkResult>
   /** Register the project's derived folder (inside ALLOWED_DERIVED_ROOTS) */
   setDerivedRoot(pid: string, path: string, alias?: string): Promise<RelinkResult>
-  /** The segmentation set shown and used when none is picked */
-  setDefaultSeg(pid: string, segId: string, etag: string): Promise<Project>
   /** Project folder without `cache/`, never image data */
   exportBundle(pid: string): Promise<ProjectBundle>
   /** Multipart field `bundle`; `needs_relink` → relink dialog */
   importBundle(file: File): Promise<BundleImportResult>
 
-  /** Candidate adapters for a folder or one file; refusals carry `actions[]` */
-  detectSource(path: string): Promise<DetectResult>
   openPath(path: string): Promise<OpenSession>
   openSourceOperation(operation: string): Promise<OpenSession>
   /** Header info of an Open-mode DICOM item */
@@ -255,7 +243,6 @@ export interface Api {
   thumbnailUrl(pid: string, iid: string): string | null
 
   listSegmentations(pid: string, removed?: boolean): Promise<SegmentationInfo[]>
-  patchSegmentation(pid: string, segId: string, patch: SegmentationPatch): Promise<SegmentationInfo>
   importSegmentation(pid: string, body: SegmentationImportRequest): Promise<SegmentationImportStarted>
   reindexSegmentations(pid: string): Promise<Job>
   removeSegmentation(pid: string, segId: string): Promise<void>
@@ -267,18 +254,10 @@ export interface Api {
   /** Plugin Library; `pid` adds the project-dependent status */
   listPlugins(pid?: string): Promise<PluginList>
 
-  /** Workspace tasks without a project; estimate = the converter dry run.
-   *  `progressId` names the dry run, so `estimateProgress` can say where it is */
-  estimateWorkspaceTask(taskId: string, selection: TaskSelection, settings?: Record<string, unknown>, progressId?: string): Promise<TaskEstimate>
-  /** A named dry run's stage while it runs (`not-found` once it has returned) */
-  estimateProgress(progressId: string): Promise<EstimateProgress>
-  cancelEstimate(progressId: string): Promise<void>
-  startWorkspaceRun(body: WorkspaceRunRequest): Promise<TaskRunStarted>
+  /** Workspace tasks without a project */
   listWorkspaceRuns(): Promise<WorkspaceRun[]>
-  getWorkspaceRun(rid: string): Promise<WorkspaceRun>
   cancelWorkspaceRun(rid: string, body?: RunAttemptControl): Promise<WorkspaceRun>
   resumeWorkspaceRun(rid: string, body?: RunAttemptControl): Promise<TaskRunStarted>
-  retryFailedWorkspaceRun(rid: string, body: RunAttemptControl): Promise<TaskRunStarted>
   startSourceOperation(body: SourceOperationStart): Promise<SourceOperation>
   /** The newest 50, for the recent-operations list */
   listSourceOperations(): Promise<SourceOperation[]>
@@ -292,7 +271,6 @@ export interface Api {
   cancelSourceOperation(id: string, body: SourceOperationControl): Promise<SourceOperation>
   resumeSourceOperation(id: string, body: SourceOperationControl): Promise<SourceOperation>
   retryFailedSourceOperation(id: string, body: SourceOperationControl): Promise<SourceOperation>
-  sourceOperationSeries(id: string, cursor?: string, limit?: number): Promise<InventoryPage>
   sourceOperationPlan(id: string, options?: { cursor?: string; limit?: number; action?: 'convert' | 'skip' }): Promise<SourcePlanPage>
   /** New output lines of the current attempt after `cursor` (redacted by the server) */
   readLogs(kind: LogKind, ref: string, cursor?: string, project?: string): Promise<LogPage>
@@ -338,8 +316,6 @@ export interface Api {
   voiProfileExportUrl(pid: string, runId: string, name: string): string
 
   listTasks(): Promise<TaskList>
-  getTask(taskId: string): Promise<TaskInfo>
-  validateTask(taskId: string, settings: Record<string, unknown>): Promise<TaskValidateResult>
   preflightTask(pid: string, taskId: string, selection: TaskSelection, settings?: Record<string, unknown>): Promise<PreflightResult>
   estimateTask(pid: string, taskId: string, selection: TaskSelection, settings?: Record<string, unknown>, progressId?: string): Promise<TaskEstimate>
   startTaskRun(pid: string, body: TaskRunRequest, reviewer?: string): Promise<TaskRunStarted>
@@ -355,9 +331,7 @@ export interface Api {
   /** DCM-34: import the converted series of a DICOM run that ended `completed_with_errors` */
   registerConvertedRun(pid: string, rid: string): Promise<TaskRunDetail>
   retryFailedTaskRun(pid: string, rid: string, body: RunAttemptControl): Promise<TaskRunStarted>
-  taskRunErrors(pid: string, rid: string): Promise<TaskItemError[]>
   taskRunOutputs(pid: string, rid: string): Promise<TaskRunOutput[]>
-  listAnnotations(pid: string, f?: { field?: string; run?: string; item_id?: string }): Promise<AnnotationRow[]>
   /** Activate a run for one field (`null` = none); the server reindexes */
   setAnnotationSource(pid: string, field: string, runId: string | null): Promise<AnnotationSources>
   /** The item's DICOM JSON sidecar, on demand only */

@@ -1,6 +1,6 @@
 // Schema-driven form model: no engine option is hard-coded here. The form opens on
 // `schema.defaults` (engine defaults) and round-trips to `RadiomicsSettings`.
-import type { FeatureClassSpec, FilterSpec, FormState, OptionSpec, SettingsSchema, Value, WireSettings } from './types'
+import type { FeatureClassSpec, FormState, OptionSpec, SettingsSchema, Value, WireSettings } from './types'
 
 function asValue(v: unknown): Value {
   if (v === null || v === undefined) return null
@@ -67,9 +67,6 @@ export function optionsByGroup(schema: SettingsSchema): Map<string, OptionSpec[]
   }
   return out
 }
-
-/** Filters that can be switched on (the engine reports missing optional packages as unavailable) */
-export const isSelectable = (f: FilterSpec) => f.available
 
 /** Number of features that will be extracted per image type */
 export const featureCount = (form: FormState) => Object.values(form.features).reduce((n, l) => n + l.length, 0)

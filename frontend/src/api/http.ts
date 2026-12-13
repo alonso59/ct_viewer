@@ -418,8 +418,6 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
       unwrap(client.PUT('/api/v1/projects/{pid}/roots/{alias}', { params: { path: { pid, alias } }, body: { path } })),
     setDerivedRoot: (pid, path, alias = 'DERIVED') =>
       unwrap(client.PUT('/api/v1/projects/{pid}/roots/{alias}', { params: { path: { pid, alias } }, body: { path, role: 'derived' } })),
-    setDefaultSeg: (pid, default_seg, etag) =>
-      unwrap(client.PATCH('/api/v1/projects/{pid}', { params: { path: { pid }, header: { 'If-Match': etag } }, body: { default_seg } })).then(normalizeProject),
     async exportBundle(pid) {
       const r = await doFetch(`${V1}/projects/${enc(pid)}/bundle`, { method: 'POST' })
       if (!r.ok) throw toProblemError(r.status, await r.json().catch(() => null), r.statusText)
@@ -434,7 +432,6 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     fsList: (path, role = 'source') =>
       // a POST: browsed folders (often patient names) stay out of URLs and access logs
       unwrap(client.POST('/api/v1/fs/list', { body: { path: path || null, role } })).then(normalizeFs),
-    detectSource: (path) => unwrap(client.POST('/api/v1/sources/detect', { body: { path } })),
     openDicomTags: (sid, n) => unwrap(client.GET('/api/v1/open/{sid}/items/{n}/dicom-tags', { params: { path: { sid, n } } })),
     openPath: (path) => unwrap(client.POST('/api/v1/open', { body: { path } })),
     openSourceOperation: (oid) => unwrap(client.POST('/api/v1/source-operations/{oid}/open', { params: { path: { oid } } })),
@@ -657,8 +654,6 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
 
     listSegmentations: (pid, removed = false) =>
       unwrap(client.GET('/api/v1/projects/{pid}/segmentations', { params: { path: { pid }, query: removed ? { removed } : {} } })),
-    patchSegmentation: (pid, seg, body) =>
-      unwrap(client.PATCH('/api/v1/projects/{pid}/segmentations/{seg}', { params: { path: { pid, seg } }, body })),
     importSegmentation: (pid, body) =>
       unwrap(client.POST('/api/v1/projects/{pid}/segmentations/imports', { params: { path: { pid } }, body })),
     reindexSegmentations: async (pid) =>
@@ -725,18 +720,9 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
       unwrap(client.PUT('/api/v1/plugins/voi/projects/{pid}/runs/{rid}/profiles/{name}', { params: { path: { pid, rid, name }, header: { 'X-Reviewer': reviewer } }, body })),
     voiProfileExportUrl: (pid, rid, name) => `${V1}/plugins/voi/projects/${enc(pid)}/runs/${enc(rid)}/profiles/${enc(name)}/export`,
     labelExportUrl: (pid, tid, format) => viewPath(`${V1}/plugins/labeling/projects/${enc(pid)}/tables/${enc(tid)}/export?format=${format}`),
-    estimateWorkspaceTask: (tid, selection, settings = {}, progressId) =>
-      unwrap(client.POST('/api/v1/tasks/{tid}/estimate', { params: { path: { tid }, query: { progress_id: progressId ?? null } }, body: { selection, settings } })),
-    estimateProgress: (eid) => unwrap(client.GET('/api/v1/task-estimates/{eid}', { params: { path: { eid } } })),
-    cancelEstimate: async (eid) => {
-      await unwrap(client.POST('/api/v1/task-estimates/{eid}/cancel', { params: { path: { eid } } }))
-    },
-    startWorkspaceRun: (body) => unwrap(client.POST('/api/v1/task-runs', { body })),
     listWorkspaceRuns: () => unwrap(client.GET('/api/v1/task-runs')),
-    getWorkspaceRun: (rid) => unwrap(client.GET('/api/v1/task-runs/{rid}', { params: { path: { rid } } })),
     cancelWorkspaceRun: (rid, body) => unwrap(client.POST('/api/v1/task-runs/{rid}/cancel', { params: { path: { rid } }, body })),
     resumeWorkspaceRun: (rid, body) => unwrap(client.POST('/api/v1/task-runs/{rid}/resume', { params: { path: { rid } }, body })),
-    retryFailedWorkspaceRun: (rid, body) => unwrap(client.POST('/api/v1/task-runs/{rid}/retry-failed', { params: { path: { rid } }, body })),
     startSourceOperation: (body) => unwrap(client.POST('/api/v1/source-operations', { body })),
     listSourceOperations: async () => (await unwrap(client.GET('/api/v1/source-operations', { params: { query: { limit: 50 } } }))).items,
     sourceOperationDetection: (oid) => unwrap(client.GET('/api/v1/source-operations/{oid}/detection', { params: { path: { oid } } })),
@@ -749,7 +735,6 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     cancelSourceOperation: (oid, body) => unwrap(client.POST('/api/v1/source-operations/{oid}/cancel', { params: { path: { oid } }, body })),
     resumeSourceOperation: (oid, body) => unwrap(client.POST('/api/v1/source-operations/{oid}/resume', { params: { path: { oid } }, body })),
     retryFailedSourceOperation: (oid, body) => unwrap(client.POST('/api/v1/source-operations/{oid}/retry-failed', { params: { path: { oid } }, body })),
-    sourceOperationSeries: (oid, cursor, limit = 50) => unwrap(client.GET('/api/v1/source-operations/{oid}/series', { params: { path: { oid }, query: { cursor, limit } } })),
     sourceOperationPlan: (oid, options = {}) => unwrap(client.GET('/api/v1/source-operations/{oid}/plan', { params: { path: { oid }, query: { limit: 50, ...options } } })),
     readLogs: (kind, ref, cursor, project) => unwrap(client.GET('/api/v1/logs/{kind}/{ref}', { params: { path: { kind, ref }, query: { cursor, project } } })),
     consoleCommands: () => unwrap(client.GET('/api/v1/ctflow/commands')),
@@ -769,8 +754,6 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     listLayers: (pid) => unwrap(client.GET('/api/v1/projects/{pid}/layers', { params: { path: { pid } } })),
     datasetTableUrl: (pid, format, includeSensitive = false) =>
       viewPath(`${V1}/projects/${enc(pid)}/exports/dataset-table?format=${format}${includeSensitive ? '&include_sensitive=true' : ''}`),
-    getTask: (tid) => unwrap(client.GET('/api/v1/tasks/{tid}', { params: { path: { tid } } })),
-    validateTask: (tid, settings) => unwrap(client.POST('/api/v1/tasks/{tid}/validate', { params: { path: { tid } }, body: { settings } })),
     preflightTask: (pid, tid, selection, settings = {}) =>
       unwrap(client.POST('/api/v1/projects/{pid}/tasks/{tid}/preflight', { params: { path: { pid, tid } }, body: { selection, settings } })),
     estimateTask: (pid, tid, selection, settings = {}, progressId) =>
@@ -795,10 +778,8 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     resumeTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } }, body })),
     registerConvertedRun: (pid, rid) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/register-converted', { params: { path: { pid, rid } } })),
     retryFailedTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/retry-failed', { params: { path: { pid, rid } }, body })),
-    taskRunErrors: (pid, rid) => unwrap(client.GET('/api/v1/projects/{pid}/task-runs/{rid}/errors', { params: { path: { pid, rid } } })),
     taskRunOutputs: (pid, rid) => unwrap(client.GET('/api/v1/projects/{pid}/task-runs/{rid}/outputs', { params: { path: { pid, rid } } })),
 
-    listAnnotations: (pid, f = {}) => unwrap(client.GET('/api/v1/projects/{pid}/annotations', { params: { path: { pid }, query: f } })),
     setAnnotationSource: (pid, field, run_id) =>
       unwrap(client.PUT('/api/v1/projects/{pid}/annotation-sources/{field}', { params: { path: { pid, field } }, body: { run_id } })),
     dicomTags: (pid, iid) => unwrap(client.GET('/api/v1/projects/{pid}/items/{iid}/dicom-tags', { params: { path: { pid, iid } } })),

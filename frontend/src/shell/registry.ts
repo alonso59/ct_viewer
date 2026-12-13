@@ -34,7 +34,7 @@ export interface EditorProps<P> {
   active: boolean
 }
 
-export interface EditorContribution<P extends object = object> {
+interface EditorContribution<P extends object = object> {
   type: string
   component: ComponentType<EditorProps<P>>
   /** Stable tab id: opening the same params again focuses the existing tab */
@@ -65,7 +65,7 @@ export interface TaskReviewProps extends TaskSettingsProps {
 
 /** A plugin's own pieces inside the common task tab: a settings form instead of the schema one, a
  *  review step under the preflight (its decisions go into the settings), and a finished run's results */
-export interface TaskExtension {
+interface TaskExtension {
   taskId: string
   settings?: ComponentType<TaskSettingsProps>
   review?: ComponentType<TaskReviewProps>
@@ -119,24 +119,24 @@ export interface Command {
   writes?: boolean
 }
 
-export interface ItemContribution {
+interface ItemContribution {
   id: string
   order: number
   component: ComponentType
 }
 
-export interface StatusItemContribution extends ItemContribution {
+interface StatusItemContribution extends ItemContribution {
   align: 'left' | 'right'
 }
 
-export interface InspectorSectionContribution extends ItemContribution {
+interface InspectorSectionContribution extends ItemContribution {
   title: string
   writes?: boolean
 }
 
 /** Modal work windows launched by a button (a plugin's `overlays`, e.g. the converter); rendered
  *  on every route, so the component must render nothing until it is opened. */
-export interface OverlayContribution {
+interface OverlayContribution {
   id: string
   component: ComponentType
   writes?: boolean
@@ -154,7 +154,7 @@ export interface OutputChannelContribution {
 }
 
 /** Quick open (Ctrl/Cmd+P) sources: a component that renders cmdk items for the query */
-export interface QuickOpenProvider {
+interface QuickOpenProvider {
   id: string
   order: number
   /** Routes where it lists entries; default `['project']` */

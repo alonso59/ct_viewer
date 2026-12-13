@@ -88,7 +88,7 @@ test('live sync and last-writer-wins between two reviewers', async ({ browser })
   await b.context().close()
 })
 
-test('partial rollup, Search status filter and queue CSV with seg_id', async ({ browser }) => {
+test('partial rollup, Explorer status filter and queue CSV with seg_id', async ({ browser }) => {
   await newProject()
   const cases = await api<{ items: { case_id: string; n_items_active: number }[] }>('GET', `/projects/${pid}/cases?limit=200`)
   const multi = cases.items.find((c) => c.n_items_active > 1)
@@ -109,13 +109,14 @@ test('partial rollup, Search status filter and queue CSV with seg_id', async ({ 
   const listed = await api<{ project_id: string; curation_progress: number }[]>('GET', '/projects')
   expect(listed.find((p) => p.project_id === pid)?.curation_progress).toBe(0)
 
-  // AUD-A5-09: the Search view's Status filters on the rollup through API-20 (no 422)
-  await activity.getByRole('button', { name: 'Search' }).click()
-  const search = page.getByRole('complementary', { name: 'Search' })
-  await search.getByLabel('Curation status').selectOption('partially_reviewed')
-  await expect(search.getByText('1 case', { exact: true })).toBeVisible()
-  await search.getByLabel('Curation status').selectOption('not_reviewed')
-  await expect(search.getByText(`${cases.items.length - 1} cases`, { exact: true })).toBeVisible()
+  // AUD-A5-09: the Explorer's Status filter works on the rollup through API-20 (no 422)
+  await activity.getByRole('button', { name: 'Explorer', exact: true }).click()
+  const explorer = page.getByRole('complementary', { name: 'Explorer' })
+  await explorer.getByRole('button', { name: 'Filters', exact: true }).click()
+  await explorer.getByRole('combobox', { name: 'Curation status' }).selectOption('partially_reviewed')
+  await expect(explorer.getByText('1 case', { exact: true })).toBeVisible()
+  await explorer.getByRole('combobox', { name: 'Curation status' }).selectOption('not_reviewed')
+  await expect(explorer.getByText(`${cases.items.length - 1} cases`, { exact: true })).toBeVisible()
 
   // AUD-A2-16: the correction-queue CSV names the set of a mask decision
   await activity.getByRole('button', { name: 'Curation' }).click()

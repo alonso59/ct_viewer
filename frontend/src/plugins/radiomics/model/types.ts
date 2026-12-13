@@ -1,7 +1,6 @@
 export type {
   EstimateResult,
   FeatureClassSpec,
-  FilterSpec,
   OptionSpec,
   Profile,
   RunStatus,

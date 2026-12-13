@@ -18,13 +18,13 @@ import { hexToRgb, lutRows, lutWidth, niivueLut } from '../model/labels'
 import { fitFov, fovOf, linkFov, setFov, zoomed, type Fov } from '../model/fov'
 import { PLANE_AXIS, PLANES } from '../model/layouts'
 import { DEFAULT_SCENE_3D, project3D } from '../model/scene3d'
-import type { CursorReadout, DisplayOptions, LabelStyle, LoadOptions, MeshSpec, Plane, PlaneView, Render3DOptions, RoiStats, TileRect, Unsubscribe, ViewerContext, ViewerHandle, ViewportId, ViewState } from '../model/types'
+import type { CursorReadout, DisplayOptions, LabelStyle, LoadOptions, MeshSpec, Plane, PlaneView, Render3DOptions, RoiStats, TileRect, Unsubscribe, Vec3, ViewerContext, ViewerHandle, ViewportId, ViewState } from '../model/types'
 import { percentileWindow, windowToRange } from '../model/wl'
 import { fetchVolume } from './fetchVolume'
 import { LoadGate, type Ticket } from './loadGate'
 import { SLICE_FRAG, SliceRenderer } from './sliceRenderer'
 import { SceneRenderer } from './sceneRenderer'
-import { apply, fromGl, invert4, labelArray, niftiBytes, proxyGrid, resampleNearest, roiStats, texMatrix, toGl, type Full, type Mat, type Vec3 } from './volumeMath'
+import { apply, fromGl, invert4, labelArray, niftiBytes, proxyGrid, resampleNearest, roiStats, texMatrix, toGl, type Full, type Mat } from './volumeMath'
 
 /** 3D proxy budget: 256×256×300 for the reference volume */
 const PROXY_VOXELS = 24_000_000
@@ -201,7 +201,7 @@ export class NiivueViewer implements ViewerHandle {
     const maskBytes = opts.maskUrl ? fetchVolume(opts.maskUrl, undefined, opts.signal) : null
     // A failed mask must not fail the image; it is reported through `maskError`
     maskBytes?.catch(() => undefined)
-    const { bytes } = await fetchVolume(opts.imageUrl, opts.onProgress, opts.signal)
+    const bytes = await fetchVolume(opts.imageUrl, opts.onProgress, opts.signal)
     if (!ticket.check()) return
     const img = await parse(bytes, `${item.item_id}.nii`)
     if (!ticket.check()) return
@@ -241,7 +241,7 @@ export class NiivueViewer implements ViewerHandle {
     }
   }
 
-  private async loadMask(item: ItemRecord, { bytes }: { bytes: ArrayBuffer }, image: Full, ticket: Ticket): Promise<void> {
+  private async loadMask(item: ItemRecord, bytes: ArrayBuffer, image: Full, ticket: Ticket): Promise<void> {
     const stale = () => !ticket.live() || this.image !== image
     if (stale()) return
     const m = await parse(bytes, `${item.item_id}_mask.nii`)
@@ -323,9 +323,6 @@ export class NiivueViewer implements ViewerHandle {
     this.timer3d = window.setTimeout(() => this.schedule('volume'), REFRESH_3D_MS)
   }
 
-  /** Tiles come from the DOM frames (setTiles); the layout id only matters to the caller */
-  setLayout(): void {}
-
   setTiles(tiles: TileRect[]): void {
     const had3d = this.tiles.some((t) => t.id === '3d')
     this.tiles = tiles
@@ -365,13 +362,6 @@ export class NiivueViewer implements ViewerHandle {
     this.refreshLut(true)
   }
 
-  setLabel(value: number, p: { visible?: boolean; opacity?: number; outline?: boolean; color?: string }): void {
-    const l = this.labels.find((x) => x.value === value)
-    if (l) Object.assign(l, Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)))
-    else this.labels.push({ value, color: p.color ?? '#ffffff', visible: p.visible ?? true, opacity: p.opacity ?? 0.5, outline: p.outline ?? false })
-    this.refreshLut(true)
-  }
-
   private refreshLut(defer3d: boolean) {
     const width = lutWidth(this.labels, this.maskMax)
     this.slices?.setLut(lutRows(this.labels, width), width)
@@ -392,10 +382,6 @@ export class NiivueViewer implements ViewerHandle {
   setOverlay(p: { visible?: boolean; opacity?: number }): void {
     Object.assign(this.overlay, Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)))
     this.refreshLut(true)
-  }
-
-  setCrosshairVisible(): void {
-    // Crosshair lines are drawn by the DOM overlay
   }
 
   setRender(p: Render3DOptions): void {

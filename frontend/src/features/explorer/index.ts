@@ -7,8 +7,7 @@ import { nextProblem, ProblemsPanel, useProblemsBadge } from './ProblemsPanel'
 import { openItem } from './navigate'
 import { ProjectView, ProjectViewActions } from './ProjectView'
 import { QuickOpenCases } from './QuickOpen'
-import { SearchView } from './SearchView'
-import { activeFilterCount, useExplorer } from './store'
+import { caseMatches, useExplorer } from './store'
 
 export { openItem, openInContext, openFromExplorer } from './navigate'
 export { explorerSelection, type ExplorerSelection } from './selection'
@@ -58,8 +57,10 @@ function stepCase(delta: 1 | -1) {
 async function nextUnreviewed() {
   const pid = useWorkbench.getState().pid
   if (!pid) return
-  const filter = useExplorer.getState().filter
-  const cases = await fetchSettled(queryClient, keys.cases(pid, filter), () => api.listCases(pid, filter))
+  // the Explorer's list: the text filter applies to the cached cohort, as in the Project view
+  const { q, ...conditions } = useExplorer.getState().filter
+  const cohort = await fetchSettled(queryClient, keys.cases(pid, conditions), () => api.listCases(pid, conditions))
+  const cases = cohort.filter((c) => caseMatches(c, q))
   const cur = useViewerSync.getState().activeCaseId
   const next = pickNextUnreviewed(cases, cur)
   if (!next) {
@@ -88,18 +89,6 @@ export function registerExplorer() {
     order: 10,
     component: ProjectView,
     actions: ProjectViewActions,
-  })
-  registry.view({
-    id: 'search',
-    title: 'view.search',
-    icon: codicon('search'),
-    order: 80,
-    component: SearchView,
-    hideImageSection: true,
-    useBadge: () => {
-      const f = useExplorer((s) => s.filter)
-      return activeFilterCount(f) || null
-    },
   })
   registry.panelTab({ id: 'problems', title: 'panel.problems', order: 20, component: ProblemsPanel, useBadge: useProblemsBadge, useHasContent: useProblemsContent })
   registry.quickOpenProvider({ id: 'cases', order: 10, component: QuickOpenCases })

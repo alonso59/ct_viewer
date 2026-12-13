@@ -1,7 +1,7 @@
 import { createElement, lazy, Suspense, type ComponentProps } from 'react'
 
 import i18n from '../../i18n'
-import { api, fetchSettled, keys, queryClient, useFeatures, useRuns, type RunStatus, type TableSummary } from '../../api'
+import { api, fetchSettled, FINISHED, keys, queryClient, useFeatures, useRuns, type TableSummary } from '../../api'
 import { openEditor, registry, toast, useWorkbench, type EditorProps } from '../../shell'
 import { useViewerSync } from '../../state'
 import { codicon } from '../../theme'
@@ -32,14 +32,12 @@ export const plugin: FrontendPlugin = {
   open: () => revealView('dashboards'),
 }
 
-const DONE: RunStatus[] = ['completed', 'completed_with_errors']
-
 /** Open the dashboard of the newest finished analysis table */
 async function openLatest() {
   const pid = useWorkbench.getState().pid
   if (!pid) return
   const tables = await fetchSettled(queryClient, keys.tables(pid), () => api.listTables(pid))
-  const latest = tables.filter((t) => DONE.includes(t.status as RunStatus)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  const latest = tables.filter((t) => FINISHED.includes(t.status)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   if (latest) openEditor('table', { tableId: latest.table_id })
   else toast({ message: i18n.t('dashboard.noRuns') })
 }
@@ -60,11 +58,11 @@ const RunAlias = ({ params, ...rest }: EditorProps<RunParams>) => createElement(
 function useMeasurementsContent() {
   const pid = useWorkbench((s) => s.pid) ?? ''
   const iid = useViewerSync((s) => s.activeItemId)
-  const rid = (useRuns(pid).data ?? []).find((r) => DONE.includes(r.status))?.run_id ?? null
+  const rid = (useRuns(pid).data ?? []).find((r) => FINISHED.includes(r.status))?.run_id ?? null
   return (useFeatures(pid, rid, iid).data?.length ?? 0) > 0
 }
 
-export function registerDashboard() {
+function registerDashboard() {
   registry.view({ id: 'dashboards', writes: true, title: 'view.dashboards', icon: codicon('graph'), order: 70, component: DashboardsView, hideImageSection: true })
   registry.command({ id: 'dashboard.openLatest', writes: true, title: 'cmd.openLatestDashboard', category: 'cat.navigate', keywords: ['kw.radiomics', 'kw.features'], menuGroup: 3, run: () => void openLatest() })
   registry.panelTab({ id: 'measurements', title: 'panel.measurements', order: 10, component: MeasurementsPanel, useHasContent: useMeasurementsContent })

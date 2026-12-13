@@ -63,7 +63,7 @@ Read the imaging metadata of every case and scan in order, next to the clinical 
 |---|---|---|
 | C1 | VAR-14: `category` on `Variable` and `VariableOverride`, origin group computed from source and layer; the field map in `backend/app/variables/schema.py`; API-16 additive | Unit: every converter field has a category; override round trip; OpenAPI snapshot |
 | C2 | Read endpoints (next free API IDs, added through `rw-api-change`): `POST …/cohort/rows` `{columns, filters, q, phase, sort, offset, limit ≤ 500}` → `{n_cases, n_scans, rows: [{case_id, values, differs[], scans: [{scan_idx, item_id, phase, modality, values}]}]}`; `POST …/cohort/summary` `{column, filters}` → counts or bins | API tests on `.fixtures/synthetic`: paging, sort, differs, filters equal to API-20 |
-| C3 | `frontend/src/features/cohort/`: view, editor tab, navigator, grid, filters (shared with Search), Send to Explorer, Open in dashboard | Component tests; mock mode |
+| C3 | `frontend/src/features/cohort/`: view, editor tab, navigator, grid, filters (the Explorer's filter model), Send to Explorer, Open in dashboard | Component tests; mock mode |
 | C4 | Compare scans, column summary (ECharts, DB-11 rules), DICOM tags panel | Component tests |
 | C5 | Export (CSV, PNG light/theme, SVG; the same chart export in the radiomics dashboard, DB-06), keyboard/ARIA pass, view-only check, e2e journey (open Cohort → filter by a bar → compare scans → open in viewer) | `rw-verify`, e2e |
 
@@ -107,4 +107,4 @@ Implemented 2026-11-05 (COH-14, LBL-11/12, VAR-15, API-79/80). Events are rows o
 
 - Charts: ECharts in the browser over server aggregates (ADR-0009, DB-05); no server-rendered images. Charts are configured (variable, split, scale), not free-form; the chart type follows the variable type.
 - External tables move to label table CSV import (ADR-0046 §5).
-- The Search view stays during P7k; retiring it in favor of Explorer filters and Cohort is a separate cleanup after P7k.
+- The Search view was retired after P7k: the Explorer's Filters panel and Cohort cover its filters.
