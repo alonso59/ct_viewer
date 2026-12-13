@@ -24,12 +24,6 @@
   padding-top: var(--sp-2);
   border-top: var(--border-width) solid var(--border-muted);
 }
-.menu-label {
-  padding: 4px 10px 2px;
-  font-size: var(--fs-badge);
-  color: var(--fg-muted);
-}
-
 .item-filter-chip {
   display: inline-flex;
   align-items: center;

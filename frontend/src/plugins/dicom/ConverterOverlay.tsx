@@ -542,7 +542,7 @@ export default function ConverterOverlay() {
           </div> : null}
           {!isSourceOnly ? <StepBar step={analysing ? 'estimate' : step} /> : null}
           {/* DICOM counts mean nothing while a file or folder opens */}
-          {operation && !isOpening && (step === 'settings' || step === 'estimate') ? <div className="conv-inventory">
+          {operation && !isOpening && (step === 'settings' || step === 'estimate') ? <div className="conv-inventory stack">
             <dl>{(['folders', 'files', 'dicom', 'rejected', 'series', 'errors'] as const).map((key) => <div key={key}><dt>{t(`conv.counts.${key}`)}</dt><dd className="num">{String(inventoryCounts?.[key] ?? operation.summary?.[key] ?? 0)}</dd></div>)}</dl>
             {operation.summary?.rejections && typeof operation.summary.rejections === 'object' ? <ul aria-label={t('conv.rejectedCandidates')}>{Object.entries(operation.summary.rejections).map(([code, count]) => <li key={code}>{t('conv.rejectedReason', { reason: t(`conv.rejection.${code}`, { defaultValue: code }), count: Number(count) })}</li>)}</ul> : null}
             {!operation.summary?.complete && !operation.conversion_run && !(operation.progress?.files_total || operation.progress_stage === 'counting') ? <p className="muted conv-help">{t('conv.provisional')}</p> : null}

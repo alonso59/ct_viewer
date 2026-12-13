@@ -56,7 +56,7 @@ export function FolderBrowser({
     }
   }
   return (
-    <div className="fs">
+    <div className="stack">
       <div className="fs-path mono" title={path ?? ''}>
         <Icon spec={codicon('folder-opened')} />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', direction: 'rtl', textAlign: 'left' }}>

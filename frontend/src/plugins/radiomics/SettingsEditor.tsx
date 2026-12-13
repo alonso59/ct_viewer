@@ -123,7 +123,7 @@ export function SettingsEditor() {
   return (
     <div className="rad">
       <div className="rad-top">
-        <div className="rad-top-row">
+        <div className="rad-top-row row">
           <Icon spec={codicon('beaker')} />
           <strong>{t('rad.title')}</strong>
           <span className="muted">{t('rad.engine', { name: s.engine.name, version: s.engine.version })}</span>

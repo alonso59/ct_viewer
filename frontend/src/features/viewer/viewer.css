@@ -11,9 +11,6 @@
   flex: 1;
   background: var(--bg-viewport);
 }
-.case-editor:focus-within .vp {
-  --vp-focus: 1;
-}
 .case-header {
   display: flex;
   flex-wrap: wrap; /* a narrow editor wraps instead of hiding the review status */
@@ -39,10 +36,6 @@
 .case-id {
   font-weight: var(--fw-semibold);
   margin-right: var(--sp-2);
-}
-.case-loading {
-  flex: none;
-  padding: 0;
 }
 .case-loading .progress {
   border-radius: 0;
@@ -309,9 +302,6 @@
 .vp-3d-tools .icon-btn[aria-pressed='true'] {
   background: var(--bg-pressed);
 }
-.vp-blend {
-  width: 64px;
-}
 .vp-3d-tools + .vp-fit {
   margin-left: 0;
 }
@@ -372,15 +362,6 @@
   bottom: 6px;
   left: 8px;
   font-style: italic;
-}
-.vp-message {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-2);
-  color: var(--fg-viewport-muted);
-  font-size: var(--fs-panel);
-  text-align: center;
 }
 
 /* Image properties section (left pane, QuPath Image tab) */

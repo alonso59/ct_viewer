@@ -199,12 +199,6 @@
   border-radius: var(--radius);
   font-size: var(--fs-badge);
 }
-.menu-label {
-  padding: var(--sp-1) var(--sp-2);
-  color: var(--fg-muted);
-  font-size: var(--fs-badge);
-}
-
 /* Outlier table: the top feature column keeps ≥ 160 px, values align */
 .db-outliers {
   table-layout: auto;

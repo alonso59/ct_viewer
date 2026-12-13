@@ -88,7 +88,7 @@ export function CohortEditor() {
   const identity = useMemo(() => JSON.stringify({ columns: columns.map((v) => v.name), filters }), [columns, filters])
   if (vars.isError) return <ProblemCard error={vars.error} onRetry={() => { void vars.refetch() }} />
   return (
-    <div className="cohort-editor">
+    <div className="fill">
       <FilterBar />
       <CellMenu />
       {summaryColumn ? <SummaryPanel column={summaryColumn} /> : null}

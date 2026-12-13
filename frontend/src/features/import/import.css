@@ -38,11 +38,6 @@
   font-size: var(--fs-panel);
   color: var(--fg-muted);
 }
-.fs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
 .fs-path {
   display: flex;
   align-items: center;

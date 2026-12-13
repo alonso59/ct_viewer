@@ -31,20 +31,11 @@ export const CT_ICONS = {
   'layout-four-up': [s('M1.5 1.5h13v13h-13z M8 1.5v13 M1.5 8h13')],
   'layout-conventional': [s('M1.5 1.5h13v13h-13z M10.5 1.5v13 M10.5 5.83h4 M10.5 10.17h4')],
   'layout-three-mpr': [s('M1.5 3.5h13v9h-13z M5.83 3.5v9 M10.17 3.5v9')],
-  'layout-one-up': [s('M1.5 1.5h13v13h-13z'), s('M10.5 4.5h1v1')],
   'label-overlay': [
     t('M4 3.5c2-1.5 6-1.5 8 0.5s2 6-.5 8s-6.5 2-8.5 0s-1-7 1-8.5z'),
     s('M4 3.5c2-1.5 6-1.5 8 0.5s2 6-.5 8s-6.5 2-8.5 0s-1-7 1-8.5z'),
   ],
   'label-outline': [s('M4 3.5c2-1.5 6-1.5 8 0.5s2 6-.5 8s-6.5 2-8.5 0s-1-7 1-8.5z')],
-  'voi-left': [
-    s('M1.5 4.5v-3h3 M11.5 1.5h3v3 M14.5 11.5v3h-3 M4.5 14.5h-3v-3'),
-    s('M6.5 4.5v7h3.5'),
-  ],
-  'voi-right': [
-    s('M1.5 4.5v-3h3 M11.5 1.5h3v3 M14.5 11.5v3h-3 M4.5 14.5h-3v-3'),
-    s('M6 11.5v-7h2.5a1.75 1.75 0 0 1 0 3.5H6 M8.25 8l2 3.5'),
-  ],
   'slice-stack': [s('M2.5 10.5l5.5 3l5.5-3 M2.5 8l5.5 3l5.5-3'), t('M2.5 5.5L8 2.5l5.5 3L8 8.5z'), s('M2.5 5.5L8 2.5l5.5 3L8 8.5z')],
 } satisfies Record<string, Shape[]>
 

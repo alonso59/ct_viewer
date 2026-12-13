@@ -171,7 +171,7 @@ function Inner({ pid, runId }: { pid: string; runId: string }) {
   const none = !!summary && summary.n_vois === 0
   const pager =
     total > PAGE ? (
-      <div className="voi-pager">
+      <div className="row">
         <span className="muted">{t('voi.res.range', { from: n0(from), to: n0(to), total: n0(total) })}</span>
         <Button className="btn btn-sm" disabled={nav.offset === 0} onClick={() => setNav((s) => ({ ...s, offset: Math.max(0, s.offset - PAGE) }))}>
           {t('voi.prev')}
@@ -182,7 +182,7 @@ function Inner({ pid, runId }: { pid: string; runId: string }) {
       </div>
     ) : null
   return (
-    <div className="voi-results">
+    <div className="stack">
       {data ? (
         <dl className="voi-metrics voi-run-settings">
           <dt>{t('voi.region')}</dt>

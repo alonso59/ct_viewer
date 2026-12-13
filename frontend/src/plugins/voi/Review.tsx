@@ -119,7 +119,7 @@ export default function VoiReview({ pid, values, onChange, segId, itemIds }: Tas
   const paged = ids.length > PAGE
   const to = Math.min(start + PAGE, list.length)
   return (
-    <div className="voi-review">
+    <div className="stack">
       {!active ? (
         <div className="task-run-actions voi-prepare">
           <Button className="btn btn-primary" onClick={() => setPrepared(key)}>
@@ -130,7 +130,7 @@ export default function VoiReview({ pid, values, onChange, segId, itemIds }: Tas
       ) : (
         <>
           {paged ? (
-            <div className="voi-progress">
+            <div className="voi-progress row">
               {prep.running ? (
                 <>
                   <Progress value={counts.prepared} total={ids.length} label={t('voi.preparing')} />
@@ -194,7 +194,7 @@ export default function VoiReview({ pid, values, onChange, segId, itemIds }: Tas
           </div>
           {view === 'needs' && !flaggedIds.length ? <p className="muted">{t('voi.noneToReview')}</p> : null}
           {view === 'needs' && ids.length > flaggedIds.length ? <p className="muted">{t('voi.hiddenOk', { count: counts.prepared - flaggedIds.length })}</p> : null}
-          <div className="voi-grid">
+          <div className="stack">
             {items.map((it) => (
               <ScanCard
                 key={it.itemId}
@@ -216,7 +216,7 @@ export default function VoiReview({ pid, values, onChange, segId, itemIds }: Tas
             ))}
           </div>
           {list.length > PAGE ? (
-            <div className="voi-pager">
+            <div className="row">
               <span className="muted">{t('voi.res.range', { from: (start + 1).toLocaleString(), to: to.toLocaleString(), total: list.length.toLocaleString() })}</span>
               <Button className="btn btn-sm" disabled={start === 0} onClick={() => setOffset(Math.max(0, start - PAGE))}>
                 {t('voi.prev')}

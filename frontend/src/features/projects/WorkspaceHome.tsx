@@ -76,7 +76,7 @@ function RecentDatasets({ onCreate }: { onCreate: (path: string) => void }) {
   return (
     <>
       <h3 className="home-sub">{t('home.datasets')}</h3>
-      <div role="list" className="home-list" aria-label={t('home.datasets')}>
+      <div role="list" className="stack" aria-label={t('home.datasets')}>
         {done.map((r) => (
           <div key={r.run_id} className="home-project" role="listitem">
             <span className="home-project-main">
@@ -102,7 +102,7 @@ function ArchivedList() {
   if (archived.isLoading) return <div className="empty">{t('common.loading')}</div>
   if (!archived.data?.length) return <div className="empty">{t('home.noArchived')}</div>
   return (
-    <div role="list" className="home-list" aria-label={t('home.archived')}>
+    <div role="list" className="stack" aria-label={t('home.archived')}>
       {archived.data.map((p) => (
         <div key={p.project_id} className="home-project" role="listitem">
           <span className="home-project-main">
@@ -246,7 +246,7 @@ export function WorkspaceHome() {
                 </div>
               </div>
             ) : null}
-            <div role="list" className="home-list">
+            <div role="list" className="stack">
               {sorted.map((p) => (
                 <ProjectCard key={p.project_id} p={p} onRelink={() => setRelink(p)} />
               ))}

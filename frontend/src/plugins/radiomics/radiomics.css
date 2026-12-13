@@ -10,11 +10,6 @@
   padding: var(--sp-2) var(--sp-4);
   border-bottom: var(--border-width) solid var(--border);
 }
-.rad-top-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
 /* One content width for form editors: at most --form-max-width, centred */
 .rad-top-row,
 .rad-body {

@@ -26,8 +26,7 @@
 .home-logo {
   display: inline-flex;
 }
-.home h2,
-.page h2 {
+.home h2 {
   margin: var(--sp-5) 0 var(--sp-2);
   font-size: var(--fs-heading);
   font-weight: var(--fw-normal);
@@ -82,11 +81,6 @@
   padding-left: 18px;
   font-size: var(--fs-panel);
   line-height: 1.8;
-}
-.home-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
 }
 .home-project {
   display: flex;

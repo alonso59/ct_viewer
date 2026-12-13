@@ -100,7 +100,7 @@ function Field({ name, schema, required, value, error, onChange, onLeave }: {
         {required ? <span className="task-required" aria-hidden="true">{t('tasks.required')}</span> : null}
       </label>
       {unit ? (
-        <div className="task-input">
+        <div className="task-input row">
           {input}
           <span className="muted">{t(`tasks.unit.${unit}`)}</span>
         </div>

@@ -577,7 +577,7 @@ button.statusbar-item:hover {
 .page h2 {
   margin: var(--sp-5) 0 var(--sp-2);
   font-size: var(--fs-heading);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-normal);
 }
 .list-row {
   display: flex;

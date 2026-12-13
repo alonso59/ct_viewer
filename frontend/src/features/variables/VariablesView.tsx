@@ -195,7 +195,7 @@ export function VariablesView() {
   const review = (vars.data ?? []).filter((v) => v.review).length
   if (vars.isError) return <ProblemCard error={vars.error} onRetry={() => void vars.refetch()} />
   return (
-    <div className="var-view">
+    <div className="fill">
       <div style={{ padding: '0 8px 6px' }}>
         <input className="input input-sm" style={{ width: '100%' }} value={q} placeholder={t('variables.filter')} aria-label={t('variables.filter')} onChange={(e) => setQ(e.target.value)} />
       </div>

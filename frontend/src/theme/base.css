@@ -327,9 +327,6 @@ button.badge[data-phase='UNK'][aria-pressed='true'] {
 .justify-start {
   justify-self: start;
 }
-.pad-row {
-  padding: var(--sp-1) var(--sp-3);
-}
 .bare {
   margin: 0;
   padding: 0;
@@ -608,6 +605,11 @@ button.card:hover {
   margin-left: auto;
   color: inherit;
   opacity: 0.7;
+}
+.menu-label {
+  padding: 4px 10px 2px;
+  color: var(--fg-muted);
+  font-size: var(--fs-badge);
 }
 .menu-sep {
   height: 1px;

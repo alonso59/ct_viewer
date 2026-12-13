@@ -68,7 +68,7 @@ export function RunRow({ pid, run }: { pid: string; run: TaskRunSummary }) {
   const hasResults = !!registry.taskExtensions.get(run.task.id)?.results && !ACTIVE_RUN.includes(run.status)
   return (
     <li className="task-run" data-status={run.status}>
-      <div className="task-run-head">
+      <div className="row">
         <RunStatusBadge status={run.status} />
         <span className="task-run-name" title={run.run_id}>{run.name}</span>
         <span className="muted ml-auto">{fmtAgo(run.created_at)}</span>
@@ -232,7 +232,7 @@ function RunResults({ pid, info, runId }: { pid: string; info: TaskInfo; runId: 
       </div>
       <h1>{run?.name ?? t('tasks.runResults')}</h1>
       {run ? (
-        <p className="task-run-head">
+        <p className="row">
           <RunStatusBadge status={run.status} />
           <span className="muted">{fmtAgo(run.created_at)}</span>
           {run.reviewer ? <span className="muted">{t('tasks.byReviewer', { name: run.reviewer })}</span> : null}

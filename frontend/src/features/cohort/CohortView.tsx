@@ -73,7 +73,7 @@ export function CohortView() {
   }
   if (vars.isError) return <ProblemCard error={vars.error} onRetry={() => void vars.refetch()} />
   return (
-    <div className="cohort-nav">
+    <div className="fill">
       <div style={{ padding: '0 8px 6px' }}>
         <input className="input input-sm" style={{ width: '100%' }} value={q} placeholder={t('cohort.nav.search')} aria-label={t('cohort.nav.search')} onChange={(e) => setQ(e.target.value)} />
       </div>
