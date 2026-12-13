@@ -104,7 +104,8 @@ class Workspace:
         self.staging_dir = self.root / ".staging"
         self._local_locks: dict[str, FileLock] = {}
         self._registry: dict[str, WorkspaceEntry] | None = None
-        self._cache: OrderedDict[str, ProjectConfig] = OrderedDict()
+        # every registered project's config; small, and kept current by invalidate/_save
+        self._cache: dict[str, ProjectConfig] = {}
 
     def open(self) -> None:
         """Create `projects/`, `projects/.archive/`, `workspace.json` if missing."""
@@ -147,6 +148,9 @@ class Workspace:
         async with self.locks(WORKSPACE_LOCK):
             self._entries()[entry.project_id] = entry
             self._write_registry()
+
+    def entries(self) -> builtins.list[WorkspaceEntry]:
+        return [*self._entries().values()]
 
     def entry(self, project_id: str) -> WorkspaceEntry:
         entry = self._entries().get(project_id) if is_ulid(project_id) else None
@@ -275,15 +279,14 @@ class Workspace:
         return tuple(roots)
 
     def get(self, project_id: str) -> ProjectConfig:
-        """LRU-cached; migrates an older `project.json` on first open."""
+        """Cached until invalidated; migrates an older `project.json` on first open."""
         hit = self._cache.get(project_id)
         if hit is not None:
-            self._cache.move_to_end(project_id)
             return hit
         cfg = self._load(self.project_dir(project_id))
         if cfg.project_id != project_id:
             raise ValidationProblem("project.json project_id does not match its folder")
-        self._remember(cfg)
+        self._cache[cfg.project_id] = cfg
         return cfg
 
     def view_url(self, token: str) -> str:
@@ -362,12 +365,6 @@ class Workspace:
     def invalidate(self, project_id: str) -> None:
         self._cache.pop(project_id, None)
 
-    def _remember(self, cfg: ProjectConfig) -> None:
-        self._cache[cfg.project_id] = cfg
-        self._cache.move_to_end(cfg.project_id)
-        while len(self._cache) > self.settings.project_cache_max:
-            self._cache.popitem(last=False)
-
     def _load(self, folder: Path) -> ProjectConfig:
         path = folder / PROJECT_FILE
         if not path.exists():
@@ -394,7 +391,7 @@ class Workspace:
     def _save(self, cfg: ProjectConfig) -> ProjectConfig:
         self._write_config(self.project_dir(cfg.project_id), cfg)
         self.invalidate(cfg.project_id)
-        self._remember(cfg)
+        self._cache[cfg.project_id] = cfg
         return cfg
 
     async def create(
@@ -462,7 +459,7 @@ class Workspace:
             if entry.dataset_root:
                 self._lock_local(cfg.project_id, folder)
             await self._set_entry(entry)
-            self._remember(cfg)
+            self._cache[cfg.project_id] = cfg
         return cfg
 
     def _dataset_root(self, raw: str, *, create: bool = False) -> Path:
@@ -537,7 +534,7 @@ class Workspace:
                         dataset_root=str(root),
                     )
                 )
-                self._remember(cfg)
+                self._cache[cfg.project_id] = cfg
             found.append(self.detail(cfg.project_id))
         if not found:
             raise NotFound("This folder has no saved projects; use New project to create one")

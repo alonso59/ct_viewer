@@ -101,8 +101,8 @@ class PhaseService:
         ]
 
     def state(self, project_id: str, *, case_id: str | None = None) -> PhaseState:
-        pdir = self.workspace.project_dir(project_id)
-        selected = state.selections(pdir)
+        evs = state.events(self.workspace.project_dir(project_id))
+        selected = state.by_scan(evs)
         resolved: dict[tuple[str, str], tuple[str, str]] = {}
         for i in self.store.load_resolved(project_id).items:
             resolved.setdefault((i.case_id, i.scan_idx), (i.phase.canonical, i.phase.source))
@@ -119,7 +119,7 @@ class PhaseService:
                     resolved_source=base[1] if base else None,
                 )
             )
-        return PhaseState(n_events=len(state.events(pdir)), selections=rows)
+        return PhaseState(n_events=len(evs), selections=rows)
 
     async def export(self, project_id: str) -> PhaseExportResult:
         """`exports/phase_selections.json`, shaped like `phase.json`."""

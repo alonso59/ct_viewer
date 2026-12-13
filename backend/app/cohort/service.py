@@ -162,8 +162,7 @@ class CohortService:
 
     def _events(self, project_id: str, case_id: str) -> list[TimelineEvent]:
         pdir = self.variables.workspace.project_dir(project_id)
-        rows = labeling_state.row_state(pdir)
-        cells = labeling_state.cell_state(pdir)
+        rows, cells = labeling_state.replay(pdir)
         out: list[TimelineEvent] = []
         for t in labeling_state.active_tables(pdir):
             if t.level != "event":

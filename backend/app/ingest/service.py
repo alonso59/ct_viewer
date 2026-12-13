@@ -717,7 +717,10 @@ class IngestService:
         case = _with_values(
             _with_curation(
                 self.store.get_case(project_id, case_id),
-                case_reviews(self.workspace.project_dir(project_id), active),
+                # this case's items only: a case's rollup does not depend on the others
+                case_reviews(
+                    self.workspace.project_dir(project_id), {case_id: active.get(case_id, [])}
+                ),
                 active,
             ),
             self.variables.case_values(project_id),
@@ -730,7 +733,7 @@ class IngestService:
         for scan_idx in sorted(scans):
             its = sorted(scans[scan_idx], key=lambda i: (i.scope != "complete", i.side))
             groups.append(ScanGroup(scan_idx=scan_idx, phase=its[0].phase, items=its))
-        warnings = [w for w in idx.warnings if w.case_id == case_id]
+        warnings = idx.warnings.matching("case_id", case_id)
         return CaseDetail(case=case, scans=groups, warnings=warnings)
 
     def item_detail(self, project_id: str, item_id: str) -> ItemDetail:
@@ -745,7 +748,7 @@ class IngestService:
             except Problem:
                 return None
 
-        warnings = [w for w in self.store.load(project_id).warnings if w.item_id == item_id]
+        warnings = self.store.load(project_id).warnings.matching("item_id", item_id)
         return ItemDetail(
             **item.model_dump(),
             advanced=ItemAdvanced(

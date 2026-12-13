@@ -257,7 +257,10 @@ type Cell = string | number | null | undefined
 const str = (v: Cell) => (v == null ? '' : String(v))
 const num = (v: Cell) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
-/** Long `FeaturesTable` rows → FeatureRow; `feature` becomes the full column name the dashboard views use */
+/** The full feature column name the dashboard views use */
+const featureName = (imageType: string, cls: string, name: string) => `${imageType || 'original'}_${cls}_${name}`
+
+/** Long `FeaturesTable` rows → FeatureRow; `feature` becomes the full column name */
 function featureRows(t: Schemas['FeaturesTable']): FeatureRow[] {
   return t.rows.map((r) => {
     const imageType = str(r.image_type) || 'original'
@@ -274,7 +277,7 @@ function featureRows(t: Schemas['FeaturesTable']): FeatureRow[] {
       label: Number(r.label),
       image_type: imageType,
       feature_class: cls,
-      feature: `${imageType}_${cls}_${name}`,
+      feature: featureName(imageType, cls, name),
       value: num(r.value),
       ibsi_code: r.ibsi_code == null ? null : str(r.ibsi_code),
       ibsi_status: status === 'compliant' || status === 'deviates' || status === 'not_defined' ? status : null,
@@ -633,6 +636,10 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
           }),
         ) as Schemas['FeaturesTable'],
       ),
+    async runPopulation(pid, rid, label) {
+      const p = await unwrap(client.GET('/api/v1/projects/{pid}/radiomics/runs/{rid}/population', { params: { path: { pid, rid }, query: { label } } }))
+      return Object.fromEntries(p.features.map((f) => [featureName(f.image_type, f.feature_class, f.feature), { median: f.median, scale: f.scale }]))
+    },
     runExportUrl: (pid, rid, format, shape) => viewPath(`${V1}/projects/${enc(pid)}/radiomics/runs/${enc(rid)}/features?format=${format}&shape=${shape}`),
     runErrors: async (pid, rid) =>
       (await unwrap(client.GET('/api/v1/projects/{pid}/task-runs/{rid}/errors', { params: { path: { pid, rid } } })))

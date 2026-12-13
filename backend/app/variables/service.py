@@ -137,9 +137,9 @@ class VariableService:
         """Label columns as `lbl.{table}.{column}` at their table's level
         (scan and item tables share the scan unit; an item value lands on its scan)."""
         pdir = self.workspace.project_dir(project_id)
-        cells = labeling_state.cell_state(pdir)
+        rows, cells = labeling_state.replay(pdir)
+        by_col = labeling_state.by_column(cells)
         out: list[builder.LayerData] = self._phase_layers(project_id, items)
-        rows = labeling_state.row_state(pdir)
         for t in labeling_state.active_tables(pdir):
             if t.level == "event":
                 out.extend(self._event_layers(t, cells, rows.get(t.table_id, []), items))
@@ -151,9 +151,8 @@ class VariableService:
                     f"lbl.{t.slug}.{c.slug}", "case" if t.level == "case" else "scan",
                     LAYER_TYPES[c.type],
                 )  # fmt: skip
-                values = {tg: e.get("value") for (tid, cid, tg), e in cells.items()
-                          if tid == t.table_id and cid == c.column_id}  # fmt: skip
-                text = {k: _layer_text(v) for k, v in values.items()}
+                text = {tg: _layer_text(e.get("value"))
+                        for tg, e in by_col.get((t.table_id, c.column_id), {}).items()}  # fmt: skip
                 for it in items:
                     if it.status == "excluded_upstream":
                         continue

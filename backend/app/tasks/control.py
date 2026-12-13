@@ -48,18 +48,22 @@ def acknowledge(rec: TaskRunRecord, job: Path) -> bool:
     return True
 
 
-async def settle(svc: TaskService, pid: str, run_dir: Path) -> None:
-    """`cleanup_pending` → paused/cancelled once the supervisor confirms it."""
-    rec = svc.runs.read(run_dir)
+async def settle(
+    svc: TaskService, pid: str, run_dir: Path, rec: TaskRunRecord | None = None
+) -> bool:
+    """`cleanup_pending` → paused/cancelled once the supervisor confirms it. `rec` is the
+    current record, if the caller holds one; True when the record may have changed."""
+    rec = svc.runs.read(run_dir) if rec is None else rec
     if rec.status != "cleanup_pending" or not pending(rec) or rec.job_id is None:
-        return
+        return False
     job = svc.runs.job(rec.job_id)
     if job is not None and job.status not in TERMINAL:
-        return  # the live driver settles it
+        return False  # the live driver settles it
     async with svc.locks(pid):
         rec = svc.runs.read(run_dir)
         if rec.status == "cleanup_pending" and acknowledge(rec, svc.queue_dir / str(rec.job_id)):
             svc.runs.write(run_dir, rec)
+    return True
 
 
 async def request_control(

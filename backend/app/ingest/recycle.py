@@ -189,8 +189,8 @@ class RecycleService:
         image_names = {p.name for p in images}
         affected = {pid: target}
         # A dataset may be open in several projects. Update every active consumer together.
-        for project in self.workspace.list(strict=True):
-            other = project.project_id
+        active = [p.project_id for p in self.workspace.list(strict=True)]
+        for other in active:
             if other == pid:
                 continue
             other_resolver = self.workspace.resolver(other)
@@ -372,8 +372,7 @@ class RecycleService:
                 self._prune_jsonl(plan, path, ids, metadata_scans(target, scope))
         # Never move a volume used by an unrelated scan (including a shared segmentation).
         moved_names = {p.name for p in plan.moves}
-        for project in self.workspace.list(strict=True):
-            other = project.project_id
+        for other in active:
             r = self.workspace.resolver(other)
             removed_ids = {i.item_id for i in affected.get(other, [])}
             for it in self.index.load_resolved(other).items:

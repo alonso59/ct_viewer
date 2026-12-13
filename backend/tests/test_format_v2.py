@@ -565,7 +565,7 @@ def test_bundle_excludes_derived_ledger_volumes(tmp_path: Path) -> None:
 
 
 def test_individual_label_removal_applies_to_all_cases_and_survives_reindex(
-    dclient: TestClient, data_root: Path
+    dclient: TestClient, data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """SRC-20/API-27: soft label removal preserves other labels, sets, catalog and sources."""
     import gzip
@@ -606,6 +606,10 @@ def test_individual_label_removal_applies_to_all_cases_and_survives_reindex(
         )
         np.testing.assert_array_equal(filtered.affine, original.affine)
         assert dclient.get(f"{base}/items/{item.item_id}/mesh/{label}").status_code == 404
+    sweeps: list[None] = []
+    monkeypatch.setattr(ctx.cache_budget, "request", lambda: sweeps.append(None))
+    assert dclient.get(f"{base}/items/{items[0].item_id}/mask").status_code == 200
+    assert sweeps == []  # a cache hit writes nothing, so it asks for no budget sweep
     reindex = dclient.post(f"{base}/segmentations/reindex")
     assert wait(dclient, reindex.json()["job_id"]).status == "succeeded"
     assert ctx.workspace.get(pid).segmentation("imported").removed_labels == [label]

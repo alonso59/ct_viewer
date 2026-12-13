@@ -151,13 +151,16 @@ class LabelingService:
             self.workspace.project_dir(pid) / state.TABLES, doc.model_dump(mode="json")
         )
 
-    def _targets(self, pid: str, t: LabelTable) -> list[tuple[str, str, str | None]]:
-        rows = (
-            state.row_state(self.workspace.project_dir(pid)).get(t.table_id, [])
-            if t.level == "event"
-            else []
-        )
-        return targets(t, self.store.load(pid).items, rows)
+    def _targets(
+        self, pid: str, t: LabelTable, rows: state.Rows | None = None
+    ) -> list[tuple[str, str, str | None]]:
+        """`rows`: the replayed event-table rows, when the caller has them already."""
+        mine: list[tuple[str, str]] = []
+        if t.level == "event":
+            if rows is None:
+                rows = state.replay(self.workspace.project_dir(pid))[0]
+            mine = rows.get(t.table_id, [])
+        return targets(t, self.store.load(pid).items, mine)
 
     def table(self, pid: str, tid: str) -> LabelTable:
         """A table that is not deleted; a deleted one is 404 until restored."""
@@ -257,20 +260,17 @@ class LabelingService:
         """Progress = filled cells per column over the table's rows. `deleted` lists only the
         deleted tables instead."""
         pdir = self.workspace.project_dir(pid)
-        cells = state.cell_state(pdir)
+        all_rows, cells = state.replay(pdir)
+        by_col = state.by_column(cells)
         out: list[TableInfo] = []
         for t in state.load_tables(pdir).tables:
             if t.hidden != deleted:
                 continue
-            rows = {r[0] for r in self._targets(pid, t)}
+            rows = {r[0] for r in self._targets(pid, t, all_rows)}
             prog = [
                 ColumnProgress(
                     column_id=c.column_id,
-                    filled=sum(
-                        1
-                        for (tid, cid, tg) in cells
-                        if tid == t.table_id and cid == c.column_id and tg in rows
-                    ),
+                    filled=len(by_col.get((t.table_id, c.column_id), {}).keys() & rows),
                 )
                 for c in t.columns
                 if not c.hidden and not c.ref
@@ -324,7 +324,7 @@ class LabelingService:
     ) -> RowEvent:
         who = require_reviewer(reviewer)
         t = self.table(pid, tid)
-        rows = dict(state.row_state(self.workspace.project_dir(pid)).get(tid, []))
+        rows = dict(state.replay(self.workspace.project_dir(pid))[0].get(tid, []))
         if t.level != "event" or target not in rows:
             raise NotFound(f"Row {target!r} not found")
         body = {"table_id": tid, "kind": "row", "target": target, "case_id": rows[target],
@@ -401,10 +401,10 @@ class LabelingService:
     ) -> CellsPage:  # fmt: skip
         """`refs`: reference-column values from `ref_values`."""
         t = self.table(pid, tid)
-        rows = self._targets(pid, t)
+        all_rows, cells = state.replay(self.workspace.project_dir(pid))
+        rows = self._targets(pid, t, all_rows)
         if q:
             rows = [r for r in rows if q.lower() in r[0].lower()]
-        cells = state.cell_state(self.workspace.project_dir(pid))
         cols = [c for c in t.columns if not c.hidden]
         page = rows[cursor : cursor + limit]
         out: list[CellRow] = []

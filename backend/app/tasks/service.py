@@ -58,7 +58,9 @@ log = logging.getLogger("app.tasks")
 
 class TaskService(DriverBase):
     async def recover_all(self) -> None:
-        for project in self.workspace.list():
+        for project in self.workspace.entries():
+            if project.archived:
+                continue
             try:
                 for run_dir in self.runs.run_dirs(project.project_id):
                     await self._recover_dicom(project.project_id, run_dir)
@@ -69,15 +71,21 @@ class TaskService(DriverBase):
                 )
 
     async def _recover_dicom(
-        self, pid: str, run_dir: Path, *, retry_registration: bool = False
-    ) -> None:
-        rec = self.runs.read(run_dir)
+        self,
+        pid: str,
+        run_dir: Path,
+        rec: TaskRunRecord | None = None,
+        *,
+        retry_registration: bool = False,
+    ) -> bool:
+        """True when the record may have changed."""
+        rec = self.runs.read(run_dir) if rec is None else rec
         if (rec.execution or {}).get("phase_step"):
             self.phase_runs.recover(pid, rec.run_id)
-            return
+            return True
         native_job_id = rec.job_id
         if rec.task.id != DICOM_CONVERT or not native_job_id:
-            return
+            return False
         if rec.status == "completed" or (
             rec.status == "completed_with_errors"
             and (rec.execution or {}).get("register_converted")
@@ -85,11 +93,11 @@ class TaskService(DriverBase):
             await self._recover_registration(
                 pid, run_dir, rec, native_job_id, retry_registration=retry_registration
             )
-            return
+            return True
         if rec.status in TERMINAL_TASK_RUN or (
             self.runs.job(rec.job_id) is not None and rec.status != "cleanup_pending"
         ):
-            return
+            return False
         job = run_dir / "attempts" / native_job_id
         cleaned = attempt_cleaned(job, rec.attempts)
         outcomes, total = await asyncio.to_thread(dicom_history, run_dir, rec.attempts)
@@ -118,6 +126,25 @@ class TaskService(DriverBase):
             current.error = "Backend interrupted; resume after verified cleanup"
 
         await self.runs.update(pid, run_dir, recover)
+        return True
+
+    async def _refresh(
+        self,
+        pid: str,
+        run_dir: Path,
+        rec: TaskRunRecord | None = None,
+        *,
+        retry_registration: bool = False,
+    ) -> TaskRunRecord:
+        """Recover and settle the run; its record, read again only after a step acted."""
+        rec = self.runs.read(run_dir) if rec is None else rec
+        if await self._recover_dicom(pid, run_dir, rec, retry_registration=retry_registration):
+            rec = self.runs.read(run_dir)
+        if await self._recover_external(pid, run_dir, rec):
+            rec = self.runs.read(run_dir)
+        if await control.settle(self, pid, run_dir, rec):
+            rec = self.runs.read(run_dir)
+        return rec
 
     async def _recover_registration(
         self,
@@ -279,14 +306,14 @@ class TaskService(DriverBase):
                     "Reserved conversion record is missing; review retained attempt evidence"
                 )
         for previous in self.runs.run_dirs(pid):
-            if self.runs.read(previous).task.id == req.task_id:
-                await self._recover_dicom(pid, previous)
-                await self._recover_external(pid, previous)
-                await control.settle(self, pid, previous)
-                if self.runs.read(previous).status in control.STOPPING:
-                    raise JobConflict(
-                        f"Run {previous.name} is still stopping; wait for its verified cleanup"
-                    )
+            prior = self.runs.read(previous)
+            if (
+                prior.task.id == req.task_id
+                and (await self._refresh(pid, previous, prior)).status in control.STOPPING
+            ):
+                raise JobConflict(
+                    f"Run {previous.name} is still stopping; wait for its verified cleanup"
+                )
         m = info.manifest
         if not info.available:
             raise ValidationProblem(f"Task {m.id} is unavailable: {info.unavailable_reason}")
@@ -299,7 +326,8 @@ class TaskService(DriverBase):
         items = [] if source is not None else await self.select(pid, req.selection)
         seg_id = self._seg_id(cfg, m, req.selection)
         with_vois = self._with_vois(pid, m, req.settings)
-        ready = [i for i in items if self._not_ready(cfg, m, i, seg_id, with_vois) is None]
+        reasons = self._not_ready(cfg, m, items, seg_id, with_vois)
+        ready = [i for i, reason in zip(items, reasons, strict=True) if reason is None]
         if not ready and source is None:
             raise ValidationProblem(
                 "No selected item is ready for this task",
@@ -317,8 +345,12 @@ class TaskService(DriverBase):
                 errors=[{"loc": ["body", "settings", "seg_id"], "msg": "exists"}],
             )
         self._check_conflict(pid, m.id)
-        identity = await asyncio.to_thread(
-            create_identity, info, settings, self._job_items(pid, ready, seg_id)
+        identity = (
+            await asyncio.to_thread(
+                create_identity, info, settings, self._job_items(pid, ready, seg_id)
+            )
+            if m.resources.model_catalog and m.resources.gpu == "required"
+            else {}
         )
         rid = run_id or new_ulid()
         out_dir = self._output_dir(pid, m, rid)
@@ -367,13 +399,9 @@ class TaskService(DriverBase):
                 raise JobConflict("Segmentation label selection changed; start a new run")
             run_dir.mkdir(parents=True, exist_ok=True)
             skipped = [
-                {
-                    "item_id": i.item_id,
-                    "status": "skipped",
-                    "message": self._not_ready(cfg, m, i, seg_id, with_vois),
-                }
-                for i in items
-                if i not in ready
+                {"item_id": i.item_id, "status": "skipped", "message": reason}
+                for i, reason in zip(items, reasons, strict=True)
+                if reason is not None
             ]
             if skipped:
                 append_jsonl(run_dir / ITEMS, skipped)
@@ -411,12 +439,9 @@ class TaskService(DriverBase):
         if rad.has_run(pid, rid):
             return await rad.task_detail(pid, rid)
         run_dir = self.runs.run_dir(pid, rid)
-        await self._recover_dicom(pid, run_dir, retry_registration=retry_registration)
-        await self._recover_external(pid, run_dir)
-        await control.settle(self, pid, run_dir)
-        rec = self.runs.read(run_dir)
+        rec = await self._refresh(pid, run_dir, retry_registration=retry_registration)
         if not (rec.execution or {}).get("phase_step"):
-            rec = await self.runs.reconcile(pid, run_dir)
+            rec = await self.runs.reconcile(pid, run_dir, rec)
         job = self.runs.job(rec.job_id)
         progress = None
         execution = rec.execution or {}
@@ -453,12 +478,9 @@ class TaskService(DriverBase):
         """Archived runs are listed only on request; their records stay on disk."""
         out: list[TaskRunListItem] = []
         for run_dir in self.runs.run_dirs(pid):
-            await self._recover_dicom(pid, run_dir)
-            await self._recover_external(pid, run_dir)
-            await control.settle(self, pid, run_dir)
-            rec = self.runs.read(run_dir)
+            rec = await self._refresh(pid, run_dir)
             if not (rec.execution or {}).get("phase_step"):
-                rec = await self.runs.reconcile(pid, run_dir)
+                rec = await self.runs.reconcile(pid, run_dir, rec)
             if rec.archived == archived:
                 out.append(TaskRunListItem.model_validate(rec.model_dump()))
         if not archived:
@@ -577,10 +599,7 @@ class TaskService(DriverBase):
             d = await rad.resume(pid, rid)
             return TaskRunStarted(run_id=rid, job_id=d.job_id, status="queued")
         run_dir = self.runs.run_dir(pid, rid)
-        await self._recover_dicom(pid, run_dir)
-        await self._recover_external(pid, run_dir)
-        await control.settle(self, pid, run_dir)
-        previous = self.runs.read(run_dir)
+        previous = await self._refresh(pid, run_dir)
         if failed_only:
             request_id = request_id or f"retry-failed:{rid}:{expected_attempt}"
             if (

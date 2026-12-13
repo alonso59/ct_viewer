@@ -308,7 +308,11 @@ export function useUpdateProject(pid: string) {
 
 /** Workspace task runs, newest first (the converted datasets on the home) */
 export const useWorkspaceRuns = () => useQuery({ queryKey: keys.workspaceRuns(), queryFn: () => api.listWorkspaceRuns() })
-export const useSourceOperations = () => useQuery({ queryKey: keys.sourceOperations(), queryFn: () => api.listSourceOperations(), refetchInterval: 3000 })
+/** Fast polling while an operation works; slow while all have stopped, to notice ones started elsewhere */
+export const useSourceOperations = () => useQuery({
+  queryKey: keys.sourceOperations(), queryFn: () => api.listSourceOperations(),
+  refetchInterval: (q) => (q.state.data && !q.state.data.some((op) => isTaskRunPending(op.status)) ? 15000 : 3000),
+})
 export const useSourceOperation = (id: string | null) => useQuery({
   queryKey: keys.sourceOperation(id ?? ''), queryFn: () => api.getSourceOperation(id ?? ''), enabled: !!id,
   refetchInterval: (q) => isTaskRunPending(q.state.data?.status) || isTaskRunPending(q.state.data?.phase_run?.status) ? 800 : false,

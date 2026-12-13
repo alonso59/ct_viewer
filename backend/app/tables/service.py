@@ -155,6 +155,10 @@ def export(src: Source, fmt: Literal["csv", "parquet"], shape: Literal["long", "
             con.register("long", t)  # PIVOT on values found in the data cannot take parameters
             pivot = f"PIVOT long ON name USING first(value) GROUP BY {KEYS} ORDER BY {KEYS}"
             t = con.sql(pivot).to_arrow_table()
+    return to_bytes(t, fmt)
+
+
+def to_bytes(t: pa.Table, fmt: Literal["csv", "parquet"]) -> bytes:
     buf = io.BytesIO()
     if fmt == "csv":
         pacsv.write_csv(t, buf)

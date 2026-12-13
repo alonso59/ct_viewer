@@ -95,13 +95,14 @@ async def local_volume(
     if removed:
         if vol.format == "npy":
             fp = await asyncio.to_thread(quick_fingerprint, path)
-        path = await maskset.ensure_filtered(
-            ctx.jobs, ctx.workspace.project_dir(pid), path, fp, removed
-        )
+        project_dir = ctx.workspace.project_dir(pid)
+        cached = maskset.filtered_path(project_dir, fp, removed).is_file()
+        path = await maskset.ensure_filtered(ctx.jobs, project_dir, path, fp, removed)
         fp = path.name.removesuffix(".nii.gz")
         if name.lower().endswith(".nii"):
             name += ".gz"
-        ctx.cache_budget.request()
+        if not cached:
+            ctx.cache_budget.request()
     return path, fp, name
 
 

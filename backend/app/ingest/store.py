@@ -9,12 +9,13 @@ the join.
 
 from __future__ import annotations
 
+import re
 import zlib
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, overload
+from typing import Any, Literal, overload
 
 from app.core.errors import NotFound
 from app.core.fsio import atomic_write_json, iter_jsonl_lines, read_json, write_jsonl_atomic
@@ -25,6 +26,8 @@ from app.phase import state as phase_state
 from app.projects.presets import UNKNOWN_PHASE
 
 ITEMS, CASES, WARNINGS, STATUS = "items.jsonl", "cases.jsonl", "qc_warnings.jsonl", "status.json"
+# Characters every JSON encoder writes verbatim, so a raw row holding such an id contains it.
+_VERBATIM = re.compile(r"[A-Za-z0-9._ -]+")
 
 
 class WarningRows(Sequence[QcWarning]):
@@ -45,6 +48,17 @@ class WarningRows(Sequence[QcWarning]):
             return [QcWarning.model_validate_json(row) for row in self._rows[key]]
         return QcWarning.model_validate_json(self._rows[key])
 
+    def matching(self, field: Literal["case_id", "item_id"], value: str) -> list[QcWarning]:
+        """The rows whose `field` is `value`, parsing only rows that contain it."""
+        needle = value.encode() if _VERBATIM.fullmatch(value) else b""
+        out = []
+        for row in self._rows:
+            if needle in row:
+                w = QcWarning.model_validate_json(row)
+                if getattr(w, field) == value:
+                    out.append(w)
+        return out
+
 
 @dataclass
 class ProjectIndex:
@@ -55,7 +69,7 @@ class ProjectIndex:
     warnings_zlib: bytes
 
     @property
-    def warnings(self) -> Sequence[QcWarning]:
+    def warnings(self) -> WarningRows:
         return WarningRows(self.warnings_zlib)
 
 

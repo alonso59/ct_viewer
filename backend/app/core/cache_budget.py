@@ -1,8 +1,8 @@
 """`CACHE_MAX_GB`: one LRU budget over every disposable cache.
 
 The budget covers Open-mode scratch (`.scratch/open/{fingerprint}.{order}/`, evicted a folder at
-a time) and every active project's `cache/meshes`, `cache/thumbs` and `cache/npy` (evicted a file
-at a time). "Last used" is the newest mtime/atime of the unit; readers call `touch()` on a cache
+a time) and the `PROJECT_POOLS` folders of every active project's `cache/` (evicted a file at a
+time). "Last used" is the newest mtime/atime of the unit; readers call `touch()` on a cache
 hit, because many filesystems do not update atime. Nothing outside those pools is ever looked at
 or deleted: pool roots that are symlinks, symlinked entries and entries that resolve
 outside their pool are skipped; temp files of an atomic write (`.name.*.tmp`) are left alone, and
@@ -25,7 +25,7 @@ from typing import Literal
 log = logging.getLogger("app.cache")
 
 GB = 1024**3
-PROJECT_POOLS = ("meshes", "thumbs", "npy")
+PROJECT_POOLS = ("meshes", "thumbs", "npy", "maskset", "segmentation-labels", "voi")
 SWEEP_INTERVAL_S = 600.0
 MIN_AGE_S = 60.0
 

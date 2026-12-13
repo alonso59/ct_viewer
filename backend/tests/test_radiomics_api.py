@@ -137,7 +137,7 @@ def test_schema_and_validate_endpoints(client: TestClient) -> None:
 
 def test_retired_aliases_are_gone(client: TestClient, proj: str) -> None:
     """AUD-A4-09: API-31/33/34/35/37 (aliases of API-43..47, RAD-13) are removed; API-30/32/36
-    and API-83 are the radiomics routes."""
+    and API-83/86 are the radiomics routes."""
     rid = new_ulid()
     base = f"{API}/projects/{proj}/radiomics"
     for method, url in (
@@ -157,6 +157,7 @@ def test_retired_aliases_are_gone(client: TestClient, proj: str) -> None:
         "/api/v1/projects/{pid}/radiomics/profiles",
         "/api/v1/projects/{pid}/radiomics/profiles/{phash}",
         "/api/v1/projects/{pid}/radiomics/runs/{rid}/features",
+        "/api/v1/projects/{pid}/radiomics/runs/{rid}/population",
         "/api/v1/projects/{pid}/radiomics/runs/combine",
     }
 
@@ -331,6 +332,17 @@ def test_run_end_to_end_outputs(
     r = client.get(furl, params={"format": "parquet"})
     assert pq.read_table(io.BytesIO(r.content)).num_rows == 321
     assert_problem(client.get(furl, params={"format": "xlsx"}), "validation")
+    # the Measurements population: per feature of the label, its median and scale over the run
+    purl = f"{API}/projects/{proj}/radiomics/runs/{rid}/population"
+    pop = client.get(purl, params={"label": 2}).json()
+    assert pop["run_id"] == rid and pop["label"] == 2 and len(pop["features"]) == 107
+    mean = next(f for f in pop["features"] if f["feature_class"] == "firstorder"
+                and f["feature"] == "Mean")  # fmt: skip
+    values = sorted(r["value"] for r in rows if r["feature"] == "Mean"
+                    and r["feature_class"] == "firstorder")  # fmt: skip
+    assert mean["image_type"] == "original" and mean["median"] == values[1]
+    assert client.get(purl, params={"label": 1}).json()["features"] == []
+    assert_problem(client.get(purl), "validation")
     # list / errors / not found
     lst = client.get(url, params={"task": TASK}).json()
     assert len(lst) == 1 and lst[0]["run_id"] == rid and lst[0]["radiomics"]["run_id"] == rid

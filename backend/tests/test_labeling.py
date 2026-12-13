@@ -13,6 +13,7 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
+from app.labeling import state as labeling_state
 from app.variables import rebuild
 from app.variables.rebuild import rebuild_pending
 from tests.test_api_ingest import ctx_of, do_import
@@ -379,6 +380,26 @@ def test_event_table_gets_kind_and_day_and_rows_per_case(client: TestClient, pid
     assert add_event(client, pid, t, CASE, "Treatment", 30) == f"{CASE}#3"
     assert {h["target"] for h in client.get(f"{url}/history").json()} >= {first, second}
     assert client.get(f"{lab(pid)}/tables").json()[0]["n_rows"] == 2
+
+
+def test_reads_replay_the_log_once(
+    client: TestClient, pid: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Listing tables and reading cells parse the label log once, however many event tables."""
+    one, two = event_table(client, pid), event_table(client, pid, name="More events")
+    add_event(client, pid, one, CASE, "Surgery", 12)
+    add_event(client, pid, one, CASE, "Death", None)
+    add_event(client, pid, two, CASE, "Treatment", 3)
+    reads: list[Path] = []
+    events = labeling_state.events
+    monkeypatch.setattr(labeling_state, "events", lambda p: reads.append(p) or events(p))
+    tables = {t["table_id"]: t for t in client.get(f"{lab(pid)}/tables").json()}
+    assert len(reads) == 1
+    filled = {p["column_id"]: p["filled"] for p in tables[one["table_id"]]["progress"]}
+    assert (filled[col(one, "Kind")], filled[col(one, "Day")]) == (2, 1)
+    assert tables[one["table_id"]]["n_rows"] == 2 and tables[two["table_id"]]["n_rows"] == 1
+    page = client.get(f"{lab(pid)}/tables/{one['table_id']}/cells").json()
+    assert len(reads) == 2 and page["total"] == 2
 
 
 def test_event_rows_need_an_event_table_a_case_and_a_reviewer(client: TestClient, pid: str) -> None:

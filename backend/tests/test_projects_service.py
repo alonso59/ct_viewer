@@ -127,7 +127,18 @@ def test_lru_cache_and_invalidation(ws: Workspace) -> None:
     assert ws.get(pid) is updated
     for i in range(ws.settings.project_cache_max + 2):
         ws.get(run(ws.create(f"X{i}")).project_id)
-    assert len(ws._cache) == ws.settings.project_cache_max
+    assert len(ws._cache) == ws.settings.project_cache_max + 3  # one per project, not an LRU
+
+
+def test_view_token_lookup_reads_no_project_json_once_cached(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = run(ws.set_view_token(run(ws.create("First")).project_id, True))
+    for i in range(ws.settings.project_cache_max + 1):
+        run(ws.create(f"X{i}"))
+    monkeypatch.setattr(ws, "_load", lambda folder: pytest.fail("project.json read again"))
+    assert first.view_token is not None
+    assert ws.by_view_token(first.view_token) == first.project_id
 
 
 def test_archive_and_unarchive(ws: Workspace) -> None:

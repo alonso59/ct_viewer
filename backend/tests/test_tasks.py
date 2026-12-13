@@ -9,20 +9,27 @@ import json
 import os
 import time
 from collections.abc import Iterator
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.jobs.runs import RunStore
 from app.main import create_app
-from app.tasks.models import Requires, TaskManifest
+from app.tasks import registration
+from app.tasks.models import Requires, TaskManifest, TaskRunOutput
+from app.tasks.records import Live
 from app.tasks.registry import manifest_hash, parse_manifest
 from app.tasks.schema import normalize
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_contract import assert_problem
 from tests.test_format_v2 import derived_settings
 from tests.test_projects_api import patch_project
+from tests.test_source_operation_conversion import native_run, prepared_operation
+from tests.test_source_operations_api import API as OPERATIONS
+from tests.test_source_operations_api import control, wait_operation
 from tools.make_fixtures import DATASET
 
 API = "/api/v1"
@@ -668,3 +675,138 @@ def test_project_run_records_reviewer_and_origin_and_logs_its_failures(
     failures = [line["text"] for line in page["lines"] if " failed: " in line["text"]]
     assert [f.split(" failed: ")[0] for f in failures] == [ITEMS[1]]
     assert all(str(tmp_path) not in line["text"] for line in page["lines"])  # redacted (NFR-17)
+
+
+def finished_live(env: TestClient, proj: str, tmp_path: Path) -> tuple[Any, Live]:
+    """A completed threshold run reopened as `running`, with the Live of its attempt."""
+    with_derived(env, proj, tmp_path)
+    started = env.post(f"{API}/projects/{proj}/task-runs", json=run_body()).json()
+    run = finish(env, proj, started)
+    service = ctx_of(env).source_operations.tasks
+    run_dir = service.runs.run_dir(proj, run["run_id"])
+    manifest = service.get("segment.threshold").manifest
+
+    def reopen(record: Any) -> None:
+        record.status = "running"
+
+    env.portal.call(service.runs.update, proj, run_dir, reopen)
+    live = Live(
+        proj,
+        run["run_id"],
+        run_dir,
+        service.job_dir(manifest, started["job_id"]),
+        manifest,
+        None,
+        registered=True,
+        output_dir=run["output_dir"],
+        target_seg=f"threshold-{run['run_id'][:8].lower()}",
+    )
+    return service, live
+
+
+def test_task_relay_validates_mask_outputs_without_rereading_the_run_record(
+    env: TestClient, proj: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, live = finished_live(env, proj, tmp_path)
+    reads: list[str] = []
+    read = RunStore.read
+    monkeypatch.setattr(
+        RunStore, "read", lambda self, run_dir: reads.append(run_dir.name) or read(self, run_dir)
+    )
+    out_dir = Path(str(live.output_dir))
+    lines = [
+        {
+            "t": "item",
+            "item_id": item,
+            "status": "ok",
+            "outputs": [{"kind": "mask", "path": str(out_dir / f"{item}.nii.gz")}],
+            "_offset": n,
+        }
+        for n, item in enumerate(ITEMS)
+    ]
+    env.portal.call(service._on_lines, live, lines)
+    assert reads == [live.rid, live.rid]  # the relay's check and its locked write
+    outputs = read(service.runs, live.run_dir).outputs
+    assert len(live.outputs) == 3 and [o.kind for o in outputs].count("mask") == 3  # no repeats
+
+
+def test_gpu_ledger_is_read_once_per_attempt(
+    env: TestClient, proj: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, live = finished_live(env, proj, tmp_path)
+    rec = service.runs.read(live.run_dir)
+    live.outputs = [o for o in rec.outputs if o.kind == "mask"]  # ledgered when the run finished
+    reads: list[Path] = []
+    iter_jsonl = registration.iter_jsonl
+    monkeypatch.setattr(
+        registration, "iter_jsonl", lambda path: reads.append(path) or iter_jsonl(path)
+    )
+    service._record_gpu_ledger(live, rec)
+    live.outputs.append(TaskRunOutput(kind="mask", item_id=ITEMS[0], ref="DERIVED:x", sha256="1"))
+    service._record_gpu_ledger(live, rec)
+    service._record_gpu_ledger(live, rec)
+    assert len(reads) == 1
+    ledger = ctx_of(env).workspace.project_dir(proj) / "derived" / "runs.jsonl"
+    rows = [json.loads(line) for line in ledger.read_text().splitlines()]
+    assert [row["outputs"] for row in rows[1:]] == [[{"ref": "DERIVED:x", "sha256": "1"}]]
+
+
+def test_run_list_reads_each_settled_record_once(
+    env: TestClient, proj: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_derived(env, proj, tmp_path)
+    started = env.post(f"{API}/projects/{proj}/task-runs", json=run_body()).json()
+    finish(env, proj, started)
+    reads: list[str] = []
+    read = RunStore.read
+    monkeypatch.setattr(
+        RunStore, "read", lambda self, run_dir: reads.append(run_dir.name) or read(self, run_dir)
+    )
+    listed = env.get(f"{API}/projects/{proj}/task-runs").json()
+    assert [r["run_id"] for r in listed] == [started["run_id"]]
+    assert reads == [started["run_id"]]
+
+
+def test_conversion_waiting_for_resources_writes_its_record_once_per_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batch_writes: ContextVar[list[str] | None] = ContextVar("batch_writes", default=None)
+    write = RunStore.write
+
+    def counted_write(self: Any, run_dir: Path, rec: Any) -> None:
+        writes = batch_writes.get()
+        if writes is not None:
+            writes.append(run_dir.name)
+        write(self, run_dir, rec)
+
+    monkeypatch.setattr(RunStore, "write", counted_write)
+    with prepared_operation(tmp_path, True) as prepared:
+        client, settings, _, _, record, request = prepared
+        settings.dicom_memory_mb = 512
+        operation = record["operation_id"]
+        assert client.post(f"{OPERATIONS}/{operation}/convert", json=request).status_code == 202
+        native = native_run(client, operation)
+        assert wait_operation(client, operation)["status"] == "waiting_for_resources"
+        service = ctx_of(client).source_operations.tasks
+        run_dir = service.runs.run_dir(record["project_id"], native["run_id"])
+        live = Live(
+            record["project_id"],
+            native["run_id"],
+            run_dir,
+            run_dir / "attempts" / native["job_id"],
+            service.get("dicom.convert").manifest,
+            None,
+        )
+        wait_row = {"reason": "dicom_allocation", "remedy": "wait:host_allocation"}
+        row = {"t": "stage", "stage": "waiting_for_resources", "resource_wait": wait_row}
+
+        async def relay() -> list[str]:
+            writes: list[str] = []
+            batch_writes.set(writes)
+            await service._on_lines(live, [row, row])
+            return writes
+
+        assert client.portal.call(relay).count(native["run_id"]) == 1
+        assert (service.runs.read(run_dir).execution or {})["resource_wait"] == wait_row
+        assert control(client, operation, "cancel").status_code == 200
+        wait(client, native["job_id"])

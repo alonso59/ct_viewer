@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from app.config import Settings
 from app.core.cache_budget import PROJECT_POOLS, CacheBudget, Pool, workspace_pools
+from app.core.errors import Problem
 from app.core.locks import FileLock, ProjectLocks
 from app.core.paths import PathGuard
 from app.ctflow.runs import ScriptRuns
@@ -93,13 +94,22 @@ def build_context(settings: Settings, *, inline_jobs: bool = False) -> AppContex
         cache_budget=CacheBudget(
             lambda: [
                 *workspace_pools(settings.workspace_root, workspace.projects_dir),
-                *(
-                    Pool(workspace.folder(p.project_id) / "cache" / name, "file")
-                    for p in workspace.list()
-                    if p.dataset_root
-                    for name in PROJECT_POOLS
-                ),
+                *_dataset_pools(workspace),
             ],
             settings.cache_max_gb,
         ),
     )
+
+
+def _dataset_pools(workspace: Workspace) -> list[Pool]:
+    """The cache pools of active dataset projects, whose folders live outside `projects/`."""
+    pools: list[Pool] = []
+    for e in workspace.entries():
+        if e.archived or not e.dataset_root:
+            continue
+        try:
+            folder = workspace.folder(e.project_id)
+        except (Problem, OSError, ValueError):
+            continue  # unreadable: left out, as in the project list
+        pools += [Pool(folder / "cache" / name, "file") for name in PROJECT_POOLS]
+    return pools

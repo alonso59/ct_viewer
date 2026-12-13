@@ -1,6 +1,6 @@
 """OPS-03 `CACHE_MAX_GB` (AUD-A4-16): one LRU budget over Open-mode scratch and every project's
-disposable `cache/` (meshes, thumbnails, npy→NIfTI); PRJ-10 (cache is disposable), R1 (nothing
-outside those pools is touched)."""
+disposable `cache/` (meshes, thumbnails, npy→NIfTI, composed and filtered masks, VOI analyses);
+PRJ-10 (cache is disposable), R1 (nothing outside those pools is touched)."""
 
 from __future__ import annotations
 
@@ -9,11 +9,16 @@ import os
 import time
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app.core.cache_budget import CacheBudget, Pool, enforce, touch, workspace_pools
+from app.context import _dataset_pools
+from app.core.cache_budget import PROJECT_POOLS, CacheBudget, Pool, enforce, touch, workspace_pools
+from app.core.locks import ProjectLocks
+from app.core.paths import PathGuard
 from app.jobs.types import JobSpec, WorkUnit
 from app.main import create_app
+from app.projects.service import Workspace
 from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of, wait
 
@@ -37,6 +42,9 @@ def layout(ws: Path) -> dict[str, Path]:
         "mesh_old": put(p1 / "cache" / "meshes" / "a_1_1.mz3", 10 * KB, 4000),
         "thumb_mid": put(p2 / "cache" / "thumbs" / "b.webp", 10 * KB, 3000),
         "npy_new": put(p1 / "cache" / "npy" / "c.nii.gz", 10 * KB, 2000),
+        "maskset_new": put(p1 / "cache" / "maskset" / "d.nii.gz", KB, 1500),
+        "filtered_new": put(p2 / "cache" / "segmentation-labels" / "e.nii.gz", KB, 1400),
+        "voi_new": put(p2 / "cache" / "voi" / "f.json", KB, 1300),
         # never evicted: outside the pools, temp files, archived projects, a recent write
         "events": put(p1 / "curation" / "events.jsonl", 50 * KB, 9000),
         "preview": put(p1 / "cache" / "previews" / "pv" / "identity.json", 50 * KB, 9000),
@@ -58,8 +66,8 @@ def test_lru_across_pools_keeps_everything_else(tmp_path: Path) -> None:
     assert Pool(ws / ".scratch" / "open", "dir") in pools
     assert not any(".archive" in str(p.root) for p in pools)
 
-    # 50 KB in the pools (fresh 10 included) → budget 30 KB: the two oldest units go
-    freed = enforce(pools, 30 * KB)
+    # 53 KB in the pools (fresh 10 included) → budget 33 KB: the two oldest units go
+    freed = enforce(pools, 33 * KB)
     assert freed == 20 * KB
     assert not f["open_old"].exists() and not f["open_old"].parent.exists()  # a whole folder
     assert not f["mesh_old"].exists()
@@ -69,7 +77,8 @@ def test_lru_across_pools_keeps_everything_else(tmp_path: Path) -> None:
 
     # Budget 0: all but the fresh unit (in-flight writes are kept for MIN_AGE_S)
     enforce(pools, 0)
-    assert not f["thumb_mid"].exists() and not f["npy_new"].exists()
+    for k in ("thumb_mid", "npy_new", "maskset_new", "filtered_new", "voi_new"):
+        assert not f[k].exists(), k
     assert f["fresh"].exists() and outside.exists()
     for k in ("events", "preview", "tmp", "archived", "jobs"):
         assert f[k].exists(), k
@@ -80,7 +89,7 @@ def test_touch_marks_use(tmp_path: Path) -> None:
     f = layout(ws)
     touch(f["mesh_old"])  # read on a cache hit: now the most recently used, minus the grace
     pools = workspace_pools(ws, ws / "projects")
-    enforce(pools, 30 * KB, min_age_s=0)
+    enforce(pools, 33 * KB, min_age_s=0)
     assert f["mesh_old"].exists() and f["fresh"].exists()
     assert not f["open_old"].exists() and not f["thumb_mid"].exists()
 
@@ -90,6 +99,24 @@ def test_under_budget_is_a_no_op(tmp_path: Path) -> None:
     f = layout(ws)
     assert enforce(workspace_pools(ws, ws / "projects"), 1024 * KB) == 0
     assert all(p.exists() for p in f.values())
+
+
+def test_dataset_project_pools_need_no_project_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ds = (tmp_path / "ds").resolve()
+    ds.mkdir()
+    settings = make_settings(tmp_path, [ds])
+    ws = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks())
+    ws.open()
+    dataset = asyncio.run(ws.create("Dataset", dataset_root=str(ds)))
+    asyncio.run(ws.create("Workspace project"))
+    monkeypatch.setattr(ws, "summary", lambda pid: pytest.fail("a sweep builds no summary"))
+    try:
+        cache = ws.folder(dataset.project_id) / "cache"
+        assert [p.root for p in _dataset_pools(ws)] == [cache / n for n in PROJECT_POOLS]
+    finally:
+        ws.close()
 
 
 def _noop() -> None:

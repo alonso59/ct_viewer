@@ -170,7 +170,14 @@ def test_a_waiting_operation_keeps_its_revision_so_a_cancel_applies_at_once(
                 time.sleep(0.05)
                 current = client.get(f"{API}/{oid}").json()
             # the wait is reported again every second; the record and its revision stay
+            operations = client.app.state.ctx.source_operations  # type: ignore[attr-defined]
+            reads: list[str] = []
+            get = operations.get
+            operations.get = lambda operation: reads.append(operation) or get(operation)
             time.sleep(2.5)
+            del operations.get
+            # one read per wait report, none to poll for a cancel
+            assert len(reads) <= 4, len(reads)
             assert client.get(f"{API}/{oid}").json()["revision"] == current["revision"]
             cancelled = client.post(
                 f"{API}/{oid}/cancel",

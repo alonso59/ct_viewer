@@ -46,6 +46,7 @@ from app.tasks.records import (
     LEDGER,
     LOGS,
     Live,
+    default_seg_id,
     dicom_history,
     item_outcomes,
 )
@@ -54,6 +55,8 @@ from app.tasks.registration import RegistrationBase
 log = logging.getLogger("app.tasks")
 POLL_S: Final = 0.2
 RUNNER_LOST_S: Final = 60.0  # a claimed job whose runner has no fresh heartbeat for this long
+_UNSET: Final = object()
+RUNNER_SCAN_S: Final = 2.0  # heartbeats stay fresh for 30 s; reading them every poll is waste
 
 
 class DriverBase(RegistrationBase):
@@ -150,7 +153,19 @@ class DriverBase(RegistrationBase):
             }
             if not publish_in_driver:
                 protocol.write_job(job_dir, payload)
-        live = Live(pid, rid, run_dir, job_dir, m, rec.selection.seg_id)
+        target_seg = rec.settings.get("seg_id")
+        live = Live(
+            pid,
+            rid,
+            run_dir,
+            job_dir,
+            m,
+            rec.selection.seg_id,
+            output_dir=rec.output_dir,
+            target_seg=target_seg
+            if isinstance(target_seg, str) and target_seg
+            else default_seg_id(m.id, rid),
+        )
         events = [*iter_jsonl(run_dir / ITEMS), *iter_jsonl(run_dir / LOGS)]
         live.seen_events = {str(row["event_id"]) for row in events if row.get("event_id")}
         live.seen_items = {
@@ -164,10 +179,9 @@ class DriverBase(RegistrationBase):
             s.producer is not None and s.producer.run_id == rid
             for s in self.workspace.get(pid).segmentations
         )
+        skipped = set(skip)
         n_todo = (
-            len(spec.get("items", []))
-            if recover
-            else len([i for i in items if i.item_id not in set(skip)])
+            len(spec.get("items", [])) if recover else sum(i.item_id not in skipped for i in items)
         )
 
         async def driver(h: JobHandle) -> None:
@@ -255,18 +269,21 @@ class DriverBase(RegistrationBase):
                 self.phase_runs.prepare(pid, self.runs.read(run_dir))
         return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
 
-    async def _recover_external(self, pid: str, run_dir: Path) -> None:
-        rec = self.runs.read(run_dir)
+    async def _recover_external(
+        self, pid: str, run_dir: Path, rec: TaskRunRecord | None = None
+    ) -> bool:
+        """Reattach a supervised external attempt; True when the record may have changed."""
+        rec = self.runs.read(run_dir) if rec is None else rec
         if (
             rec.runtime != "external"
             or rec.job_id is None
             or rec.status in TERMINAL_TASK_RUN
             or self.runs.job(rec.job_id) is not None
         ):
-            return
+            return False
         job = self.queue_dir / rec.job_id
         if not (job / "job.json").is_file():
-            return
+            return False
         if rec.manifest_snapshot is not None:
             manifest = rec.manifest_snapshot
         else:
@@ -277,11 +294,12 @@ class DriverBase(RegistrationBase):
                 )
             manifest = info.manifest
         if manifest.resources.gpu not in {"required", "optional"}:
-            return
+            return False
         spec = json.loads((job / "job.json").read_text())
         if spec.get("run_id") != rec.run_id or spec.get("job_id") != rec.job_id:
             raise JobConflict("External attempt identity does not match the run")
         await self._submit(pid, run_dir, manifest, [], rec.selection.seg_id, [], recover=True)
+        return True
 
     async def _set_status(self, live: Live, status: TaskRunStatus) -> None:
         """Forward only, as `RunStore.set_status`; a pending control keeps pausing/cancelling."""
@@ -361,6 +379,7 @@ class DriverBase(RegistrationBase):
         claimed_by: str | None = None
         lost_since: float | None = None
         stop_at: float | None = None
+        next_scan = 0.0
         while True:
             await self._on_lines(live, tail.read(), cursor=tail.offset)
             h.set_done(live.done)
@@ -369,16 +388,20 @@ class DriverBase(RegistrationBase):
             claim = protocol.read_claim(live.job_dir)
             if claim is None and (live.job_dir / "pause").exists():
                 break  # never claimed: the runner skips paused jobs
+            scan = time.monotonic() >= next_scan
+            if scan:
+                next_scan = time.monotonic() + RUNNER_SCAN_S
             if claim is None:
-                waiting = not registry.runner_online(self.queue_dir, task_id)
-                status: TaskRunStatus = "waiting_for_runner" if waiting else "queued"
-                h.set_status("waiting_for_runner" if waiting else "queued")
-                await self._set_status(live, status)
+                if scan:
+                    waiting = not registry.runner_online(self.queue_dir, task_id)
+                    status: TaskRunStatus = "waiting_for_runner" if waiting else "queued"
+                    h.set_status("waiting_for_runner" if waiting else "queued")
+                    await self._set_status(live, status)
             elif claimed_by is None:
                 claimed_by = str(claim.get("runner_id") or "")
                 h.set_status("running")
                 await self._set_status(live, "running")
-            if claimed_by is not None:
+            if claimed_by is not None and scan:
                 alive = any(
                     r.runner_id == claimed_by and r.fresh for r in registry.runners(self.queue_dir)
                 )
@@ -419,6 +442,7 @@ class DriverBase(RegistrationBase):
         masks: list[dict[str, Any]] = []
         stage_progress: dict[str, int | str] = {}
         conversion_time = None
+        resource_wait: Any = _UNSET
         for line in lines:
             event = f"{live.job_dir.name}:{line['_offset']}" if "_offset" in line else None
             if event:
@@ -452,7 +476,9 @@ class DriverBase(RegistrationBase):
                 }
                 if status == "ok":
                     try:
-                        masks += await self._item_outputs(live, iid, line.get("outputs") or [])
+                        masks += await self._item_outputs(
+                            live, iid, line.get("outputs") or [], current.outputs
+                        )
                     except ValueError as exc:
                         row.update(status="failed", message=f"output: {exc}")
                 if iid not in live.seen_items:
@@ -470,18 +496,7 @@ class DriverBase(RegistrationBase):
                     await self._set_status(live, "running")
                 elif stage == "waiting_for_resources":
                     await self._set_status(live, "waiting_for_resources")
-                    async with self.locks(live.pid):
-                        current = self.runs.read(live.run_dir)
-                        if (
-                            current.job_id != live.job_dir.name
-                            or current.status in TERMINAL_TASK_RUN
-                        ):
-                            return
-                        current.execution = {
-                            **(current.execution or {}),
-                            "resource_wait": line.get("resource_wait"),
-                        }
-                        self.runs.write(live.run_dir, current)
+                    resource_wait = line.get("resource_wait")
                 stage_progress.update(
                     stage=str(stage or ""),
                     stage_done=int(line.get("done") or 0),
@@ -511,13 +526,15 @@ class DriverBase(RegistrationBase):
                 }
                 if conversion_time is not None:
                     rec.execution["conversion_time"] = conversion_time.model_dump()
+                if resource_wait is not _UNSET:
+                    rec.execution["resource_wait"] = resource_wait
                 if stage_progress.get("stage") == "admitted":
                     rec.execution["resource_wait"] = None
-            rec.outputs += [output for output in live.outputs if output not in rec.outputs]
+            rec.outputs += _unrecorded(live.outputs, rec.outputs)
             if cursor is not None:
                 rec.progress_cursor, rec.progress_done = cursor, live.done
             if live.manifest.resources.gpu == "required":
-                self._record_gpu_ledger(live)
+                self._record_gpu_ledger(live, rec)
             self.runs.write(live.run_dir, rec)
         if masks and live.manifest.resources.gpu == "required":
             await self._reindex_masks(live.pid)
@@ -528,18 +545,18 @@ class DriverBase(RegistrationBase):
             rec = self.runs.read(live.run_dir)
             if rec.job_id != live.job_dir.name:
                 return
-            outcomes = {
-                k: v
-                for k, v in item_outcomes(live.run_dir).items()
-                if k in set(rec.item_ids)
-                or v["status"] == "skipped"
-                or rec.task.id == DICOM_CONVERT
-            }
             selected_total = info.total
             if rec.task.id == DICOM_CONVERT and result is None:
                 outcomes, selected_total = await asyncio.to_thread(
                     dicom_history, live.run_dir, rec.attempts
                 )
+            else:
+                ids = set(rec.item_ids)
+                outcomes = {
+                    k: v
+                    for k, v in (await asyncio.to_thread(item_outcomes, live.run_dir)).items()
+                    if k in ids or v["status"] == "skipped" or rec.task.id == DICOM_CONVERT
+                }
             n = Counter(v["status"] for v in outcomes.values())
             rec.counts = TaskRunCounts(
                 items=len(rec.item_ids),
@@ -617,19 +634,16 @@ class DriverBase(RegistrationBase):
                     status = rec.status = "cleanup_pending"
             rec.started_at = rec.started_at or info.started_at
             rec.finished_at = utc_now()
-            rec.outputs = [
-                *rec.outputs,
-                *(output for output in live.outputs if output not in rec.outputs),
-            ]
+            rec.outputs = [*rec.outputs, *_unrecorded(live.outputs, rec.outputs)]
             if live.registered:
-                seg = self._target_seg(live)
+                seg = live.target_seg
                 if not any(o.kind == "segmentation_set" and o.seg_id == seg for o in rec.outputs):
                     rec.outputs.append(TaskRunOutput(kind="segmentation_set", seg_id=seg))
             if rec.task.id == DICOM_CONVERT and rec.status == "completed" and result is not None:
                 rec.execution = {**(rec.execution or {}), "registration_pending": True}
             self.runs.write(live.run_dir, rec)
             if live.manifest.resources.gpu == "required":
-                self._record_gpu_ledger(live)
+                self._record_gpu_ledger(live, rec)
             elif live.outputs:
                 append_jsonl(
                     self.workspace.project_dir(live.pid) / LEDGER,
@@ -660,3 +674,11 @@ class DriverBase(RegistrationBase):
                 await self._record_registration_error(live.pid, live.run_dir, exc)
         if live.manifest.runtime.type == "builtin" and live.manifest.id != DICOM_CONVERT:
             shutil.rmtree(live.job_dir, ignore_errors=True)  # disposable scratch
+
+
+def _unrecorded(
+    outputs: Sequence[TaskRunOutput], recorded: Sequence[TaskRunOutput]
+) -> list[TaskRunOutput]:
+    """`outputs` not in `recorded`, by model equality (field values) without a pairwise scan."""
+    keys = {tuple(vars(o).values()) for o in recorded}
+    return [o for o in outputs if tuple(vars(o).values()) not in keys]

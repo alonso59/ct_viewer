@@ -37,6 +37,7 @@ export const keys = {
   runs: (pid: string) => ['project', pid, 'runs'] as const,
   run: (pid: string, rid: string) => ['project', pid, 'run', rid] as const,
   features: (pid: string, rid: string, iid?: string) => ['project', pid, 'run', rid, 'features', iid ?? '*'] as const,
+  population: (pid: string, rid: string, label: number) => ['project', pid, 'run', rid, 'population', label] as const,
   runErrors: (pid: string, rid: string) => ['project', pid, 'run', rid, 'errors'] as const,
   /** The body is part of the key. `['project', pid, 'run', rid, 'view']` prefixes all views of a run */
   view: (pid: string, rid: string, view: DashboardView, body: unknown) => ['project', pid, 'run', rid, 'view', view, body] as const,

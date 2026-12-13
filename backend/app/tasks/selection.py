@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Final
 
@@ -72,33 +73,36 @@ class SelectionBase(TaskBase):
         self,
         cfg: ProjectConfig,
         m: TaskManifest,
-        it: Item,
+        items: Sequence[Item],
         seg_id: str | None,
         with_vois: frozenset[tuple[str, str]] = frozenset(),
-    ) -> str | None:
-        """Why an item can't run (`readiness.not_ready`) as text, or None when ready."""
+    ) -> list[str | None]:
+        """Why each item can't run (`readiness.not_ready`) as text, or None when ready."""
+        label_map = {e.name: e.value for e in cfg.label_map}
         seg = cfg.segmentation(seg_id) if seg_id is not None else None
         if seg is not None and seg.removed_labels and m.requires.seg is not None:
-            values = {entry.name: entry.value for entry in cfg.label_map}
             active = {
                 seg.label_mapping.get(str(value), value)
-                for value in ({int(key) for key in seg.label_mapping} or set(values.values()))
+                for value in ({int(key) for key in seg.label_mapping} or set(label_map.values()))
                 if value not in seg.removed_labels
             }
             for name in m.requires.seg.labels:
-                if values.get(name) not in active:
-                    return _TEXT["label_missing"].format(seg_id=seg_id, label=name)
-        r = readiness.not_ready(
-            it,
-            need_image=m.input == "items",
-            modalities=m.requires.modality,
-            scope=m.requires.scope,
-            with_vois=with_vois,
-            seg_id=seg_id if m.requires.seg is not None else None,
-            labels=m.requires.seg.labels if m.requires.seg is not None else (),
-            label_map={e.name: e.value for e in cfg.label_map},
-        )
-        return None if r is None else _TEXT[r.code].format(**r.params)
+                if label_map.get(name) not in active:
+                    return [_TEXT["label_missing"].format(seg_id=seg_id, label=name)] * len(items)
+        reasons: list[str | None] = []
+        for it in items:
+            r = readiness.not_ready(
+                it,
+                need_image=m.input == "items",
+                modalities=m.requires.modality,
+                scope=m.requires.scope,
+                with_vois=with_vois,
+                seg_id=seg_id if m.requires.seg is not None else None,
+                labels=m.requires.seg.labels if m.requires.seg is not None else (),
+                label_map=label_map,
+            )
+            reasons.append(None if r is None else _TEXT[r.code].format(**r.params))
+        return reasons
 
     def _suggest(self, m: TaskManifest, missing: dict[str, int]) -> list[Suggestion]:
         out: list[Suggestion] = []
@@ -153,8 +157,9 @@ class SelectionBase(TaskBase):
         missing: Counter[str] = Counter()
         ready: list[str] = []
         with_vois = self._with_vois(pid, m, req.settings)
-        for it in items:
-            reason = self._not_ready(cfg, m, it, seg_id, with_vois)
+        for it, reason in zip(
+            items, self._not_ready(cfg, m, items, seg_id, with_vois), strict=True
+        ):
             if reason is None:
                 ready.append(it.item_id)
             else:

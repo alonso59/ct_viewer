@@ -100,18 +100,6 @@ export function fmtBytes(n: number | null | undefined): string {
   return `${u === 0 ? Math.round(v) : nf1.format(v)} ${units[u]}`
 }
 
-/** Robust z-score (median / MAD) */
-export function robustZ(values: number[]): (v: number) => number {
-  const sorted = [...values].sort((a, b) => a - b)
-  const med = sorted[Math.floor(sorted.length / 2)] ?? 0
-  const dev = sorted.map((v) => Math.abs(v - med)).sort((a, b) => a - b)
-  const mad = (dev[Math.floor(dev.length / 2)] ?? 0) * 1.4826
-  // MAD is 0 when more than half the values are equal; fall back to the mean absolute deviation
-  const meanAd = (dev.reduce((s, d) => s + d, 0) / (dev.length || 1)) * 1.2533
-  const scale = mad > 0 ? mad : meanAd
-  return (v) => (scale > 0 ? (v - med) / scale : 0)
-}
-
 /** Middle ellipsis for paths: "/data/…/nifti/01_case_00001_0000.nii.gz"; keeps the file name */
 export function midEllipsis(text: string, max = 48): string {
   if (text.length <= max) return text

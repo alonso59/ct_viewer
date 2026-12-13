@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -121,6 +122,31 @@ def test_api_memory_wait_preserves_stage_and_actionable_budget(
         assert detail["budget_mb"] == 512 and detail["required_mb"] > 512
         assert run["resource_wait"]["budget_mb"] == detail["budget_mb"]
         assert run["resource_wait"]["required_mb"] == detail["required_mb"]
+        assert control(client, operation, "cancel").status_code == 200
+        wait(client, native["job_id"])
+
+
+def test_a_waiting_workspace_conversion_leaves_its_record_alone(tmp_path: Path) -> None:
+    """The relay rewrites run.json only for new progress; the run list reads each run once."""
+    with prepared_operation(tmp_path, False) as prepared:
+        client, settings, _, _, record, request = prepared
+        settings.dicom_memory_mb = 512
+        operation = record["operation_id"]
+        assert client.post(f"{API}/{operation}/convert", json=request).status_code == 202
+        native = native_run(client, operation)
+        assert wait_operation(client, operation)["status"] == "waiting_for_resources"
+        service = ctx_of(client).source_operations.workspace_tasks
+        run_json = service._find(native["run_id"]) / "run.json"
+        before = run_json.stat()
+        time.sleep(0.6)  # three relay ticks
+        after = run_json.stat()
+        assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+        found: list[str] = []
+        find = service._find
+        service._find = lambda rid: found.append(rid) or find(rid)  # type: ignore[method-assign]
+        runs = client.get("/api/v1/task-runs").json()
+        assert native["run_id"] in {run["run_id"] for run in runs} and not found
+        del service._find
         assert control(client, operation, "cancel").status_code == 200
         wait(client, native["job_id"])
 

@@ -107,9 +107,10 @@ class RunStore[R: BaseModel]:
 
         await self.update(pid, run_dir, edit)
 
-    async def reconcile(self, pid: str, run_dir: Path) -> R:
-        """A non-terminal run whose job is unknown (server restart) → `interrupted`."""
-        rec = self.read(run_dir)
+    async def reconcile(self, pid: str, run_dir: Path, rec: R | None = None) -> R:
+        """A non-terminal run whose job is unknown (server restart) → `interrupted`. `rec` is
+        the current record, if the caller holds one."""
+        rec = self.read(run_dir) if rec is None else rec
         run: _Run = rec  # type: ignore[assignment]
         if run.status in self.terminal or self.job(run.job_id) is not None:
             return rec

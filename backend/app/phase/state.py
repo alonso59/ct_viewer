@@ -45,8 +45,12 @@ def events(project_dir: Path) -> list[dict[str, Any]]:
 
 
 def selections(project_dir: Path) -> dict[ScanKey, dict[str, Any]]:
+    return by_scan(events(project_dir))
+
+
+def by_scan(evs: list[dict[str, Any]]) -> dict[ScanKey, dict[str, Any]]:
     """Latest event per `(case_id, scan_idx)`, in append order."""
-    out = latest(events(project_dir), lambda e: (e["case_id"], e["scan_idx"]))
+    out = latest(evs, lambda e: (e["case_id"], e["scan_idx"]))
     return {(str(k[0]), str(k[1])): v for k, v in out.items() if isinstance(k, tuple)}
 
 

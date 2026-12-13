@@ -27,7 +27,7 @@ from app.tasks.dicom_timings import record_stage
 from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.estimate import EstimateBase
 from app.tasks.models import TaskRunOutput, TaskRunRecord
-from app.tasks.records import ANNOTATIONS, LEDGER, Live, default_seg_id, sha256_file
+from app.tasks.records import ANNOTATIONS, LEDGER, Live, sha256_file
 
 
 class _RegistrationCancelled(Exception):
@@ -215,17 +215,18 @@ class RegistrationBase(EstimateBase):
             if changed:
                 self.runs.write(live.run_dir, current)
 
-    def _record_gpu_ledger(self, live: Live) -> None:
+    def _record_gpu_ledger(self, live: Live, rec: TaskRunRecord) -> None:
         """Caller holds the project lock; replay appends only previously unrecorded outputs."""
         path = self.workspace.project_dir(live.pid) / LEDGER
-        seen = {
-            (entry["run_id"], output.get("ref"), output.get("sha256"))
-            for entry in iter_jsonl(path)
-            for output in entry.get("outputs", [])
-        }
-        outputs = [o for o in live.outputs if (live.rid, o.ref, o.sha256) not in seen]
+        if live.ledgered is None:  # this run's ledger rows, read once per attempt
+            live.ledgered = {
+                (output.get("ref"), output.get("sha256"))
+                for entry in iter_jsonl(path)
+                if entry["run_id"] == live.rid
+                for output in entry.get("outputs", [])
+            }
+        outputs = [o for o in live.outputs if (o.ref, o.sha256) not in live.ledgered]
         if outputs:
-            rec = self.runs.read(live.run_dir)
             append_jsonl(
                 path,
                 [
@@ -239,11 +240,17 @@ class RegistrationBase(EstimateBase):
                     }
                 ],
             )
+            live.ledgered.update((o.ref, o.sha256) for o in outputs)
 
     async def _item_outputs(
-        self, live: Live, item_id: str, outputs: Sequence[dict[str, Any]]
+        self,
+        live: Live,
+        item_id: str,
+        outputs: Sequence[dict[str, Any]],
+        recorded: Sequence[TaskRunOutput],
     ) -> list[dict[str, Any]]:
-        """Validate volume outputs (inside `output_dir`) → `masks.jsonl` rows."""
+        """Validate volume outputs (inside `output_dir`) → `masks.jsonl` rows; `recorded` are
+        the run's outputs on record."""
         rows: list[dict[str, Any]] = []
         for o in outputs:
             kind = o.get("kind")
@@ -254,11 +261,10 @@ class RegistrationBase(EstimateBase):
                 continue
             if "masks" not in live.manifest.outputs:
                 raise ValueError("task declared no mask outputs")
-            rec = self.runs.read(live.run_dir)
-            if rec.output_dir is None:
+            if live.output_dir is None:
                 raise ValueError("run has no output_dir")
             path = realpath(Path(str(o.get("path", ""))))
-            out_dir = realpath(Path(rec.output_dir))
+            out_dir = realpath(Path(live.output_dir))
             if not is_within(path, out_dir) or not path.is_file():
                 raise ValueError("mask is not a file inside the run's output_dir")
             root = self.workspace.derived_root(live.pid)
@@ -268,7 +274,7 @@ class RegistrationBase(EstimateBase):
             sha = await asyncio.to_thread(sha256_file, path)
             if any(
                 output.ref == ref and output.sha256 != sha
-                for output in rec.outputs
+                for output in recorded
                 if output.kind == "mask"
             ):
                 raise ValueError("committed mask content changed")
@@ -286,7 +292,7 @@ class RegistrationBase(EstimateBase):
                     kind="mask",
                     item_id=item_id,
                     ref=ref,
-                    seg_id=self._target_seg(live),
+                    seg_id=live.target_seg,
                     sha256=str(sha),
                 )
             )
@@ -297,21 +303,13 @@ class RegistrationBase(EstimateBase):
         if "images" not in live.manifest.outputs:
             raise ValueError("task declared no image outputs")
         path = realpath(Path(str(o.get("path", ""))))
-        roots = [
-            realpath(Path(p))
-            for p in (self.runs.read(live.run_dir).output_dir, live.dataset_dir)
-            if p
-        ]
+        roots = [realpath(Path(p)) for p in (live.output_dir, live.dataset_dir) if p]
         if not path.is_file() or not any(is_within(path, r) for r in roots):
             raise ValueError(f"{kind} is not a file inside the run's output_dir or dataset/")
         root = self.workspace.derived_root(live.pid)
         ref = f"{root.alias}:{path.relative_to(realpath(Path(root.path))).as_posix()}"
         sha = o.get("sha256") or await asyncio.to_thread(sha256_file, path)
         live.outputs.append(TaskRunOutput(kind=kind, item_id=item_id, ref=ref, sha256=str(sha)))
-
-    def _target_seg(self, live: Live) -> str:
-        s = self.runs.read(live.run_dir).settings.get("seg_id")
-        return s if isinstance(s, str) and s else default_seg_id(live.manifest.id, live.rid)
 
     async def _register_set(self, live: Live, masks: Sequence[dict[str, Any]]) -> None:
         """The segmentation set is created at the first `ok` item.
@@ -335,7 +333,7 @@ class RegistrationBase(EstimateBase):
 
         await self.workspace.edit_label_map(live.pid, edit)
         seg = SegmentationSet(
-            seg_id=self._target_seg(live),
+            seg_id=live.target_seg,
             name=rec.name,
             kind="task",
             producer=SegProducer(

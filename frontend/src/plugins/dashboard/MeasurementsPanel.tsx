@@ -1,9 +1,10 @@
 // Features of the active item from the selected run, with a robust z against the run's items of the same label.
-import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { FINISHED, useFeatures, useProject, useRuns } from '../../api'
-import { ItemName, featureUnit, fmt1, fmtValue, robustZ } from '../../lib'
+import { api, FINISHED, keys, useFeatures, useProject, useRuns } from '../../api'
+import { ItemName, featureUnit, fmt1, fmtValue } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
@@ -22,28 +23,25 @@ export function MeasurementsPanel() {
   const mine = useFeatures(pid, rid, iid)
   // Without an item the hook's key equals the full-run query's, so its cached rows must be ignored
   const itemRows = iid ? mine.data : undefined
-  const all = useFeatures(pid, rid).data
   const project = useProject(pid).data
   const labels = project?.label_map ?? []
   const runLabels = labels.filter((l) => !run || run.selection.labels.includes(l.value))
   const [wantedLabel, setLabel] = useState<number | null>(null)
   const labelOfItem = (itemRows ?? []).map((f) => f.label)
   const label = wantedLabel ?? runLabels.find((l) => labelOfItem.includes(l.value))?.value ?? runLabels[0]?.value ?? null
-  // Per label and feature, the robust z against the run's values
-  const zOf = useMemo(() => {
-    const population = new Map<string, number[]>()
-    for (const f of all ?? []) {
-      if (f.value === null) continue
-      const key = `${f.label}/${f.feature}`
-      const list = population.get(key)
-      if (list) list.push(f.value)
-      else population.set(key, [f.value])
-    }
-    return new Map([...population].map(([key, values]) => [key, robustZ(values)]))
-  }, [all])
+  // Per feature, the run's median and scale of the label's values
+  const population = useQuery({
+    queryKey: keys.population(pid, rid ?? '', label ?? 0),
+    queryFn: () => api.runPopulation(pid, rid ?? '', label ?? 0),
+    enabled: !!pid && !!rid && label !== null,
+  }).data
+  const zOf = (feature: string, value: number) => {
+    const s = population?.[feature]
+    return s && s.scale > 0 ? (value - s.median) / s.scale : 0
+  }
   const rows = (itemRows ?? [])
     .filter((f) => f.label === label)
-    .map((f) => ({ ...f, z: f.value === null ? null : zOf.get(`${label}/${f.feature}`)?.(f.value) ?? 0 }))
+    .map((f) => ({ ...f, z: f.value === null ? null : zOf(f.feature, f.value) }))
     .sort((a, b) => a.feature.localeCompare(b.feature))
 
   if (!runs.length) return <div className="empty">{t('measurements.noRuns')}</div>

@@ -9,7 +9,6 @@ absolute paths. Study variables are never copied into features.
 from __future__ import annotations
 
 import asyncio
-import io
 import json
 import logging
 import math
@@ -20,9 +19,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Final, Literal
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
-import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
 
 from app.core import reviewer as reviewer_stamp
@@ -58,8 +57,10 @@ from app.radiomics.models import (
     CombineRequest,
     EstimateRequest,
     EstimateResult,
+    FeaturePopulation,
     FeaturesTable,
     Issue,
+    PopulationFeature,
     Profile,
     ProfileCreate,
     ProfileEngine,
@@ -220,38 +221,83 @@ def _compact(run_dir: Path) -> int:
     return len({(k["image_type"], k["feature_class"], k["feature"]) for k in keys})
 
 
+def _first_seen(codes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Groups of equal codes numbered in order of first appearance → (group of each row, first
+    row of each group)."""
+    _, first, inverse = np.unique(codes, return_index=True, return_inverse=True)
+    rank = np.empty(len(first), np.int64)
+    rank[np.argsort(first)] = np.arange(len(first))
+    return rank[inverse.ravel()], np.sort(first)
+
+
+def _codes(col: pa.ChunkedArray) -> np.ndarray:
+    codes: np.ndarray = pc.index_in(col, value_set=pc.unique(col)).to_numpy(zero_copy_only=False)
+    return codes
+
+
 def wide(table: pa.Table) -> pa.Table:
-    """One row per (item, label); feature columns `{image_type}_{feature_class}_{feature}`."""
+    """One row per (item, label); feature columns `{image_type}_{feature_class}_{feature}`.
+
+    Rows and columns keep the order in which their (item, label) and feature first appear."""
     ids = [c for c in ID_COLS if c in table.column_names]
-    rows: dict[tuple[str, int], dict[str, Any]] = {}
-    fcols: dict[str, None] = {}
-    for r in table.to_pylist():
-        key = (r["item_id"], r["label"])
-        row = rows.get(key)
-        if row is None:
-            row = rows[key] = {c: r[c] for c in ids}
-        name = f"{r['image_type']}_{r['feature_class']}_{r['feature']}"
-        fcols.setdefault(name)
-        row[name] = r["value"]
-    cols: dict[str, pa.Array] = {}
-    for c in ids:
-        typ = pa.int64() if c == "label" else pa.string()
-        cols[c] = pa.array([r[c] for r in rows.values()], type=typ)
-    for name in fcols:
-        cols[name] = pa.array([r.get(name) for r in rows.values()], type=pa.float64())
-    if not rows:
+    if not table.num_rows:
         return pa.table({c: pa.array([], type=table.schema.field(c).type) for c in ids})
+    labels = _codes(table["label"])
+    items = _codes(table["item_id"]).astype(np.int64)
+    row, first_rows = _first_seen(items * (labels.max() + 1) + labels)
+    names = pc.binary_join_element_wise(
+        table["image_type"], table["feature_class"], table["feature"], "_"
+    )
+    col, first_cols = _first_seen(_codes(names))
+    grid = np.full((len(first_rows), len(first_cols)), np.nan)
+    present = np.zeros(grid.shape, dtype=bool)
+    grid[row, col] = table["value"].to_numpy(zero_copy_only=False)
+    present[row, col] = pc.is_valid(table["value"]).to_numpy(zero_copy_only=False)
+    head = table.select(ids).take(pa.array(first_rows))
+    cols: dict[str, pa.Array] = {
+        c: head[c].cast(pa.int64() if c == "label" else pa.string()) for c in ids
+    }
+    for j, name in enumerate(names.take(pa.array(first_cols)).to_pylist()):
+        cols[name] = pa.array(grid[:, j], type=pa.float64(), mask=~present[:, j])
     return pa.table(cols)
 
 
 def join_phase(table: pa.Table, effective: dict[str, str]) -> pa.Table:
     """At read time: `phase` = effective phase, `phase_at_run` = the run's."""
     run_phase = table["phase"]
-    items = table["item_id"].to_pylist()
-    phase = [effective.get(i, p) for i, p in zip(items, run_phase.to_pylist(), strict=True)]
+    items = pc.unique(table["item_id"])
+    mapped = pa.array([effective.get(i) for i in items.to_pylist()], type=pa.string())
+    picked = mapped.take(pc.index_in(table["item_id"], value_set=items))
+    phase = pc.coalesce(picked, run_phase.cast(pa.string()))
     j = table.column_names.index("phase")
-    t = table.set_column(j, "phase", pa.array(phase, type=pa.string()))
+    t = table.set_column(j, "phase", phase)
     return t.add_column(j + 1, "phase_at_run", run_phase)
+
+
+def population(table: pa.Table, label: int) -> list[PopulationFeature]:
+    """Per feature of `label`, the median and scale of its finite values for the Measurements z:
+    the upper median, 1.4826 · MAD, or 1.2533 · mean absolute deviation when MAD is 0."""
+    t = table.filter(pc.equal(table["label"], label))
+    v = t["value"].to_numpy(zero_copy_only=False)
+    t = t.filter(pa.array(np.isfinite(v)))
+    if not t.num_rows:
+        return []
+    names = pc.binary_join_element_wise(t["image_type"], t["feature_class"], t["feature"], "_")
+    group, first = _first_seen(_codes(names))
+    values = t["value"].to_numpy(zero_copy_only=False)
+    order = np.lexsort((values, group))
+    values, group = values[order], group[order]
+    bounds = np.searchsorted(group, np.arange(len(first) + 1))
+    heads = t.select(["image_type", "feature_class", "feature"]).take(pa.array(first)).to_pylist()
+    out: list[PopulationFeature] = []
+    for g, head in enumerate(heads):
+        vs = values[bounds[g] : bounds[g + 1]]
+        med = vs[len(vs) // 2]
+        dev = np.sort(np.abs(vs - med))
+        mad = dev[len(dev) // 2] * 1.4826
+        scale = mad if mad > 0 else np.cumsum(dev)[-1] / len(dev) * 1.2533
+        out.append(PopulationFeature(**head, median=float(med), scale=float(scale)))
+    return out
 
 
 def _cell(v: Any) -> Cell:
@@ -260,18 +306,6 @@ def _cell(v: Any) -> Cell:
     if v is None or isinstance(v, str | int | float):
         return v
     return str(v)
-
-
-def to_csv(table: pa.Table) -> bytes:
-    buf = io.BytesIO()
-    pacsv.write_csv(table, buf)
-    return buf.getvalue()
-
-
-def to_parquet(table: pa.Table) -> bytes:
-    buf = io.BytesIO()
-    pq.write_table(table, buf)
-    return buf.getvalue()
 
 
 class RadiomicsService:
@@ -569,6 +603,9 @@ class RadiomicsService:
         out: list[dict[str, Any]] = []
         errors: list[RunError] = []
         snap = settings.model_dump(mode="json")
+        # the labels of one item share its image and mask: check and resolve them once
+        changed: dict[str, bool] = {}
+        resolved: dict[str, tuple[str, str]] = {}
         for u in units:
             iid, lab = u["item"]["item_id"], u["label"]
             try:
@@ -576,14 +613,21 @@ class RadiomicsService:
                     raise SourceMissingError("item has no image")
                 if u["mask"] is None:
                     raise SourceMissingError("item has no mask")
-                if check_fp and await self._changed(pid, u):
-                    errors.append(_row(iid, lab, "failed", "input_changed"))
-                    continue
                 order = u.get("axis_order", "xyz")
-                image = await self._path(pid, u["image"], u["spacing"], order)
-                mask = await self._path(
-                    pid, u["mask"], u["spacing"], order, u.get("removed_labels")
-                )
+                removed = u.get("removed_labels")
+                key = json.dumps([u["image"], u["mask"], u["spacing"], order, removed])
+                if check_fp:
+                    if key not in changed:
+                        changed[key] = await self._changed(pid, u)
+                    if changed[key]:
+                        errors.append(_row(iid, lab, "failed", "input_changed"))
+                        continue
+                if key not in resolved:
+                    resolved[key] = (
+                        await self._path(pid, u["image"], u["spacing"], order),
+                        await self._path(pid, u["mask"], u["spacing"], order, removed),
+                    )
+                image, mask = resolved[key]
             except (Problem, SourceMissingError, OSError) as exc:
                 detail = exc.detail if isinstance(exc, Problem) else str(exc)
                 errors.append(
@@ -944,6 +988,10 @@ class RadiomicsService:
             t = t.filter(pc.equal(t["item_id"], item_id))
         t = join_phase(t, self.store.effective_phases(pid))
         return wide(t) if shape == "wide" else t
+
+    def population(self, pid: str, rid: str, label: int) -> FeaturePopulation:
+        t = _load_features(self.runs.run_dir(pid, rid))
+        return FeaturePopulation(run_id=rid, label=label, features=population(t, label))
 
     @staticmethod
     def features_json(rid: str, table: pa.Table, shape: str) -> FeaturesTable:

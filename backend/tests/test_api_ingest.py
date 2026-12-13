@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +17,10 @@ from pydantic import ValidationError
 from app.api.v1.imports import ingest_service
 from app.context import AppContext
 from app.core.fsio import write_jsonl_atomic
-from app.ingest.models import IndexStatus
+from app.ingest.codes import QcCode, Severity
+from app.ingest.models import IndexStatus, QcWarning
+from app.ingest.service import IngestService
+from app.ingest.store import WarningRows
 from app.jobs.types import JobInfo
 
 API = "/api/v1"
@@ -354,7 +359,46 @@ def test_case_detail(
     ]
     d = client.get(f"{API}/projects/{pid}/cases/case_00013").json()
     assert {w["code"] for w in d["warnings"]} == {"missing_seg", "unsupported_format"}
+    [row] = [c for c in pages(client, f"{API}/projects/{pid}/cases?q=case_00013")]
+    assert d["case"] == row  # the detail's rollup and values equal the list's
     assert client.get(f"{API}/projects/{pid}/cases/case_99999").status_code == 404
+
+
+def test_warning_lookup_parses_only_rows_naming_the_id() -> None:
+    w = QcWarning(
+        code=QcCode.MISSING_SEG,
+        severity=Severity.WARNING,
+        message="m",
+        detected_at="t",
+        case_id="c-1",
+        item_id="i",
+    )
+    rows = WarningRows(zlib.compress(b"\n".join([w.model_dump_json().encode(), b"not json"])))
+    assert rows.matching("case_id", "c-1") == [w] and rows.matching("item_id", "i") == [w]
+    odd = w.model_copy(update={"case_id": 'c/"1"'})
+    rows = WarningRows(zlib.compress(odd.model_dump_json().encode()))
+    assert rows.matching("case_id", 'c/"1"') == [odd]  # no raw prefilter: rows are parsed
+
+
+def test_case_list_runs_off_the_event_loop(
+    client: TestClient,
+    imported: tuple[str, dict[str, Any], dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loops: list[bool] = []
+    cases = IngestService.cases
+
+    def spy(self: IngestService, *args: Any, **kwargs: Any) -> Any:
+        try:
+            asyncio.get_running_loop()
+            loops.append(True)
+        except RuntimeError:
+            loops.append(False)
+        return cases(self, *args, **kwargs)
+
+    monkeypatch.setattr(IngestService, "cases", spy)
+    assert client.get(f"{API}/projects/{imported[0]}/cases").status_code == 200
+    assert loops == [False]
 
 
 def test_item_detail(

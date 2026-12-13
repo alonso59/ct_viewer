@@ -305,3 +305,20 @@ class FeaturesTable(BaseModel):
     columns: list[str]
     rows: list[dict[str, Cell]]
     total: int
+
+
+class PopulationFeature(BaseModel):
+    image_type: str
+    feature_class: str
+    feature: str
+    median: float
+    scale: float
+
+
+class FeaturePopulation(BaseModel):
+    """The run's spread of each feature of one label: z = (value - median) / scale, 0 when the
+    scale is 0."""
+
+    run_id: str
+    label: int
+    features: list[PopulationFeature]

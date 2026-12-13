@@ -141,6 +141,10 @@ class Live:
     set_total: Callable[[int], None] | None = None
     seen_events: set[str] = field(default_factory=set)
     seen_items: set[str] = field(default_factory=set)
+    # fixed for the attempt, so per-output validation need not re-read run.json
+    output_dir: str | None = None
+    target_seg: str = ""
+    ledgered: set[tuple[str | None, str | None]] | None = None  # (ref, sha256) in the ledger
 
 
 class TaskBase:

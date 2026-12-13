@@ -122,11 +122,15 @@ def filter_labels(src: str, removed: list[int], dst: str) -> str | None:
     return None
 
 
+def filtered_path(project_dir: Path, fp: str, removed: list[int]) -> Path:
+    key = hashlib.sha256(json.dumps([fp, sorted(set(removed))]).encode()).hexdigest()[:32]
+    return project_dir / CACHE_DIR / "segmentation-labels" / f"{key}.nii.gz"
+
+
 async def ensure_filtered(
     jobs: WorkerRunner, project_dir: Path, src: Path, fp: str, removed: list[int]
 ) -> Path:
-    key = hashlib.sha256(json.dumps([fp, sorted(set(removed))]).encode()).hexdigest()[:32]
-    dst = project_dir / CACHE_DIR / "segmentation-labels" / f"{key}.nii.gz"
+    dst = filtered_path(project_dir, fp, removed)
     return await ensure_cached(
         jobs, dst, "filter mask labels", filter_labels, str(src), removed, str(dst)
     )

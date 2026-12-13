@@ -17,6 +17,7 @@ from app.api.v1.deps import Ctx, Reviewer
 from app.api.v1.paging import Page, Paging, paginate
 from app.radiomics.models import (
     CombineRequest,
+    FeaturePopulation,
     FeaturesTable,
     Profile,
     ProfileCreate,
@@ -24,7 +25,8 @@ from app.radiomics.models import (
     RunDetail,
     SettingsSchema,
 )
-from app.radiomics.service import RadiomicsService, to_csv, to_parquet
+from app.radiomics.service import RadiomicsService
+from app.tables.service import to_bytes
 
 router = APIRouter(tags=["radiomics"])
 
@@ -101,15 +103,23 @@ def get_features(
     name = f"features_{rid}_{shape}"
     if format == "csv":
         return Response(
-            to_csv(table),
+            to_bytes(table, "csv"),
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="{name}.csv"'},
         )
     return Response(
-        to_parquet(table),
+        to_bytes(table, "parquet"),
         media_type="application/vnd.apache.parquet",
         headers={"Content-Disposition": f'attachment; filename="{name}.parquet"'},
     )
+
+
+@router.get("/projects/{pid}/radiomics/runs/{rid}/population", response_model=FeaturePopulation)
+def get_population(
+    pid: str, rid: str, ctx: Ctx, label: Annotated[int, Query()]
+) -> FeaturePopulation:
+    """Median and scale of each feature of `label` over the run (Measurements z-scores)."""
+    return radiomics_service(ctx).population(pid, rid, label)
 
 
 @router.post("/projects/{pid}/radiomics/runs/combine", response_model=RunDetail, status_code=201)

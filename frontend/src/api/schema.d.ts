@@ -1798,6 +1798,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{pid}/radiomics/runs/{rid}/population": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Population
+         * @description Median and scale of each feature of `label` over the run (Measurements z-scores).
+         */
+        get: operations["get_population_api_v1_projects__pid__radiomics_runs__rid__population_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{pid}/radiomics/runs/combine": {
         parameters: {
             query?: never;
@@ -4926,6 +4946,19 @@ export interface components {
              */
             truncated: boolean;
         };
+        /**
+         * FeaturePopulation
+         * @description The run's spread of each feature of one label: z = (value - median) / scale, 0 when the
+         *     scale is 0.
+         */
+        FeaturePopulation: {
+            /** Run Id */
+            run_id: string;
+            /** Label */
+            label: number;
+            /** Features */
+            features: components["schemas"]["PopulationFeature"][];
+        };
         /** FeatureSpec */
         FeatureSpec: {
             /** Name */
@@ -6560,6 +6593,19 @@ export interface components {
             plugins?: string[];
             /** Capabilities */
             capabilities?: ("derived_root" | "runner" | "segmentation" | "event_store" | "analysis_table")[];
+        };
+        /** PopulationFeature */
+        PopulationFeature: {
+            /** Image Type */
+            image_type: string;
+            /** Feature Class */
+            feature_class: string;
+            /** Feature */
+            feature: string;
+            /** Median */
+            median: number;
+            /** Scale */
+            scale: number;
         };
         /** PreflightRequest */
         PreflightRequest: {
@@ -13699,6 +13745,40 @@ export interface operations {
                     "application/json": components["schemas"]["FeaturesTable"];
                     "text/csv": unknown;
                     "application/vnd.apache.parquet": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_population_api_v1_projects__pid__radiomics_runs__rid__population_get: {
+        parameters: {
+            query: {
+                label: number;
+            };
+            header?: never;
+            path: {
+                pid: string;
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturePopulation"];
                 };
             };
             /** @description Validation Error */

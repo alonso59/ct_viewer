@@ -380,6 +380,8 @@ export interface Api {
   combineRuns(pid: string, runIds: string[], name: string, reviewer: string): Promise<RunDetail>
   /** JSON long rows (Measurements panel) */
   runFeatures(pid: string, rid: string, itemId?: string): Promise<FeatureRow[]>
+  /** Per full feature name, the run's median and scale of the label's values: z = (value - median) / scale */
+  runPopulation(pid: string, rid: string, label: number): Promise<Record<string, { median: number; scale: number }>>
   runExportUrl(pid: string, rid: string, format: RunExportFormat, shape: RunExportShape): string
   runErrors(pid: string, rid: string): Promise<RunError[]>
 

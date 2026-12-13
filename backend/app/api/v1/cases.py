@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
@@ -41,7 +42,8 @@ async def list_cases(
     svc = ingest_service(ctx)
     filters = parse_var_params(list(request.query_params.multi_items()))
     var_cases = (await svc.variables.filter_ids(pid, filters))["cases"] if filters else None
-    rows = svc.cases(
+    rows = await asyncio.to_thread(
+        svc.cases,
         pid,
         q=q,
         var_cases=var_cases,

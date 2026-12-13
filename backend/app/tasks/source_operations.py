@@ -181,8 +181,11 @@ class SourceOperations:
             raise JobConflict(record.error)
         self._submit(record)
 
-    async def view(self, operation: str, *, include_run: bool = True) -> SourceOperation:
-        record = self.get(operation)
+    async def view(
+        self, operation: str, *, include_run: bool = True, record: SourceOperation | None = None
+    ) -> SourceOperation:
+        """`record`: the operation as the caller just read it, so it is not read again."""
+        record = record or self.get(operation)
         if record.import_context is not None and record.import_context.step != "detect":
             return await source_import.import_view(self, record)
         native = await self._conversion_run(record)
@@ -638,7 +641,7 @@ class SourceOperations:
                 self._attempt_dir(record),
                 workspace=self.settings.workspace_root,
                 settings=self.settings,
-                cancelled=lambda: handle.stopped or self.get(operation).status == "cancelling",
+                cancelled=lambda: handle.stopped,
                 on_progress=progress,
             )
             current = self.get(operation)
@@ -937,7 +940,11 @@ class SourceOperations:
                 )
                 return self._write(record)
             record.status = "cancelling"
-            return self._write(record)
+            self._write(record)
+            # The worker and its admission wait poll this file, not the record.
+            if (job := self._attempt_dir(record)).is_dir():
+                protocol.request_cancel(job)
+            return record
 
     async def resume(
         self, operation: str, request: SourceOperationControl, *, failed_only: bool = False

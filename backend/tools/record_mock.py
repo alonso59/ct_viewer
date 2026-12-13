@@ -300,6 +300,7 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
     get(f"{P}/task-runs?task={rad}")
     get(f"{P}/task-runs/{rid}")
     get(f"{R}/features?format=json&shape=long")
+    get(f"{R}/population?label=2")
     get(f"{P}/task-runs/{rid}/errors")
     for view, body in (
         ("run-overview", {}),

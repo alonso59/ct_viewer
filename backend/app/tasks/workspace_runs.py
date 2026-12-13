@@ -417,6 +417,7 @@ class WorkspaceTasks:
     async def _drive(self, h: JobHandle, m: TaskManifest, run_dir: Path, job_dir: Path) -> None:
         run = self._read(run_dir)
         run.status, run.started_at = "running", utc_now()
+        run.progress = {"done": 0, "total": 0}
         if m.id == "dicom.convert":
             run.cleanup_verified = False
         self._write(run_dir, run)
@@ -439,7 +440,10 @@ class WorkspaceTasks:
         cancel_sent = False
         try:
             while True:
-                for line in tail.read():
+                lines = tail.read()
+                staged = False
+                conversion_time: ConversionTimeEstimate | None = None
+                for line in lines:
                     if line.get("t") == "total":
                         total = int(line.get("n") or 0)
                         h.set_total(total)
@@ -450,12 +454,9 @@ class WorkspaceTasks:
                     elif line.get("t") == "bytes" and m.id == "dicom.convert":
                         byte_progress = progress_fields(line)
                     elif line.get("t") == "conversion_time":
-                        run = self._read(run_dir)
-                        run.conversion_time = ConversionTimeEstimate.model_validate(
-                            line["estimate"]
-                        )
-                        self._write(run_dir, run)
+                        conversion_time = ConversionTimeEstimate.model_validate(line["estimate"])
                     elif line.get("t") == "stage":
+                        staged = True
                         if isinstance(line.get("resource_wait"), dict):
                             resource_wait = TaskResourceWait.model_validate(line["resource_wait"])
                         elif line.get("stage") == "admitted":
@@ -465,22 +466,27 @@ class WorkspaceTasks:
                             "stage_done": int(line.get("done") or 0),
                             "stage_total": int(line.get("total") or 0),
                         }
-                run = self._read(run_dir)
-                self.phase_runs.stage(None, run, stage)
-                run.progress = {"done": done, "total": total, **stage, **byte_progress}
-                if stage.get("stage") == "waiting_for_resources":
-                    run.status = "waiting_for_resources"
-                    pending = (protocol.read_result(job_dir) or {}).get("resource_wait", {})
-                    run.resource_wait = resource_wait
-                    run.error = (
-                        "Waiting for DICOM_MEMORY_MB; increase the budget and resume"
-                        if pending
-                        else "Waiting for a verified shared host allocation"
-                    )
-                elif stage.get("stage") == "admitted":
-                    run.status, run.error = "running", None
-                    run.resource_wait = None
-                self._write(run_dir, run)
+                # Nothing new on the progress tail leaves run.json as it is: no read, no write.
+                if lines:
+                    run = self._read(run_dir)
+                    if staged:
+                        self.phase_runs.stage(None, run, stage)
+                    if conversion_time is not None:
+                        run.conversion_time = conversion_time
+                    run.progress = {"done": done, "total": total, **stage, **byte_progress}
+                    if stage.get("stage") == "waiting_for_resources":
+                        run.status = "waiting_for_resources"
+                        pending = (protocol.read_result(job_dir) or {}).get("resource_wait", {})
+                        run.resource_wait = resource_wait
+                        run.error = (
+                            "Waiting for DICOM_MEMORY_MB; increase the budget and resume"
+                            if pending
+                            else "Waiting for a verified shared host allocation"
+                        )
+                    elif stage.get("stage") == "admitted":
+                        run.status, run.error = "running", None
+                        run.resource_wait = None
+                    self._write(run_dir, run)
                 if fut.done():
                     break
                 if h.stopped and not cancel_sent:
@@ -547,12 +553,15 @@ class WorkspaceTasks:
         }
 
     def list(self) -> list[WorkspaceRun]:
-        out = [self.get(d.parent.name) for d in (self.settings.workspace_root / "plugins").glob(
+        out = [self._load(d.parent) for d in (self.settings.workspace_root / "plugins").glob(
             "*/runs/*/run.json")]  # fmt: skip
         return sorted(out, key=lambda r: r.created_at, reverse=True)
 
     def get(self, rid: str) -> WorkspaceRun:
-        run_dir = self._find(rid)
+        return self._load(self._find(rid))
+
+    def _load(self, run_dir: Path) -> WorkspaceRun:
+        """The record, marked interrupted when its conversion job is gone."""
         run = self._read(run_dir)
         if run.task.id == "dicom.convert" and run.status not in TERMINAL_TASK_RUN:
             try:
@@ -585,7 +594,8 @@ class WorkspaceTasks:
     async def _resume(
         self, rid: str, expected_attempt: int | None, request_id: str | None, failed_only: bool
     ) -> TaskRunStarted:
-        run = self.get(rid)
+        run_dir = self._find(rid)
+        run = self._load(run_dir)
         if failed_only:
             if expected_attempt is None:
                 raise JobConflict("Retry failed requires the conversion's current attempt")
@@ -594,7 +604,6 @@ class WorkspaceTasks:
                 return TaskRunStarted(run_id=rid, job_id=run.job_id, status=run.status)
         if expected_attempt is not None and run.attempts != expected_attempt:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
-        run_dir = self._find(rid)
         if run.task.id != "dicom.convert":
             raise JobConflict("This workspace task does not support durable resume")
         require_pixel_budget(self.settings)
@@ -680,16 +689,17 @@ class WorkspaceTasks:
             return self._cancel(rid, expected_attempt)
 
     def _cancel(self, rid: str, expected_attempt: int | None) -> WorkspaceRun:
-        run = self.get(rid)
+        run_dir = self._find(rid)
+        run = self._load(run_dir)
         if expected_attempt is not None and run.attempts != expected_attempt:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
         if run.job_id and run.status in ("queued", "running", "waiting_for_resources"):
             if run.task.id == "dicom.convert":
-                protocol.request_cancel(self._find(rid) / "attempts" / run.job_id)
+                protocol.request_cancel(run_dir / "attempts" / run.job_id)
                 run.status = "cancelling"
-                self._write(self._find(rid), run)
+                self._write(run_dir, run)
             self.jobs.cancel(run.job_id)
-        return self.get(rid)
+        return self._load(run_dir)
 
 
 def incomplete_dataset(root: Path) -> dict[str, int] | None:

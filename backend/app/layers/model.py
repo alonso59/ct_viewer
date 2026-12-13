@@ -85,7 +85,7 @@ def curation_layers(ctx: LayerContext) -> list[Layer]:
 
 def labeling_layers(ctx: LayerContext) -> list[Layer]:
     """Every visible label column, keyed by case, `case.scan` or item."""
-    cells = labeling_state.cell_state(ctx.project_dir)
+    by_col = labeling_state.by_column(labeling_state.replay(ctx.project_dir)[1])
     out: list[Layer] = []
     for t in labeling_state.active_tables(ctx.project_dir):
         if t.level == "event":  # several rows per case: only its derived event variables exist
@@ -93,8 +93,8 @@ def labeling_layers(ctx: LayerContext) -> list[Layer]:
         for c in t.columns:
             if c.hidden or c.ref:  # a reference column mirrors another variable
                 continue
-            values = {tg: e.get("value") for (tid, cid, tg), e in cells.items()
-                      if tid == t.table_id and cid == c.column_id}  # fmt: skip
+            values = {tg: e.get("value")
+                      for tg, e in by_col.get((t.table_id, c.column_id), {}).items()}  # fmt: skip
             out.append(Layer(f"labeling:{t.slug}", "labeling", f"lbl.{t.slug}.{c.slug}", t.level,
                              f"label table {t.name!r}, column {c.name!r}", values))  # fmt: skip
     return out

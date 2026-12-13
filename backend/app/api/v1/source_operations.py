@@ -59,7 +59,7 @@ async def list_operations(ctx: Ctx, pg: Paging) -> Page[SourceOperation]:
     return page.model_copy(
         update={
             "items": [
-                await ctx.source_operations.view(row.operation_id, include_run=False)
+                await ctx.source_operations.view(row.operation_id, include_run=False, record=row)
                 for row in page.items
             ]
         }

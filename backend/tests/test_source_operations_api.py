@@ -369,7 +369,12 @@ def test_background_discovery_persists_across_app_restart_and_is_idempotent(tmp_
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         recovered = client.get(f"{API}/{operation}").json()
         assert recovered["operation_id"] == operation and recovered["status"] == "completed"
+        operations = client.app.state.ctx.source_operations  # type: ignore[attr-defined]
+        reads: list[str] = []
+        get = operations.get
+        operations.get = lambda oid: reads.append(oid) or get(oid)
         assert client.get(API).json()["items"][0]["operation_id"] == operation
+        assert reads == [operation]  # the list reads each record once
 
 
 def test_cancel_before_dispatch_and_resume_reuses_operation(tmp_path: Path) -> None:
