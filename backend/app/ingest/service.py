@@ -32,7 +32,7 @@ from app.curation.state import CaseReview, case_reviews
 from app.events.bus import EventBus
 from app.ingest import indexer, preview, sidecars
 from app.ingest.cases import build_cases
-from app.ingest.counting import split_items
+from app.ingest.counting import split_items, visible_cases
 from app.ingest.indexer import ItemProbeResult
 from app.ingest.models import CaseSummary, IndexState, IndexStatus, Item, QcWarning
 from app.ingest.normalize import (
@@ -671,9 +671,11 @@ class IngestService:
                 errors=[{"loc": ["query", "phase"], "msg": f"allowed: {vocab}"}],
             )
         idx = self.store.load(project_id)
-        statuses: dict[str, set[str]] = {}
-        for it in idx.items:
-            statuses.setdefault(it.case_id, set()).add(it.status)
+        shown = (
+            visible_cases(idx.items)
+            if status is None
+            else {it.case_id for it in idx.items if it.status == status}
+        )
         warned: dict[str, set[str]] = {}
         if warning is not None:
             for w in idx.warnings:
@@ -682,11 +684,7 @@ class IngestService:
         needle = (q or "").strip().lower()
 
         def keep(c: CaseSummary) -> bool:
-            st = statuses.get(c.case_id, set())
-            if status is None:
-                if not st - {"excluded_upstream"}:
-                    return False
-            elif status not in st:
+            if c.case_id not in shown:
                 return False
             if needle and needle not in f"{c.case_id}\n{c.patient_id or ''}".lower():
                 return False

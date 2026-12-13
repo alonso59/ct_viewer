@@ -306,9 +306,7 @@ def test_RAD16_combined_run_joins_tumor_and_regions(
     assert rid in {x["run_id"] for x in listed.json()}
     # The dashboard reads it as any run: tumor vs rim of the same item
     pair = {"feature": "original_firstorder_Mean", "pair": {"kind": "label"}}
-    view = env.post(
-        f"{API}/projects/{proj}/radiomics/runs/{rid}/views/phase-side-consistency", json=pair
-    )
+    view = env.post(f"{API}/projects/{proj}/tables/{rid}/views/phase-side-consistency", json=pair)
     assert view.status_code == 200, view.text
     assert (view.json()["a"], view.json()["b"], view.json()["n_pairs"]) == (str(TUMOR), str(rim), 1)
     # Refused: shared (item, label) pairs, different settings, a finished run resumed

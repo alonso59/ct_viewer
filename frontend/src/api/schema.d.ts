@@ -265,26 +265,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sources/detect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Detect Source
-         * @description Candidate adapters with reasons, counts and confidence.
-         */
-        post: operations["detect_source_api_v1_sources_detect_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/open": {
         parameters: {
             query?: never;
@@ -555,23 +535,6 @@ export interface paths {
         put?: never;
         /** Open Result */
         post: operations["open_result_api_v1_source_operations__oid__open_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/source-operations/{oid}/series": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Series */
-        get: operations["series_api_v1_source_operations__oid__series_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1616,43 +1579,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{pid}/annotations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Annotations
-         * @description Annotations with confidence and evidence; `active` = the run is the field's source.
-         */
-        get: operations["list_annotations_api_v1_projects__pid__annotations_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{pid}/annotation-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Sources */
-        get: operations["get_sources_api_v1_projects__pid__annotation_sources_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{pid}/annotation-sources/{field}": {
         parameters: {
             query?: never;
@@ -2146,23 +2072,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/task-estimates/{eid}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel Estimate */
-        post: operations["cancel_estimate_api_v1_task_estimates__eid__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/task-runs": {
         parameters: {
             query?: never;
@@ -2258,23 +2167,6 @@ export interface paths {
         };
         /** List Plugins */
         get: operations["list_plugins_api_v1_plugins_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/{plugin_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Plugin */
-        get: operations["get_plugin_api_v1_plugins__plugin_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3455,28 +3347,6 @@ export interface components {
             n_significant: number;
             /** N Recommendations */
             n_recommendations: number;
-        };
-        /** AnnotationRow */
-        AnnotationRow: {
-            /** Run Id */
-            run_id: string;
-            /** Item Id */
-            item_id: string;
-            /** Field */
-            field: string;
-            /** Value */
-            value?: string | null;
-            /** Confidence */
-            confidence?: string | null;
-            /** Evidence */
-            evidence?: string | null;
-            /** Rules Version */
-            rules_version?: string | null;
-            /**
-             * Active
-             * @default false
-             */
-            active: boolean;
         };
         /** AnnotationSources */
         AnnotationSources: {
@@ -5445,32 +5315,6 @@ export interface components {
             path: string;
             /** Error */
             error: string;
-        };
-        /** InventoryPage */
-        InventoryPage: {
-            /** Items */
-            items: components["schemas"]["InventorySeries"][];
-            /** Next Cursor */
-            next_cursor?: string | null;
-            /** Generation */
-            generation?: string | null;
-            /** Total */
-            total: number;
-        };
-        /** InventorySeries */
-        InventorySeries: {
-            /** Key */
-            key: string;
-            /** Directory */
-            directory: string;
-            /** Uid */
-            uid: string;
-            /** N Files */
-            n_files: number;
-            /** Source Bytes */
-            source_bytes: number;
-            /** First Rel */
-            first_rel: string;
         };
         /** Issue */
         Issue: {
@@ -10529,39 +10373,6 @@ export interface operations {
             };
         };
     };
-    detect_source_api_v1_sources_detect_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PathBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DetectResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     open_path_api_v1_open_post: {
         parameters: {
             query?: never;
@@ -11127,40 +10938,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenSession"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    series_api_v1_source_operations__oid__series_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                cursor?: string | null;
-            };
-            header?: never;
-            path: {
-                oid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InventoryPage"];
                 };
             };
             /** @description Validation Error */
@@ -13378,72 +13155,6 @@ export interface operations {
             };
         };
     };
-    list_annotations_api_v1_projects__pid__annotations_get: {
-        parameters: {
-            query?: {
-                field?: string | null;
-                run?: string | null;
-                item_id?: string | null;
-            };
-            header?: never;
-            path: {
-                pid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnotationRow"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_sources_api_v1_projects__pid__annotation_sources_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnotationSources"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     put_source_api_v1_projects__pid__annotation_sources__field__put: {
         parameters: {
             query?: never;
@@ -14428,35 +14139,6 @@ export interface operations {
             };
         };
     };
-    cancel_estimate_api_v1_task_estimates__eid__cancel_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_workspace_runs_api_v1_task_runs_get: {
         parameters: {
             query?: never;
@@ -14666,39 +14348,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginList"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_plugin_api_v1_plugins__plugin_id__get: {
-        parameters: {
-            query?: {
-                project?: string | null;
-            };
-            header?: never;
-            path: {
-                plugin_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PluginInfo"];
                 };
             };
             /** @description Validation Error */

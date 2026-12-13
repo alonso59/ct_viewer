@@ -38,7 +38,6 @@ def test_old_task_callbacks_cannot_modify_the_current_attempt(
         run_dir,
         service.job_dir(manifest, started["job_id"]),
         manifest,
-        None,
     )
 
     def replacement(record: Any) -> None:

@@ -148,7 +148,7 @@ def main() -> None:
         # size under the containerd image store).
         size = int(docker("run", "--rm", image, "du", "-sxb", "/").split()[0])
         check(size <= MAX_IMAGE_BYTES, f"image size {size // 1_000_000} MB uncompressed <= 1500 MB")
-        docker("run", "--rm", image, "python", "-m", "tools.spikes.ibsi_phantom_smoke")
+        docker("run", "--rm", image, "python", "-m", "tools.ibsi_phantom_smoke")
         check(True, "IBSI phantom smoke in the image")
 
         docker("run", "-d", "--name", f"{name}-empty", "-e", "ALLOWED_DATA_ROOTS=", image)

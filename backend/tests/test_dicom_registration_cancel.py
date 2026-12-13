@@ -34,7 +34,7 @@ def test_cancel_registration_drains_then_resumes_only_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, barrier: str, lost_response: str | None
 ) -> None:
     original_execute, original_probe = JobManager._execute, indexer.probe_batch
-    original_hash = registration.sha256_file
+    original_hash = registration.full_sha256
     entered, release_thread = threading.Event(), threading.Event()
     release_loop = asyncio.Event()
 
@@ -58,7 +58,7 @@ def test_cancel_registration_drains_then_resumes_only_metadata(
 
     monkeypatch.setattr(JobManager, "_execute", execute)
     monkeypatch.setattr(indexer, "probe_batch", probe)
-    monkeypatch.setattr(registration, "sha256_file", hash_output)
+    monkeypatch.setattr(registration, "full_sha256", hash_output)
     with prepared_operation(tmp_path, True) as prepared:
         client, _, source, derived, record, request = prepared
         oid, pid = record["operation_id"], record["project_id"]

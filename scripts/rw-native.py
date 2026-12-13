@@ -136,7 +136,7 @@ def prepare(args: argparse.Namespace) -> int:
     env = {**os.environ, **release_env(release), "HOME": os.environ["HOME"]}
     python = str(prefix / "bin/python")
     try:
-        run(python, "-m", "tools.spikes.ibsi_phantom_smoke", cwd=release / "backend", env=env)
+        run(python, "-m", "tools.ibsi_phantom_smoke", cwd=release / "backend", env=env)
         run(python, "-m", "tools.dicom_image_smoke", cwd=release / "backend", env=env)
     except subprocess.CalledProcessError:
         print(f"Smoke tests failed; {release} is kept for inspection and was not deployed", file=sys.stderr)

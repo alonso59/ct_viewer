@@ -17,7 +17,9 @@ from app.ingest.models import Item
 from app.jobs.types import JobHandle
 from app.projects.presets import target_profile
 from app.sources import identity as identity_store
+from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.models import VOLUME_OUTPUTS, TaskManifest
+from app.tasks.records import validated_settings
 from app.tasks.selection import SelectionBase
 
 
@@ -68,7 +70,7 @@ class JobSpecBase(SelectionBase):
         scratch: Path,
     ) -> dict[str, Any]:
         manifest = self.registry.get(task_id).manifest
-        normalized, _ = self._settings(manifest, settings)
+        normalized, _ = validated_settings(manifest, settings)
         return self._job_spec(
             pid,
             manifest,
@@ -229,7 +231,7 @@ class JobSpecBase(SelectionBase):
                 spec["dataset_dir"], spec["dataset_ref"] = str(ds[0]), ds[1]
         if source is not None:
             spec["source"] = {"path": source}
-        if m.id == "dicom.convert":
+        if m.id == DICOM_CONVERT:
             timing_root = cfg.derived_root()
             spec["timing_destination"] = timing_root.path if timing_root else None
         if "metadata" in m.outputs:

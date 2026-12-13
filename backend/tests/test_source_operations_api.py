@@ -360,10 +360,8 @@ def test_background_discovery_persists_across_app_restart_and_is_idempotent(tmp_
         assert again.status_code == 202 and again.json()["operation_id"] == operation
         record = wait_operation(client, operation)
         assert record["status"] == "completed" and record["stage"] == "discovered"
-        assert record["summary"]["dicom"] == 3
+        assert record["summary"]["dicom"] == 3 and record["summary"]["series"] == 1
         assert record["cleanup_verified"]
-        page = client.get(f"{API}/{operation}/series").json()
-        assert page["total"] == 1 and page["items"][0]["n_files"] == 3
         assert not list(settings.workspace_root.rglob("*.nii.gz"))
         assert client.post(API, json={**body, "purpose": "open"}).status_code == 409
     with TestClient(create_app(settings, inline_jobs=True)) as client:
@@ -435,7 +433,7 @@ def test_inventory_quota_is_enforced_by_worker_and_resumes_after_reconfiguration
             and partial["summary"]["limit_reason"] == "inventory_bytes"
         )
         assert 0 < partial["summary"]["files"] < 2500
-        assert client.get(f"{API}/{operation}/series").json()["items"] == []
+        assert partial["summary"]["series"] == 0
     settings.dicom_inventory_mb = 8
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         resumed = control(client, operation, "resume")
@@ -443,8 +441,7 @@ def test_inventory_quota_is_enforced_by_worker_and_resumes_after_reconfiguration
         assert resumed.json()["attempt"] == partial["attempt"] + 1
         complete = wait_operation(client, operation)
         assert complete["status"] == "completed" and complete["summary"]["complete"]
-        page = client.get(f"{API}/{operation}/series").json()
-        assert page["total"] == 1 and page["items"][0]["n_files"] == 2500
+        assert complete["summary"]["series"] == 1 and complete["summary"]["dicom"] == 2500
 
 
 @pytest.mark.parametrize("in_project", [False, True])

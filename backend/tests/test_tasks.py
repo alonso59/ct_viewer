@@ -529,17 +529,17 @@ def test_mask_task_reads_filtered_cache_and_refuses_a_removed_required_label(
     import nibabel as nib
     import numpy as np
 
-    from app.tasks import driver
+    from app.tasks import dicom_execution
     from app.tasks.models import SegRequirement
 
     received = []
-    original_entry = driver.run_entry
+    original_entry = dicom_execution.run_entry
 
     def capture_inputs(entry, job_dir):
         received.append(json.loads((Path(job_dir) / "job.json").read_text()))
         return original_entry(entry, job_dir)
 
-    monkeypatch.setattr(driver, "run_entry", capture_inputs)
+    monkeypatch.setattr(dicom_execution, "run_entry", capture_inputs)
     with_derived(env, proj, tmp_path)
     before = tree_hashes(data_root)
     ctx = ctx_of(env)
@@ -582,7 +582,7 @@ def test_mask_preparation_is_background_work_with_terminal_cleanup(
     import threading
 
     from app.imaging import maskset
-    from app.tasks import driver
+    from app.tasks import dicom_execution
     from app.tasks.models import SegRequirement
 
     with_derived(env, proj, tmp_path)
@@ -592,7 +592,7 @@ def test_mask_preparation_is_background_work_with_terminal_cleanup(
     entered, release = threading.Event(), threading.Event()
     original = maskset.filter_labels
     launches = []
-    original_entry = driver.run_entry
+    original_entry = dicom_execution.run_entry
 
     def held_filter(*args):
         entered.set()
@@ -604,7 +604,7 @@ def test_mask_preparation_is_background_work_with_terminal_cleanup(
         return original_entry(*args)
 
     monkeypatch.setattr(maskset, "filter_labels", held_filter)
-    monkeypatch.setattr(driver, "run_entry", capture_entry)
+    monkeypatch.setattr(dicom_execution, "run_entry", capture_entry)
     assert env.delete(f"{API}/projects/{proj}/segmentations/imported/labels/1").status_code == 204
     body = run_body()
     body["selection"] = {"item_ids": [ITEMS[0]], "seg_id": "imported"}
@@ -696,7 +696,6 @@ def finished_live(env: TestClient, proj: str, tmp_path: Path) -> tuple[Any, Live
         run_dir,
         service.job_dir(manifest, started["job_id"]),
         manifest,
-        None,
         registered=True,
         output_dir=run["output_dir"],
         target_seg=f"threshold-{run['run_id'][:8].lower()}",
@@ -795,7 +794,6 @@ def test_conversion_waiting_for_resources_writes_its_record_once_per_batch(
             run_dir,
             run_dir / "attempts" / native["job_id"],
             service.get("dicom.convert").manifest,
-            None,
         )
         wait_row = {"reason": "dicom_allocation", "remedy": "wait:host_allocation"}
         row = {"t": "stage", "stage": "waiting_for_resources", "resource_wait": wait_row}

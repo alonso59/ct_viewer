@@ -40,7 +40,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0032 | nnU-Net v2 inference as a partitioned external segmentation task | Superseded by 0033 |
 | 0033 | Supervised segmentation jobs and approved GPU allocation | Superseded by 0034 |
 | 0034 | Capability-based segmentation runtimes without administrator access | Accepted (§5 admission criterion superseded by 0039) |
-| 0035 | Durable DICOM source operations and verified resume | Accepted (§5 whole-run input pin superseded by 0042) |
+| 0035 | Durable DICOM source operations and verified resume | Accepted (§5 whole-run input pin superseded by 0042; §8 partially superseded by 0063) |
 | 0036 | Folder-per-case import, mask path templates and mask sets | Accepted (partially supersedes 0027 §3) |
 | 0037 | Manual segmentation import and soft removal | Accepted (§5 management location superseded by 0038) |
 | 0038 | Individual segmentation label removal and management panel | Accepted (extends 0015/0036; supersedes 0037 §5 management location) |
@@ -65,6 +65,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0057 | Scans are grouped by DICOM exam and series, for display only | Accepted (extends 0011) |
 | 0058 | Recycle bin panel: restore and permanent delete | Accepted (partially supersedes 0029) |
 | 0059 | Derived tumor regions as a task plugin; combined runs and label pairs for analysis | Accepted (extends 0006, 0015, 0016) |
-| 0060 | The dashboard and analyses read analysis tables, not radiomics runs | Accepted (extends 0009, 0012, 0016) |
+| 0060 | The dashboard and analyses read analysis tables, not radiomics runs | Accepted (extends 0009, 0012, 0016; §5 run-view paths superseded by 0063) |
 | 0061 | The VOI extractor measures lesions and writes the training contract | Accepted (extends 0050, 0060) |
 | 0062 | Recycle an individual VOI | Accepted (extends 0029 and 0058) |
+| 0063 | Retire endpoints without a caller | Accepted (partially supersedes 0035 §8 and 0060 §5) |

@@ -33,7 +33,8 @@ from app.cohort.models import (
     TimelineScan,
 )
 from app.core.errors import NotFound, ValidationProblem
-from app.ingest.models import CaseSummary, Item
+from app.ingest.counting import visible_cases
+from app.ingest.models import CaseSummary
 from app.ingest.store import IndexStore
 from app.labeling import state as labeling_state
 from app.variables import table as tbl
@@ -63,14 +64,6 @@ class CohortService:
     def __init__(self, variables: VariableService, store: IndexStore) -> None:
         self.variables = variables
         self.store = store
-
-    @staticmethod
-    def _visible(items: Sequence[Item]) -> set[str]:
-        """Cases with an item not excluded upstream, as the cases endpoint shows by default."""
-        st: dict[str, set[str]] = {}
-        for it in items:
-            st.setdefault(it.case_id, set()).add(it.status)
-        return {cid for cid, s in st.items() if s - {"excluded_upstream"}}
 
     def _check_phase(self, project_id: str, phase: str | None) -> None:
         if phase is None:
@@ -107,7 +100,7 @@ class CohortService:
             table,
             idx.cases,
             {i.item_id: i.modality for i in idx.items},
-            self._visible(idx.items),
+            visible_cases(idx.items),
             req,
         )
 
@@ -120,7 +113,7 @@ class CohortService:
         table = await self.variables.table(project_id, [*BASE, *cols])
         if table is None:
             return SummaryResponse()
-        return build_summary(cat, table, self._visible(self.store.load(project_id).items), req)
+        return build_summary(cat, table, visible_cases(self.store.load(project_id).items), req)
 
     async def timeline(self, project_id: str, case_id: str) -> Timeline:
         """The case's scans and events as days from its earliest dated scan (the anchor)."""
@@ -211,7 +204,7 @@ class CohortService:
         table = await self.variables.table(project_id, [*BASE, *cols])
         if table is None:
             return CohortBalanceResponse(unit="case")
-        return build_balance(cat, table, self._visible(self.store.load(project_id).items), req)
+        return build_balance(cat, table, visible_cases(self.store.load(project_id).items), req)
 
 
 def build_rows(

@@ -318,14 +318,14 @@ def test_api_resume_reuses_run_and_output_and_keeps_completed_series(
     from app.config import Settings
     from app.core.fsio import read_json
     from app.main import create_app
-    from app.tasks import driver, workspace_runs
+    from app.tasks import dicom_execution, workspace_runs
     from tests.test_api_ingest import wait
 
     source, output = tmp_path / "source", tmp_path / "derived"
     for n in range(2):
         write_series(source / f"P{n}" / "series", patient_id=f"P{n}")
     output.mkdir()
-    original = driver.run_dicom_job
+    original = dicom_execution.run_dicom_job
     obstruction: Path | None = None
 
     async def fail_once(job: Path, **kwargs: Any) -> dict[str, Any]:
@@ -342,7 +342,7 @@ def test_api_resume_reuses_run_and_output_and_keeps_completed_series(
             kwargs["on_started"] = before_dispatch
         return await original(job, **kwargs)
 
-    monkeypatch.setattr(driver, "run_dicom_job", fail_once)
+    monkeypatch.setattr(dicom_execution, "run_dicom_job", fail_once)
     monkeypatch.setattr(workspace_runs, "run_dicom_job", fail_once)
     settings = Settings(
         dicom_memory_mb=1024,

@@ -3,18 +3,25 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from app.config import Settings
 from app.core.fsio import append_jsonl, atomic_write_json, read_json
 from app.core.locks import FileLock, LockHeldError
 from app.tasks import protocol
+from app.tasks.builtin import run_entry
 from app.tasks.dicom_process import group_running, process_identity, run_dicom_worker
+from app.tasks.dry_run import DICOM_CONVERT
+
+if TYPE_CHECKING:
+    from app.jobs.types import JobHandle
+    from app.tasks.models import TaskManifest
 
 
 def _valid_identity(value: Any) -> bool:
@@ -196,3 +203,26 @@ async def run_dicom_job(
             await asyncio.sleep(0.1)
         return {**outcome, "cancelled": True}
     return outcome
+
+
+@contextlib.asynccontextmanager
+async def launched(
+    h: JobHandle, m: TaskManifest, job: Path, settings: Settings
+) -> AsyncIterator[asyncio.Future[Any]]:
+    """A run attempt: the DICOM process, or the task entry in a worker. A DICOM process still
+    running when the block exits is cancelled and awaited."""
+    dicom = m.id == DICOM_CONVERT
+    fut = asyncio.ensure_future(
+        run_dicom_job(
+            job, workspace=settings.workspace_root, settings=settings, cancelled=lambda: h.stopped
+        )
+        if dicom
+        else h.run_in_worker(run_entry, m.runtime.entry, str(job))
+    )
+    try:
+        yield fut
+    finally:
+        if dicom and not fut.done():
+            fut.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await fut

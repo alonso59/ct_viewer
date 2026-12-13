@@ -82,7 +82,7 @@ collects ignored-file counts during its existing scan. Cancellation during the c
 handoff also drains the linked Index job before reporting a terminal operation.
 
 Durable discovery (`purpose=discover`, API-69) retains the complete inventory for adapter
-selection after restart. Its detection result shares API-19's adapter policy and bounded,
+selection after restart. Its detection result applies API-19's adapter policy and bounded,
 evenly spread sample; it does not rescan or decode pixels. Incomplete or incompatible
 inventories cannot be presented as ready for import. These are prepared-generation hints;
 the selected adapter's Preview still validates its current source and options.

@@ -1,4 +1,4 @@
-"""D01/D08/D12, API-19/69: durable detection reuses the completed header inventory."""
+"""D01/D08/D12, API-69: durable detection reuses the completed header inventory."""
 
 from pathlib import Path
 
@@ -16,9 +16,18 @@ from tools.dicom_fixtures import write_series
 API = "/api/v1/source-operations"
 
 
-@pytest.mark.parametrize("target", ["mixed", "nifti", "npy", "dicom", "metadata"])
-def test_durable_detection_matches_compatibility_and_survives_restart_without_rescanning(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str
+@pytest.mark.parametrize(
+    ("target", "kind", "adapter"),
+    [
+        ("mixed", "folder", "nifti-files"),
+        ("nifti", "file", "nifti-files"),
+        ("npy", "file", "open"),
+        ("dicom", "file", "dicom.convert"),
+        ("metadata", "folder", "metadata-v1"),
+    ],
+)
+def test_durable_detection_survives_restart_without_rescanning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str, kind: str, adapter: str
 ) -> None:
     source = tmp_path / "source"
     image = nii(source / "image.nii.gz", ct())
@@ -40,8 +49,6 @@ def test_durable_detection_matches_compatibility_and_survives_restart_without_re
         workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
     )  # type: ignore[call-arg]
     with TestClient(create_app(settings, inline_jobs=True)) as client:
-        legacy = client.post("/api/v1/sources/detect", json={"path": str(path)})
-        assert legacy.status_code == 200, legacy.text
         created = client.post(
             API, json={"path": str(path), "purpose": "discover", "idempotency_key": "detection-123"}
         )
@@ -49,6 +56,12 @@ def test_durable_detection_matches_compatibility_and_survives_restart_without_re
         oid = created.json()["operation_id"]
         completed = wait_operation(client, oid)
         assert completed["status"] == "completed", completed
+        first = client.get(f"{API}/{oid}/detection")
+        assert first.status_code == 200, first.text
+        assert first.json()["kind"] == kind
+        assert first.json()["candidates"][0]["adapter"] == adapter
+        if target == "mixed":  # up to 50 NIfTI samples spread over the folder
+            assert len(first.json()["candidates"][0]["sample"]) == 50
 
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("Detection rescanned source files after durable discovery")
@@ -58,7 +71,7 @@ def test_durable_detection_matches_compatibility_and_survives_restart_without_re
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         response = client.get(f"{API}/{oid}/detection")
         assert response.status_code == 200, response.text
-        assert response.json() == legacy.json()
+        assert response.json() == first.json()
         repeated = client.get(f"{API}/{oid}/detection")
         assert repeated.json() == response.json()
         assert client.get("/api/v1/projects").json() == []

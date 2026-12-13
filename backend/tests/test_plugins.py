@@ -113,13 +113,14 @@ def test_library_api(tmp_path: Path, fixtures_copy: Path) -> None:
         pid = str(
             c.post(f"{API}/projects", json={"name": "p", "packs": ["ccrcc"]}).json()["project_id"]
         )
-        empty = c.get(f"{API}/plugins/radiomics", params={"project": pid}).json()
-        assert empty["status"] == "needs_segmentation"
+
+        def radiomics_status() -> str:
+            listed = c.get(f"{API}/plugins", params={"project": pid}).json()["plugins"]
+            return next(p["status"] for p in listed if p["manifest"]["id"] == "radiomics")
+
+        assert radiomics_status() == "needs_segmentation"
         do_import(c, pid, fixtures_copy / DATASET)
-        assert c.get(f"{API}/plugins/radiomics", params={"project": pid}).json()["status"] == (
-            "ready"
-        )
-        assert_problem(c.get(f"{API}/plugins/nope"), "not-found")
+        assert radiomics_status() == "ready"
         assert_problem(c.get(f"{API}/plugins", params={"project": "01NOPE"}), "not-found")
         # TSK-01: every loaded task names its plugin
         tasks = c.get(f"{API}/tasks").json()["tasks"]

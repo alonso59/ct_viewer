@@ -50,8 +50,9 @@ ENV PATH=/opt/venv/bin:$PATH \
 COPY --from=build /opt/venv /opt/venv
 # The pinned PyRadiomics must pass the IBSI digital-phantom smoke in this Linux image.
 # Only the smoke's own module is copied first, so app edits do not rerun it.
+COPY backend/tools/__init__.py backend/tools/ibsi_phantom_smoke.py /app/backend/tools/
+RUN python -m tools.ibsi_phantom_smoke
 COPY backend/tools /app/backend/tools
-RUN python -m tools.spikes.ibsi_phantom_smoke
 COPY backend/app /app/backend/app
 # Builtin task plugins (BUILTIN_PLUGINS_ROOT = /app/plugins): converter, analyzers.
 COPY plugins /app/plugins

@@ -10,6 +10,7 @@ Modules: `records` → `selection` → `jobspec` → `estimate` → `registratio
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import re
 from collections import Counter
@@ -48,7 +49,14 @@ from app.tasks.models import (
     TaskRunStarted,
     TaskValidateResult,
 )
-from app.tasks.records import CANCEL_GRACE_S, ITEMS, Live, dicom_history, item_outcomes
+from app.tasks.records import (
+    CANCEL_GRACE_S,
+    ITEMS,
+    Live,
+    dicom_history,
+    item_outcomes,
+    validated_settings,
+)
 from app.tasks.registry import RADIOMICS_TASK
 from app.tasks.schema import normalize, settings_hash
 
@@ -186,7 +194,7 @@ class TaskService(DriverBase):
         if result is None or not attempt_cleaned(job, rec.attempts):
             return
         manifest = rec.manifest_snapshot or self.registry.get(rec.task.id).manifest
-        live = Live(pid, rec.run_id, run_dir, job, manifest, rec.selection.seg_id)
+        live = Live(pid, rec.run_id, run_dir, job, manifest)
         try:
             checkpoint = read_json(run_dir / "registration.json")
         except (OSError, ValueError):
@@ -287,7 +295,7 @@ class TaskService(DriverBase):
             reserved = self._runs_dir(pid) / run_id
             if (reserved / "run.json").exists():
                 prior = self.runs.read(reserved)
-                _, requested_hash = self._settings(info.manifest, req.settings)
+                _, requested_hash = validated_settings(info.manifest, req.settings)
                 if (
                     prior.task.id != req.task_id
                     or prior.settings_hash != requested_hash
@@ -318,7 +326,7 @@ class TaskService(DriverBase):
         if not info.available:
             raise ValidationProblem(f"Task {m.id} is unavailable: {info.unavailable_reason}")
         who = reviewer_stamp.optional(reviewer)
-        settings, shash = self._settings(m, req.settings)
+        settings, shash = validated_settings(m, req.settings)
         cfg = self.workspace.get(pid)
         source = self._source(req.selection) if m.input == "source" else None
         if source is not None and source_inventory is None:
@@ -492,23 +500,21 @@ class TaskService(DriverBase):
     async def cancel(
         self, pid: str, rid: str, *, expected_attempt: int | None = None
     ) -> TaskRunDetail:
-        if not self._radiomics().has_run(pid, rid):
-            rec = self.runs.read(self.runs.run_dir(pid, rid))
-            if (rec.execution or {}).get("phase_step"):
-                await self.phase_runs.cancel(pid, rid, expected_attempt)
-                return await self.get_run(pid, rid)
-            if rec.task.id == DICOM_CONVERT:
-                async with self.locks(f"_dicom_control:{pid}:{rid}"):
-                    return await self._cancel(pid, rid, expected_attempt=expected_attempt)
-        return await self._cancel(pid, rid, expected_attempt=expected_attempt)
-
-    async def _cancel(
-        self, pid: str, rid: str, *, expected_attempt: int | None = None
-    ) -> TaskRunDetail:
         rad = self._radiomics()
         if rad.has_run(pid, rid):
             await rad.cancel(pid, rid)
             return await rad.task_detail(pid, rid)
+        rec = self.runs.read(self.runs.run_dir(pid, rid))
+        if (rec.execution or {}).get("phase_step"):
+            await self.phase_runs.cancel(pid, rid, expected_attempt)
+            return await self.get_run(pid, rid)
+        dicom = rec.task.id == DICOM_CONVERT
+        async with self.locks(f"_dicom_control:{pid}:{rid}") if dicom else contextlib.nullcontext():
+            return await self._cancel(pid, rid, expected_attempt=expected_attempt)
+
+    async def _cancel(
+        self, pid: str, rid: str, *, expected_attempt: int | None = None
+    ) -> TaskRunDetail:
         run_dir = self.runs.run_dir(pid, rid)
         rec = self.runs.read(run_dir)
         if rec.supervised:
@@ -560,28 +566,26 @@ class TaskService(DriverBase):
         failed_only: bool = False,
     ) -> TaskRunStarted:
         """A new attempt that skips the items already `ok`."""
-        if not self._radiomics().has_run(pid, rid):
-            rec = self.runs.read(self.runs.run_dir(pid, rid))
-            if failed_only and (rec.task.id != DICOM_CONVERT or expected_attempt is None):
-                raise JobConflict("Retry failed requires a conversion run and its current attempt")
-            if (rec.execution or {}).get("phase_step"):
-                return await self.phase_runs.resume(pid, rid, expected_attempt)
-            if rec.task.id == DICOM_CONVERT:
-                async with self.locks(f"_dicom_control:{pid}:{rid}"):
-                    return await self._resume(
-                        pid,
-                        rid,
-                        expected_attempt=expected_attempt,
-                        request_id=request_id,
-                        failed_only=failed_only,
-                    )
-        return await self._resume(
-            pid,
-            rid,
-            expected_attempt=expected_attempt,
-            request_id=request_id,
-            failed_only=failed_only,
-        )
+        rad = self._radiomics()
+        if rad.has_run(pid, rid):
+            if failed_only:
+                raise JobConflict("Retry failed is supported only for DICOM conversion")
+            d = await rad.resume(pid, rid)
+            return TaskRunStarted(run_id=rid, job_id=d.job_id, status="queued")
+        rec = self.runs.read(self.runs.run_dir(pid, rid))
+        if failed_only and (rec.task.id != DICOM_CONVERT or expected_attempt is None):
+            raise JobConflict("Retry failed requires a conversion run and its current attempt")
+        if (rec.execution or {}).get("phase_step"):
+            return await self.phase_runs.resume(pid, rid, expected_attempt)
+        dicom = rec.task.id == DICOM_CONVERT
+        async with self.locks(f"_dicom_control:{pid}:{rid}") if dicom else contextlib.nullcontext():
+            return await self._resume(
+                pid,
+                rid,
+                expected_attempt=expected_attempt,
+                request_id=request_id,
+                failed_only=failed_only,
+            )
 
     async def _resume(
         self,
@@ -592,12 +596,6 @@ class TaskService(DriverBase):
         request_id: str | None = None,
         failed_only: bool = False,
     ) -> TaskRunStarted:
-        rad = self._radiomics()
-        if rad.has_run(pid, rid):
-            if failed_only:
-                raise JobConflict("Retry failed is supported only for DICOM conversion")
-            d = await rad.resume(pid, rid)
-            return TaskRunStarted(run_id=rid, job_id=d.job_id, status="queued")
         run_dir = self.runs.run_dir(pid, rid)
         previous = await self._refresh(pid, run_dir)
         if failed_only:

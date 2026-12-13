@@ -3,7 +3,7 @@
 Needs the `[radiomics]` extra. Phantom voxels are embedded (4x4x5, 2 mm, 74 ROI voxels) so the
 script runs offline.
 
-    backend/.venv/bin/python -m tools.spikes.ibsi_phantom_smoke
+    backend/.venv/bin/python -m tools.ibsi_phantom_smoke
 """
 
 from __future__ import annotations

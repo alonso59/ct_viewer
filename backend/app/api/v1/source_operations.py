@@ -12,7 +12,7 @@ from app.api.v1.paging import Page, Paging, paginate
 from app.sources import open as open_mode
 from app.sources.detect import DetectResult
 from app.tasks import source_import, source_open_session, source_queries
-from app.tasks.source_inventory import InventoryPage
+from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.source_models import (
     SourceImportCommit,
     SourceImportUpdate,
@@ -74,7 +74,7 @@ async def get(ctx: Ctx, oid: str) -> SourceOperation:
 @router.get("/source-operations/{oid}/detection", response_model=DetectResult)
 def detection(ctx: Ctx, oid: str) -> DetectResult:
     return source_queries.detection(
-        ctx.source_operations, oid, dicom_available="dicom.convert" in ctx.registry.tasks
+        ctx.source_operations, oid, dicom_available=DICOM_CONVERT in ctx.registry.tasks
     )
 
 
@@ -83,19 +83,6 @@ def open_result(ctx: Ctx, oid: str) -> open_mode.OpenSession:
     session = source_open_session.open_session(ctx.source_operations, oid, reopen=True)
     ctx.open_sessions.put(session)
     return open_mode.preview(session)
-
-
-@router.get("/source-operations/{oid}/series", response_model=InventoryPage)
-async def series(
-    ctx: Ctx,
-    oid: str,
-    limit: Annotated[int, Query(ge=1, le=500)] = 50,
-    cursor: str | None = None,
-) -> InventoryPage:
-    page = await asyncio.to_thread(
-        source_queries.series_page, ctx.source_operations, oid, limit, cursor
-    )
-    return InventoryPage.model_validate(page)
 
 
 @router.post("/source-operations/{oid}/cancel", response_model=SourceOperation)

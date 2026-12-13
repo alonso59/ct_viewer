@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 from app.core.errors import ValidationProblem
+from app.ingest.counting import visible_cases
 from app.ingest.models import Item
 from app.variables import schema
 from app.variables.models import (
@@ -435,7 +436,7 @@ def _external_columns(
     items: Sequence[Item],
     taken: set[str],
     overrides: Mapping[str, VariableOverride],
-) -> tuple[list[Column], list[str]]:
+) -> list[Column]:
     by_key: dict[str, list[str]] = {}
     for it in items:
         if it.status == "excluded_upstream":
@@ -447,10 +448,8 @@ def _external_columns(
                 by_key[k].append(it.case_id)
     cases = list(dict.fromkeys(c for cs in by_key.values() for c in cs))
     out: list[Column] = []
-    conflicts: list[str] = []
     for name in ext.table.columns:
         if name in taken or name in schema.RESERVED_NAMES:
-            conflicts.append(name)
             continue
         by_case: dict[str, str | None] = dict.fromkeys(cases)
         for key, row in ext.rows.items():
@@ -462,7 +461,7 @@ def _external_columns(
         )
         out.append(Column(var, by_case))
         taken.add(name)
-    return out, conflicts
+    return out
 
 
 def match_report(ext: ExternalData, items: Sequence[Item]) -> tuple[int, list[str]]:
@@ -485,8 +484,8 @@ def build(
     layers: Sequence[LayerData] = (),
     annotation_fields: frozenset[str] = frozenset(),
     strict: Collection[str] = (),
-) -> tuple[Built, dict[str, list[str]]]:
-    """Build the catalog. Returns it with `{"conflicts": [...], "derived_errors": [...]}`.
+) -> Built:
+    """Build the catalog.
 
     A derived definition named in `strict` (the one an API write adds) raises ValidationProblem
     when invalid; any other invalid one is skipped and listed in `Catalog.broken` (a re-import
@@ -495,11 +494,8 @@ def build(
     ov = dict(overrides or {})
     cols, excluded = _metadata_columns(items, ov)
     by_name: dict[str, Column] = {c.var.name: c for c in cols}
-    conflicts: list[str] = []
     for ext in external:
-        new, conf = _external_columns(ext, items, set(by_name), ov)
-        conflicts += conf
-        for c in new:
+        for c in _external_columns(ext, items, set(by_name), ov):
             by_name[c.var.name] = c
             cols.append(c)
     for ld in layers:  # the layer's own type, no inference
@@ -509,7 +505,6 @@ def build(
         col = Column(var, dict(ld.by_case), dict(ld.by_scan))
         by_name[ld.name] = col
         cols.append(col)
-    derived_errors: list[str] = []
     broken: list[BrokenDerived] = []
     for d in derived:
         try:
@@ -517,7 +512,6 @@ def build(
         except ValidationProblem as exc:
             if d.name in strict:
                 raise
-            derived_errors.append(f"{d.name}: {exc.detail}")
             broken.append(BrokenDerived(name=d.name, reason=str(exc.detail)))
             continue
         c.var = apply_override(c.var, ov.get(d.name))
@@ -527,10 +521,9 @@ def build(
         c.var.comparable = c.var.type == "categorical" and (
             c.var.source == "layer" or c.var.name in annotation_fields
         )
-    live_cases = {i.case_id for i in items if i.status != "excluded_upstream"}
     catalog = Catalog(
         n_items=len(items),
-        n_cases=len(live_cases),
+        n_cases=len(visible_cases(items)),
         variables=[c.var for c in cols],
         excluded=excluded,
         derived=list(derived),
@@ -538,7 +531,4 @@ def build(
         external=[e.table for e in external],
         overrides=ov,
     )
-    return Built(catalog, cols, list(items)), {
-        "conflicts": conflicts,
-        "derived_errors": derived_errors,
-    }
+    return Built(catalog, cols, list(items))

@@ -5,19 +5,24 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import tempfile
-import time
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from fastapi.testclient import TestClient
 
-from app.config import Settings
-from app.main import create_app
 from tools.dicom_fixtures import write_series
 from tools.make_fixtures import _write_nifti
-from tools.record_mock import API, OUT, Recorder, dump, redact
+from tools.recording import (
+    API,
+    Recorder,
+    app_client,
+    dump,
+    merge,
+    redact,
+    scratch,
+    wait_source_operation,
+)
 
 SID = "01JSYNTHOPENPAGING00000000"
 
@@ -44,42 +49,22 @@ def prepare_operation(
     if response.status_code != 202:
         raise SystemExit(f"record-open: background {purpose} failed ({response.status_code})")
     oid = str(response.json()["operation_id"])
-    deadline = time.monotonic() + 30
-    while True:
-        state = client.get(f"{API}/source-operations/{oid}").json()
-        if state["status"] not in {"queued", "running"}:
-            break
-        if time.monotonic() > deadline:
-            raise SystemExit(f"record-open: background {purpose} timed out")
-        time.sleep(0.05)
-    expected = "opened" if purpose == "open" else "discovered"
-    if state["status"] != "completed" or state["stage"] != expected:
+    state = wait_completed(client, oid)
+    if state["stage"] != ("opened" if purpose == "open" else "discovered"):
         raise SystemExit(f"record-open: background {purpose} did not finish")
     return oid
 
 
-def wait_import(client: TestClient, oid: str) -> dict[str, Any]:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        response = client.get(f"{API}/source-operations/{oid}")
-        response.raise_for_status()
-        record = response.json()
-        if record["status"] not in {"queued", "running", "cancelling"}:
-            if record["status"] != "completed":
-                raise RuntimeError(f"record-open: import failed: {record.get('error')}")
-            return dict(record)
-        time.sleep(0.02)
-    raise TimeoutError("record-open: import did not finish")
+def wait_completed(client: TestClient, oid: str) -> dict[str, Any]:
+    state = wait_source_operation(client, oid)
+    if state["status"] != "completed":
+        raise SystemExit(f"record-open: operation {state['status']}: {state.get('error')}")
+    return state
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="rw-open-record-") as folder:
-        root = Path(folder)
-        data, workspace, derived, plugins = (
-            root / name for name in ("data", "workspace", "derived", "plugins")
-        )
-        derived.mkdir()
-        plugins.mkdir()
+    with scratch("rw-open-record-") as s:
+        data = s.data
         affine = np.diag([0.8, 0.8, 1.5, 1.0])
         first = data / "images" / "0000.nii.gz"
         _write_nifti(first, np.arange(360, dtype=np.float32).reshape(8, 9, 5), affine)
@@ -96,15 +81,7 @@ def main() -> None:
         before = {
             p: hashlib.sha256(p.read_bytes()).hexdigest() for p in data.rglob("*") if p.is_file()
         }
-        settings = Settings(
-            workspace_root=workspace,
-            allowed_data_roots=str(data),
-            allowed_derived_roots=str(derived),
-            plugins_root=plugins,
-            job_workers=2,
-            _env_file=None,
-        )  # type: ignore[call-arg]
-        with TestClient(create_app(settings, inline_jobs=True)) as client:
+        with app_client(s, job_workers=2) as client:
             rec = Recorder(client, preserve_paging=True)
             opened = rec.call("POST", f"{API}/open", {"path": str(first.parent)})
             sid = opened["sid"]
@@ -177,7 +154,7 @@ def main() -> None:
                         "expected_attempt": current["attempt"],
                     },
                 )
-                current = wait_import(client, iid)
+                current = wait_completed(client, iid)
                 if mode == "index":
                     rec.call(
                         "POST",
@@ -187,7 +164,7 @@ def main() -> None:
                             "expected_attempt": current["attempt"],
                         },
                     )
-                    current = wait_import(client, iid)
+                    current = wait_completed(client, iid)
                 rec.get(f"{API}/source-operations/{iid}")
                 rec.get(f"{API}/source-operations/{iid}/detection")
                 if mode == "preview":
@@ -208,15 +185,7 @@ def main() -> None:
         if before != after:
             raise SystemExit("record-open: sources changed")
         text = (
-            redact(
-                dump(list(rec.log.values())),
-                project_id,
-                data,
-                workspace,
-                derived,
-                plugins,
-                data_alias="/open-data",
-            )
+            redact(dump(list(rec.log.values())), project_id, *s, data_alias="/open-data")
             .replace(sid, SID)
             .replace(operation, "01JSYNTHOPENBACKGROUND00000")
             .replace(discovery, "01JSYNTHDISCOVERY000000000")
@@ -224,16 +193,7 @@ def main() -> None:
             .replace(imports[1], "01JSYNTHIMPORTINDEX0000000")
         )
         additions = json.loads(text)
-        recording = json.loads(OUT.read_text())
-        keys = {(e["method"], e["path"], e["query"], dump(e["body"])) for e in additions}
-        recording["exchanges"] = [
-            e
-            for e in recording["exchanges"]
-            if (e["method"], e["path"], e["query"], dump(e["body"])) not in keys
-        ] + additions
-        exchanges = recording.pop("exchanges")
-        rows = ",\n".join(dump(e) for e in exchanges)
-        OUT.write_text(f'{dump(recording)[:-1]},"exchanges":[\n{rows}\n]}}\n')
+        merge(additions)
         print(f"Recorded 504 mixed Open items and {len(additions)} exchanges; sources unchanged")
 
 

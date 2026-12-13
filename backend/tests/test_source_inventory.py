@@ -33,39 +33,21 @@ def test_inventory_reopens_and_reuses_unchanged_headers(
     with SourceInventory(db, root) as inventory:
         summary = inventory.scan()
         assert summary["complete"] and summary["dicom"] == 15 and summary["series"] == 3
-        first = inventory.page(limit=2)
-        assert first["total"] == 3 and first["next_cursor"]
-        generation = first["generation"]
+        generation = summary["generation"]
     assert len(calls) == 15
     with SourceInventory(db, root) as inventory:
         assert inventory.scan()["complete"]
         assert len(calls) == 15
-        last = inventory.page(limit=2, cursor=first["next_cursor"])
-        assert last["generation"] == generation and last["next_cursor"] is None
-        rows = first["items"] + last["items"]
-        assert len({row["key"] for row in rows}) == 3
-        for row in rows:
-            series = inventory.series(row["key"])
+        assert inventory.summary()["generation"] == generation
+        keys = inventory.discover_keys(root)
+        assert len(set(keys)) == 3
+        for key in keys:
+            series = inventory.series(key)
             assert len(series.files) == len(series.headers) == 5
             assert all(
                 float(h.ImagePositionPatient[2]) == 100 + k * 2.5
                 for k, h in enumerate(series.headers)
             )
-
-
-def test_inventory_invalidation_rejects_old_page_generation(tmp_path: Path) -> None:
-    root = tmp_path / "source"
-    for index in range(2):
-        write_series(root / str(index), shape=(3, 3, 2), marker=(1, 1, 1), series_number=index)
-    with SourceInventory(tmp_path / "state" / "inventory.sqlite", root) as inventory:
-        inventory.scan()
-        previous = inventory.page(limit=1)
-        write_series(root / "new" / "nested", shape=(3, 3, 1), marker=(1, 1, 0), series_number=9)
-        (root / "0" / "IM0000.dcm").unlink()
-        inventory.scan()
-        assert inventory.summary()["dicom"] == 4
-        with pytest.raises(JobConflict, match="generation"):
-            inventory.page(limit=1, cursor=previous["next_cursor"])
 
 
 def test_reread_with_identical_facts_keeps_the_generation(
@@ -113,13 +95,13 @@ def test_cancelled_inventory_resumes_completed_batches_without_rereading(
     with SourceInventory(db, root) as inventory:
         result = inventory.scan(cancelled=lambda: len(calls) >= 64)
         assert not result["complete"]
-        assert inventory.page()["total"] == 0  # no partly inventoried series is advertised
+        assert inventory.summary()["series"] == 0  # no partly inventoried series is advertised
     first_calls = set(calls)
     with SourceInventory(db, root) as inventory:
         result = inventory.scan()
         assert result["complete"] and result["dicom"] == 140
-        row = inventory.page()["items"][0]
-        assert len(inventory.series(row["key"]).files) == 140
+        (key,) = inventory.discover_keys(root)
+        assert len(inventory.series(key).files) == 140
     assert len(calls) == 140
     assert len(first_calls) == 64
 
@@ -155,10 +137,10 @@ def test_partial_inventory_never_exposes_a_prefix_of_a_series(tmp_path: Path) ->
     with SourceInventory(tmp_path / "state" / "inventory.sqlite", root) as inventory:
         result = inventory.scan(max_files=100)
         assert not result["complete"] and result["limited"]
-        assert inventory.page()["total"] == 0
+        assert inventory.summary()["series"] == 0
         assert inventory.scan()["complete"]
-        row = inventory.page()["items"][0]
-        assert row["n_files"] == len(inventory.series(row["key"]).files) == 750
+        (key,) = inventory.discover_keys(root)
+        assert len(inventory.series(key).files) == 750
 
 
 def test_unreadable_subtree_is_partial_and_valid_neighbor_facts_are_retained(
@@ -184,7 +166,7 @@ def test_unreadable_subtree_is_partial_and_valid_neighbor_facts_are_retained(
             assert partial["dicom"] == 3
         complete = inventory.scan()
         assert complete["complete"] and complete["dicom"] == 6
-        assert inventory.page()["total"] == 2
+        assert inventory.summary()["series"] == 2
     assert before == {p: p.read_bytes() for p in before}
 
 
@@ -195,7 +177,7 @@ def test_single_file_inventory_never_includes_neighbor_files(tmp_path: Path) -> 
     with SourceInventory(tmp_path / "workspace" / "inventory.sqlite", chosen) as inventory:
         result = inventory.scan()
         assert result["complete"] and result["dicom"] == 1
-        series = inventory.series(inventory.page()["items"][0]["key"])
+        series = inventory.series(inventory.discover_keys(inventory.root)[0])
         assert series.files == (chosen,)
 
 
@@ -207,16 +189,16 @@ def test_cached_history_survives_an_unavailable_source(tmp_path: Path, single_fi
     db = tmp_path / "workspace" / "inventory.sqlite"
     with SourceInventory(db, selected) as inventory:
         inventory.scan()
-        previous = inventory.page()
+        previous = inventory.summary()["series"], inventory.discover_keys(inventory.root)
     root.rename(tmp_path / "offline-source")
     with SourceInventory(db, selected) as inventory:
-        assert inventory.page() == previous
+        assert (inventory.summary()["series"], inventory.discover_keys(inventory.root)) == previous
         with pytest.raises(SourceMissing):
             inventory.scan()
 
 
 @pytest.mark.parametrize("change", ["header_budget", "scanner", "tags"])
-def test_scanner_changes_invalidate_cached_facts_and_page_cursors(
+def test_scanner_changes_invalidate_cached_facts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
 ) -> None:
     root = tmp_path / "source"
@@ -224,8 +206,7 @@ def test_scanner_changes_invalidate_cached_facts_and_page_cursors(
         write_series(root / str(index), shape=(3, 3, 2), marker=(1, 1, 1))
     db = tmp_path / "workspace" / "inventory.sqlite"
     with SourceInventory(db, root) as inventory:
-        inventory.scan()
-        old_page = inventory.page(limit=1)
+        old_generation = inventory.scan()["generation"]
     calls = []
     original = scan.image_info
 
@@ -241,12 +222,11 @@ def test_scanner_changes_invalidate_cached_facts_and_page_cursors(
     else:
         monkeypatch.setattr(scan, "SCAN_TAGS", [*scan.SCAN_TAGS, "ManufacturerModelName"])
     with SourceInventory(db, root) as inventory:
-        # Historical pages remain readable; a read alone must not reset the inventory.
-        assert inventory.page(limit=1) == old_page
+        # A read alone must not reset the inventory.
+        assert inventory.summary()["generation"] == old_generation
         result = inventory.scan()
         assert result["complete"] and len(calls) == 4
-        with pytest.raises(JobConflict, match="generation"):
-            inventory.page(limit=1, cursor=old_page["next_cursor"])
+        assert result["generation"] != old_generation
 
 
 SLICES = 2500
@@ -271,7 +251,7 @@ def test_inventory_byte_limit_preserves_batches_and_can_continue_with_more_space
         assert partial["limited"] and not partial["complete"]
         assert partial["limit_reason"] == "inventory_bytes"
         assert 0 < partial["files"] < SLICES
-        assert inventory.page()["items"] == []
+        assert inventory.summary()["series"] == 0
         assert inventory.db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert (
         sum(p.stat().st_size for p in db.parent.iterdir() if p.name.startswith(db.name)) <= 1024**2
@@ -281,7 +261,7 @@ def test_inventory_byte_limit_preserves_batches_and_can_continue_with_more_space
     with SourceInventory(db, root) as inventory:
         result = inventory.scan(max_bytes=8 * 1024**2, batch_size=7)
         assert result["complete"] and not result["limited"]
-        assert len(inventory.series(inventory.page()["items"][0]["key"]).files) == SLICES
+        assert len(inventory.series(inventory.discover_keys(inventory.root)[0]).files) == SLICES
     assert len(calls) <= SLICES - cached + 7
 
 
@@ -310,7 +290,7 @@ with SourceInventory(Path(sys.argv[1]), Path(sys.argv[2])) as inventory:
     assert crashed.returncode == 37
     with SourceInventory(db, root) as inventory:
         assert inventory.summary()["files"] == 7
-        assert inventory.page()["items"] == []
+        assert inventory.summary()["series"] == 0
         assert inventory.scan(batch_size=7)["complete"]
 
 
@@ -323,7 +303,7 @@ def test_inventory_quota_also_covers_many_small_directories(tmp_path: Path) -> N
         assert partial["limited"] and not partial["complete"]
         assert 0 < partial["series"] < 350
         assert inventory.scan(max_bytes=8 * 1024**2, batch_size=7)["complete"]
-        assert inventory.page()["total"] == 350
+        assert inventory.summary()["series"] == 350
 
 
 def test_inventory_retains_history_when_a_smaller_budget_cannot_fit_it(tmp_path: Path) -> None:
@@ -331,10 +311,10 @@ def test_inventory_retains_history_when_a_smaller_budget_cannot_fit_it(tmp_path:
     write_series(root / "series", shape=(3, 3, 1200), marker=(1, 1, 1199))
     with SourceInventory(tmp_path / "workspace" / "inventory.sqlite", root) as inventory:
         assert inventory.scan(max_bytes=8 * 1024**2)["complete"]
-        previous = inventory.page()
+        previous = inventory.summary()["series"], inventory.rels("dicom")
         too_small = inventory.scan(max_bytes=1024**2)
         assert too_small["limited"] and not too_small["complete"]
-        assert inventory.page() == previous
+        assert (inventory.summary()["series"], inventory.rels("dicom")) == previous
         assert inventory.scan(max_bytes=8 * 1024**2)["complete"]
 
 
@@ -460,7 +440,7 @@ def test_reconstructed_headers_equal_the_scanned_headers(tmp_path: Path) -> None
     del ds.PixelSpacing  # tag the shared header has
     ds.save_as(odd, enforce_file_format=True)
     with _scan_one(tmp_path, root) as inventory:
-        series = inventory.series(inventory.page()["items"][0]["key"])
+        series = inventory.series(inventory.discover_keys(inventory.root)[0])
         assert len(series.files) == 6
         for path, header in zip(series.files, series.headers, strict=True):
             expected = scan.image_info(path, root)

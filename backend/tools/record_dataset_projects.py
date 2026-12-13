@@ -3,36 +3,17 @@
 from __future__ import annotations
 
 import json
-import tempfile
-from pathlib import Path
 
-from fastapi.testclient import TestClient
-
-from app.config import Settings
-from app.main import create_app
 from tools.make_fixtures import generate
-from tools.record_mock import API, OUT, Recorder, dump, redact
+from tools.recording import API, Recorder, app_client, dump, merge, redact, scratch
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="rw-project-record-") as scratch:
-        tmp = Path(scratch)
-        data, workspace, derived, plugins = (
-            tmp / n for n in ("data", "workspace", "derived", "plugins")
-        )
-        generate(data)
-        derived.mkdir()
-        plugins.mkdir()
-        settings = Settings(
-            workspace_root=workspace,
-            allowed_data_roots=str(data),
-            allowed_derived_roots=str(derived),
-            plugins_root=plugins,
-            _env_file=None,
-        )  # type: ignore[call-arg]
-        with TestClient(create_app(settings, inline_jobs=True)) as client:
+    with scratch("rw-project-record-") as s:
+        generate(s.data)
+        with app_client(s) as client:
             rec = Recorder(client)
-            root = str(data / "Dataset900")
+            root = str(s.data / "Dataset900")
             result = rec.call(
                 "POST",
                 f"{API}/projects",
@@ -45,18 +26,7 @@ def main() -> None:
             )
             rec.call("POST", f"{API}/projects/open", {"dataset_root": root})
             pid = result["project_id"]
-        recording = json.loads(OUT.read_text())
-        additions = json.loads(
-            redact(dump(list(rec.log.values())), pid, data, workspace, derived, plugins)
-        )
-        keys = {(e["method"], e["path"], dump(e["body"])) for e in additions}
-        exchanges = [
-            e
-            for e in recording.pop("exchanges")
-            if (e["method"], e["path"], dump(e["body"])) not in keys
-        ] + additions
-        rows = ",\n".join(dump(e) for e in exchanges)
-        OUT.write_text(f'{dump(recording)[:-1]},"exchanges":[\n{rows}\n]}}\n')
+        merge(json.loads(redact(dump(list(rec.log.values())), pid, *s)))
         print("Recorded dataset project create/open")
 
 

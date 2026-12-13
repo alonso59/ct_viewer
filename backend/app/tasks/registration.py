@@ -16,7 +16,7 @@ from app.core.errors import JobConflict
 from app.core.fsio import append_jsonl, atomic_write_json, iter_jsonl, read_json, write_jsonl_atomic
 from app.core.ids import utc_now
 from app.core.paths import is_within, realpath
-from app.imaging.fingerprint import quick_fingerprint
+from app.imaging.fingerprint import full_sha256, quick_fingerprint
 from app.jobs.types import JobInfo
 from app.projects.labels import match_labels
 from app.projects.models import LabelEntry, SegmentationSet, SegProducer
@@ -27,7 +27,7 @@ from app.tasks.dicom_timings import record_stage
 from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.estimate import EstimateBase
 from app.tasks.models import TaskRunOutput, TaskRunRecord
-from app.tasks.records import ANNOTATIONS, LEDGER, Live, sha256_file
+from app.tasks.records import ANNOTATIONS, LEDGER, Live
 
 
 class _RegistrationCancelled(Exception):
@@ -141,7 +141,7 @@ class RegistrationBase(EstimateBase):
         resolver = self.workspace.resolver(live.pid)
         for output in record.outputs:
             if output.kind in {"image", "sidecar"} and output.ref and output.sha256:
-                digest = await asyncio.to_thread(sha256_file, resolver.resolve(output.ref))
+                digest = await asyncio.to_thread(full_sha256, resolver.resolve(output.ref))
                 if digest != output.sha256:
                     raise JobConflict("A committed conversion artifact changed before registration")
 
@@ -271,7 +271,7 @@ class RegistrationBase(EstimateBase):
             rel = path.relative_to(realpath(Path(root.path))).as_posix()
             fp = await asyncio.to_thread(quick_fingerprint, path)
             ref = f"{root.alias}:{rel}"
-            sha = await asyncio.to_thread(sha256_file, path)
+            sha = await asyncio.to_thread(full_sha256, path)
             if any(
                 output.ref == ref and output.sha256 != sha
                 for output in recorded
@@ -308,7 +308,7 @@ class RegistrationBase(EstimateBase):
             raise ValueError(f"{kind} is not a file inside the run's output_dir or dataset/")
         root = self.workspace.derived_root(live.pid)
         ref = f"{root.alias}:{path.relative_to(realpath(Path(root.path))).as_posix()}"
-        sha = o.get("sha256") or await asyncio.to_thread(sha256_file, path)
+        sha = o.get("sha256") or await asyncio.to_thread(full_sha256, path)
         live.outputs.append(TaskRunOutput(kind=kind, item_id=item_id, ref=ref, sha256=str(sha)))
 
     async def _register_set(self, live: Live, masks: Sequence[dict[str, Any]]) -> None:
@@ -380,7 +380,7 @@ class RegistrationBase(EstimateBase):
                 if not src.is_file() or not src.is_relative_to(live.job_dir.resolve()):
                     continue
                 if m.id == DICOM_CONVERT and (
-                    not o.get("sha256") or await asyncio.to_thread(sha256_file, src) != o["sha256"]
+                    not o.get("sha256") or await asyncio.to_thread(full_sha256, src) != o["sha256"]
                 ):
                     raise JobConflict("Committed converter annotations changed before registration")
                 rows = [r for r in iter_jsonl(src) if r.get("item_id") and r.get("field")]

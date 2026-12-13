@@ -1,4 +1,4 @@
-"""Byte-based conversion progress read from the worker's `bytes` events."""
+"""Conversion progress fields read from the worker's `bytes` and `stage` events."""
 
 from __future__ import annotations
 
@@ -32,3 +32,12 @@ def progress_fields(event: dict[str, Any]) -> dict[str, int]:
     ):
         fields["bytes_per_s"] = max(1, round(fresh / seconds))
     return fields
+
+
+def stage_fields(event: dict[str, Any]) -> dict[str, int | str]:
+    """A `stage` event → `stage`, `stage_done` and `stage_total`."""
+    return {
+        "stage": str(event.get("stage") or ""),
+        "stage_done": int(event.get("done") or 0),
+        "stage_total": int(event.get("total") or 0),
+    }

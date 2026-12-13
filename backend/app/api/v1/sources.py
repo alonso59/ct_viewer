@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request, Response
@@ -10,7 +9,6 @@ from app.api.v1.deps import Ctx
 from app.api.v1.paging import Page, Paging, paginate
 from app.imaging import streaming
 from app.sources import open as open_mode
-from app.sources.detect import DetectResult, detect
 from app.sources.open_service import OpenService, SaveBody, Saved
 from app.tasks import source_open_session
 
@@ -27,14 +25,6 @@ _PNG: dict[int | str, dict[str, Any]] = {
 
 class PathBody(BaseModel):
     path: str = Field(min_length=1)
-
-
-@router.post("/sources/detect", response_model=DetectResult)
-async def detect_source(ctx: Ctx, body: PathBody) -> DetectResult:
-    """Candidate adapters with reasons, counts and confidence."""
-    real = svc(ctx).guarded(body.path)
-    available = "dicom.convert" in ctx.registry.tasks
-    return await asyncio.to_thread(detect, real, dicom_available=available)
 
 
 def svc(ctx: Ctx) -> OpenService:

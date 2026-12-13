@@ -1,4 +1,4 @@
-"""`detect(path)`: candidate adapters for a folder or one file."""
+"""Candidate adapters for a folder or one file."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from app.core.errors import UnsupportedFormat
-from app.projects.relink import evenly_spaced
 from app.sources import formats
 
 Confidence = Literal["high", "medium", "low"]
@@ -56,24 +55,6 @@ def _refuse(path: Path, s: formats.Scan) -> UnsupportedFormat:
     )
 
 
-def detect(path: Path, *, dicom_available: bool) -> DetectResult:
-    """Compatibility: `path` is already guarded (ALLOWED_DATA_ROOTS)."""
-    single = path.is_file()
-    scan = formats.scan(path.parent, [path.name]) if single else formats.scan(path)
-    if single and formats.classify(path) is None:
-        raise _refuse(path, scan)
-    return from_facts(
-        path,
-        kind="file" if single else "folder",
-        counts=_counts(scan),
-        ignored=dict(scan.ignored),
-        nifti_sample=evenly_spaced(scan.files["nifti"], SAMPLE),
-        has_meta=not single and (path / "metadata.jsonl").is_file(),
-        truncated=scan.truncated,
-        dicom_available=dicom_available,
-    )
-
-
 def from_facts(
     path: Path,
     *,
@@ -85,7 +66,6 @@ def from_facts(
     truncated: bool,
     dicom_available: bool,
 ) -> DetectResult:
-    """Same adapter policy for legacy scans and completed durable inventories."""
     if not has_meta and not sum(counts.get(key, 0) for key in ("nifti", "dicom", "npy")):
         raise _refuse(
             path,

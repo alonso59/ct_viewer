@@ -143,12 +143,12 @@ def cohort(n: int = 30) -> list[Item]:
 
 
 def by_name(items: list[Item], **kw: Any) -> dict[str, Any]:
-    built, _ = build(items, **kw)
+    built = build(items, **kw)
     return {v.name: v for v in built.catalog.variables}
 
 
 def test_catalog_levels_groups_and_visibility() -> None:
-    built, _ = build(cohort())
+    built = build(cohort())
     cat = built.catalog
     v = {x.name: x for x in cat.variables}
     assert (v["alpha"].type, v["alpha"].level, v["alpha"].group) == ("continuous", "case", "study")
@@ -172,7 +172,7 @@ def test_catalog_levels_groups_and_visibility() -> None:
 
 
 def test_old_catalog_without_origin_and_category_still_loads() -> None:
-    built, _ = build(cohort(3))
+    built = build(cohort(3))
     data = built.catalog.model_dump(mode="json")
     for v in data["variables"]:
         v.pop("origin", None)
@@ -205,7 +205,7 @@ def test_origin_and_category_by_source() -> None:
 
     # derived: origin derived, category None
     hi = BinDef(name="alpha_hi", source="alpha", thresholds=[50], labels=["lo", "hi"])
-    built, _ = build(cohort(), derived=[hi])
+    built = build(cohort(), derived=[hi])
     d = next(x for x in built.catalog.variables if x.name == "alpha_hi")
     assert (d.origin, d.category) == ("derived", None)
 
@@ -223,7 +223,7 @@ def test_layer_origin_by_name() -> None:
     lbl = LayerData("lbl.t.col", "case", "categorical", by_case={case: "yes"})
     eff = LayerData("phase.effective", "scan", "categorical", by_scan={(case, "01"): "NC"})
     an = LayerData("phase.analyzer", "scan", "categorical", by_scan={(case, "01"): "NC"})
-    built, _ = build(cohort(2), layers=[lbl, eff, an])
+    built = build(cohort(2), layers=[lbl, eff, an])
     v = {x.name: x for x in built.catalog.variables}
     assert v["lbl.t.col"].origin == "clinical" and v["lbl.t.col"].category is None
     assert v["phase.effective"].origin == "review" and v["phase.effective"].category is None
@@ -262,7 +262,7 @@ def test_override_confirms_type_and_clears_review() -> None:
 
 def test_table_joins_case_level_values_onto_every_item() -> None:
     items = [*cohort(10), item("case_00000", "01", scope="voi")]
-    built, _ = build(items)
+    built = build(items)
     t = to_arrow(built).to_pydict()
     rows = [i for i, iid in enumerate(t["item_id"]) if iid.startswith("case_00000.")]
     assert len(rows) == 3 and {t["alpha"][i] for i in rows} == {10.0}
@@ -272,7 +272,7 @@ def test_table_joins_case_level_values_onto_every_item() -> None:
 
 def test_bin_by_thresholds_with_labels() -> None:
     d = BinDef(name="alpha_bin", source="alpha", thresholds=[50], labels=["low", "high"])
-    built, _ = build(cohort(), derived=[d])
+    built = build(cohort(), derived=[d])
     col = next(c for c in built.columns if c.var.name == "alpha_bin")
     assert col.var.level == "case" and col.var.type == "categorical"
     assert col.by_case["case_00000"] == "low"  # 10 < 50
@@ -299,7 +299,7 @@ def test_recode_merges_vendor_strings() -> None:
 
 def test_dominant_names_the_largest_source() -> None:
     d = DominantDef(name="dom", sources=["alpha", "beta"])
-    built, _ = build(cohort(), derived=[d])
+    built = build(cohort(), derived=[d])
     col = next(c for c in built.columns if c.var.name == "dom")
     assert col.by_case["case_00000"] == "beta" and col.by_case["case_00028"] == "alpha"
     assert col.by_case["case_00001"] is None
@@ -307,7 +307,7 @@ def test_dominant_names_the_largest_source() -> None:
 
 def test_dominant_tie() -> None:
     items = [item(f"case_{c:05d}", a=str(c % 3), b=str(c % 3), c3="0") for c in range(12)]
-    built, _ = build(items, derived=[DominantDef(name="d", sources=["a", "b"])])
+    built = build(items, derived=[DominantDef(name="d", sources=["a", "b"])])
     col = next(c for c in built.columns if c.var.name == "d")
     assert set(col.by_case.values()) == {"tie"}
 
@@ -330,8 +330,7 @@ def test_dominant_tie() -> None:
 def test_invalid_derived_definitions(bad: Any) -> None:
     with pytest.raises(ValidationProblem):
         build(cohort(), derived=[bad], strict={bad.name})
-    built, info = build(cohort(), derived=[bad])
-    assert info["derived_errors"]
+    built = build(cohort(), derived=[bad])
     assert [b.name for b in built.catalog.broken] == [bad.name]  # AUD-A5-08: listed, deletable
 
 
@@ -367,7 +366,7 @@ def test_external_table_errors(data: bytes) -> None:
 
 
 def test_parse_and_match_var_filters() -> None:
-    built, _ = build(cohort(10))
+    built = build(cohort(10))
     table = to_arrow(built)
     f = parse_var_params([("var.alpha", "..20"), ("phase", "NP"), ("var.manufacturer", "PHILIPS")])
     assert f == {"alpha": ["..20"], "manufacturer": ["PHILIPS"]}

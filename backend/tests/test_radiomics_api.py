@@ -485,9 +485,7 @@ def test_items_known_not_ready_are_skipped_in_plain_words(client: TestClient, pr
     assert "line up" in got[f"case_{16:05d}.01.complete.-"]["error"]
     assert all("geometryTolerance" not in json.dumps(e) for e in errs)
     # the dashboard overview counts them as skipped, not failed (DB, AUD-A2-05)
-    r = client.post(
-        f"{API}/projects/{proj}/radiomics/runs/{run['run_id']}/views/run-overview", json={}
-    )
+    r = client.post(f"{API}/projects/{proj}/tables/{run['run_id']}/views/run-overview", json={})
     ov = r.json()
     assert r.status_code == 200, r.text
     assert ov["n_items_failed"] == 0 and ov["n_items_skipped"] == 3 and ov["n_items_ok"] == 1
@@ -554,7 +552,7 @@ def test_exports_join_the_effective_phase(client: TestClient, proj: str) -> None
     ).json()["rows"]
     by = {r["item_id"]: (r["phase"], r["phase_at_run"]) for r in rows}
     assert by == {ITEMS[0]: ("CMP", "NP"), ITEMS[1]: ("NP", "NP"), ITEMS[2]: ("NP", "NP")}
-    dash = f"{API}/projects/{proj}/radiomics/runs/{rid}/views/run-overview"
+    dash = f"{API}/projects/{proj}/tables/{rid}/views/run-overview"
     ov = client.post(dash, json={}).json()
     assert {p["level"]: p["n"] for p in ov["per_phase"]} == {"CMP": 1, "NP": 2}
     assert ov["phase_changed"] == [

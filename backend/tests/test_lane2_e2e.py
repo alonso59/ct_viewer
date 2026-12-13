@@ -52,7 +52,7 @@ def test_outlier_and_group_comparisons_on_real_run(
     assert run["counts"]["ok"] == len(items)
 
     # DB-03/exit: the injected defect is the top outlier and carries an openable item_id.
-    r = client.post(f"{API}/projects/{pid}/radiomics/runs/{rid}/views/outliers", json={})
+    r = client.post(f"{API}/projects/{pid}/tables/{rid}/views/outliers", json={})
     assert r.status_code == 200, r.text
     out = r.json()
     top = out["items"][0]

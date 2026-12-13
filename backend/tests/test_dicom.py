@@ -152,8 +152,6 @@ def test_converter_task_end_to_end(
     assert (
         tags["00100020"]["Value"] == ["P001"] and "7FE00010" not in tags and tags["_omitted"] == []
     )
-    anns = dc.get(f"{API}/projects/{pid}/annotations", params={"field": "phase"}).json()
-    assert {a["item_id"] for a in anns if a["active"]} >= set(its)
     # TST-13 (NFR-18): the marker lands at RAS = (-x, -y, z) of its DICOM LPS position
     img: Any = nib.load(task_root / "dataset" / "nifti" / "01_CT_case_00000_0000.nii.gz")
     ijk = np.argwhere(np.asanyarray(img.dataobj) == MARKER)[0]
@@ -286,9 +284,12 @@ def test_activation_reindex_and_standalone_analyzer(
     wait(dc, r.json()["job_id"])
     t = dc.get(f"{API}/projects/{pid}/task-runs/{r.json()['run_id']}").json()
     assert t["status"] == "completed" and t["counts"]["ok"] == 2
-    anns = dc.get(f"{API}/projects/{pid}/annotations", params={"run": t["run_id"]}).json()
+    run_dir = ctx_of(dc).workspace.project_dir(pid) / "tasks" / "runs" / t["run_id"]
+    anns = [json.loads(line) for line in (run_dir / "annotations.jsonl").read_text().splitlines()]
     assert {a["value"] for a in anns} == {"excluded"}  # abdomen rows vs the brain profile
-    assert not any(a["active"] for a in anns)  # target_match already had an active run
+    # target_match already had an active run
+    active = dc.get(f"{API}/projects/{pid}").json()["annotation_sources"]
+    assert t["run_id"] not in active.values()
 
 
 def test_curation_import_converter(
@@ -503,11 +504,11 @@ def test_add_to_project_keeps_other_sources(
     assert roots == {"DATA": "source", "DERIVED": "derived"}
 
 
-def test_named_dry_run_progress_and_cancel(
+def test_named_dry_run_progress(
     dc: TestClient, src: tuple[Path, dict[str, Any]], tmp_path: Path
 ) -> None:
-    """DCM-06 / API-62: a dry run named by `progress_id` reports its stages and can be
-    cancelled; once it has returned, its progress is gone (404)."""
+    """DCM-06 / API-62: a dry run named by `progress_id` reports its stages; once it has
+    returned, its progress is gone (404)."""
     from app.tasks import dry_run
 
     root, _ = src
@@ -517,7 +518,6 @@ def test_named_dry_run_progress_and_cancel(
     assert r.json()["n_units"] == 2
     assert_problem(dc.get(f"{API}/task-estimates/scan-0001"), "not-found")
     assert_problem(dc.get(f"{API}/task-estimates/bad%20id!"), "validation")
-    assert dc.post(f"{API}/task-estimates/scan-0001/cancel").status_code == 204
     # while it runs: the last stage line of its progress.jsonl
     ws = tmp_path / "ws"
     d = dry_run.job_dir(ws, "scan-0002")
@@ -534,5 +534,3 @@ def test_named_dry_run_progress_and_cancel(
     (d / "progress.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
     got = dc.get(f"{API}/task-estimates/scan-0002").json()
     assert got == {"stage": "reading", "done": 40, "total": 90}
-    assert dc.post(f"{API}/task-estimates/scan-0002/cancel").status_code == 204
-    assert (d / "cancel").exists()

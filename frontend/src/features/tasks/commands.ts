@@ -12,9 +12,12 @@ export function openTask(taskId: string) {
   else openEditor('task', { taskId })
 }
 
-/** The tasks the Tasks view lists get a command; tasks no longer listed lose theirs */
+/** The tasks the Tasks view lists: a test-only task only while its runner is online */
+export const listedTasks = (tasks: TaskInfo[]) => tasks.filter((x) => !x.manifest.test_only || x.runner_online)
+
+/** The listed tasks get a command; tasks no longer listed lose theirs */
 export function syncTaskCommands(tasks: TaskInfo[]) {
-  const visible = tasks.filter((x) => !x.manifest.test_only || x.runner_online)
+  const visible = listedTasks(tasks)
   const ids = new Set(visible.map((x) => taskCommandId(x.manifest.id)))
   for (const id of [...registry.commands.keys()]) if (id.startsWith(PREFIX) && !ids.has(id)) registry.commands.delete(id)
   for (const x of visible)

@@ -93,7 +93,8 @@ def test_retention_protects_open_sessions_import_drafts_and_interrupted_work(
         assert client.portal is not None
         assert client.portal.call(prune_inventories, service) == 1
         assert not (root / finished["operation_id"] / "inventory.sqlite").exists()
-        assert client.get(f"{API}/{finished['operation_id']}/series").status_code == 409
+        expired = client.get(f"{API}/{finished['operation_id']}/detection")
+        assert expired.status_code == 409 and "expired" in expired.json()["detail"]
         assert client.get(f"{API}/{finished['operation_id']}").json()["summary"][
             "inventory_expired"
         ]

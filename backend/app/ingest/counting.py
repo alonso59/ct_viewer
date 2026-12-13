@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from app.ingest.models import Item
+
 EXCLUDED = "excluded_upstream"
 
 
@@ -32,3 +34,8 @@ def split_items(statuses: Iterable[str]) -> tuple[int, int]:
         else:
             n += 1
     return n, n_excluded
+
+
+def visible_cases(items: Iterable[Item]) -> set[str]:
+    """Cases with an item not excluded upstream, as the cases list shows by default."""
+    return {i.case_id for i in items if i.status != EXCLUDED}

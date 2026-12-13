@@ -16,9 +16,6 @@ from app.core.locks import FileLock, LockHeldError
 from app.tasks.source_inventory import SourceInventory
 
 if TYPE_CHECKING:
-    pass
-
-if TYPE_CHECKING:
     from app.tasks.source_operations import SourceOperations
 
 

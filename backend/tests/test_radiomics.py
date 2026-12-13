@@ -305,7 +305,7 @@ def test_ibsi_map_covers_engine(eng: PyRadiomicsEngine) -> None:
 def _phantom(tmp: Path) -> tuple[str, str]:
     import SimpleITK as sitk
 
-    from tools.spikes.ibsi_phantom_smoke import IMAGE, MASK
+    from tools.ibsi_phantom_smoke import IMAGE, MASK
 
     paths = []
     for name, arr in (("image", IMAGE), ("mask", MASK)):

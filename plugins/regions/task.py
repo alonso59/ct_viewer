@@ -8,22 +8,14 @@ from __future__ import annotations
 
 import gzip
 import json
-import os
-import re
-import tempfile
-from pathlib import Path
 from typing import Any
 
-from plugins.protocol import Job, Outputs, SkipItem, file_values
+from plugins.protocol import Job, Outputs, SkipItem, file_values, safe_name, write_bytes_atomic
 from plugins.regions import morphology
 
 VERSION = "1.0.0"
 QC = "qc.jsonl"
 GRID_ATOL = 1e-3  # mm; the tolerance mask sets use for member affines
-
-
-def _safe(name: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("._") or "item"
 
 
 def options(settings: dict[str, Any]) -> dict[str, Any]:
@@ -40,20 +32,6 @@ def options(settings: dict[str, Any]) -> dict[str, Any]:
     if "peri" in opts["regions"] and opts["peri_outer_mm"] <= opts["peri_inner_mm"]:
         raise ValueError("The peritumoral band must end farther from the tumor than it starts")
     return opts
-
-
-def _write(path: Path, img: Any) -> None:
-    """Gzip without a timestamp, so the same input gives the same bytes."""
-    data = gzip.compress(img.to_bytes(), compresslevel=6, mtime=0)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(data)
-        os.replace(tmp, path)  # finished files are never rewritten: a new folder per run
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
 
 
 def derive_item(job: Job, item: dict[str, Any], opts: dict[str, Any]) -> tuple[Outputs, dict[str, Any]]:
@@ -117,8 +95,15 @@ def derive_item(job: Job, item: dict[str, Any], opts: dict[str, Any]) -> tuple[O
     header.set_data_dtype(np.uint8)
     header.set_slope_inter(None, None)
     assert job.output_dir is not None
-    path = job.output_dir / _safe(str(item.get("case_id") or "case")) / f"{_safe(str(item['item_id']))}_regions.nii.gz"
-    _write(path, nib.Nifti1Image(out, img.affine, header))
+    path = (
+        job.output_dir
+        / safe_name(str(item.get("case_id") or "case"))
+        / f"{safe_name(str(item['item_id']))}_regions.nii.gz"
+    )
+    # gzip without a timestamp, so the same input gives the same bytes; a new folder per run
+    write_bytes_atomic(
+        path, gzip.compress(nib.Nifti1Image(out, img.affine, header).to_bytes(), compresslevel=6, mtime=0)
+    )
     labels_written = {str(morphology.VALUES[r]): morphology.NAMES[r] for r in opts["regions"]}
     row = {"item_id": item["item_id"], "case_id": item.get("case_id"), "mask": path.name, **qc}
     return [{"kind": "mask", "path": str(path), "labels": labels_written}], row

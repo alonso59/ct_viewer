@@ -176,31 +176,90 @@ class RecycleService:
         recycle = root / RECYCLE
         if recycle.is_symlink() or not is_within(realpath(recycle), root):
             raise ValidationProblem("The recycle bin must be a directory inside the dataset")
+        resolvers = {pid: resolver}
+        indexes = {pid: self.index.load_resolved(pid).items}
         target = (
             [selected]
             if scope == "voi"
             else [
                 i
-                for i in self.index.load_resolved(pid).items
+                for i in indexes[pid]
                 if (i.case_id, i.scan_idx) == (selected.case_id, selected.scan_idx)
             ]
         )
-        images = {resolver.resolve(i.image.ref) for i in target if i.image}
+        affected = self._consumers(pid, scope, target, resolvers, indexes)
+        ids = {i.item_id for its in affected.values() for i in its}
+        public = RecyclePlan(
+            case_id=selected.case_id,
+            scan_idx=selected.scan_idx,
+            scope=scope,
+            item_ids=sorted(i.item_id for i in target),
+            recycle_bin=str(recycle),
+            n_files=0,
+            n_metadata_rows=0,
+            projects=sorted(affected),
+            token="",
+        )
+        plan = _Plan(public, root, affected, dry=dry)
+        for other, its in affected.items():
+            self._collect(plan, other, its, selected, resolvers[other])
+        for rel in (
+            "metadata.jsonl",
+            "voi_catalog.jsonl",
+            "voi/voi_catalog.jsonl",
+            "annotations.jsonl",
+        ):
+            path = root / rel
+            if path.exists():
+                if path.is_symlink() or not is_within(realpath(path), root):
+                    raise ValidationProblem("Dataset metadata escapes its root")
+                resolver.guard_for(alias).check(path)
+                self._prune_jsonl(plan, path, ids, metadata_scans(target, scope))
+        self._check_shared(plan, resolvers, indexes)
+        writable = {root, *(p.parent for p in plan.moves), *(p.parent for p in plan.writes)}
+        if any(not os.access(p, os.W_OK) for p in writable):
+            raise ValidationProblem(
+                "The dataset or related outputs are read-only. Enable write access before "
+                "recycling a scan (Docker: set DATA_MOUNT_MODE=rw and recreate the container)."
+            )
+        if len(set(plan.moves.values())) != len(plan.moves):
+            raise ValidationProblem("Two scan files map to the same recycle destination")
+        public.n_files = len(plan.moves)
+        public.n_metadata_rows = sum(len(v) for v in plan.removed.values())
+        signature = [
+            (str(p), (st := p.stat()).st_size, st.st_mtime_ns)
+            for p in sorted({*plan.moves, *plan.writes})
+        ]
+        public.token = hashlib.sha256(
+            json.dumps([public.model_dump(), signature], sort_keys=True).encode()
+        ).hexdigest()
+        return plan
+
+    def _consumers(
+        self,
+        pid: str,
+        scope: RecycleScope,
+        target: list[Item],
+        resolvers: dict[str, PathResolver],
+        indexes: dict[str, list[Item]],
+    ) -> dict[str, list[Item]]:
+        """Each active project using the target's images → its items to recycle. Fills
+        `resolvers` and `indexes` for every active project."""
+        images = {resolvers[pid].resolve(i.image.ref) for i in target if i.image}
         image_names = {p.name for p in images}
         affected = {pid: target}
         # A dataset may be open in several projects. Update every active consumer together.
-        active = [p.project_id for p in self.workspace.list(strict=True)]
-        for other in active:
+        for other in (p.project_id for p in self.workspace.list(strict=True)):
             if other == pid:
                 continue
-            other_resolver = self.workspace.resolver(other)
-            indexed = self.index.load_resolved(other).items
+            r = resolvers[other] = self.workspace.resolver(other)
+            indexed = indexes[other] = self.index.load_resolved(other).items
             matched = [
                 i
                 for i in indexed
                 if i.image
                 and PurePosixPath(i.image.ref).name in image_names
-                and other_resolver.resolve(i.image.ref) in images
+                and r.resolve(i.image.ref) in images
             ]
             if matched:
                 if scope == "voi":
@@ -230,22 +289,17 @@ class RecycleService:
                 raise ValidationProblem(
                     "An archived project uses this scan; restore that project first"
                 )
-        ids = {i.item_id for its in affected.values() for i in its}
-        public = RecyclePlan(
-            case_id=selected.case_id,
-            scan_idx=selected.scan_idx,
-            scope=scope,
-            item_ids=sorted(i.item_id for i in target),
-            recycle_bin=str(recycle),
-            n_files=0,
-            n_metadata_rows=0,
-            projects=sorted(affected),
-            token="",
-        )
-        plan = _Plan(public, root, affected, dry=dry)
+        return affected
 
-        def add(ref: str, project_id: str) -> None:
-            r = self.workspace.resolver(project_id)
+    def _collect(
+        self, plan: _Plan, project_id: str, its: list[Item], selected: Item, r: PathResolver
+    ) -> None:
+        """The project's files, outputs and metadata rows of the recycled items."""
+        scope = plan.public.scope
+        ids = {i.item_id for i in its}
+        scan_keys = metadata_scans(its, scope)
+
+        def add(ref: str) -> None:
             path = r.resolve(ref)
             if not path.exists():
                 return
@@ -253,159 +307,131 @@ class RecycleService:
                 raise ValidationProblem("Only regular scan files can be recycled")
             if path in plan.moves:
                 return
-            name = (
-                path.relative_to(root).as_posix()
-                if is_within(path, root)
-                else f"{project_id}/{parse_ref(ref).alias}/{parse_ref(ref).rel}"
-            )
+            inside = is_within(path, plan.root)
+            if inside:
+                name = path.relative_to(plan.root).as_posix()
+            else:
+                parsed = parse_ref(ref)
+                name = f"{project_id}/{parsed.alias}/{parsed.rel}"
             if RECYCLE in Path(name).parts:
                 raise ValidationProblem("A scan references files already in a recycle bin")
-            plan.moves[path] = ("files/" if is_within(path, root) else "derived_files/") + name
+            plan.moves[path] = ("files/" if inside else "derived_files/") + name
 
-        for other, its in affected.items():
-            project_ids = {i.item_id for i in its}
-            scan_keys = metadata_scans(its, scope)
-            for it in its:
-                for vol in it.volumes():
-                    add(vol.ref, other)
-                    if vol.format == "nifti":
-                        ref = vol.ref.removesuffix(".gz").removesuffix(".nii") + ".json"
-                        add(ref, other)
-                    elif vol.format == "npy":
-                        add(vol.ref + ".json", other)
-                sidecar = it.extra.get("dicom_sidecar")
-                if isinstance(sidecar, str) and sidecar:
-                    add(sidecar, other)
-            pdir = self.workspace.project_dir(other)
-            # All registered outputs, including inactive segmentation sets / older runs.
-            for run_file in sorted((pdir / "tasks/runs").glob("*/run.json")):
-                run = read_json(run_file)
-                outputs = run.get("outputs") or []
-                removed = [o for o in outputs if o.get("item_id") in project_ids]
-                for output in removed:
-                    ref = output.get("ref")
-                    if isinstance(ref, str) and ":" in ref:
-                        add(ref, other)
-                if removed:
-                    run["outputs"] = [o for o in outputs if o not in removed]
-                    plan.writes[run_file] = (
-                        json.dumps(run, ensure_ascii=False, indent=2) + "\n"
-                    ).encode()
-                    plan.removed[str(run_file)] = removed
-                out = run.get("output_dir")
-                if out:
-                    candidate = Path(out) / "metadata.jsonl"
-                    if candidate.is_file():
-                        self.workspace.project_derived_guard(other).check(candidate)
-                        self._prune_jsonl(plan, candidate, project_ids, scan_keys)
-            candidates = [pdir / "derived/runs.jsonl"]
-            for folder in ("tasks/runs", "radiomics/runs"):
-                for name in (
-                    "items.jsonl",
-                    "units.jsonl",
-                    "masks.jsonl",
-                    "annotations.jsonl",
-                    "errors.jsonl",
-                ):
-                    candidates.extend((pdir / folder).glob(f"*/{name}"))
-            for path in candidates:
-                for row in iter_jsonl(path):
-                    outputs = row.get("outputs") or [row]
-                    for output in outputs:
-                        if output.get("item_id") in project_ids:
-                            ref = output.get("ref")
-                            if isinstance(ref, str) and ":" in ref:
-                                add(ref, other)
-                self._prune_jsonl(plan, path, project_ids, scan_keys)
-            self._prune_parquet(plan, pdir / "index/variables.parquet", project_ids)
-            hashes = pdir / "index/hashes.json"
-            if hashes.is_file():
-                raw = read_json(hashes)
-                hash_refs = {v.ref for i in its for v in i.volumes()}
-                removed_hashes = {k: v for k, v in raw.get("files", {}).items() if k in hash_refs}
-                if removed_hashes:
-                    raw["files"] = {k: v for k, v in raw["files"].items() if k not in hash_refs}
-                    plan.writes[hashes] = json.dumps(raw).encode()
-                    plan.removed[str(hashes)] = list(removed_hashes.values())
-            fingerprints = {v.fp for i in its for v in i.volumes() if v.fp}
-            for cache in (pdir / "cache").glob("**/*"):
-                if cache.is_file() and any(cache.name.startswith(fp) for fp in fingerprints):
-                    if not is_within(realpath(cache), realpath(pdir / "cache")):
-                        raise ValidationProblem("Cached scan file escapes its cache directory")
-                    plan.moves[cache] = f"project_cache/{other}/{cache.relative_to(pdir / 'cache')}"
-            for folder in ("radiomics/runs", "tasks/runs"):
-                for path in (pdir / folder).glob("**/*.parquet"):
-                    self._prune_parquet(plan, path, project_ids)
-            # Events remain append-only history. Capture the relevant layer values in the audit.
-            for path in [pdir / "curation/events.jsonl", *(pdir / "events").glob("*.jsonl")]:
-                rows = [
-                    r
-                    for r in iter_jsonl(path)
-                    if r.get("item_id") in project_ids
-                    or r.get("target") in project_ids
-                    or (
-                        scope == "scan"
-                        and (
-                            r.get("target")
-                            in {selected.case_id, f"{selected.case_id}.{selected.scan_idx}"}
-                            or (
-                                r.get("case_id") == selected.case_id
-                                and str(r.get("scan_idx", selected.scan_idx)) == selected.scan_idx
-                            )
+        for it in its:
+            for vol in it.volumes():
+                add(vol.ref)
+                if vol.format == "nifti":
+                    add(vol.ref.removesuffix(".gz").removesuffix(".nii") + ".json")
+                elif vol.format == "npy":
+                    add(vol.ref + ".json")
+            sidecar = it.extra.get("dicom_sidecar")
+            if isinstance(sidecar, str) and sidecar:
+                add(sidecar)
+        pdir = self.workspace.project_dir(project_id)
+        # All registered outputs, including inactive segmentation sets / older runs.
+        for run_file in sorted((pdir / "tasks/runs").glob("*/run.json")):
+            run = read_json(run_file)
+            outputs = run.get("outputs") or []
+            removed = [o for o in outputs if o.get("item_id") in ids]
+            for output in removed:
+                ref = output.get("ref")
+                if isinstance(ref, str) and ":" in ref:
+                    add(ref)
+            if removed:
+                run["outputs"] = [o for o in outputs if o not in removed]
+                plan.writes[run_file] = (
+                    json.dumps(run, ensure_ascii=False, indent=2) + "\n"
+                ).encode()
+                plan.removed[str(run_file)] = removed
+            out = run.get("output_dir")
+            if out:
+                candidate = Path(out) / "metadata.jsonl"
+                if candidate.is_file():
+                    self.workspace.project_derived_guard(project_id).check(candidate)
+                    self._prune_jsonl(plan, candidate, ids, scan_keys)
+        candidates = [pdir / "derived/runs.jsonl"]
+        for folder in ("tasks/runs", "radiomics/runs"):
+            for name in (
+                "items.jsonl",
+                "units.jsonl",
+                "masks.jsonl",
+                "annotations.jsonl",
+                "errors.jsonl",
+            ):
+                candidates.extend((pdir / folder).glob(f"*/{name}"))
+        for path in candidates:
+            for row in iter_jsonl(path):
+                for output in row.get("outputs") or [row]:
+                    if output.get("item_id") in ids:
+                        ref = output.get("ref")
+                        if isinstance(ref, str) and ":" in ref:
+                            add(ref)
+            self._prune_jsonl(plan, path, ids, scan_keys)
+        self._prune_parquet(plan, pdir / "index/variables.parquet", ids)
+        hashes = pdir / "index/hashes.json"
+        if hashes.is_file():
+            raw = read_json(hashes)
+            hash_refs = {v.ref for i in its for v in i.volumes()}
+            removed_hashes = {k: v for k, v in raw.get("files", {}).items() if k in hash_refs}
+            if removed_hashes:
+                raw["files"] = {k: v for k, v in raw["files"].items() if k not in hash_refs}
+                plan.writes[hashes] = json.dumps(raw).encode()
+                plan.removed[str(hashes)] = list(removed_hashes.values())
+        fingerprints = {v.fp for i in its for v in i.volumes() if v.fp}
+        for cache in (pdir / "cache").glob("**/*"):
+            if cache.is_file() and any(cache.name.startswith(fp) for fp in fingerprints):
+                if not is_within(realpath(cache), realpath(pdir / "cache")):
+                    raise ValidationProblem("Cached scan file escapes its cache directory")
+                plan.moves[cache] = (
+                    f"project_cache/{project_id}/{cache.relative_to(pdir / 'cache')}"
+                )
+        for folder in ("radiomics/runs", "tasks/runs"):
+            for path in (pdir / folder).glob("**/*.parquet"):
+                self._prune_parquet(plan, path, ids)
+        # Events remain append-only history. Capture the relevant layer values in the audit.
+        scan_targets = {selected.case_id, f"{selected.case_id}.{selected.scan_idx}"}
+        for path in [pdir / "curation/events.jsonl", *(pdir / "events").glob("*.jsonl")]:
+            rows = [
+                row
+                for row in iter_jsonl(path)
+                if row.get("item_id") in ids
+                or row.get("target") in ids
+                or (
+                    scope == "scan"
+                    and (
+                        row.get("target") in scan_targets
+                        or (
+                            row.get("case_id") == selected.case_id
+                            and str(row.get("scan_idx", selected.scan_idx)) == selected.scan_idx
                         )
                     )
-                ]
-                if rows:
-                    plan.removed[str(path)] = rows
+                )
+            ]
+            if rows:
+                plan.removed[str(path)] = rows
 
-        for rel in (
-            "metadata.jsonl",
-            "voi_catalog.jsonl",
-            "voi/voi_catalog.jsonl",
-            "annotations.jsonl",
-        ):
-            path = root / rel
-            if path.exists():
-                if path.is_symlink() or not is_within(realpath(path), root):
-                    raise ValidationProblem("Dataset metadata escapes its root")
-                resolver.guard_for(alias).check(path)
-                self._prune_jsonl(plan, path, ids, metadata_scans(target, scope))
-        # Never move a volume used by an unrelated scan (including a shared segmentation).
+    @staticmethod
+    def _check_shared(
+        plan: _Plan, resolvers: dict[str, PathResolver], indexes: dict[str, list[Item]]
+    ) -> None:
+        """Never move a volume used by an unrelated scan (including a shared segmentation)."""
         moved_names = {p.name for p in plan.moves}
-        for other in active:
-            r = self.workspace.resolver(other)
-            removed_ids = {i.item_id for i in affected.get(other, [])}
-            for it in self.index.load_resolved(other).items:
+        for other, items in indexes.items():
+            removed_ids = {i.item_id for i in plan.items.get(other, [])}
+            for it in items:
                 if it.item_id in removed_ids:
                     continue
                 refs = [v.ref for v in it.volumes()]
                 if isinstance(it.extra.get("dicom_sidecar"), str):
                     refs.append(it.extra["dicom_sidecar"])
                 if any(
-                    PurePosixPath(ref).name in moved_names and r.resolve(ref) in plan.moves
+                    PurePosixPath(ref).name in moved_names
+                    and resolvers[other].resolve(ref) in plan.moves
                     for ref in refs
                 ):
                     raise ValidationProblem(
                         "A file is shared with another scan; recycle it separately"
                     )
-        writable = {root, *(p.parent for p in plan.moves), *(p.parent for p in plan.writes)}
-        if any(not os.access(p, os.W_OK) for p in writable):
-            raise ValidationProblem(
-                "The dataset or related outputs are read-only. Enable write access before "
-                "recycling a scan (Docker: set DATA_MOUNT_MODE=rw and recreate the container)."
-            )
-        if len(set(plan.moves.values())) != len(plan.moves):
-            raise ValidationProblem("Two scan files map to the same recycle destination")
-        public.n_files = len(plan.moves)
-        public.n_metadata_rows = sum(len(v) for v in plan.removed.values())
-        signature = [
-            (str(p), p.stat().st_size, p.stat().st_mtime_ns)
-            for p in sorted({*plan.moves, *plan.writes})
-        ]
-        public.token = hashlib.sha256(
-            json.dumps([public.model_dump(), signature], sort_keys=True).encode()
-        ).hexdigest()
-        return plan
 
     @staticmethod
     def _prune_jsonl(

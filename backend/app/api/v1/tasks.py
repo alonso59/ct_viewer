@@ -162,11 +162,6 @@ def estimate_progress(ctx: Ctx, eid: str) -> EstimateProgress:
     return dry_run.progress(ctx.settings.workspace_root, eid)
 
 
-@router.post("/task-estimates/{eid}/cancel", status_code=204)
-def cancel_estimate(ctx: Ctx, eid: str) -> None:
-    dry_run.cancel(ctx.settings.workspace_root, eid)
-
-
 @router.post("/task-runs", response_model=TaskRunStarted, status_code=202)
 async def start_workspace_run(
     ctx: Ctx, body: WorkspaceRunRequest, x_reviewer: Reviewer = None

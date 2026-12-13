@@ -4,7 +4,7 @@ import { useTaskRuns, useTasks } from '../../api'
 import { ProblemCard } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
-import { openTask, RADIOMICS_TASK } from './commands'
+import { listedTasks, openTask, RADIOMICS_TASK } from './commands'
 import { RunRow } from './TaskEditor'
 import './tasks.css'
 
@@ -16,7 +16,7 @@ export default function TasksView() {
   const pid = useWorkbench((s) => s.pid) ?? ''
   const { data, error, refetch } = useTasks()
   const runs = useTaskRuns(pid).data ?? []
-  const visible = (data?.tasks ?? []).filter((x) => !x.manifest.test_only || x.runner_online)
+  const visible = listedTasks(data?.tasks ?? [])
   const byKind = (k: string) => visible.filter((x) => x.manifest.kind === k)
   return (
     <div className="tasks-view">

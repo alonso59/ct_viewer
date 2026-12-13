@@ -192,7 +192,6 @@ def test_late_attempt_callbacks_cannot_regress_a_resumed_run(
                 / "attempts"
                 / (current["job_id"] if callback == "completed_progress" else old["job_id"]),
                 service.get("dicom.convert").manifest,
-                None,
             )
             if callback.endswith("progress"):
                 client.portal.call(

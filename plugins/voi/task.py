@@ -11,19 +11,16 @@ crop, `…_hu.json` holds the foreground intensity histogram. At the end, from t
 from __future__ import annotations
 
 import json
-import os
-import re
 import traceback
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from plugins.protocol import Job, Outputs, SkipItem, file_values, write_json_atomic
+from plugins.protocol import Job, Outputs, SkipItem, file_values, safe_name, write_bytes_atomic, write_json_atomic
 from plugins.voi import engine, lesions, profile
 
 VERSION = "1.1.0"
@@ -78,10 +75,6 @@ HU_COLUMNS = [
         ("p95", "95th percentile"),
     )
 ]
-
-
-def _safe(name: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("._") or "item"
 
 
 def settings_for(settings: dict[str, Any]) -> tuple[str, list[str], list[str], float, list[float]]:
@@ -141,8 +134,8 @@ def _extract(
     excluded = {str(x) for x in ov.get("exclude") or []}
     assert job.output_dir is not None
     meta = item.get("meta") or {}
-    base = _safe(str(item["item_id"]))
-    case_dir = job.output_dir / _safe(str(item.get("case_id") or "case"))
+    base = safe_name(str(item["item_id"]))
+    case_dir = job.output_dir / safe_name(str(item.get("case_id") or "case"))
     case_dir.mkdir(parents=True, exist_ok=True)
     resample = float(job.settings.get("resample_mm") or 0) or None
     keep = bool(job.settings.get("keep_labels", True))
@@ -182,6 +175,7 @@ def _extract(
             {"kind": "sidecar", "path": str(msk_out)},
             {"kind": "sidecar", "path": str(hu_out)},
         ]
+        crop = c.to_json()
         rows.append(
             {
                 "item_id": item["item_id"],
@@ -200,9 +194,9 @@ def _extract(
                 "format": "nifti",
                 "orientation": "RAS",
                 **written.geo,
-                "source_crop": c.to_json()["crop"],
-                "tight_size_mm": c.to_json()["tight_size_mm"],
-                "crop_size_mm": c.to_json()["crop_size_mm"],
+                "source_crop": crop["crop"],
+                "tight_size_mm": crop["tight_size_mm"],
+                "crop_size_mm": crop["crop_size_mm"],
                 "volume_ml": round(c.volume_ml, 2),
                 "warnings": c.warnings,
                 "side_confidence": "reviewer" if ov.get("swap") and c.side in SWAP else c.confidence,
@@ -215,12 +209,6 @@ def _extract(
     if not rows:
         raise SkipItem("every VOI of this item was excluded")
     return outputs, rows
-
-
-def _write_lines(path: Path, rows: list[dict[str, Any]]) -> None:
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-    os.replace(tmp, path)
 
 
 def lesion_table(rows: list[dict[str, Any]]) -> tuple[pa.Table, dict[str, Any]]:
@@ -280,7 +268,9 @@ def training_files(job: Job) -> None:
     prof, bins = profile.build_profile(found, job.settings, spacing)
     for les, b in zip(found, bins, strict=True):
         les["size_bin"] = b
-    _write_lines(out / "lesion_catalog.jsonl", found)
+    write_bytes_atomic(
+        out / "lesion_catalog.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in found).encode("utf-8")
+    )
     write_json_atomic(out / "sampling_profile.json", prof)
     hists = (json.loads((out / r["hu_histogram"]).read_text(encoding="utf-8")) for r in rows if r.get("hu_histogram"))
     write_json_atomic(out / "dataset_fingerprint.json", profile.build_fingerprint(rows, hists, job.settings, spacing))

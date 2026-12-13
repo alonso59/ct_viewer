@@ -13,6 +13,7 @@ from app.tasks.builtin import run_entry
 from app.tasks.dicom_execution import run_dicom_job
 from app.tasks.jobspec import JobSpecBase
 from app.tasks.models import VOLUME_OUTPUTS, PreflightRequest, TaskEstimate, TaskManifest
+from app.tasks.records import validated_settings
 from app.tasks.registry import RADIOMICS_TASK
 
 SAMPLE_ITEMS: Final = 3
@@ -41,7 +42,7 @@ class EstimateBase(JobSpecBase):
                 estimated_total_s=round(spi * n_units, 2) if spi is not None else None,
                 basis="manifest" if spi is not None else "unknown",
             )
-        settings, _ = self._settings(m, req.settings)
+        settings, _ = validated_settings(m, req.settings)
         sample_ids = pre.ready_item_ids[:SAMPLE_ITEMS]
         if not sample_ids:
             return TaskEstimate(
@@ -113,7 +114,7 @@ class EstimateBase(JobSpecBase):
         self, pid: str, m: TaskManifest, req: PreflightRequest, progress_id: str | None
     ) -> TaskEstimate:
         """A source task's estimate = its dry run: counts and storage, nothing written."""
-        settings, _ = self._settings(m, req.settings)
+        settings, _ = validated_settings(m, req.settings)
         source = self._source(req.selection)
         job_dir = dry_run.job_dir(self.settings.workspace_root, progress_id)
         t0 = time.monotonic()

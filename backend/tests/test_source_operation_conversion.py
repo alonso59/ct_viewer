@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.tasks import dicom_execution, driver, workspace_runs
+from app.tasks import dicom_execution, workspace_runs
 from app.tasks.source_inventory import SourceInventory
 from tests.test_api_ingest import ctx_of, wait
 from tests.test_source_operations_api import API, control, scanned, wait_operation
@@ -114,6 +114,7 @@ def test_retry_failed_is_fenced_idempotent_and_preserves_committed_series(
         target = plan[1]
         filename = f"{target['scan_idx']}_CT_{target['case_id']}_0000.nii.gz"
         obstacle = None
+        run_dicom_job = dicom_execution.run_dicom_job
 
         async def fail_one_commit(job: Path, **kwargs: Any) -> dict[str, Any]:
             nonlocal obstacle
@@ -122,9 +123,9 @@ def test_retry_failed_is_fenced_idempotent_and_preserves_committed_series(
                 obstacle = Path(spec["dataset_dir"]) / "nifti/.checkpoints" / filename
                 obstacle.parent.mkdir(parents=True, exist_ok=True)
                 obstacle.touch()
-            return await dicom_execution.run_dicom_job(job, **kwargs)
+            return await run_dicom_job(job, **kwargs)
 
-        monkeypatch.setattr(driver, "run_dicom_job", fail_one_commit)
+        monkeypatch.setattr(dicom_execution, "run_dicom_job", fail_one_commit)
         monkeypatch.setattr(workspace_runs, "run_dicom_job", fail_one_commit)
         assert client.post(f"{API}/{operation}/convert", json=request).status_code == 202
         first = native_run(client, operation)
@@ -268,6 +269,7 @@ def test_conversion_starts_from_the_analysed_inventory_without_walking_the_sourc
 ) -> None:
     client, settings, source, derived, record, request = planned
     changed = False
+    run_dicom_job = dicom_execution.run_dicom_job
 
     async def change_before_worker(job: Path, **kwargs: Any) -> dict[str, Any]:
         nonlocal changed
@@ -275,9 +277,9 @@ def test_conversion_starts_from_the_analysed_inventory_without_walking_the_sourc
         if not changed and spec.get("source_inventory"):
             changed = True
             write_series(source / "arrived-while-queued", patient_id="new")
-        return await dicom_execution.run_dicom_job(job, **kwargs)
+        return await run_dicom_job(job, **kwargs)
 
-    monkeypatch.setattr(driver, "run_dicom_job", change_before_worker)
+    monkeypatch.setattr(dicom_execution, "run_dicom_job", change_before_worker)
     monkeypatch.setattr(workspace_runs, "run_dicom_job", change_before_worker)
     operation = record["operation_id"]
     assert client.post(f"{API}/{operation}/convert", json=request).status_code == 202

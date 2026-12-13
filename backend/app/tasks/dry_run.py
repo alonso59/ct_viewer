@@ -1,7 +1,7 @@
 """Source-task dry runs shared by project and workspace estimates.
 
 A converter source with no DICOM, or a dry run that finds no series, is refused with the cause
-and next steps. A client may name its dry run (`progress_id`) to poll where it is and to cancel it.
+and next steps. A client may name its dry run (`progress_id`) to poll where it is.
 """
 
 from __future__ import annotations
@@ -158,10 +158,3 @@ def progress(workspace_root: Path, progress_id: str) -> EstimateProgress:
                 total=int(line.get("total") or 0),
             )
     return EstimateProgress()
-
-
-def cancel(workspace_root: Path, progress_id: str) -> None:
-    """Asks the dry run to stop between folders or series; its request then returns early."""
-    d = _named(workspace_root, progress_id)
-    if d.is_dir():
-        protocol.request_cancel(d)

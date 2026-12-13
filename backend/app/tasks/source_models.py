@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,9 +17,6 @@ from app.tasks.models import (
 from app.tasks.workspace_runs import (
     WorkspaceRun,
 )
-
-if TYPE_CHECKING:
-    pass
 
 
 class SourceImportContext(BaseModel):

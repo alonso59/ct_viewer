@@ -21,6 +21,7 @@ from app.core.fsio import atomic_write_bytes, atomic_write_json, iter_jsonl, rea
 from app.core.ids import new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.events.bus import EventBus
+from app.ingest.counting import visible_cases
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
 from app.labeling import state as labeling_state
@@ -93,7 +94,7 @@ class VariableService:
         overrides: Mapping[str, VariableOverride] | None = None,
         external: Sequence[builder.ExternalData] | None = None,
         strict: Collection[str] = (),
-    ) -> tuple[builder.Built, dict[str, list[str]]]:
+    ) -> builder.Built:
         items = self.store.load(project_id).items
         return builder.build(
             items,
@@ -186,7 +187,7 @@ class VariableService:
             events.setdefault(case_id, []).append(
                 (str(k) if k else "", float(d) if d is not None else None)
             )
-        cases = {i.case_id for i in items if i.status != "excluded_upstream"}
+        cases = visible_cases(items)
         out: list[builder.LayerData] = []
         for level in kind.levels:
             slug = labeling_state.kind_slug(level)
@@ -277,7 +278,7 @@ class VariableService:
         """Re-profile after an index rebuild or a catalog change."""
         async with self.locks(project_id):
             base = self._stored(project_id) or Catalog()
-            built, _ = await asyncio.to_thread(self._build, project_id, base)
+            built = await asyncio.to_thread(self._build, project_id, base)
             cat = self._save(project_id, built)
         self._publish(project_id)
         return cat
@@ -291,7 +292,7 @@ class VariableService:
             old = base.overrides.get(name, VariableOverride())
             merged = old.model_copy(update=patch.model_dump(exclude_unset=True, exclude_none=True))
             overrides = {**base.overrides, name: merged}
-            built, _ = await asyncio.to_thread(self._build, project_id, base, overrides=overrides)
+            built = await asyncio.to_thread(self._build, project_id, base, overrides=overrides)
             cat = self._save(project_id, built)
         self._publish(project_id)
         return cat
@@ -306,7 +307,7 @@ class VariableService:
                     errors=[{"loc": ["body", "name"], "msg": "taken"}],
                 )
             derived = [*base.derived, d]
-            built, _ = await asyncio.to_thread(
+            built = await asyncio.to_thread(
                 # only the new definition must build; existing broken ones stay listed
                 self._build,
                 project_id,
@@ -335,7 +336,7 @@ class VariableService:
                 )
             derived = [x for x in base.derived if x.name != name]
             overrides = {k: v for k, v in base.overrides.items() if k != name}
-            built, _ = await asyncio.to_thread(
+            built = await asyncio.to_thread(
                 self._build, project_id, base, derived=derived, overrides=overrides
             )
             cat = self._save(project_id, built)
@@ -373,7 +374,7 @@ class VariableService:
             taken = {v.name for v in base.variables if v.source != "derived"}
             conflicts = [c for c in columns if c in taken or c in RESERVED_NAMES]
             externals = [*self._external_data(project_id, base), ext]
-            built, _ = await asyncio.to_thread(self._build, project_id, base, external=externals)
+            built = await asyncio.to_thread(self._build, project_id, base, external=externals)
             if len(conflicts) == len(columns):
                 raise ValidationProblem(
                     "every column name is already taken",

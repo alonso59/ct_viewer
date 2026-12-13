@@ -7,7 +7,6 @@ next: records → selection → jobspec → estimate → registration → driver
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -23,6 +22,7 @@ from app.ingest.store import IndexStore
 from app.jobs.manager import JobManager
 from app.jobs.runs import RunStore
 from app.projects.service import Workspace
+from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.models import (
     RESUMABLE_TASK_RUN,
     TERMINAL_TASK_RUN,
@@ -44,12 +44,13 @@ ANNOTATIONS: Final = "annotations.jsonl"
 CANCEL_GRACE_S: Final = 30.0
 
 
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def validated_settings(m: TaskManifest, raw: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Authoritative validation: 422 with field issues, else normalized settings and their hash."""
+    norm, issues = normalize(m.settings_schema, m.defaults, raw)
+    errors = issue_errors(issues, ["body", "settings"])
+    if errors:
+        raise ValidationProblem(f"Invalid settings for {m.id}", errors=errors)
+    return norm, settings_hash(m.id, m.version, norm)
 
 
 def item_outcomes(run_dir: Path) -> dict[str, dict[str, Any]]:
@@ -72,7 +73,7 @@ def dicom_history(run_dir: Path, attempt: int) -> tuple[dict[str, dict[str, Any]
             epoch = spec.get("attempt", 1)
             if (
                 spec.get("run_id") != run_dir.name
-                or spec.get("task", {}).get("id") != "dicom.convert"
+                or spec.get("task", {}).get("id") != DICOM_CONVERT
                 or type(epoch) is not int
                 or epoch < 1
             ):
@@ -132,7 +133,6 @@ class Live:
     run_dir: Path
     job_dir: Path
     manifest: TaskManifest
-    seg_id: str | None
     done: int = 0
     registered: bool = False
     outputs: list[TaskRunOutput] = field(default_factory=list)
@@ -197,14 +197,6 @@ class TaskBase:
         if m.runtime.type == "external":
             return root / "queue" / job_id
         return root / ".scratch" / "jobs" / job_id
-
-    def _settings(self, m: TaskManifest, raw: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        """Authoritative validation: 422 with field issues, else normalized settings."""
-        norm, issues = normalize(m.settings_schema, m.defaults, raw)
-        errors = issue_errors(issues, ["body", "settings"])
-        if errors:
-            raise ValidationProblem(f"Invalid settings for {m.id}", errors=errors)
-        return norm, settings_hash(m.id, m.version, norm)
 
     def _radiomics(self) -> RadiomicsTask:
         return RadiomicsTask(self.workspace, self.store, self.jobs, self.bus, self.locks)

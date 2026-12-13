@@ -31,7 +31,7 @@ export function registerTasks() {
   })
 }
 
-export { syncTaskCommands, taskCommandId } from './commands'
+export { listedTasks, syncTaskCommands, taskCommandId } from './commands'
 
 /** Mount once per writable project: keeps the `Task: Run …` commands in step with the task list */
 export function TaskCommands() {

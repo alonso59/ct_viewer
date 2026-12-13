@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from collections import Counter
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from app.core.errors import JobConflict
 from app.sources import detect as source_detect
@@ -116,15 +116,3 @@ def patient_ids(operations: SourceOperations, operation: str) -> set[str]:
         return set()
     with SourceInventory(database, Path(record.source)) as inventory:
         return inventory.patient_ids()
-
-
-def series_page(
-    operations: SourceOperations, operation: str, limit: int, cursor: str | None
-) -> dict[str, Any]:
-    record = operations.get(operation)
-    require_inventory(record)
-    database = operations._dir(operation) / "inventory.sqlite"
-    if not database.exists():
-        return {"items": [], "total": 0, "next_cursor": None, "generation": None}
-    with SourceInventory(database, Path(record.source)) as inventory:
-        return inventory.page(limit=limit, cursor=cursor)

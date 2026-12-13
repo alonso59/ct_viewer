@@ -13,7 +13,6 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.core.errors import NotFound
 from app.plugins.models import InvalidPlugin, PluginInfo, PluginManifest, PluginStatus
 
 
@@ -57,12 +56,6 @@ class PluginRegistry:
                 self.invalid.append(
                     InvalidPlugin(path=m.id, error=f"requires unknown plugins: {missing}")
                 )
-
-    def get(self, plugin_id: str) -> PluginManifest:
-        m = self.plugins.get(plugin_id)
-        if m is None:
-            raise NotFound(f"Plugin {plugin_id!r} not found")
-        return m
 
     def task_owner(self) -> dict[str, str]:
         """Task id → owning plugin id."""

@@ -35,10 +35,10 @@ test('every view, panel tab and task has a palette command', async () => {
   }
   for (const p of registry.panelTabs) expect(registry.commands.get(`panel.show.${p.id}`), p.id).toBeDefined()
   const { api } = await import('../api')
-  const { syncTaskCommands, taskCommandId } = await import('../features/tasks')
+  const { listedTasks, syncTaskCommands, taskCommandId } = await import('../features/tasks')
   const list = await api.listTasks()
   syncTaskCommands(list.tasks)
-  const visible = list.tasks.filter((x) => !x.manifest.test_only || x.runner_online)
+  const visible = listedTasks(list.tasks)
   expect(visible.length).toBeGreaterThan(0)
   for (const x of visible) {
     const c = registry.commands.get(taskCommandId(x.manifest.id))

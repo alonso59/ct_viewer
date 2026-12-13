@@ -16,87 +16,29 @@ is left. The fixtures are synthetic (no PHI).
 from __future__ import annotations
 
 import json
-import re
-import shutil
-import tempfile
-import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlsplit
 
-REPO = Path(__file__).resolve().parents[2]
+from tools.record_dataset_projects import main as record_dataset_projects
+from tools.record_open_paging import main as record_open_paging
+from tools.record_recycle import main as record_recycle
+from tools.recording import (
+    API,
+    DEMO_PID,
+    OUT,
+    REPO,
+    Recorder,
+    app_client,
+    dump,
+    redact,
+    scratch,
+    wait_jobs,
+    wait_source_operation,
+    write,
+)
+
 FIXTURES = REPO / ".fixtures" / "synthetic"
-OUT = REPO / "frontend" / "src" / "api" / "mock" / "recorded.json"
-DEMO_PID = "01JSYNTH900PROJECT00000000"
-API = "/api/v1"
-# Paging parameters are not part of a recording's key (the replay drops them as well)
-PAGING = {"limit", "cursor"}
 AP, MK = {"X-Reviewer": "Dr. AP"}, {"X-Reviewer": "Dr. MK"}
-
-
-class Recorder:
-    def __init__(self, client: Any, *, preserve_paging: bool = False) -> None:
-        self.c = client
-        self.log: dict[str, dict[str, Any]] = {}
-        self.preserve_paging = preserve_paging
-
-    def call(
-        self,
-        method: str,
-        url: str,
-        body: Any = None,
-        headers: dict[str, str] | None = None,
-        *,
-        ok: tuple[int, ...] = (200, 201, 202, 204),
-    ) -> Any:
-        r = self.c.request(method, url, json=body, headers=headers or {})
-        if r.status_code not in ok:
-            raise SystemExit(f"record-mock: {method} {url} → {r.status_code} {r.text[:400]}")
-        data = r.json() if r.content and "json" in r.headers.get("content-type", "") else None
-        parts = urlsplit(url)
-        query = urlencode(
-            sorted(
-                (k, v) for k, v in parse_qsl(parts.query) if self.preserve_paging or k not in PAGING
-            )
-        )
-        key_body = body if method != "GET" else None
-        key = f"{method} {parts.path}?{query}#{json.dumps(key_body, sort_keys=True)}"
-        # a later call of the same request wins: GETs keep the final state of the scenario
-        self.log.pop(key, None)
-        self.log[key] = {
-            "method": method,
-            "path": parts.path,
-            "query": query,
-            "body": key_body,
-            "status": r.status_code,
-            "response": data,
-        }
-        return data
-
-    def get(self, url: str, **k: Any) -> Any:
-        sep = "&" if "?" in url else "?"
-        return self.call("GET", f"{url}{sep}limit=2000" if k.pop("paged", False) else url, **k)
-
-
-def wait_jobs(c: Any, pid: str | None = None, timeout: float = 240) -> None:
-    deadline = time.monotonic() + timeout
-    q = f"?project={pid}" if pid else ""
-    while time.monotonic() < deadline:
-        jobs = c.get(f"{API}/jobs{q}").json()
-        if all(j["status"] not in ("queued", "running") for j in jobs):
-            return
-        time.sleep(0.1)
-    raise SystemExit("record-mock: jobs did not finish in time")
-
-
-def wait_source_operation(c: Any, operation: str) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        state = c.get(f"{API}/source-operations/{operation}").json()
-        if state["status"] not in ("queued", "running", "cancelling"):
-            return
-        time.sleep(0.05)
-    raise SystemExit("record-mock: source operation did not finish")
 
 
 def scenario(rec: Recorder, data: Path, derived: Path) -> None:
@@ -386,7 +328,6 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
         raise SystemExit(
             f"record-mock: durable DICOM plan: {planned['status']} / {planned['stage']}"
         )
-    get(f"{API}/source-operations/{oid}/series")
     get(f"{API}/source-operations/{oid}/plan")
     call(
         "POST",
@@ -442,7 +383,6 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
     get(f"{P}/segmentations")
     get(f"{P}/segmentations?removed=true")
     get(f"{P}/layers")
-    get(f"{P}/annotations")
     get(f"{P}/curation/state")
     get(f"{P}/curation/queue?format=json")
     get(f"{P}/curation/events", paged=True)
@@ -465,7 +405,7 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
         for scan in d["scans"]:
             for it in scan["items"]:
                 get(f"{P}/items/{it['item_id']}")
-    # Folder browser and source detection over the fixtures
+    # Folder browser over the fixtures
     call("POST", f"{API}/fs/list", {"path": None, "role": "source"})
     for sub in ("", "Dataset900", "Dataset900/nifti", "dicom"):
         call(
@@ -473,104 +413,41 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
             f"{API}/fs/list",
             {"path": str(data / sub) if sub else str(data), "role": "source"},
         )
-    call("POST", f"{API}/sources/detect", {"path": root})
-
-
-def dump(v: Any) -> str:
-    return json.dumps(v, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
-
-
-def redact(
-    text: str,
-    pid: str,
-    data: Path,
-    workspace: Path,
-    derived: Path,
-    plugins: Path,
-    *,
-    data_alias: str = "/data",
-) -> str:
-    builtin = REPO / "plugins"
-    pairs = (
-        (derived, "/derived"),
-        (workspace, "/workspace"),
-        (plugins, "/plugins"),
-        (builtin, "/app/plugins"),
-        (data, data_alias),
-    )
-    for real, alias in pairs:
-        for form in sorted({str(real), str(real.resolve())}, key=len, reverse=True):
-            text = text.replace(form, alias)
-    text = text.replace(pid, DEMO_PID).replace("http://testserver", "http://localhost")
-    left = re.findall(
-        r"(?:/Users/|/Volumes/|/home/|/private/|/tmp/|/var/folders/)[^\"]{0,60}", text
-    )
-    if left:
-        raise SystemExit(f"record-mock: absolute host paths left after redaction: {left[:3]}")
-    return text
 
 
 def main() -> None:
     if not (FIXTURES / "expected.json").exists():
         raise SystemExit("record-mock: run `make fixtures` first (.fixtures/synthetic)")
-    from fastapi.testclient import TestClient
-
-    from app.config import Settings
-    from app.main import create_app
-
-    tmp = Path(tempfile.mkdtemp(prefix="rw-record-"))
-    try:
-        workspace, derived, plugins = tmp / "workspace", tmp / "derived", tmp / "plugins"
-        derived.mkdir()
-        plugins.mkdir()
+    with scratch("rw-record-") as s:
         # External manifests used by the mock: CI threshold plus the shipped nnU-Net task.
-        (plugins / "threshold").symlink_to(REPO / "plugins" / "threshold")
-        (plugins / "nnunet").symlink_to(REPO / "plugins" / "nnunet")
-        settings = Settings(
-            dicom_memory_mb=1024,
-            workspace_root=workspace,
-            allowed_data_roots=str(FIXTURES.resolve()),
-            allowed_derived_roots=str(derived.resolve()),
-            plugins_root=plugins,
-            job_workers=2,
-            _env_file=None,  # type: ignore[call-arg]
-        )
-        with TestClient(create_app(settings, inline_jobs=True)) as client:
+        (s.plugins / "threshold").symlink_to(REPO / "plugins" / "threshold")
+        (s.plugins / "nnunet").symlink_to(REPO / "plugins" / "nnunet")
+        data = str(FIXTURES.resolve())
+        with app_client(s, allowed_data_roots=data, dicom_memory_mb=1024, job_workers=2) as client:
             rec = Recorder(client)
-            scenario(rec, FIXTURES.resolve(), derived.resolve())
+            scenario(rec, FIXTURES.resolve(), s.derived.resolve())
             pid = next(
                 e["response"]["project_id"]
                 for e in rec.log.values()
                 if e["method"] == "POST" and e["path"] == f"{API}/projects"
             )
             version = client.get(f"{API}/health").json().get("version")
-        head = {
-            "format": 1,
-            "note": "Written by `make record-mock` (backend/tools/record_mock.py); do not edit.",
-            "backend_version": version,
-            "project_id": DEMO_PID,
-        }
-        # one exchange per line keeps re-recordings reviewable in a diff
-        rows = ",\n".join(dump(e) for e in rec.log.values())
-        text = f'{dump(head)[:-1]},"exchanges":[\n{rows}\n]}}'
-
-        OUT.write_text(
-            redact(text, pid, FIXTURES, workspace, derived, plugins) + "\n", encoding="utf-8"
+        exchanges = json.loads(
+            redact(dump(list(rec.log.values())), pid, FIXTURES, s.workspace, s.derived, s.plugins)
         )
-        kib = OUT.stat().st_size // 1024
-        print(f"record-mock: {len(rec.log)} exchanges → {OUT.relative_to(REPO)} ({kib} KiB)")
-        # Recycling needs its own disposable source dataset; the demo fixtures stay immutable.
-        from tools.record_recycle import main as record_recycle
-
-        record_recycle()
-        from tools.record_dataset_projects import main as record_dataset_projects
-
-        record_dataset_projects()
-        from tools.record_open_paging import main as record_open_paging
-
-        record_open_paging()
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    head = {
+        "format": 1,
+        "note": "Written by `make record-mock` (backend/tools/record_mock.py); do not edit.",
+        "backend_version": version,
+        "project_id": DEMO_PID,
+    }
+    write(head, exchanges)
+    kib = OUT.stat().st_size // 1024
+    print(f"record-mock: {len(rec.log)} exchanges → {OUT.relative_to(REPO)} ({kib} KiB)")
+    # Recycling needs its own disposable source dataset; the demo fixtures stay immutable.
+    record_recycle()
+    record_dataset_projects()
+    record_open_paging()
 
 
 if __name__ == "__main__":

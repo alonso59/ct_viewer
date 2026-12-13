@@ -1,4 +1,4 @@
-"""TST-15 sources (SRC-01..12): formats, detect (API-19), `nifti-files` adapter, single-file
+"""TST-15 sources (SRC-01..12): formats, detection (API-69), `nifti-files` adapter, single-file
 import, identity registry stability, Open mode (API-07/08), refusal `actions[]`; and the
 NumPy half of TST-13 (xyz/zyx marker at the expected RAS mm)."""
 
@@ -15,6 +15,7 @@ import nibabel as nib
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -28,6 +29,7 @@ from app.sources.identity import IdentityRegistry, slug
 from app.sources.nifti_files import NiftiOptions, plan
 from tests.test_api_ingest import ctx_of, pages, wait
 from tests.test_contract import assert_problem
+from tests.test_source_operations_api import wait_operation
 
 API = "/api/v1"
 
@@ -107,8 +109,22 @@ def test_classify(tmp_path: Path) -> None:
     assert formats.classify(tmp_path / "a.npz") is None
 
 
+def detect(client: TestClient, path: Path) -> Response:
+    """Candidate adapters for `path`, read from a completed discovery operation."""
+    key = hashlib.sha256(str(path).encode()).hexdigest()[:32]
+    created = client.post(
+        f"{API}/source-operations",
+        json={"path": str(path), "purpose": "discover", "idempotency_key": f"detect-{key}"},
+    )
+    if created.status_code != 202:
+        return created
+    oid = created.json()["operation_id"]
+    wait_operation(client, oid)
+    return client.get(f"{API}/source-operations/{oid}/detection")
+
+
 def test_detect_folder_file_and_refusal(sclient: TestClient, src: Path, fixtures_src: Path) -> None:
-    r = sclient.post(f"{API}/sources/detect", json={"path": str(src)})
+    r = detect(sclient, src)
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["kind"] == "folder" and body["counts"]["nifti"] == 5
@@ -116,24 +132,24 @@ def test_detect_folder_file_and_refusal(sclient: TestClient, src: Path, fixtures
     assert [c["adapter"] for c in body["candidates"]] == ["nifti-files", "open"]
     assert body["candidates"][0]["confidence"] == "high"
     one = src / "other" / "loose scan.nii"
-    body = sclient.post(f"{API}/sources/detect", json={"path": str(one)}).json()
+    body = detect(sclient, one).json()
     assert body["kind"] == "file" and body["root"] == str(one.parent)
     assert body["candidates"][0]["options"] == {"include": ["loose scan.nii"]}
     (src / "empty").mkdir()
     (src / "empty" / "a.txt").write_text("x")
-    r = sclient.post(f"{API}/sources/detect", json={"path": str(src / "empty")})
+    r = detect(sclient, src / "empty")
     assert_problem(r, "unsupported-format")
     assert r.json()["actions"] == ["choose_another_path"] and "1 .txt" in r.json()["detail"]
-    assert_problem(sclient.post(f"{API}/sources/detect", json={"path": "/"}), "path-outside-root")
+    assert_problem(detect(sclient, Path("/")), "path-outside-root")
     dcm = src / "d" / "IM1"
     dcm.parent.mkdir()
     dcm.write_bytes(next((fixtures_src / "dicom").rglob("*.dcm")).read_bytes())
-    cand = sclient.post(f"{API}/sources/detect", json={"path": str(dcm)}).json()["candidates"][0]
+    cand = detect(sclient, dcm).json()["candidates"][0]
     assert cand["adapter"] == "dicom.convert"
 
 
 def test_detect_prefers_metadata_v1(client: TestClient, data_root: Path) -> None:
-    body = client.post(f"{API}/sources/detect", json={"path": str(data_root)}).json()
+    body = detect(client, data_root).json()
     assert [c["adapter"] for c in body["candidates"]][:2] == ["metadata-v1", "nifti-files"]
     assert body["candidates"][1]["confidence"] == "low"
 
@@ -553,7 +569,7 @@ def test_collisions_are_refused_with_the_folder_pattern(
     assert_problem(r, "validation")
     assert r.json()["actions"] == [f"use_pattern:{FOLDER_PATTERN}"]
     assert "collapse into one item" in r.json()["detail"]
-    body = sclient.post(f"{API}/sources/detect", json={"path": str(per_case)}).json()
+    body = detect(sclient, per_case).json()
     assert body["candidates"][0]["sample"][0] == "ImageTr/P_001/ct.nii.gz"
 
 

@@ -1,6 +1,5 @@
 """Each dashboard view has its own route so request and response bodies are typed in OpenAPI;
-an unknown view is `not-found`. Views read an analysis table; the radiomics-run paths of the
-same views stay as unlisted aliases."""
+an unknown view is `not-found`. Views read an analysis table."""
 
 from __future__ import annotations
 
@@ -44,17 +43,10 @@ from app.core.errors import NotFound
 
 router = APIRouter(tags=["dashboard"])
 VIEWS = "/projects/{pid}/tables/{tid}/views"
-RUN_VIEWS = "/projects/{pid}/radiomics/runs/{tid}/views"
 
 
 def view_route(slug: str, model: Any) -> Callable[[Any], Any]:
-    """Register a view under the table path and, unlisted, under the radiomics-run path."""
-
-    def register(fn: Any) -> Any:
-        router.post(f"{RUN_VIEWS}/{slug}", response_model=model, include_in_schema=False)(fn)
-        return router.post(f"{VIEWS}/{slug}", response_model=model)(fn)
-
-    return register
+    return router.post(f"{VIEWS}/{slug}", response_model=model)
 
 
 def dashboard(ctx: Ctx) -> DashboardService:
@@ -152,7 +144,6 @@ async def phase_side_consistency(
     return await dashboard(ctx).view(pid, tid, body, vw.consistency)
 
 
-@router.post(RUN_VIEWS + "/{view}", include_in_schema=False)
 @router.post(VIEWS + "/{view}", include_in_schema=False)
 async def unknown_view(pid: str, tid: str, view: str) -> None:
     raise NotFound(f"Unknown view {view!r}")

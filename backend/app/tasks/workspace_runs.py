@@ -13,7 +13,6 @@ and an import registers its annotations as an analyzer run of the project.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import os
 import re
 import shutil
@@ -37,10 +36,11 @@ from app.jobs.manager import JobManager
 from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import dry_run, protocol
 from app.tasks.builtin import run_entry
-from app.tasks.dicom_bytes import progress_fields
-from app.tasks.dicom_execution import attempt_cleaned, run_dicom_job
+from app.tasks.dicom_bytes import progress_fields, stage_fields
+from app.tasks.dicom_execution import attempt_cleaned, launched, run_dicom_job
 from app.tasks.dicom_phase import PhaseRuns
 from app.tasks.dicom_resources import require_pixel_budget
+from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.jobspec import bind_inventory, inventory_spec
 from app.tasks.models import (
     RESUMABLE_TASK_RUN,
@@ -55,9 +55,8 @@ from app.tasks.models import (
     TaskRunStatus,
     TaskSelection,
 )
-from app.tasks.records import dicom_history
+from app.tasks.records import dicom_history, validated_settings
 from app.tasks.registry import Registry
-from app.tasks.schema import normalize, settings_hash
 
 WORKSPACE_JOBS: Final = "_workspace"  # JobManager project key of workspace task jobs
 DATASETS: Final = "_datasets"
@@ -144,17 +143,6 @@ class WorkspaceTasks:
         if not info.available or m.runtime.type != "builtin" or m.input != "source":
             raise ValidationProblem(f"{m.id} cannot run as a workspace task")
         return m
-
-    def _settings(self, m: TaskManifest, raw: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        norm, issues = normalize(m.settings_schema, m.defaults, raw)
-        errors = [
-            {"loc": ["body", "settings", *i.loc], "msg": i.msg, "type": i.rule}
-            for i in issues
-            if i.severity == "error"
-        ]
-        if errors:
-            raise ValidationProblem(f"Invalid settings for {m.id}", errors=errors)
-        return norm, settings_hash(m.id, m.version, norm)
 
     def _source(self, sel: TaskSelection) -> Path:
         if not sel.source:
@@ -253,7 +241,7 @@ class WorkspaceTasks:
             "timing_destination": str(self.settings.derived_roots[0])
             if self.settings.derived_roots
             else None,
-            **({"dicom_process_protocol": 1} if m.id == "dicom.convert" else {}),
+            **({"dicom_process_protocol": 1} if m.id == DICOM_CONVERT else {}),
         }
 
     def source_estimate_spec(
@@ -264,7 +252,7 @@ class WorkspaceTasks:
         scratch: Path,
     ) -> dict[str, Any]:
         manifest = self._manifest(task_id)
-        normalized, _ = self._settings(manifest, settings)
+        normalized, _ = validated_settings(manifest, settings)
         return self._spec(manifest, normalized, Path(source), scratch / "out")
 
     async def estimate(
@@ -272,7 +260,7 @@ class WorkspaceTasks:
     ) -> TaskEstimate:
         """The dry run without a project: counts and storage, nothing written."""
         m = self._manifest(task_id)
-        settings, _ = self._settings(m, req.settings)
+        settings, _ = validated_settings(m, req.settings)
         source = self._source(req.selection)
         job_dir = dry_run.job_dir(self.settings.workspace_root, progress_id)
         t0 = time.monotonic()
@@ -283,7 +271,7 @@ class WorkspaceTasks:
                 job_dir, {**spec, "job_id": job_dir.name, "run_id": "estimate", "mode": "estimate"}
             )
             assert m.runtime.entry is not None
-            if m.id == "dicom.convert":
+            if m.id == DICOM_CONVERT:
                 await run_dicom_job(
                     job_dir, workspace=self.settings.workspace_root, settings=self.settings
                 )
@@ -309,9 +297,9 @@ class WorkspaceTasks:
     ) -> TaskRunStarted:
         m = self._manifest(req.task_id)
         who = reviewer_stamp.optional(reviewer)
-        settings, shash = self._settings(m, req.settings)
+        settings, shash = validated_settings(m, req.settings)
         if run_id is not None:
-            if not is_ulid(run_id) or m.id != "dicom.convert":
+            if not is_ulid(run_id) or m.id != DICOM_CONVERT:
                 raise JobConflict("Reserved run identity is invalid")
             reserved = self._runs_dir(self._plugin(m)) / run_id
             if (reserved / "run.json").exists():
@@ -334,7 +322,7 @@ class WorkspaceTasks:
         if self.jobs.active(WORKSPACE_JOBS, "task", m.id) is not None:
             raise JobConflict(f"A {m.id} workspace run is already active")
         base = self.dataset_parent(req.destination, source)
-        if m.id == "dicom.convert":
+        if m.id == DICOM_CONVERT:
             require_pixel_budget(self.settings)
         # never the source folder's name: DICOM folders are often patient names
         stem = dataset_name(req.name or default_dataset_name())
@@ -362,30 +350,39 @@ class WorkspaceTasks:
             settings_hash=shash,
             job_id=job_id,
             phase_run_id=new_ulid()
-            if m.id == "dicom.convert" and settings.get("phase_analyzer", True)
+            if m.id == DICOM_CONVERT and settings.get("phase_analyzer", True)
             else None,
         )
         job_dir = (
             run_dir / "attempts" / job_id
-            if m.id == "dicom.convert"
+            if m.id == DICOM_CONVERT
             else self.settings.workspace_root / ".scratch" / "jobs" / job_id
         )
-        if m.id == "dicom.convert":
+        if m.id == DICOM_CONVERT:
             atomic_write_json(job_dir / "reserved.json", {"attempt": 1})
         self._write(run_dir, run)
         self.phase_runs.prepare(None, run)
         bind_inventory(run_dir, self.settings.workspace_root, source_inventory)
         out.mkdir(parents=True)
+        self._dispatch(
+            m, run_dir, run, source, job_dir, {"resume": {"skip": []}, "batch": {"size": 1}}
+        )
+        return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
+
+    def _dispatch(
+        self, m: TaskManifest, run_dir: Path, run: WorkspaceRun, source: Path, job_dir: Path,
+        attempt_spec: dict[str, Any],
+    ) -> None:  # fmt: skip
+        """Write the attempt's job.json and queue its driver."""
         protocol.write_job(
             job_dir,
             {
-                **self._spec(m, settings, source, out),
+                **self._spec(m, run.settings, source, Path(run.dataset_dir)),
                 **inventory_spec(run_dir, self.settings.workspace_root),
-                "job_id": job_id,
-                "run_id": rid,
+                "job_id": job_dir.name,
+                "run_id": run.run_id,
                 "mode": "run",
-                "resume": {"skip": []},
-                "batch": {"size": 1},
+                **attempt_spec,
                 "analysis_state": str(run_dir / "phase-analyzer"),
                 "phase_run_id": run.phase_run_id,
                 "phase_cancel": str(
@@ -404,41 +401,30 @@ class WorkspaceTasks:
 
         async def on_finish(info: JobInfo) -> str | None:
             self._finish(run_dir, job_dir, info)
-            return rid
+            return run.run_id
 
         self.jobs.submit(
             JobSpec(
                 project_id=WORKSPACE_JOBS, kind="task", units=[], driver=driver,
-                on_finish=on_finish, ref=rid, job_id=job_id, key=m.id,
+                on_finish=on_finish, ref=run.run_id, job_id=job_dir.name, key=m.id,
             )
         )  # fmt: skip
-        return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
 
     async def _drive(self, h: JobHandle, m: TaskManifest, run_dir: Path, job_dir: Path) -> None:
         run = self._read(run_dir)
         run.status, run.started_at = "running", utc_now()
         run.progress = {"done": 0, "total": 0}
-        if m.id == "dicom.convert":
+        if m.id == DICOM_CONVERT:
             run.cleanup_verified = False
         self._write(run_dir, run)
         tail = protocol.Tail(job_dir / protocol.PROGRESS)
         assert m.runtime.entry is not None
-        fut = asyncio.ensure_future(
-            run_dicom_job(
-                job_dir,
-                workspace=self.settings.workspace_root,
-                settings=self.settings,
-                cancelled=lambda: h.stopped,
-            )
-            if m.id == "dicom.convert"
-            else h.run_in_worker(run_entry, m.runtime.entry, str(job_dir))
-        )
         done = total = 0
         stage: dict[str, int | str] = {}
         byte_progress: dict[str, int] = {}
         resource_wait: TaskResourceWait | None = None
         cancel_sent = False
-        try:
+        async with launched(h, m, job_dir, self.settings) as fut:
             while True:
                 lines = tail.read()
                 staged = False
@@ -448,10 +434,10 @@ class WorkspaceTasks:
                         total = int(line.get("n") or 0)
                         h.set_total(total)
                     elif line.get("t") == "item":
-                        if m.id != "dicom.convert" or line.get("status") == "ok":
+                        if m.id != DICOM_CONVERT or line.get("status") == "ok":
                             done += 1
                         h.set_done(done)
-                    elif line.get("t") == "bytes" and m.id == "dicom.convert":
+                    elif line.get("t") == "bytes" and m.id == DICOM_CONVERT:
                         byte_progress = progress_fields(line)
                     elif line.get("t") == "conversion_time":
                         conversion_time = ConversionTimeEstimate.model_validate(line["estimate"])
@@ -461,11 +447,7 @@ class WorkspaceTasks:
                             resource_wait = TaskResourceWait.model_validate(line["resource_wait"])
                         elif line.get("stage") == "admitted":
                             resource_wait = None
-                        stage = {
-                            "stage": str(line.get("stage") or ""),
-                            "stage_done": int(line.get("done") or 0),
-                            "stage_total": int(line.get("total") or 0),
-                        }
+                        stage = stage_fields(line)
                 # Nothing new on the progress tail leaves run.json as it is: no read, no write.
                 if lines:
                     run = self._read(run_dir)
@@ -493,18 +475,13 @@ class WorkspaceTasks:
                     protocol.request_cancel(job_dir)
                     cancel_sent = True
                 await asyncio.sleep(POLL_S)
-        finally:
-            if m.id == "dicom.convert" and not fut.done():
-                fut.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await fut
         res = fut.result() or {}
         if int(res.get("exit_code", 1)) != 0 and protocol.read_result(job_dir) is None:
             raise RuntimeError(protocol.log_tail(job_dir)[-500:] or "task failed")
 
     def _finish(self, run_dir: Path, job_dir: Path, info: JobInfo) -> None:
         run = self._read(run_dir)
-        if run.task.id == "dicom.convert" and run.job_id != job_dir.name:
+        if run.task.id == DICOM_CONVERT and run.job_id != job_dir.name:
             return
         result = protocol.read_result(job_dir) or {}
         if result.get("conversion_time"):
@@ -520,13 +497,13 @@ class WorkspaceTasks:
             status = result["status"]
         else:
             status = "completed"
-        if run.task.id == "dicom.convert":
+        if run.task.id == DICOM_CONVERT:
             run.cleanup_verified = attempt_cleaned(job_dir, run.attempts)
             self.phase_runs.finish(None, run, job_dir, result)
             if not run.cleanup_verified:
                 status = "cleanup_pending"
         counts = result.get("estimate") if isinstance(result.get("estimate"), dict) else {}
-        if run.task.id == "dicom.convert" and not counts:
+        if run.task.id == DICOM_CONVERT and not counts:
             self._recover_counts(run_dir, run)
         else:
             run.counts = {k: int(v) for k, v in (counts or {}).items() if isinstance(v, int)}
@@ -536,7 +513,7 @@ class WorkspaceTasks:
             status, run.error = "failed", run.error or "No DICOM series found in the source"
         run.status, run.finished_at = status, utc_now()
         self._write(run_dir, run)
-        if run.task.id != "dicom.convert":
+        if run.task.id != DICOM_CONVERT:
             shutil.rmtree(job_dir, ignore_errors=True)
 
     def _recover_counts(self, run_dir: Path, run: WorkspaceRun) -> None:
@@ -563,7 +540,7 @@ class WorkspaceTasks:
     def _load(self, run_dir: Path) -> WorkspaceRun:
         """The record, marked interrupted when its conversion job is gone."""
         run = self._read(run_dir)
-        if run.task.id == "dicom.convert" and run.status not in TERMINAL_TASK_RUN:
+        if run.task.id == DICOM_CONVERT and run.status not in TERMINAL_TASK_RUN:
             try:
                 self.jobs.get(str(run.job_id))
             except NotFound:
@@ -604,7 +581,7 @@ class WorkspaceTasks:
                 return TaskRunStarted(run_id=rid, job_id=run.job_id, status=run.status)
         if expected_attempt is not None and run.attempts != expected_attempt:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
-        if run.task.id != "dicom.convert":
+        if run.task.id != DICOM_CONVERT:
             raise JobConflict("This workspace task does not support durable resume")
         require_pixel_budget(self.settings)
         if run.status not in RESUMABLE_TASK_RUN or not run.cleanup_verified:
@@ -639,44 +616,16 @@ class WorkspaceTasks:
         run.job_id, run.status, run.error, run.finished_at = job_id, "queued", None, None
         self._write(run_dir, run)
         self.phase_runs.prepare(None, run)
-        protocol.write_job(
+        self._dispatch(
+            manifest,
+            run_dir,
+            run,
+            source,
             job,
             {
-                **self._spec(manifest, run.settings, source, Path(run.dataset_dir)),
-                **inventory_spec(run_dir, self.settings.workspace_root),
-                "job_id": job_id,
-                "run_id": rid,
-                "mode": "run",
                 "attempt": run.attempts,
                 **({"retry_item_ids": retry_item_ids} if retry_item_ids is not None else {}),
-                "analysis_state": str(run_dir / "phase-analyzer"),
-                "phase_run_id": run.phase_run_id,
-                "phase_cancel": str(
-                    self.settings.workspace_root
-                    / "plugins/analyzers/runs"
-                    / run.phase_run_id
-                    / protocol.CANCEL
-                )
-                if run.phase_run_id
-                else None,
             },
-        )
-
-        async def finish(info: JobInfo) -> str:
-            self._finish(run_dir, job, info)
-            return rid
-
-        self.jobs.submit(
-            JobSpec(
-                project_id=WORKSPACE_JOBS,
-                kind="task",
-                units=[],
-                ref=rid,
-                job_id=job_id,
-                key=run.task.id,
-                driver=lambda handle: self._drive(handle, manifest, run_dir, job),
-                on_finish=finish,
-            )
         )
         return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
 
@@ -694,7 +643,7 @@ class WorkspaceTasks:
         if expected_attempt is not None and run.attempts != expected_attempt:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
         if run.job_id and run.status in ("queued", "running", "waiting_for_resources"):
-            if run.task.id == "dicom.convert":
+            if run.task.id == DICOM_CONVERT:
                 protocol.request_cancel(run_dir / "attempts" / run.job_id)
                 run.status = "cancelling"
                 self._write(run_dir, run)
@@ -749,7 +698,7 @@ def write_imported_run(run_dir: Path, meta: dict[str, Any], rows: list[dict[str,
     now = utc_now()
     rec = TaskRunRecord(
         run_id=run_dir.name,
-        task=TaskRef(id=str(task.get("id") or "dicom.convert"),
+        task=TaskRef(id=str(task.get("id") or DICOM_CONVERT),
                      version=str(task.get("version") or ""), manifest_hash=""),
         name=f"Dataset {meta.get('name', '')}".strip(),
         status="completed",

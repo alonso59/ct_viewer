@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.deps import Ctx
 from app.context import AppContext
-from app.plugins.models import PluginInfo, PluginList
+from app.plugins.models import PluginList
 from app.plugins.registry import StatusInputs, status_of
 from app.tasks import registry as tasks_registry
 
@@ -38,8 +38,3 @@ def list_plugins(ctx: Ctx, project: str | None = None) -> PluginList:
         plugins=[status_of(m, inputs) for m in ctx.plugins.listed()],
         invalid=list(ctx.plugins.invalid),
     )
-
-
-@router.get("/plugins/{plugin_id}", response_model=PluginInfo)
-def get_plugin(ctx: Ctx, plugin_id: str, project: str | None = None) -> PluginInfo:
-    return status_of(ctx.plugins.get(plugin_id), _inputs(ctx, project))

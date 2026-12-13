@@ -5,7 +5,6 @@ finish the run record.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 import logging
 import shutil
@@ -22,9 +21,8 @@ from app.ingest.models import Item
 from app.ingest.segsets import record_masks
 from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import control, protocol, registry
-from app.tasks.builtin import run_entry
-from app.tasks.dicom_bytes import progress_fields
-from app.tasks.dicom_execution import attempt_cleaned, run_dicom_job
+from app.tasks.dicom_bytes import progress_fields, stage_fields
+from app.tasks.dicom_execution import attempt_cleaned, launched
 from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.identity import committed_outputs
 from app.tasks.jobspec import inventory_spec
@@ -160,7 +158,6 @@ class DriverBase(RegistrationBase):
             run_dir,
             job_dir,
             m,
-            rec.selection.seg_id,
             output_dir=rec.output_dir,
             target_seg=target_seg
             if isinstance(target_seg, str) and target_seg
@@ -323,40 +320,27 @@ class DriverBase(RegistrationBase):
         tail = protocol.Tail(live.job_dir / protocol.PROGRESS)
         await self._set_status(live, "running")
         dicom = live.manifest.id == DICOM_CONVERT
-        fut = asyncio.ensure_future(
-            run_dicom_job(
-                live.job_dir,
-                workspace=self.settings.workspace_root,
-                settings=self.settings,
-                cancelled=lambda: h.stopped,
-            )
-            if dicom
-            else h.run_in_worker(run_entry, live.manifest.runtime.entry, str(live.job_dir))
-        )
         stop_at: float | None = None
         try:
-            while True:
-                await self._on_lines(live, tail.read())
-                h.set_done(live.done)
-                if fut.done():
-                    break
-                if h.stopped:
-                    if not live.cancel_sent:
-                        protocol.request_cancel(live.job_dir)
-                        live.cancel_sent = True
-                        stop_at = time.monotonic()
-                    elif (
-                        not dicom
-                        and stop_at is not None
-                        and time.monotonic() - stop_at > CANCEL_GRACE_S
-                    ):
+            async with launched(h, live.manifest, live.job_dir, self.settings) as fut:
+                while True:
+                    await self._on_lines(live, tail.read())
+                    h.set_done(live.done)
+                    if fut.done():
                         break
-                await asyncio.sleep(POLL_S)
+                    if h.stopped:
+                        if not live.cancel_sent:
+                            protocol.request_cancel(live.job_dir)
+                            live.cancel_sent = True
+                            stop_at = time.monotonic()
+                        elif (
+                            not dicom
+                            and stop_at is not None
+                            and time.monotonic() - stop_at > CANCEL_GRACE_S
+                        ):
+                            break
+                    await asyncio.sleep(POLL_S)
         finally:
-            if dicom and not fut.done():
-                fut.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await fut
             if fut.done() and not fut.cancelled():
                 exit_code = int((fut.result() or {}).get("exit_code", 1))
                 if exit_code != 0 and protocol.read_result(live.job_dir) is None:
@@ -497,11 +481,7 @@ class DriverBase(RegistrationBase):
                 elif stage == "waiting_for_resources":
                     await self._set_status(live, "waiting_for_resources")
                     resource_wait = line.get("resource_wait")
-                stage_progress.update(
-                    stage=str(stage or ""),
-                    stage_done=int(line.get("done") or 0),
-                    stage_total=int(line.get("total") or 0),
-                )
+                stage_progress.update(stage_fields(line))
         if masks and not live.registered:
             await self._register_set(live, masks)
         async with self.locks(live.pid):
@@ -558,13 +538,6 @@ class DriverBase(RegistrationBase):
                     if k in ids or v["status"] == "skipped" or rec.task.id == DICOM_CONVERT
                 }
             n = Counter(v["status"] for v in outcomes.values())
-            rec.counts = TaskRunCounts(
-                items=len(rec.item_ids),
-                ok=n["ok"],
-                failed=n["failed"],
-                skipped=n["skipped"],
-                pending=max(0, len(rec.item_ids) - sum(n.values())),
-            )
             if rec.task.id == DICOM_CONVERT:
                 counts = (result or {}).get("estimate", {})
                 rec.counts = TaskRunCounts(
@@ -576,6 +549,14 @@ class DriverBase(RegistrationBase):
                     pending=int(
                         counts.get("pending", max(0, selected_total - n["ok"] - n["failed"]))
                     ),
+                )
+            else:
+                rec.counts = TaskRunCounts(
+                    items=len(rec.item_ids),
+                    ok=n["ok"],
+                    failed=n["failed"],
+                    skipped=n["skipped"],
+                    pending=max(0, len(rec.item_ids) - sum(n.values())),
                 )
             status: TaskRunStatus
             if info.status == "cancelled":
