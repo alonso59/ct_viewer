@@ -24,7 +24,7 @@ Depends: ADR-0002, ADR-0004, ADR-0005, ADR-0014, ADR-0015, ADR-0019, ADR-0020, A
 | PRJ-08 | Export a project bundle (`.zip` of the project folder without `cache/`, and never image data or DICOM sidecars, NFR-17). | S |
 | PRJ-09 | Import a bundle; the relink dialog opens if any alias fails to resolve. | S |
 | PRJ-10 | Everything under `index/` and `cache/` is derived and rebuildable; deleting `cache/` is always safe. | M |
-| PRJ-11 | `format_version` is checked on open; older versions migrate forward with a backup copy of `project.json` (§Migration 1 → 2). | M |
+| PRJ-11 | `format_version` is checked on open; older versions migrate forward with a backup copy of `project.json` (§Migration 1 → 2). `workspace.json` has its own `format_version` (1, unchanged since v3): a release refuses a newer or unknown one at start and leaves the file untouched, so the release that wrote it still opens it; the change that first bumps it adds the migration, which keeps `workspace.json.v1.bak` first. | M |
 | PRJ-13 | A project may register one `derived` root (alias `DERIVED`), chosen by the user inside `ALLOWED_DERIVED_ROOTS`; tasks that write volumes require it and ask for it on first use (ADR-0014). | M |
 | PRJ-12 | *Superseded by PRJ-16 (ADR-0019).* Study presets chosen at creation. | — |
 | PRJ-14 | A project is neutral: "New project" asks for a name and an optional `default_modality` (`CT` default, `MR`, `mixed`), which only sets the viewer default for items without a modality (VW-05). | M |
@@ -130,7 +130,7 @@ Depends: ADR-0002, ADR-0004, ADR-0005, ADR-0014, ADR-0015, ADR-0019, ADR-0020, A
 | File kind | Rule |
 |---|---|
 | `*.json` | Write to a temp file in the same dir, `fsync`, then atomic `rename` and sync the containing directory; keep `.bak` of previous version for `project.json` |
-| `*.jsonl` (append-only) | Only the API process appends; one JSON object per line, `\n`-terminated, flushed per write |
+| `*.jsonl` (append-only) | Only the API process appends; one JSON object per line, `\n`-terminated, flushed per write. New lines of the event logs (`curation`, `phase`, `labeling`) and of `logs/recycle.jsonl` carry `schema_version: 1`; older lines have none and read as version 1. Readers ignore keys they do not know, so the previous release reads the lines a newer one writes (TST-27) |
 | Run outputs | Written by workers only inside their own `runs/{run_id}/`; committed by renaming `run.json.tmp` |
 | `source` roots | Never opened for writing (R1), except CUR-16 (ADR-0029) and PRJ-19 managed-folder writes (ADR-0030) |
 | `derived` roots | Written only by task runs, inside `{project_id}/{task_id}/runs/{run_id}/` or the task's append-only `dataset/`; finished files are never rewritten; deleted only by a confirmed user action (ADR-0014); CUR-16 is the exception for rewriting finished outputs |
@@ -146,7 +146,7 @@ the new file installed without a durability acknowledgment; replay must reconcil
 | Rule | Detail |
 |---|---|
 | Layout | One zip with one top-level folder `{project_id}/` |
-| Excluded | `view_token` (reset to null in the bundle, also in `project.json.bak`), `cache/`, `index/variables.parquet` (rebuilt on first access, VAR-01), `.lock`, `.*.tmp`, symlinks, image files (`.nii`, `.nii.gz`, `.npy`, `.npz`, `.nrrd`, `.mha`, `.mhd`, `.dcm`) and DICOM sidecars (`*.dicom.json`) anywhere; private `tasks/runs/{id}/attempts/` execution state and `tasks/runs/{id}/phase-analyzer/` inputs/checkpoints. Public run records and annotation layers remain included, with source paths removed. |
+| Excluded | `view_token` (reset to null in the bundle, also in `project.json.bak`, and again on import, so a hand-made bundle's token never opens the copy), `cache/`, `index/variables.parquet` (rebuilt on first access, VAR-01), `.lock`, `.*.tmp`, symlinks, image files (`.nii`, `.nii.gz`, `.npy`, `.npz`, `.nrrd`, `.mha`, `.mhd`, `.dcm`) and DICOM sidecars (`*.dicom.json`) anywhere; private `tasks/runs/{id}/attempts/` execution state and `tasks/runs/{id}/phase-analyzer/` inputs/checkpoints. Public run records and annotation layers remain included, with source paths removed. |
 | Export | Built under the project lock in `WORKSPACE_ROOT/.staging/`, deleted after sending |
 | Import id | Keeps the bundle's `project_id` unless the workspace already uses it (active or archived); then a new ULID is written to `project.json` |
 | Import guards | Zip-slip, symlinks, ≤ 1M entries, ≤ 50 GiB uncompressed; extracted in `.staging/` then renamed into `projects/`; migrations run on open (PRJ-11) |
@@ -158,7 +158,7 @@ the new file installed without a durability acknowledgment; replay must reconcil
 | Rule | Detail |
 |---|---|
 | New project | Neutral defaults: `label_map: []`, `phase_vocabulary: []`, `phase_mapping: {}`, `phase_priority: ["UNK"]`, `packs: []`. API-02 also takes `packs` (scripts, tests); the UI never sends it (PRJ-14) |
-| Packs | `plugins/<id>/pack.json` next to a `plugin.json` that lists the id in `contributes.packs`: `label_map`, `phase_vocabulary`, `phase_aliases` (canonical → raw values), `phase_priority`, `target_profile`, `radiomics_profile`, `clinical_tables` (label table templates: `TableCreate` bodies, listed by API-28; mCODE-aligned names). Shipped: `ccrcc`, `generic-ct`, `ct-phases` |
+| Packs | `plugins/<id>/pack.json` next to a `plugin.json` that lists the id in `contributes.packs`: `label_map`, `phase_vocabulary`, `phase_aliases` (canonical → raw values), `phase_priority`, `target_profile`, `radiomics_profile`, `clinical_tables` (label table templates: `TableCreate` bodies, listed by API-28; mCODE-aligned names), `glossary` (a code as the UI shows it → its plain name, e.g. `NP` → "Nephrographic phase", `VOI L` → "Left kidney crop"; read live through API-28, never copied into a project; the UI's code chips take their tooltip from it, the first pack that names a code winning). Shipped: `ccrcc`, `generic-ct`, `ct-phases`. Loaded by the plugin registry from `BUILTIN_PLUGINS_ROOT` only (PLG-12) |
 | Applying a pack | Pack labels replace the entries with the same value, other labels stay; the vocabulary and priority become the pack's, the mapping is merged; the `imported` set maps the new values; `packs[]` records it once; if the phase rules changed a reindex job starts (API-28 returns its `job_id`) |
 | ETag | Strong, over the whole `project.json`; also in the body as `etag`. `If-Match` missing → `428 precondition-required`; stale → `412 precondition-failed` with `actions: ["reload"]`; `*` matches any |
 | View token | `secrets.token_urlsafe(24)`; rotation replaces it (the old link is dead at once); bundles reset it to `null` |
@@ -170,7 +170,7 @@ the new file installed without a durability acknowledgment; replay must reconcil
 
 | Change | Rule |
 |---|---|
-| `preset` | Becomes `packs: [preset]` (`none` → `[]`); a file without `preset` meant ccRCC, and fields it left to the old model defaults (labels, phase rules) are filled from that pack |
+| `preset` | Becomes `packs: [preset]` (`none` → `[]`); a file without `preset` meant ccRCC, and fields it left to the old model defaults (labels, phase rules) are filled from that pack; if the pack is not loaded the file is not migrated and opening it reports the missing pack |
 | `default_modality` | `CT` |
 | `viewer_defaults` | Moves into `display` with the other keys at their defaults (`one-up` → `one-up-axial`, unknown layouts → `four-up`) |
 | `view_token` | `null` until the user creates a view-only link |

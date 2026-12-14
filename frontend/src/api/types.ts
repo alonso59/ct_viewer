@@ -5,7 +5,6 @@ import type { components } from './schema'
 type S = components['schemas']
 
 export type Phase = S['PhaseInfo']['canonical']
-export const PHASES: Phase[] = ['NC', 'CMP', 'NP', 'EP', 'UNK']
 type Scope = S['Item']['scope']
 type Side = S['Item']['side']
 export type RecycleBinEntry = S['RecycleBinEntry']
@@ -109,6 +108,8 @@ export interface CurationContext {
   mask_fp?: string
   phase?: string
   import_id?: string
+  /** Set by the server: who made the decision */
+  actor?: 'human' | 'agent' | 'system'
 }
 
 export type CurationEvent = Omit<Required<S['CurationEvent']>, 'context' | 'scan_idx'> & { context: CurationContext; scan_idx?: string | null }
@@ -174,6 +175,8 @@ export interface StartRunBody {
   name: string
   settings: RadiomicsSettings
   selection: Selection
+  /** A compute profile id: the run is one scheduler job. Absent: it runs in the app */
+  compute_profile?: string
 }
 export type RunExportFormat = 'csv' | 'parquet'
 export type RunExportShape = 'long' | 'wide'
@@ -361,9 +364,12 @@ export type PhaseEvent = S['PhaseEvent']
 /** POST body; the client adds the session id */
 export type NewPhaseEvent = Omit<S['PhaseIn'], 'session_id'>
 export type PhaseExport = S['PhaseExportResult']
+export type BindingReport = S['BindingReport']
 
 export type ServerEvent =
   | { event: 'curation.appended'; data: CurationEvent }
+  | { event: 'comments.appended'; data: { case_id?: string } }
+  | { event: 'assignments.appended'; data: Record<string, unknown> }
   | { event: 'phase.appended'; data: PhaseEvent }
   | { event: 'labeling.appended'; data: LabelCellEvent }
   | { event: 'job.progress'; data: JobProgress }
@@ -374,6 +380,9 @@ export type ServerEvent =
   /** Missed events cannot be replayed (server) or the stream reopened after an error
    *  (client): refetch everything of the project */
   | { event: 'reset'; data: Record<string, never> }
+  /** The stream is live for the first time (client): data fetched before `at` may have missed
+   *  what the server published while the stream connected */
+  | { event: 'opened'; data: { at: number } }
 
 export type RootRole = S['PathRoot']['role']
 export type SegmentationSet = S['SegmentationSet']
@@ -389,6 +398,7 @@ export type ConversionTimeEstimate = S['ConversionTimeEstimate']
 export type TaskRunRequest = S['TaskRunRequest']
 export type TaskRunStarted = S['TaskRunStarted']
 export type RunAttemptControl = S['RunAttemptControl']
+export type RunResume = S['RunResume']
 /** A radiomics row carries its run summary (`radiomics`) */
 export type TaskRunSummary = S['TaskRunListItem']
 export type TaskRunDetail = S['TaskRunDetail']
@@ -458,3 +468,38 @@ export type LabelCellRow = S['CellRow']
 export type LabelCellIn = S['CellIn']
 export type LabelCellEvent = S['CellEvent']
 export type LabelImportReport = S['ImportReport']
+
+/** `locations`: inside the registered storage locations when any exist; `allowed`: every folder the operator allows */
+export type FsScope = NonNullable<S['FsListRequest']['scope']>
+/** Scheduler facts and compute profiles as the runner last reported them; `null` facts are unknown */
+export type ComputeProfile = Required<S['ComputeProfile']>
+type Partition = Required<S['Partition']>
+export type ComputeState = Omit<Required<S['ComputeState']>, 'profiles' | 'partitions'> & { profiles: ComputeProfile[]; partitions: Partition[] | null }
+export type ComputeProfileBody = S['ComputeProfileBody']
+export type StorageLocation = Required<S['StorageLocation']>
+type DiscoveredWorkspace = Required<S['DiscoveredWorkspace']>
+export type StorageState = Omit<Required<S['StorageState']>, 'locations' | 'discovered'> & { locations: StorageLocation[]; discovered: DiscoveredWorkspace[] | null }
+export type LocationBody = S['LocationBody']
+export type LocationTest = Omit<Required<S['LocationTest']>, 'location'> & { location: StorageLocation }
+export type BackupState = Required<S['BackupState']>
+export type Backup = S['Backup']
+/** What the runner last read from the scheduler about one run (`execution.scheduler`) */
+export interface SchedulerStatus {
+  job_id?: string
+  state?: string
+  pending_reason?: string | null
+  node?: string | null
+  elapsed?: string | null
+  time_limit?: string | null
+  profile?: string | null
+  accounting?: { state?: string; elapsed?: string; exit_code?: string; nodes?: string }
+  efficiency?: string
+  at?: string
+}
+// Review discussion and observers
+export type Thread = S['Thread']
+export type CommentRecord = S['Comment']
+export type CommentIn = S['CommentIn']
+export type Anchor = S['Anchor']
+export type Assignments = S['Assignments']
+export type AgreementReport = S['AgreementReport']

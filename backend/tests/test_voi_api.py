@@ -262,6 +262,28 @@ def test_region_needs_its_organ_label(env: TestClient, proj: str) -> None:
     assert len(chosen["candidates"]) == 1  # explicit labels are the user's choice
 
 
+def test_an_unpaired_region_is_written_with_side_dash(
+    env: TestClient, proj: str, tmp_path: Path
+) -> None:
+    """VOI-17: the catalog row of a non-lateral VOI carries `-`, which the importer accepts."""
+    with_derived(env, proj, tmp_path)
+    r = env.post(
+        f"{API}/projects/{proj}/task-runs",
+        json={
+            "task_id": "voi.extract",
+            "settings": {"region": "liver", "labels": ["tumor"], "resample_mm": 0},
+            "selection": {"item_ids": ITEMS[:1], "seg_id": "imported"},
+        },
+        headers={"X-Reviewer": "T"},
+    )
+    assert r.status_code == 202, r.text
+    run = finish(env, proj, r.json())
+    assert run["status"] == "completed", run
+    out = Path(run["output_dir"])
+    rows = [json.loads(x) for x in (out / "voi_catalog.jsonl").read_text().splitlines()]
+    assert [row["side"] for row in rows] == ["-"]
+
+
 def test_run_results_list_the_written_vois(env: TestClient, proj: str, tmp_path: Path) -> None:
     with_derived(env, proj, tmp_path)
     r = env.post(

@@ -39,6 +39,19 @@ def load_runner() -> ModuleType:
     return mod
 
 
+def test_builtin_item_and_row_tasks_become_scheduler_commands(tmp_path: Path) -> None:
+    found = load_runner().scheduled_manifests(REPO / "plugins", set(), tmp_path / "python")
+    assert {"analyzer.phase", "voi.extract", "radiomics.pyradiomics", "dicom.convert"} <= set(found)
+    assert found["dicom.convert"][0]["runtime"]["command"][-2] == "app.tasks.scheduled_dicom:run"
+    assert found["radiomics.pyradiomics"][0]["runtime"]["command"][-2] == "app.radiomics.worker:run"
+    manifest, folder = found["analyzer.phase"]
+    assert folder == REPO / "plugins/analyzers" and manifest["runtime"]["type"] == "external"
+    command = manifest["runtime"]["command"]
+    assert command[0] == str(tmp_path / "python")
+    assert command[-2:] == ["plugins.analyzers.task:run_phase", "{job_dir}"]
+    assert manifest["runtime"]["environment"]["PYTHONPATH"].startswith(f"{REPO}:")
+
+
 @pytest.fixture
 def plugins(tmp_path: Path) -> Path:
     root = tmp_path / "plugins"
@@ -56,6 +69,9 @@ def plugins(tmp_path: Path) -> Path:
         },
     )
     (crash / "task.json").write_text(json.dumps(manifest))
+    (crash / "plugin.json").write_text(
+        json.dumps({"plugin": 1, "id": "crash", "contributes": {"tasks": ["test.crash"]}})
+    )
     return root
 
 
@@ -180,7 +196,12 @@ def test_cancel_sigterm_then_resume(env: tuple[TestClient, str], plugins: Path) 
     try:
         pdir = ctx_of(c).workspace.project_dir(pid)
         poll(lambda: (pdir / "tasks" / "runs" / rid / "items.jsonl").is_file())
-        run = c.post(f"{API}/projects/{pid}/task-runs/{rid}/cancel").json()
+        assert c.post(f"{API}/projects/{pid}/task-runs/{rid}/cancel").json()["status"] in {
+            "cancelling",
+            "cancelled",
+        }
+        wait(c, started["job_id"])
+        run = c.get(f"{API}/projects/{pid}/task-runs/{rid}").json()
         assert run["status"] == "cancelled" and run["counts"]["ok"] < 3
         job_dir = ws / "queue" / started["job_id"]
         poll(lambda: (job_dir / "exit.json").is_file())
@@ -215,8 +236,9 @@ def test_crashing_task_and_cancel_before_claim(env: tuple[TestClient, str], plug
         f"{API}/projects/{pid}/task-runs",
         json={"task_id": "test.crash", "selection": {"item_ids": ITEMS}},
     ).json()
-    run = c.post(f"{API}/projects/{pid}/task-runs/{s2['run_id']}/cancel").json()
-    assert run["status"] == "cancelled"
+    c.post(f"{API}/projects/{pid}/task-runs/{s2['run_id']}/cancel")
+    wait(c, s2["job_id"])
+    assert c.get(f"{API}/projects/{pid}/task-runs/{s2['run_id']}").json()["status"] == "cancelled"
     r2 = start_runner(ws, plugins, "--once")
     assert r2.wait(20) == 0
     assert not (ws / "queue" / s2["job_id"] / "claim").exists()
@@ -252,4 +274,20 @@ def test_runner_claims_once(tmp_path: Path, plugins: Path) -> None:
     assert set(a.manifests) == {"segment.threshold", "test.crash"}
     assert set(mod.Runner(tmp_path, plugins, {"segment.threshold"}, 1).manifests) == {
         "segment.threshold"
+    }
+
+
+def test_tasks_inherit_only_the_allowlist_and_the_deployment_pass_through() -> None:
+    environ = {
+        "PATH": "/bin",
+        "HOME": "/h",
+        "AWS_SECRET_ACCESS_KEY": "x",
+        "SESSION_CREDENTIAL_FILE": "/s",
+        "nnUNet_results": "/models",
+        "RW_TASK_ENV": "nnUNet_results: MISSING",
+    }
+    assert load_runner().task_environment(environ) == {
+        "PATH": "/bin",
+        "HOME": "/h",
+        "nnUNet_results": "/models",
     }

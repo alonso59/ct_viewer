@@ -10,7 +10,7 @@ from app.api.v1.imports import ingest_service
 from app.api.v1.paging import Page, Paging, paginate
 from app.core.errors import NotFound, SourceMissing
 from app.core.fsio import read_json
-from app.core.ids import Scope
+from app.core.ids import Scope, scan_order
 from app.ingest.models import Item
 from app.ingest.recycle import (
     RecyclePlan,
@@ -56,7 +56,7 @@ def list_items(
             ).casefold()
         )
     ]
-    rows.sort(key=lambda it: (it.case_id, it.scan_idx, it.item_id))
+    rows.sort(key=lambda it: (it.case_id, scan_order(it.scan_idx), it.item_id))
     return paginate(rows, paging)
 
 

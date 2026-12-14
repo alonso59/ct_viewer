@@ -15,7 +15,14 @@ Analyze = Callable[[Sequence[dict[str, Any]], dict[str, Any]], list[Annotation]]
 
 def _run(job_dir: str, analyze: Analyze, version: str) -> int:
     job = Job(job_dir)
+    # one call over all rows: cancel is honoured before it and before anything is written
+    if job.cancelled():
+        job.finish(versions={"rules": version})
+        return 0
     anns = analyze(job.rows, {**job.context, **job.settings})
+    if job.cancelled():
+        job.finish(versions={"rules": version})
+        return 0
     by_key: dict[str, list[Annotation]] = {}
     for a in anns:
         by_key.setdefault(str(a["key"]), []).append(a)

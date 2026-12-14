@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from app.core.ids import new_ulid, utc_now
-from app.curation.models import CurationEvent, Status, V2Skipped
 from app.curation.v2 import Converted, item_context, parse_rows
 from app.ingest.models import Item
 from app.phase.service import import_record
 from app.projects.presets import MISSING_PHASE_VALUES, UNKNOWN_PHASE, normalize_phase_value
+from app.review.curation.models import CurationEvent, Status, V2Skipped
 
 REQUIRED: Final = ("case_id", "scan_idx")
 FALSE: Final = {"0", "false", "no", "n", "exclude", "excluded", "drop"}

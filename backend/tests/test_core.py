@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.core import fsio
 from app.core.errors import NotFound, PathOutsideRoot, ValidationProblem, install_handlers
-from app.core.ids import item_id, new_ulid, parse_item_id, utc_now
+from app.core.ids import item_id, new_ulid, parse_item_id, scan_order, utc_now
 from app.core.locks import FileLock, LockHeldError
 from app.core.paths import PathGuard, PathResolver, make_ref, parse_ref
 from app.imaging.fingerprint import quick_fingerprint
@@ -109,6 +109,12 @@ def test_item_id_roundtrip() -> None:
     assert parse_item_id("P-7_b.01.voi.L") == ("P-7_b", "01", "voi", "L")  # slug ids (SRC-08)
     assert parse_item_id("case 1.01.voi.L") is None
     assert len(new_ulid()) == 26 and utc_now().endswith("Z")
+
+
+def test_scans_sort_by_number() -> None:
+    """The registry issues `01`..`99` then `100`; metadata may give `9` and `10`."""
+    scans = ["10", "9", "100", "02", "1", "99", "b2", "b10"]
+    assert sorted(scans, key=scan_order) == ["1", "02", "9", "10", "99", "100", "b2", "b10"]
 
 
 def test_atomic_json_and_backup(tmp_path: Path) -> None:

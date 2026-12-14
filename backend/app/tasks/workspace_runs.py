@@ -32,12 +32,19 @@ from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.core.paths import MANAGED_DIRS, PathGuard, is_within, realpath
 from app.core.reviewer import Origin
+from app.jobs import provenance
 from app.jobs.manager import JobManager
 from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import dry_run, protocol
 from app.tasks.builtin import run_entry
 from app.tasks.dicom_bytes import progress_fields, stage_fields
-from app.tasks.dicom_execution import attempt_cleaned, launched, run_dicom_job
+from app.tasks.dicom_execution import (
+    attempt_cleaned,
+    attempt_job_dir,
+    launched,
+    map_scheduler_attempt,
+    run_dicom_job,
+)
 from app.tasks.dicom_phase import PhaseRuns
 from app.tasks.dicom_resources import require_pixel_budget
 from app.tasks.dry_run import DICOM_CONVERT
@@ -54,6 +61,7 @@ from app.tasks.models import (
     TaskRunStarted,
     TaskRunStatus,
     TaskSelection,
+    scheduled,
 )
 from app.tasks.records import dicom_history, validated_settings
 from app.tasks.registry import Registry
@@ -95,6 +103,7 @@ class WorkspaceRun(BaseModel):
     origin: Origin | None = None
     source: str
     dataset_dir: str
+    dataset_exists: bool = True  # read when listed, never stored
     settings: dict[str, Any]
     settings_hash: str
     counts: dict[str, int] = Field(default_factory=dict)
@@ -109,6 +118,7 @@ class WorkspaceRun(BaseModel):
     phase_run_id: str | None = None
     resource_wait: TaskResourceWait | None = None
     conversion_time: ConversionTimeEstimate | None = None
+    execution: dict[str, Any] | None = None
 
 
 def default_dataset_name() -> str:
@@ -133,7 +143,9 @@ class WorkspaceTasks:
         self.locks = locks
 
     def _manifest(self, task_id: str) -> TaskManifest:
-        info = self.registry.get(task_id)
+        from app.tasks.catalog import task_info
+
+        info = task_info(self.registry.get(task_id), self.settings.workspace_root / "queue")
         m = info.manifest
         if m.scope != "workspace":
             raise ValidationProblem(
@@ -210,7 +222,8 @@ class WorkspaceTasks:
         return WorkspaceRun.model_validate(raw)
 
     def _write(self, run_dir: Path, run: WorkspaceRun) -> None:
-        atomic_write_json(run_dir / "run.json", run.model_dump(mode="json"))
+        stored = run.model_dump(mode="json", exclude={"dataset_exists"})
+        atomic_write_json(run_dir / "run.json", stored)
 
     def _find(self, rid: str) -> Path:
         if is_ulid(rid):
@@ -219,11 +232,32 @@ class WorkspaceTasks:
                     return d
         raise NotFound(f"Workspace task run {rid!r} not found")
 
+    def _payload(
+        self, m: TaskManifest, run_dir: Path, run: WorkspaceRun, source: Path,
+        attempt_spec: dict[str, Any],
+    ) -> dict[str, Any]:  # fmt: skip
+        """The job.json of the run's current attempt."""
+        runs = self.settings.workspace_root / "plugins/analyzers/runs"
+        return {
+            **self._spec(m, run.settings, source, Path(run.dataset_dir)),
+            **inventory_spec(run_dir, self.settings.workspace_root),
+            "job_id": run.job_id,
+            "run_id": run.run_id,
+            "mode": "run",
+            "attempt": run.attempts,
+            **attempt_spec,
+            "analysis_state": str(run_dir / "phase-analyzer"),
+            "phase_run_id": run.phase_run_id,
+            "phase_cancel": str(runs / run.phase_run_id / protocol.CANCEL)
+            if run.phase_run_id
+            else None,
+        }
+
     def _spec(
         self, m: TaskManifest, settings: dict[str, Any], source: Path, out: Path
     ) -> dict[str, Any]:
         return {
-            "task": {"id": m.id, "version": m.version},
+            "task": {"id": m.id, "version": m.version, "entry": m.runtime.entry},
             "settings": settings,
             "context": {
                 "phase_vocabulary": [],  # no project: open vocabulary
@@ -237,6 +271,11 @@ class WorkspaceTasks:
             "dataset_ref": "DATA:",
             "workspace": True,  # rows relative to the dataset root
             "source": {"path": str(source)},
+            "dicom_runtime": {
+                **self.settings.dicom_limits,
+                "inventory_total_mb": self.settings.dicom_inventory_total_mb,
+                "job_workers": self.settings.job_workers,
+            },
             "project_id": "",
             "timing_destination": str(self.settings.derived_roots[0])
             if self.settings.derived_roots
@@ -298,6 +337,17 @@ class WorkspaceTasks:
         m = self._manifest(req.task_id)
         who = reviewer_stamp.optional(reviewer)
         settings, shash = validated_settings(m, req.settings)
+        if m.id == DICOM_CONVERT and settings.get("compute_profile"):
+            from app.tasks.compute import require_cpu_profile
+
+            require_cpu_profile(
+                self.settings.workspace_root,
+                self.settings.workspace_root / "queue",
+                settings["compute_profile"],
+            )
+            m = m.model_copy(update={"runtime": scheduled(m.runtime)})
+        else:
+            settings.pop("compute_profile", None)
         if run_id is not None:
             if not is_ulid(run_id) or m.id != DICOM_CONVERT:
                 raise JobConflict("Reserved run identity is invalid")
@@ -322,7 +372,7 @@ class WorkspaceTasks:
         if self.jobs.active(WORKSPACE_JOBS, "task", m.id) is not None:
             raise JobConflict(f"A {m.id} workspace run is already active")
         base = self.dataset_parent(req.destination, source)
-        if m.id == DICOM_CONVERT:
+        if m.id == DICOM_CONVERT and not settings.get("compute_profile"):
             require_pixel_budget(self.settings)
         # never the source folder's name: DICOM folders are often patient names
         stem = dataset_name(req.name or default_dataset_name())
@@ -353,49 +403,40 @@ class WorkspaceTasks:
             if m.id == DICOM_CONVERT and settings.get("phase_analyzer", True)
             else None,
         )
+        attempt_dir = run_dir / "attempts" / job_id
         job_dir = (
-            run_dir / "attempts" / job_id
+            self.settings.workspace_root / "queue" / job_id
+            if m.id == DICOM_CONVERT and m.runtime.type == "external"
+            else attempt_dir
             if m.id == DICOM_CONVERT
             else self.settings.workspace_root / ".scratch" / "jobs" / job_id
         )
         if m.id == DICOM_CONVERT:
-            atomic_write_json(job_dir / "reserved.json", {"attempt": 1})
+            atomic_write_json(attempt_dir / "reserved.json", {"attempt": 1})
+            if m.runtime.type == "external":
+                map_scheduler_attempt(attempt_dir, job_dir)
+        bind_inventory(run_dir, self.settings.workspace_root, source_inventory)
+        payload = self._payload(
+            m, run_dir, run, source, {"resume": {"skip": []}, "batch": {"size": 1}}
+        )
+        if m.runtime.type == "external":
+            atomic_write_json(job_dir / "pending-job.json", payload)
         self._write(run_dir, run)
         self.phase_runs.prepare(None, run)
-        bind_inventory(run_dir, self.settings.workspace_root, source_inventory)
         out.mkdir(parents=True)
-        self._dispatch(
-            m, run_dir, run, source, job_dir, {"resume": {"skip": []}, "batch": {"size": 1}}
-        )
+        self._dispatch(m, run_dir, run, job_dir, payload)
         return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
 
     def _dispatch(
-        self, m: TaskManifest, run_dir: Path, run: WorkspaceRun, source: Path, job_dir: Path,
-        attempt_spec: dict[str, Any],
+        self, m: TaskManifest, run_dir: Path, run: WorkspaceRun, job_dir: Path,
+        payload: dict[str, Any],
     ) -> None:  # fmt: skip
-        """Write the attempt's job.json and queue its driver."""
-        protocol.write_job(
-            job_dir,
-            {
-                **self._spec(m, run.settings, source, Path(run.dataset_dir)),
-                **inventory_spec(run_dir, self.settings.workspace_root),
-                "job_id": job_dir.name,
-                "run_id": run.run_id,
-                "mode": "run",
-                **attempt_spec,
-                "analysis_state": str(run_dir / "phase-analyzer"),
-                "phase_run_id": run.phase_run_id,
-                "phase_cancel": str(
-                    self.settings.workspace_root
-                    / "plugins/analyzers/runs"
-                    / run.phase_run_id
-                    / protocol.CANCEL
-                )
-                if run.phase_run_id
-                else None,
-            },
-        )
+        """Write the attempt's job.json, queue its driver and record its provenance."""
+        protocol.write_job(job_dir, payload)
+        self._queue(m, run_dir, run, job_dir)
+        self._record(run_dir, run, job_dir.name)
 
+    def _queue(self, m: TaskManifest, run_dir: Path, run: WorkspaceRun, job_dir: Path) -> None:
         async def driver(h: JobHandle) -> None:
             await self._drive(h, m, run_dir, job_dir)
 
@@ -407,17 +448,91 @@ class WorkspaceTasks:
             JobSpec(
                 project_id=WORKSPACE_JOBS, kind="task", units=[], driver=driver,
                 on_finish=on_finish, ref=run.run_id, job_id=job_dir.name, key=m.id,
+                detach_on_shutdown=m.runtime.type == "external",
             )
         )  # fmt: skip
 
+    def _record(self, run_dir: Path, run: WorkspaceRun, job_id: str) -> None:
+        """This attempt in the run's provenance record (the source folder is digested, not
+        copied)."""
+        folder = self.registry.plugin_dir(run.task.id)
+        provenance.record_attempt(
+            run_dir,
+            task={"id": run.task.id, "version": run.task.version},
+            settings_hash=run.settings_hash,
+            seg_id=None,
+            inputs=[{"source": run.source}],
+            job_id=job_id,
+            attempt=run.attempts,
+            current=provenance.identity(
+                run.task.manifest_hash, provenance.code_digest(folder) if folder else None
+            ),
+        )
+
     async def _drive(self, h: JobHandle, m: TaskManifest, run_dir: Path, job_dir: Path) -> None:
         run = self._read(run_dir)
-        run.status, run.started_at = "running", utc_now()
+        external = m.runtime.type == "external"
+        run.status, run.started_at = ("queued" if external else "running"), utc_now()
         run.progress = {"done": 0, "total": 0}
         if m.id == DICOM_CONVERT:
             run.cleanup_verified = False
         self._write(run_dir, run)
         tail = protocol.Tail(job_dir / protocol.PROGRESS)
+        if external:
+            done = total = 0
+            while True:
+                run = self._read(run_dir)
+                if run.job_id != job_dir.name:
+                    raise JobConflict("Conversion attempt was superseded")
+                stored = run.model_dump()
+                for line in tail.read():
+                    if line.get("t") == "total":
+                        total = int(line.get("n") or 0)
+                        h.set_total(total)
+                    elif line.get("t") == "bytes":
+                        run.progress.update(progress_fields(line))
+                    elif line.get("t") == "stage":
+                        shown_stage = stage_fields(line)
+                        run.progress.update(shown_stage)
+                        self.phase_runs.stage(None, run, shown_stage)
+                    elif line.get("t") == "item":
+                        if line.get("status") == "ok":
+                            done += 1
+                        h.set_done(done)
+                run.progress.update(done=done, total=total)
+                try:
+                    shown = read_json(job_dir / "scheduler.json")
+                except (OSError, ValueError):
+                    shown = None
+                if isinstance(shown, dict):
+                    run.execution = {"scheduler": shown}
+                    if shown.get("state") == "RUNNING":
+                        run.status = "running"
+                        h.set_status("running")
+                finished = protocol.read_exit(job_dir) is not None and protocol.external_finished(
+                    job_dir
+                )
+                if h.stopped:
+                    protocol.request_cancel(job_dir)
+                    run.status = "cancelling"
+                if run.model_dump() != stored:  # an idle poll leaves run.json as it is
+                    self._write(run_dir, run)
+                if finished:
+                    outcome = protocol.read_exit(job_dir) or {}
+                    if not h.stopped and (
+                        outcome.get("code") or protocol.read_result(job_dir) is None
+                    ):
+                        raise RuntimeError(
+                            "Scheduler conversion failed: "
+                            + str(outcome.get("scheduler_state", "unknown"))
+                            + ": "
+                            + protocol.log_tail(job_dir)[-500:]
+                        )
+                    break
+                if h.stopped and protocol.read_claim(job_dir) is None:
+                    break
+                await asyncio.sleep(POLL_S)
+            return
         assert m.runtime.entry is not None
         done = total = 0
         stage: dict[str, int | str] = {}
@@ -532,7 +647,16 @@ class WorkspaceTasks:
     def list(self) -> list[WorkspaceRun]:
         out = [self._load(d.parent) for d in (self.settings.workspace_root / "plugins").glob(
             "*/runs/*/run.json")]  # fmt: skip
+        for run in out:
+            run.dataset_exists = bool(run.dataset_dir) and Path(run.dataset_dir).is_dir()
         return sorted(out, key=lambda r: r.created_at, reverse=True)
+
+    def recover_all(self) -> None:
+        plugin = self.owners.get(DICOM_CONVERT, "dicom")
+        for path in self._runs_dir(plugin).glob("*/run.json"):
+            run = self._read(path.parent)
+            if run.task.id == DICOM_CONVERT and run.settings.get("compute_profile"):
+                self._load(path.parent)
 
     def get(self, rid: str) -> WorkspaceRun:
         return self._load(self._find(rid))
@@ -544,7 +668,23 @@ class WorkspaceTasks:
             try:
                 self.jobs.get(str(run.job_id))
             except NotFound:
-                job = run_dir / "attempts" / str(run.job_id)
+                attempt_dir = run_dir / "attempts" / str(run.job_id)
+                job = attempt_job_dir(attempt_dir)
+                if run.settings.get("compute_profile") and not (job / protocol.JOB).exists():
+                    pending = job / "pending-job.json"
+                    if pending.is_file():
+                        spec = read_json(pending)
+                        if spec.get("run_id") != run.run_id or spec.get("job_id") != run.job_id:
+                            raise JobConflict("Pending conversion identity changed") from None
+                        protocol.write_job(job, spec)
+                if run.settings.get("compute_profile") and (job / protocol.JOB).is_file():
+                    if self.jobs.active(WORKSPACE_JOBS, "task", run.task.id) is None:
+                        manifest = self._manifest(run.task.id)
+                        manifest = manifest.model_copy(
+                            update={"runtime": scheduled(manifest.runtime)}
+                        )
+                        self._queue(manifest, run_dir, run, job)
+                    return self._read(run_dir)
                 run.cleanup_verified = attempt_cleaned(job, run.attempts)
                 run.status = "interrupted" if run.cleanup_verified else "cleanup_pending"
                 run.error = "Backend interrupted; resume after verified cleanup"
@@ -583,7 +723,16 @@ class WorkspaceTasks:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
         if run.task.id != DICOM_CONVERT:
             raise JobConflict("This workspace task does not support durable resume")
-        require_pixel_budget(self.settings)
+        if run.settings.get("compute_profile"):
+            from app.tasks.compute import require_cpu_profile
+
+            require_cpu_profile(
+                self.settings.workspace_root,
+                self.settings.workspace_root / "queue",
+                run.settings["compute_profile"],
+            )
+        else:
+            require_pixel_budget(self.settings)
         if run.status not in RESUMABLE_TASK_RUN or not run.cleanup_verified:
             raise JobConflict("Only unfinished, cleanup-verified conversion runs may resume")
         if not run.job_id or not attempt_cleaned(run_dir / "attempts" / run.job_id, run.attempts):
@@ -593,6 +742,8 @@ class WorkspaceTasks:
         if self.jobs.active(WORKSPACE_JOBS, "task", run.task.id) is not None:
             raise JobConflict("A DICOM workspace attempt is already active")
         manifest = self._manifest(run.task.id)
+        if run.settings.get("compute_profile"):
+            manifest = manifest.model_copy(update={"runtime": scheduled(manifest.runtime)})
         if manifest.version != run.task.version:
             raise JobConflict("The reader version changed; start a new conversion")
         source = self._source(TaskSelection(source=run.source))
@@ -607,26 +758,32 @@ class WorkspaceTasks:
                     "No recorded failed series remain; Resume pending for unattempted series"
                 )
         job_id = new_ulid()
-        job = run_dir / "attempts" / job_id
-        atomic_write_json(job / "reserved.json", {"attempt": run.attempts + 1})
+        attempt_dir = run_dir / "attempts" / job_id
+        job = (
+            self.settings.workspace_root / "queue" / job_id
+            if manifest.runtime.type == "external"
+            else attempt_dir
+        )
+        atomic_write_json(attempt_dir / "reserved.json", {"attempt": run.attempts + 1})
+        if manifest.runtime.type == "external":
+            map_scheduler_attempt(attempt_dir, job)
         run.attempts += 1
         run.resume_request_id = request_id
         run.progress, run.resource_wait = {}, None
         run.conversion_time = None
         run.job_id, run.status, run.error, run.finished_at = job_id, "queued", None, None
-        self._write(run_dir, run)
-        self.phase_runs.prepare(None, run)
-        self._dispatch(
+        payload = self._payload(
             manifest,
             run_dir,
             run,
             source,
-            job,
-            {
-                "attempt": run.attempts,
-                **({"retry_item_ids": retry_item_ids} if retry_item_ids is not None else {}),
-            },
+            {"retry_item_ids": retry_item_ids} if retry_item_ids is not None else {},
         )
+        if manifest.runtime.type == "external":
+            atomic_write_json(job / "pending-job.json", payload)
+        self._write(run_dir, run)
+        self.phase_runs.prepare(None, run)
+        self._dispatch(manifest, run_dir, run, job, payload)
         return TaskRunStarted(run_id=rid, job_id=job_id, status="queued")
 
     async def cancel(self, rid: str, *, expected_attempt: int | None = None) -> WorkspaceRun:
@@ -644,7 +801,7 @@ class WorkspaceTasks:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
         if run.job_id and run.status in ("queued", "running", "waiting_for_resources"):
             if run.task.id == DICOM_CONVERT:
-                protocol.request_cancel(run_dir / "attempts" / run.job_id)
+                protocol.request_cancel(attempt_job_dir(run_dir / "attempts" / run.job_id))
                 run.status = "cancelling"
                 self._write(run_dir, run)
             self.jobs.cancel(run.job_id)
@@ -693,7 +850,10 @@ def dataset_annotations(
 
 
 def write_imported_run(run_dir: Path, meta: dict[str, Any], rows: list[dict[str, Any]]) -> None:
-    """The dataset's annotations as a completed task run of the project."""
+    """The dataset's annotations as a completed task run of the project.
+
+    Its identity is the conversion's, copied from the dataset manifest; the converter records
+    no manifest hash, so none is written."""
     task = meta.get("task") or {}
     now = utc_now()
     rec = TaskRunRecord(
@@ -706,10 +866,11 @@ def write_imported_run(run_dir: Path, meta: dict[str, Any], rows: list[dict[str,
         finished_at=now,
         runtime="builtin",
         settings=meta.get("settings") or {},
-        settings_hash="",
+        settings_hash=str(meta.get("settings_hash") or ""),
         selection=TaskSelection(source=str(meta.get("source") or "")),
         provenance={"dataset_complete": meta.get("complete", True) is not False,
-                    "units_by_versions": meta.get("units_by_versions") or {}},
+                    "units_by_versions": meta.get("units_by_versions") or {},
+                    "conversion_run_id": meta.get("run_id")},
     )  # fmt: skip
     run_dir.mkdir(parents=True, exist_ok=True)
     write_jsonl_atomic(run_dir / ANNOTATIONS, rows)

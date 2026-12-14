@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from plugins.protocol import write_json_atomic
 from plugins.runner.native import Broker
-from plugins.runner.service import verify_limits
+from plugins.runner.service import reachable, session_sockets, verify_limits
 
 STOP = threading.Event()
 LOG_LIMIT = 16 * 1024 * 1024
@@ -108,6 +108,14 @@ def run(job: Path, attempt: str) -> int:
     if spec.get("native_commands"):
         broker = Broker(spec, dict(env), lambda stream: drain(stream, job / "task.log"))
         env.update(RW_NATIVE_SOCKET=str(broker.path), RW_NATIVE_ATTEMPT=attempt)
+    open_sockets = reachable(session_sockets())
+    with (job / "task.log").open("a") as handle:
+        handle.write(
+            "Session bus: reachable from this attempt (" + ", ".join(open_sockets) + "); the host "
+            "does not let the user manager hide it\n"
+            if open_sockets
+            else "Session bus: contained\n"
+        )
     sandbox = Path(__file__).with_name("sandbox.py")
     command = [sys.executable, "-I", str(sandbox)]
     for path in spec["write_roots"]:

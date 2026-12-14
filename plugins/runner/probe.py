@@ -14,6 +14,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from plugins.runner.service import hide_session_sockets, session_sockets
+
 REQUIRED_CHECKS = frozenset(
     {
         "memory_limit",
@@ -31,7 +33,7 @@ REQUIRED_CHECKS = frozenset(
 PROBE = r"""
 import errno, json, os, socket, subprocess, sys
 from pathlib import Path
-readonly, port = Path(sys.argv[1]), int(sys.argv[2])
+readonly, port = Path(sys.argv[-2]), int(sys.argv[-1])
 group = Path('/proc/self/cgroup').read_text().strip().split('::', 1)[1]
 root = Path('/sys/fs/cgroup') / group.lstrip('/')
 quota, period = (root / 'cpu.max').read_text().split()
@@ -72,7 +74,16 @@ child = subprocess.run(
 checks['setsid_stays_in_cgroup'] = (
     child.returncode == 0
     and child.stdout.strip() == Path('/proc/self/cgroup').read_text().strip())
-print(json.dumps({'checks': checks}), flush=True)
+bus = []
+for path in sys.argv[1:-2]:
+    with socket.socket(socket.AF_UNIX) as unix:
+        unix.settimeout(.5)
+        try:
+            unix.connect('\0' + path[1:] if path.startswith('@') else path)
+            bus.append(path)
+        except OSError:
+            pass
+print(json.dumps({'checks': checks, 'session_bus_reachable': bus}), flush=True)
 sys.exit(0 if all(checks.values()) else 1)
 """
 
@@ -95,6 +106,7 @@ def run_probe(*, unprivileged: bool = False) -> dict[str, Any]:
         "NoNewPrivileges=yes",
         "DevicePolicy=strict",
         "DeviceAllow=/dev/null rw",
+        hide_session_sockets(),
     ]
     if unprivileged:
         properties = [
@@ -133,7 +145,7 @@ def run_probe(*, unprivileged: bool = False) -> dict[str, Any]:
                 ]
             else:
                 argv += [sys.executable]
-            argv += ["-c", PROBE, str(sentinel), str(listener.getsockname()[1])]
+            argv += ["-c", PROBE, *session_sockets(), str(sentinel), str(listener.getsockname()[1])]
             try:
                 result = subprocess.run(argv, capture_output=True, text=True, timeout=15, check=False)
                 try:
@@ -150,6 +162,13 @@ def run_probe(*, unprivileged: bool = False) -> dict[str, Any]:
                 )
                 report["source_unchanged"] = sentinel.read_text() == "sentinel"
                 report["ready"] = report["ready"] and report["source_unchanged"]
+                # Reported, not required: hiding needs user namespaces, which some hosts refuse.
+                bus = report.pop("session_bus_reachable", None)
+                report["session_bus"] = (
+                    {"contained": not bus, "reachable": bus}
+                    if isinstance(bus, list)
+                    else {"contained": False, "reachable": None}
+                )
                 report["diagnostic"] = result.stderr.strip()[-1500:]
                 report["unit"] = unit
                 report["policy_changed"] = False

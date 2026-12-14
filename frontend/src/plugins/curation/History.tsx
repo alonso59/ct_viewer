@@ -5,7 +5,7 @@ import { useEvents, useProject } from '../../api'
 import { ItemName, ProblemCard, StatusBadge, fmtAgo, fmtDate } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
-import { targetName } from './model'
+import { actorOf, targetName } from './model'
 import '../../i18n/lazy'
 
 export function HistoryList({ dense, commentsOnly }: { dense?: boolean; commentsOnly?: boolean }) {
@@ -16,7 +16,8 @@ export function HistoryList({ dense, commentsOnly }: { dense?: boolean; comments
   const [scope, setScope] = useState<'item' | 'case'>('case')
   const f = scope === 'item' && iid ? { item_id: iid } : cid ? { case_id: cid } : {}
   const { data, isLoading, isError, error, refetch } = useEvents(cid ? pid : '', f)
-  const entries = commentsOnly ? data?.filter((e) => e.comment.trim()) : data
+  // Comments are what people and agents wrote; imports and scripts stay in History
+  const entries = commentsOnly ? data?.filter((e) => e.comment.trim() && actorOf(e) !== 'system') : data
   const labels = useProject(pid).data?.label_map ?? []
   if (!cid) return <div className="empty">{t('history.noActive')}</div>
   return (
@@ -31,14 +32,29 @@ export function HistoryList({ dense, commentsOnly }: { dense?: boolean; comments
       {isError ? <ProblemCard error={error} onRetry={() => void refetch()} /> : null}
       {entries?.length === 0 ? <div className="empty">{t(commentsOnly ? 'history.noComments' : 'history.empty')}</div> : null}
       <ol style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label={t('history.list')}>
-        {entries?.map((e) => (
+        {entries?.map((e) => actorOf(e) === 'system' ? (
+          <li key={e.event_id} className="history-system" style={{ padding: '2px 12px', borderBottom: '1px solid var(--border-muted)' }}>
+            {/* one line; the details open on demand */}
+            <details>
+              <summary className="muted" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span className="badge">{t('history.actor.system')}</span>
+                <StatusBadge status={e.status} compact />
+                <span>{targetName(e.target, labels, t, e.scan_idx)}</span>
+                {e.source === 'v2_import' ? <span>{t('history.v2Import')}</span> : null}
+                <span className="ml-auto" title={fmtDate(e.at)}>{fmtAgo(e.at)}</span>
+              </summary>
+              {e.comment ? <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{e.comment}</div> : null}
+              {e.item_id ? <ItemName id={e.item_id} pid={pid} className="muted" /> : null}
+            </details>
+          </li>
+        ) : (
           <li key={e.event_id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 12px', borderBottom: '1px solid var(--border-muted)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <StatusBadge status={e.status} />
               <span className="muted" title={e.target}>{targetName(e.target, labels, t, e.scan_idx)}</span>
               {e.item_id ? <ItemName id={e.item_id} pid={pid} className="muted" /> : null}
               {e.priority !== 'medium' ? <span className="badge" data-tone={e.priority === 'high' ? 'error' : undefined}>{t(`priority.${e.priority}`)}</span> : null}
-              {e.source === 'v2_import' ? <span className="badge">{t('history.v2Import')}</span> : null}
+              {actorOf(e) === 'agent' ? <span className="badge" data-tone="accent">{t('history.actor.agent')}</span> : null}
               <span className="muted ml-auto" title={fmtDate(e.at)}>
                 {t('curation.byAt', { reviewer: e.reviewer, ago: fmtAgo(e.at) })}
               </span>

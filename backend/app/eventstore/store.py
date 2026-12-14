@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from pathlib import Path
-from typing import Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, cast, get_args
 
 from app.core.errors import ValidationProblem
 from app.core.fsio import append_jsonl
@@ -18,9 +18,19 @@ from app.core.ids import new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.events.bus import EventBus
 from app.events.types import EventType
-from app.projects.service import Workspace
 
-NAMESPACE_FILES: Final = {"curation": Path("curation") / "events.jsonl"}
+if TYPE_CHECKING:
+    from app.projects.service import Workspace
+
+NAMESPACE_FILES: Final = {
+    "curation": Path("curation") / "events.jsonl",
+    "comments": Path("curation") / "comments.jsonl",
+    "assignments": Path("curation") / "assignments.jsonl",
+}
+# A namespace is known when the event stream announces it (`{namespace}.appended`).
+NAMESPACES: Final = frozenset(
+    t.removesuffix(".appended") for t in get_args(EventType) if t.endswith(".appended")
+)
 SSE_EVENT_MAX: Final = 500  # a larger batch publishes one summary event instead
 
 
@@ -31,9 +41,11 @@ def namespace_path(project_dir: Path, namespace: str) -> Path:
 
 
 def stamp(reviewer: str, session_id: str | None, body: dict[str, Any]) -> dict[str, Any]:
-    """An event record: `event_id`, `at`, reviewer and session stamps, then the body."""
+    """An event record: `event_id`, `schema_version`, `at`, reviewer and session stamps, then
+    the body."""
     return {
         "event_id": new_ulid(),
+        "schema_version": 1,
         "at": utc_now(),
         "reviewer": reviewer,
         "session_id": (session_id or "").strip() or None,
@@ -50,7 +62,9 @@ class EventStore:
     def append_locked(
         self, project_id: str, namespace: str, events: Sequence[dict[str, Any]]
     ) -> None:
-        """Caller holds the project lock."""
+        """Caller holds the project lock; an unknown namespace is refused before any write."""
+        if namespace not in NAMESPACES:
+            raise ValidationProblem(f"Unknown event namespace {namespace!r}")
         append_jsonl(namespace_path(self.workspace.project_dir(project_id), namespace), events)
 
     def publish(

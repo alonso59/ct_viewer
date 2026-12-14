@@ -21,12 +21,12 @@ from app.core.fsio import atomic_write_bytes, atomic_write_json, iter_jsonl, rea
 from app.core.ids import new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.events.bus import EventBus
-from app.ingest.counting import visible_cases
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
-from app.labeling import state as labeling_state
-from app.labeling.models import LabelTable
+from app.projects.counting import visible_cases
 from app.projects.service import Workspace
+from app.review.labeling import state as labeling_state
+from app.review.labeling.models import LabelTable
 from app.variables import build as builder
 from app.variables import external as ext_mod
 from app.variables import table as tbl

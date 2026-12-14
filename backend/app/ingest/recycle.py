@@ -22,12 +22,13 @@ from app.core.paths import PathResolver, is_within, parse_ref, realpath
 from app.core.reviewer import require
 from app.events.bus import EventBus
 from app.ingest.cases import build_cases
-from app.ingest.counting import split_items
 from app.ingest.models import Item, QcWarning
 from app.ingest.normalize import PhaseRules, parse_side
 from app.ingest.store import IndexStore, item_rows
 from app.jobs.manager import JobManager
+from app.jobs.provenance import AMENDMENTS
 from app.jobs.types import TERMINAL
+from app.projects.counting import split_items
 from app.projects.service import Workspace
 
 RECYCLE = "recycle_bin"
@@ -117,6 +118,48 @@ def prune_rows(
 
 def _jsonl(rows: list[dict[str, Any]]) -> bytes:
     return b"".join((json.dumps(r, ensure_ascii=False) + "\n").encode() for r in rows)
+
+
+def _run_dir(path: Path) -> Path | None:
+    """The task or radiomics run folder a written file belongs to, if any."""
+    parts = path.parts
+    for i in range(len(parts) - 2):
+        if parts[i] in ("tasks", "radiomics") and parts[i + 1] == "runs":
+            return Path(*parts[: i + 3])
+    return None
+
+
+def _amendments(writes: dict[Path, bytes], recycle_id: str, name: str) -> dict[Path, bytes]:
+    """Each run file a recycle or restore rewrites, journaled in that run's `amendments.jsonl`:
+    digests before and after, hash-chained, written in the same transaction as the rewrite."""
+    kind = "restore" if name == RESTORE else "recycle"
+    by_run: dict[Path, list[Path]] = {}
+    for path in writes:
+        run = _run_dir(path)
+        if run is not None and path.name != AMENDMENTS:
+            by_run.setdefault(run, []).append(path)
+    out: dict[Path, bytes] = {}
+    for run, paths in by_run.items():
+        journal = run / AMENDMENTS
+        lines = list(iter_jsonl(journal))
+        prev = lines[-1]["hash"] if lines else None
+        for path in sorted(paths):
+            before = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+            entry: dict[str, Any] = {
+                "seq": len(lines) + 1,
+                "at": utc_now(),
+                "kind": kind,
+                "recycle_id": recycle_id,
+                "file": str(path.relative_to(run)),
+                "sha256_before": before,
+                "sha256_after": hashlib.sha256(writes[path]).hexdigest(),
+                "prev": prev,
+            }
+            entry["hash"] = hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()
+            lines.append(entry)
+            prev = entry["hash"]
+        out[journal] = _jsonl(lines)
+    return out
 
 
 def _move_file(source: Path, target: Path) -> None:
@@ -547,6 +590,7 @@ class RecycleService:
         backups: str,
     ) -> None:
         """Back up, record as pending, then move and write; roll back on any failure."""
+        writes = {**writes, **_amendments(writes, manifest["recycle_id"], name)}
         for n, path in enumerate(writes):
             if path.exists():
                 backup = f"{backups}/{n}/{path.name}"
@@ -653,6 +697,7 @@ class RecycleService:
                 self._index_writes(plan.writes, other, remaining, warnings)
                 journal = pdir / JOURNAL
                 entry = {
+                    "schema_version": 1,
                     "recycle_id": rid,
                     "at": manifest["at"],
                     "reviewer": reviewer,

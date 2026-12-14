@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { api, importedProject } from './helpers'
+import { api, importedProject, showView } from './helpers'
 
 /** A project on the fixtures with a derived grouping variable (VAR-06), set up through the API */
 async function project(name: string): Promise<string> {
@@ -21,7 +21,7 @@ async function project(name: string): Promise<string> {
 
 /** Show a side-bar view (clicking the active view's icon would collapse the side bar) */
 async function openSideView(page: Page, name: string, shown: () => Promise<boolean>) {
-  if (!(await shown())) await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name, exact: true }).click()
+  if (!(await shown())) await showView(page, name)
 }
 
 test('RAD-01/UI-13 setting groups stay clickable after scrolling the selection with the inspector open', async ({ page, browserName }) => {
@@ -106,9 +106,9 @@ test('G4: radiomics run, failures in plain words, outliers, viewer, group compar
   await expect(dialog).not.toContainText('geometryTolerance')
   await page.keyboard.press('Escape')
 
-  // Dashboard (DB-01): the overview counts skipped items apart from failures
+  // Dashboard (DB-01): one tab per analysis table; the overview counts skipped items apart from failures
   await runRow.getByRole('button', { name: 'Open dashboard' }).click()
-  await expect(page).toHaveURL(/\/run\//)
+  await expect(page).toHaveURL(/\/table\//)
   await page.getByRole('tab', { name: 'Run overview', exact: true }).click()
   const overview = page.locator('.db-overview')
   await expect(overview).toBeVisible({ timeout: 30_000 })

@@ -36,7 +36,7 @@ Operation stages: discovering → planning → ready → converting → register
 
 Additive routes: `POST /source-operations` (body contains path/context/purpose; 202 after durable write), `GET /source-operations[/{id}]`, `GET .../plan`, `POST .../estimate`, `POST .../convert`, `POST .../cancel`, `POST .../resume`, `POST .../retry-failed`. Plan reads use stable generation-bound cursors and bounded pages. Commands include expected revision/attempt; stale incompatible controls return problem+json/409.
 
-`POST /open`, API-44 and API-62 synchronous estimate responses remain compatible adapters over the shared services; they do not change response type silently. ADR-0063 retired `POST /sources/detect` and `…/series`. New UI uses asynchronous routes. Public HTTP paths/cursors never embed patient filesystem paths. SSE carries opaque IDs/revisions and small counters; reconnect refetches durable state, with polling fallback for workspace operations. View-only links cannot create/control operations and must not expose workspace inventories.
+`POST /open`, API-44 and API-62 synchronous estimate responses remain compatible adapters over the shared services; they do not change response type silently. ADR-0077 retired `POST /sources/detect` and `…/series`. New UI uses asynchronous routes. Public HTTP paths/cursors never embed patient filesystem paths. SSE carries opaque IDs/revisions and small counters; reconnect refetches durable state, with polling fallback for workspace operations. View-only links cannot create/control operations and must not expose workspace inventories.
 
 ### Discovery and inventory
 
@@ -81,7 +81,7 @@ The implemented modules follow the planned service layering and one authoritativ
 | Area / files | Planned change | Expected behavior / primary cases in test plan |
 |---|---|---|
 | `plugins/dicom/{files,scan}.py` | Stream candidates, shared recognition/grouping, bounded header facts, cancellation hooks | D01–D07, D10–D12 |
-| `backend/app/sources/{formats,detect,open,open_service}.py`; `tasks/dicom_stage.py` | Guarded shared inventory adapter, asynchronous open/discovery, complete-series paging | D01–D09, D30–D31 |
+| `backend/app/sources/{formats,detect,open,open_service}.py`; `sources/dicom_stage.py` | Guarded shared inventory adapter, asynchronous open/discovery, complete-series paging | D01–D09, D30–D31 |
 | `backend/app/tasks/{source_operations,source_inventory,source_import}.py`; `core/fsio.py` as needed | Durable records, cache generations, atomic controls/idempotency, retention | D10–D17, D22–D24, D32–D33 |
 | `backend/app/tasks/{estimate,dry_run,workspace_runs,models}.py`; `dicom_eta.py`, `dicom_timings.py` | Durable header-only dry runs, full plan paging, measured ETA, workspace parity | D12–D15, D25–D26, D32 |
 | `backend/app/tasks/{driver,service,registration,records}.py`; `jobs/{manager,runs,types}.py`; `dicom_worker.py` | Reuse run records; dedicated owned DICOM execution/admission; explicit cancellation, recovery and resume | D16–D24, D27–D29; all shared-runtime regressions |

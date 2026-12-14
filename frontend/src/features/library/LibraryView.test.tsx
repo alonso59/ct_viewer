@@ -40,6 +40,7 @@ test('a card shows the status reason and what the plugin adds', () => {
         status: 'needs_derived_root',
         reason: 'Writes volumes: set ALLOWED_DERIVED_ROOTS',
         actions: [],
+        switchable: true,
       }}
     />,
   )

@@ -1,6 +1,93 @@
 {
  "components": {
   "schemas": {
+   "Agreement": {
+    "description": "Agreement on the targets every compared reviewer decided (latest decision each).",
+    "properties": {
+     "kappa": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kappa"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "observed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target",
+     "n",
+     "observed",
+     "kappa"
+    ],
+    "title": "Agreement",
+    "type": "object"
+   },
+   "AgreementReport": {
+    "properties": {
+     "by_target": {
+      "items": {
+       "$ref": "#/components/schemas/Agreement"
+      },
+      "title": "By Target",
+      "type": "array"
+     },
+     "method": {
+      "anyOf": [
+       {
+        "enum": [
+         "cohen",
+         "fleiss"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method"
+     },
+     "overall": {
+      "$ref": "#/components/schemas/Agreement"
+     },
+     "reviewers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reviewers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "reviewers",
+     "method",
+     "overall",
+     "by_target"
+    ],
+    "title": "AgreementReport",
+    "type": "object"
+   },
    "Analysis": {
     "properties": {
      "analysis_id": {
@@ -309,6 +396,50 @@
     "title": "AnalysisSummary",
     "type": "object"
    },
+   "Anchor": {
+    "additionalProperties": false,
+    "description": "A place in the image: the plane and slice it was pinned on, and its patient position.",
+    "properties": {
+     "mm": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Mm",
+      "type": "array"
+     },
+     "plane": {
+      "enum": [
+       "axial",
+       "sagittal",
+       "coronal"
+      ],
+      "title": "Plane",
+      "type": "string"
+     },
+     "slice": {
+      "minimum": 0.0,
+      "title": "Slice",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "plane",
+     "slice",
+     "mm"
+    ],
+    "title": "Anchor",
+    "type": "object"
+   },
    "AnnotationSources": {
     "properties": {
      "annotation_sources": {
@@ -341,6 +472,69 @@
      "annotation_sources"
     ],
     "title": "AnnotationSources",
+    "type": "object"
+   },
+   "AssignmentIn": {
+    "additionalProperties": false,
+    "properties": {
+     "case_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 10000,
+      "minItems": 1,
+      "title": "Case Ids",
+      "type": "array"
+     },
+     "kind": {
+      "default": "assign",
+      "enum": [
+       "assign",
+       "unassign"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "reviewer": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Reviewer",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reviewer",
+     "case_ids"
+    ],
+    "title": "AssignmentIn",
+    "type": "object"
+   },
+   "Assignments": {
+    "description": "Reviewer \u2192 assigned cases, and per reviewer how many of them they decided.",
+    "properties": {
+     "cases": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Cases",
+      "type": "object"
+     },
+     "decided": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Decided",
+      "type": "object"
+     }
+    },
+    "required": [
+     "cases",
+     "decided"
+    ],
+    "title": "Assignments",
     "type": "object"
    },
    "AssociationRequest": {
@@ -469,6 +663,87 @@
      "results"
     ],
     "title": "AssociationResponse",
+    "type": "object"
+   },
+   "Backup": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "created_at",
+     "size_bytes"
+    ],
+    "title": "Backup",
+    "type": "object"
+   },
+   "BackupState": {
+    "description": "`estimate_bytes` is the uncompressed state size, an upper bound for a new backup.\n`free_bytes` is what the file system reports; it does not prove quota.",
+    "properties": {
+     "backups": {
+      "items": {
+       "$ref": "#/components/schemas/Backup"
+      },
+      "title": "Backups",
+      "type": "array"
+     },
+     "blocked": {
+      "default": "",
+      "title": "Blocked",
+      "type": "string"
+     },
+     "estimate_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimate Bytes"
+     },
+     "free_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Free Bytes"
+     },
+     "limit_bytes": {
+      "title": "Limit Bytes",
+      "type": "integer"
+     },
+     "total_bytes": {
+      "default": 0,
+      "title": "Total Bytes",
+      "type": "integer"
+     },
+     "total_limit_bytes": {
+      "title": "Total Limit Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "limit_bytes",
+     "total_limit_bytes"
+    ],
+    "title": "BackupState",
     "type": "object"
    },
    "BalanceRequest": {
@@ -757,6 +1032,123 @@
      "source"
     ],
     "title": "BinDef",
+    "type": "object"
+   },
+   "BindingReport": {
+    "description": "Read-only: the latest mask decisions classified against today's content; counts and\nstate are unchanged by it.",
+    "properties": {
+     "by_actor": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "By Actor",
+      "type": "object"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "enum": [
+        "current",
+        "earlier-content",
+        "legacy-unverified"
+       ]
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "earlier_content": {
+      "items": {
+       "$ref": "#/components/schemas/BindingRow"
+      },
+      "title": "Earlier Content",
+      "type": "array"
+     },
+     "n_decisions": {
+      "title": "N Decisions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n_decisions",
+     "counts",
+     "by_actor",
+     "earlier_content"
+    ],
+    "title": "BindingReport",
+    "type": "object"
+   },
+   "BindingRow": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "case_id": {
+      "title": "Case Id",
+      "type": "string"
+     },
+     "event_id": {
+      "title": "Event Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "status": {
+      "enum": [
+       "rejected",
+       "needs_major_correction",
+       "wrong_side_suspected",
+       "needs_minor_correction",
+       "missing",
+       "cannot_assess",
+       "accepted",
+       "not_reviewed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     }
+    },
+    "required": [
+     "case_id",
+     "item_id",
+     "target",
+     "seg_id",
+     "status",
+     "reviewer",
+     "at",
+     "event_id"
+    ],
+    "title": "BindingRow",
     "type": "object"
    },
    "Body_import_bundle_api_v1_projects_import_bundle_post": {
@@ -1658,6 +2050,19 @@
     "title": "CellsWritten",
     "type": "object"
    },
+   "CheckRequested": {
+    "properties": {
+     "request": {
+      "title": "Request",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request"
+    ],
+    "title": "CheckRequested",
+    "type": "object"
+   },
    "Cluster": {
     "properties": {
      "features": {
@@ -2205,6 +2610,176 @@
     "title": "CommandResult",
     "type": "object"
    },
+   "Comment": {
+    "properties": {
+     "actor": {
+      "title": "Actor",
+      "type": "string"
+     },
+     "anchor": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Anchor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "title": "At",
+      "type": "string"
+     },
+     "case_id": {
+      "title": "Case Id",
+      "type": "string"
+     },
+     "comment_id": {
+      "title": "Comment Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reply_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reply To"
+     },
+     "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "comment_id",
+     "at",
+     "reviewer",
+     "actor",
+     "case_id",
+     "text"
+    ],
+    "title": "Comment",
+    "type": "object"
+   },
+   "CommentIn": {
+    "additionalProperties": false,
+    "properties": {
+     "anchor": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Anchor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "case_id": {
+      "minLength": 1,
+      "title": "Case Id",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "reply_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The thread's first comment",
+      "title": "Reply To"
+     },
+     "seg_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seg Id"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "text": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "case_id",
+     "text"
+    ],
+    "title": "CommentIn",
+    "type": "object"
+   },
    "CommitRequest": {
     "properties": {
      "allow_incomplete": {
@@ -2245,6 +2820,343 @@
      "import_id"
     ],
     "title": "CommitResult",
+    "type": "object"
+   },
+   "ComputeLimits": {
+    "description": "The operator's per-run bounds.",
+    "properties": {
+     "cpus": {
+      "title": "Cpus",
+      "type": "integer"
+     },
+     "gpus": {
+      "title": "Gpus",
+      "type": "integer"
+     },
+     "memory_mb": {
+      "title": "Memory Mb",
+      "type": "integer"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "integer"
+     },
+     "tasks": {
+      "title": "Tasks",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cpus",
+     "memory_mb",
+     "tasks",
+     "seconds",
+     "gpus"
+    ],
+    "title": "ComputeLimits",
+    "type": "object"
+   },
+   "ComputeProfile": {
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account"
+     },
+     "checked_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "cpus": {
+      "maximum": 1024.0,
+      "minimum": 1.0,
+      "title": "Cpus",
+      "type": "integer"
+     },
+     "estimated_start": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimated Start"
+     },
+     "gpus": {
+      "maximum": 2.0,
+      "minimum": 0.0,
+      "title": "Gpus",
+      "type": "integer"
+     },
+     "id": {
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "implicit": {
+      "default": false,
+      "title": "Implicit",
+      "type": "boolean"
+     },
+     "memory_mb": {
+      "maximum": 1048576.0,
+      "minimum": 1.0,
+      "title": "Memory Mb",
+      "type": "integer"
+     },
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "partition": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Partition"
+     },
+     "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+     },
+     "seconds": {
+      "maximum": 604800.0,
+      "minimum": 60.0,
+      "title": "Seconds",
+      "type": "integer"
+     },
+     "status": {
+      "default": "unchecked",
+      "enum": [
+       "valid",
+       "rejected",
+       "unchecked"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "gpus",
+     "cpus",
+     "memory_mb",
+     "seconds",
+     "id"
+    ],
+    "title": "ComputeProfile",
+    "type": "object"
+   },
+   "ComputeProfileBody": {
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account"
+     },
+     "cpus": {
+      "maximum": 1024.0,
+      "minimum": 1.0,
+      "title": "Cpus",
+      "type": "integer"
+     },
+     "gpus": {
+      "maximum": 2.0,
+      "minimum": 0.0,
+      "title": "Gpus",
+      "type": "integer"
+     },
+     "memory_mb": {
+      "maximum": 1048576.0,
+      "minimum": 1.0,
+      "title": "Memory Mb",
+      "type": "integer"
+     },
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "partition": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Partition"
+     },
+     "seconds": {
+      "maximum": 604800.0,
+      "minimum": 60.0,
+      "title": "Seconds",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "gpus",
+     "cpus",
+     "memory_mb",
+     "seconds"
+    ],
+    "title": "ComputeProfileBody",
+    "type": "object"
+   },
+   "ComputeState": {
+    "description": "`backend` is None while no runner reports one; unknown scheduler facts are None.",
+    "properties": {
+     "accounts": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accounts"
+     },
+     "answered": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answered"
+     },
+     "backend": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Backend"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "limits": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ComputeLimits"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "partitions": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Partition"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Partitions"
+     },
+     "profiles": {
+      "items": {
+       "$ref": "#/components/schemas/ComputeProfile"
+      },
+      "title": "Profiles",
+      "type": "array"
+     },
+     "read_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Read At"
+     }
+    },
+    "title": "ComputeState",
+    "type": "object"
+   },
+   "Configuration": {
+    "additionalProperties": false,
+    "description": "`contributes.configuration`: the plugin's project settings.",
+    "properties": {
+     "properties": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/SettingSpec"
+      },
+      "title": "Properties",
+      "type": "object"
+     },
+     "type": {
+      "const": "object",
+      "default": "object",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "title": "Configuration",
     "type": "object"
    },
    "ConsistencyRequest": {
@@ -2331,6 +3243,11 @@
        }
       ],
       "title": "Loa Low"
+     },
+     "n_dropped": {
+      "default": 0,
+      "title": "N Dropped",
+      "type": "integer"
      },
      "n_pairs": {
       "title": "N Pairs",
@@ -2598,6 +3515,16 @@
       },
       "title": "Commands",
       "type": "array"
+     },
+     "configuration": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Configuration"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "editors": {
       "items": {
@@ -3025,6 +3952,23 @@
     "title": "DatasetOpen",
     "type": "object"
    },
+   "DefaultBody": {
+    "properties": {
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     }
+    },
+    "title": "DefaultBody",
+    "type": "object"
+   },
    "DeleteRequest": {
     "properties": {
      "confirmed": {
@@ -3192,6 +4136,73 @@
      "ignored"
     ],
     "title": "DetectResult",
+    "type": "object"
+   },
+   "DiscoveredWorkspace": {
+    "properties": {
+     "blocked": {
+      "default": "",
+      "title": "Blocked",
+      "type": "string"
+     },
+     "expires": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires"
+     },
+     "extensions": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extensions"
+     },
+     "filesystem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Filesystem"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "observed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed At"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "path"
+    ],
+    "title": "DiscoveredWorkspace",
     "type": "object"
    },
    "Display": {
@@ -4686,6 +5697,15 @@
        "derived"
       ],
       "title": "Role",
+      "type": "string"
+     },
+     "scope": {
+      "default": "locations",
+      "enum": [
+       "locations",
+       "allowed"
+      ],
+      "title": "Scope",
       "type": "string"
      }
     },
@@ -6604,6 +7624,69 @@
     "title": "Loading",
     "type": "object"
    },
+   "LocationBody": {
+    "properties": {
+     "access": {
+      "default": "read_write",
+      "enum": [
+       "read_only",
+       "read_write"
+      ],
+      "title": "Access",
+      "type": "string"
+     },
+     "label": {
+      "default": "",
+      "maxLength": 80,
+      "title": "Label",
+      "type": "string"
+     },
+     "path": {
+      "maxLength": 4096,
+      "minLength": 1,
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "LocationBody",
+    "type": "object"
+   },
+   "LocationTest": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "location": {
+      "$ref": "#/components/schemas/StorageLocation"
+     },
+     "method": {
+      "enum": [
+       "probe",
+       "permissions",
+       "none"
+      ],
+      "title": "Method",
+      "type": "string"
+     }
+    },
+    "required": [
+     "location",
+     "method"
+    ],
+    "title": "LocationTest",
+    "type": "object"
+   },
    "LogLine": {
     "properties": {
      "level": {
@@ -6672,6 +7755,64 @@
      "done"
     ],
     "title": "LogPage",
+    "type": "object"
+   },
+   "ManagedWorkspace": {
+    "description": "What the site's workspace tool reported, and when; never authoritative.",
+    "properties": {
+     "expires": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires"
+     },
+     "extensions": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extensions"
+     },
+     "filesystem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Filesystem"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "observed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed At"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ManagedWorkspace",
     "type": "object"
    },
    "MissingCell": {
@@ -7658,6 +8799,14 @@
       "title": "Description",
       "type": "string"
      },
+     "glossary": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Plain names of the codes the pack uses, e.g. `NP` \u2192 Nephrographic phase",
+      "title": "Glossary",
+      "type": "object"
+     },
      "labels": {
       "items": {
        "type": "string"
@@ -8048,7 +9197,7 @@
     "type": "object"
    },
    "PairSpec": {
-    "description": "`phase`: same case/scope/side/label across phases a vs b (default: first two phases\nby priority present). `side`: same scan/label, VOI sides a vs b (default L vs R).\n`label`: same item, labels a vs b given as values (default: the two lowest present).",
+    "description": "`phase`: same case/scope/side/label/instance across phases a vs b (default: first two\nphases by priority present). `side`: same scan/label/instance, VOI sides a vs b (default L\nvs R).\n`label`: same item, labels a vs b given as values (default: the two lowest present).",
     "properties": {
      "a": {
       "anyOf": [
@@ -8157,6 +9306,47 @@
      "matched"
     ],
     "title": "ParsedFile",
+    "type": "object"
+   },
+   "Partition": {
+    "properties": {
+     "gpu_types": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Gpu Types",
+      "type": "array"
+     },
+     "gpus": {
+      "default": false,
+      "title": "Gpus",
+      "type": "boolean"
+     },
+     "max_seconds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Seconds"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "up": {
+      "title": "Up",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "up"
+    ],
+    "title": "Partition",
     "type": "object"
    },
    "PathBody": {
@@ -8602,6 +9792,11 @@
       ],
       "title": "Status",
       "type": "string"
+     },
+     "switchable": {
+      "default": false,
+      "title": "Switchable",
+      "type": "boolean"
      }
     },
     "required": [
@@ -8994,6 +10189,11 @@
       "title": "Annotation Sources",
       "type": "object"
      },
+     "blind_review": {
+      "default": false,
+      "title": "Blind Review",
+      "type": "boolean"
+     },
      "created_at": {
       "title": "Created At",
       "type": "string"
@@ -9028,6 +10228,13 @@
       "default": "",
       "title": "Description",
       "type": "string"
+     },
+     "disabled_plugins": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Disabled Plugins",
+      "type": "array"
      },
      "display": {
       "$ref": "#/components/schemas/Display"
@@ -9095,6 +10302,21 @@
       "title": "Phase Vocabulary",
       "type": "array"
      },
+     "phases_in_use": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Phases In Use",
+      "type": "array"
+     },
+     "plugin_settings": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Plugin Settings",
+      "type": "object"
+     },
      "project_id": {
       "title": "Project Id",
       "type": "string"
@@ -9156,6 +10378,17 @@
    "ProjectPatch": {
     "description": "PATCH body: only provided fields change.",
     "properties": {
+     "blind_review": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Blind Review"
+     },
      "default_modality": {
       "anyOf": [
        {
@@ -9193,6 +10426,20 @@
        }
       ],
       "title": "Description"
+     },
+     "disabled_plugins": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabled Plugins"
      },
      "display": {
       "anyOf": [
@@ -9272,6 +10519,21 @@
        }
       ],
       "title": "Phase Vocabulary"
+     },
+     "plugin_settings": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plugin Settings"
      }
     },
     "title": "ProjectPatch",
@@ -9337,6 +10599,11 @@
      "share_url": {
       "title": "Share Url",
       "type": "string"
+     },
+     "storage_available": {
+      "default": true,
+      "title": "Storage Available",
+      "type": "boolean"
      }
     },
     "required": [
@@ -10663,6 +11930,17 @@
    },
    "RunDetail": {
     "properties": {
+     "compute_profile": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Compute Profile"
+     },
      "counts": {
       "$ref": "#/components/schemas/RunCounts"
      },
@@ -10683,6 +11961,18 @@
        }
       ],
       "title": "Error"
+     },
+     "execution": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Execution"
      },
      "finished_at": {
       "anyOf": [
@@ -10781,6 +12071,7 @@
       "enum": [
        "queued",
        "running",
+       "cancelling",
        "completed",
        "completed_with_errors",
        "failed",
@@ -11043,6 +12334,31 @@
     "title": "RunProgress",
     "type": "object"
    },
+   "RunResume": {
+    "additionalProperties": false,
+    "properties": {
+     "accept_changes": {
+      "default": false,
+      "description": "Resume although the task code, manifest or app release changed since the last attempt; the exception is recorded in the run's provenance",
+      "title": "Accept Changes",
+      "type": "boolean"
+     },
+     "expected_attempt": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Attempt"
+     }
+    },
+    "title": "RunResume",
+    "type": "object"
+   },
    "RunSelection": {
     "properties": {
      "filter": {
@@ -11106,6 +12422,18 @@
      "created_at": {
       "title": "Created At",
       "type": "string"
+     },
+     "execution": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Execution"
      },
      "finished_at": {
       "anyOf": [
@@ -11180,6 +12508,7 @@
       "enum": [
        "queued",
        "running",
+       "cancelling",
        "completed",
        "completed_with_errors",
        "failed",
@@ -11587,6 +12916,22 @@
       "title": "Scope",
       "type": "string"
      },
+     "shadows": {
+      "anyOf": [
+       {
+        "enum": [
+         "project",
+         "workspace",
+         "shipped"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shadows"
+     },
      "summary": {
       "default": "",
       "title": "Summary",
@@ -11631,6 +12976,11 @@
    },
    "ScriptRun": {
     "properties": {
+     "allow_shadowing": {
+      "default": false,
+      "title": "Allow Shadowing",
+      "type": "boolean"
+     },
      "attempts": {
       "default": 0,
       "title": "Attempts",
@@ -11821,6 +13171,11 @@
    },
    "ScriptRunDetail": {
     "properties": {
+     "allow_shadowing": {
+      "default": false,
+      "title": "Allow Shadowing",
+      "type": "boolean"
+     },
      "attempts": {
       "default": 0,
       "title": "Attempts",
@@ -12019,6 +13374,11 @@
    "ScriptRunStart": {
     "description": "A script's text, or a library script by name (CTF-17), with parameter values.",
     "properties": {
+     "allow_shadowing": {
+      "default": false,
+      "title": "Allow Shadowing",
+      "type": "boolean"
+     },
      "client": {
       "default": "console",
       "enum": [
@@ -12107,6 +13467,22 @@
       ],
       "title": "Scope",
       "type": "string"
+     },
+     "shadows": {
+      "anyOf": [
+       {
+        "enum": [
+         "project",
+         "workspace",
+         "shipped"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shadows"
      },
      "summary": {
       "default": "",
@@ -12517,6 +13893,103 @@
      "action"
     ],
     "title": "SeriesPlan",
+    "type": "object"
+   },
+   "SettingSpec": {
+    "additionalProperties": false,
+    "description": "One plugin setting: a JSON-Schema subset; anything else refuses the manifest.",
+    "properties": {
+     "default": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "enum": {
+      "anyOf": [
+       {
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "integer"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enum"
+     },
+     "maximum": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Maximum"
+     },
+     "minimum": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minimum"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "string",
+       "number",
+       "integer",
+       "boolean"
+      ],
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "type"
+    ],
+    "title": "SettingSpec",
     "type": "object"
    },
    "SettingsIssue": {
@@ -13752,6 +15225,151 @@
     "title": "SourcePlanPage",
     "type": "object"
    },
+   "StorageLocation": {
+    "properties": {
+     "access": {
+      "enum": [
+       "read_only",
+       "read_write"
+      ],
+      "title": "Access",
+      "type": "string"
+     },
+     "available": {
+      "default": false,
+      "title": "Available",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "local_directory",
+       "managed_hpc_workspace"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "default": "",
+      "title": "Label",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "projects": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Projects",
+      "type": "array"
+     },
+     "readable": {
+      "default": false,
+      "title": "Readable",
+      "type": "boolean"
+     },
+     "remaining_seconds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remaining Seconds"
+     },
+     "workspace": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ManagedWorkspace"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "writable": {
+      "default": false,
+      "title": "Writable",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "path",
+     "access"
+    ],
+    "title": "StorageLocation",
+    "type": "object"
+   },
+   "StorageState": {
+    "properties": {
+     "allowed_roots": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Roots",
+      "type": "array"
+     },
+     "default_location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Location"
+     },
+     "discovered": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/DiscoveredWorkspace"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discovered"
+     },
+     "discovery_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discovery Error"
+     },
+     "locations": {
+      "items": {
+       "$ref": "#/components/schemas/StorageLocation"
+      },
+      "title": "Locations",
+      "type": "array"
+     },
+     "registrable": {
+      "default": false,
+      "title": "Registrable",
+      "type": "boolean"
+     }
+    },
+    "title": "StorageState",
+    "type": "object"
+   },
    "Suggestion": {
     "properties": {
      "reason": {
@@ -14750,6 +16368,7 @@
      "kind": {
       "enum": [
        "conversion",
+       "extraction",
        "analyzer",
        "features",
        "segmentation"
@@ -15306,6 +16925,11 @@
    "TaskRunListItem": {
     "description": "A run list row; a radiomics.pyradiomics row carries its radiomics run summary.",
     "properties": {
+     "amendments": {
+      "default": 0,
+      "title": "Amendments",
+      "type": "integer"
+     },
      "archived": {
       "default": false,
       "title": "Archived",
@@ -16013,6 +17637,70 @@
      "reason"
     ],
     "title": "TestChoice",
+    "type": "object"
+   },
+   "Thread": {
+    "properties": {
+     "replies": {
+      "items": {
+       "$ref": "#/components/schemas/Comment"
+      },
+      "title": "Replies",
+      "type": "array"
+     },
+     "resolved": {
+      "default": false,
+      "title": "Resolved",
+      "type": "boolean"
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
+     },
+     "resolved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved By"
+     },
+     "root": {
+      "$ref": "#/components/schemas/Comment"
+     }
+    },
+    "required": [
+     "root"
+    ],
+    "title": "Thread",
+    "type": "object"
+   },
+   "ThreadStateIn": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "resolve",
+       "reopen"
+      ],
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "ThreadStateIn",
     "type": "object"
    },
    "Timeline": {
@@ -17954,6 +19642,11 @@
       "title": "Dataset Dir",
       "type": "string"
      },
+     "dataset_exists": {
+      "default": true,
+      "title": "Dataset Exists",
+      "type": "boolean"
+     },
      "error": {
       "anyOf": [
        {
@@ -17964,6 +19657,18 @@
        }
       ],
       "title": "Error"
+     },
+     "execution": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Execution"
      },
      "finished_at": {
       "anyOf": [
@@ -18438,10 +20143,147 @@
  },
  "info": {
   "title": "Radiology Workbench",
-  "version": "3.7.1"
+  "version": "3.8.1"
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/v1/compute": {
+   "get": {
+    "operationId": "get_compute_api_v1_compute_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComputeState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Compute",
+    "tags": [
+     "compute"
+    ]
+   }
+  },
+  "/api/v1/compute/check": {
+   "post": {
+    "operationId": "check_compute_api_v1_compute_check_post",
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckRequested"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Check Compute",
+    "tags": [
+     "compute"
+    ]
+   }
+  },
+  "/api/v1/compute/profiles/{profile_id}": {
+   "delete": {
+    "operationId": "delete_profile_api_v1_compute_profiles__profile_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComputeState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Profile",
+    "tags": [
+     "compute"
+    ]
+   },
+   "put": {
+    "description": "Stores the profile; the runner validates it against the scheduler and reports the verdict.",
+    "operationId": "put_profile_api_v1_compute_profiles__profile_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "profile_id",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+       "title": "Profile Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ComputeProfileBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComputeState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Profile",
+    "tags": [
+     "compute"
+    ]
+   }
+  },
   "/api/v1/ctflow/commands": {
    "get": {
     "operationId": "commands_api_v1_ctflow_commands_get",
@@ -19343,6 +21185,27 @@
      }
     },
     "summary": "Open Path",
+    "tags": [
+     "sources"
+    ]
+   }
+  },
+  "/api/v1/open/sample": {
+   "post": {
+    "operationId": "open_sample_api_v1_open_sample_post",
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OpenSession"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Open Sample",
     "tags": [
      "sources"
     ]
@@ -21986,6 +23849,176 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/backups": {
+   "get": {
+    "operationId": "list_backups_api_v1_projects__pid__backups_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackupState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Backups",
+    "tags": [
+     "storage"
+    ]
+   },
+   "post": {
+    "description": "Copies the project's state, never images or outputs, into the application state folder.",
+    "operationId": "create_backup_api_v1_projects__pid__backups_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Backup"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Backup",
+    "tags": [
+     "storage"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/backups/{name}": {
+   "delete": {
+    "operationId": "delete_backup_api_v1_projects__pid__backups__name__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Backup",
+    "tags": [
+     "storage"
+    ]
+   },
+   "get": {
+    "description": "The backup file, to restore with the bundle import.",
+    "operationId": "download_backup_api_v1_projects__pid__backups__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download Backup",
+    "tags": [
+     "storage"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/bundle": {
    "post": {
     "description": "`.zip` of the project folder without `cache/` and never image data.",
@@ -22499,9 +24532,316 @@
     ]
    }
   },
+  "/api/v1/projects/{pid}/curation/agreement": {
+   "get": {
+    "description": "Agreement between reviewers on the targets they all decided (CUR-26).",
+    "operationId": "get_agreement_api_v1_projects__pid__curation_agreement_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reviewers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Reviewers"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgreementReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Agreement",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/assignments": {
+   "get": {
+    "operationId": "get_assignments_api_v1_projects__pid__curation_assignments_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Assignments"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Assignments",
+    "tags": [
+     "curation"
+    ]
+   },
+   "post": {
+    "description": "Assign or unassign cases to a reviewer (CUR-25).",
+    "operationId": "assign_cases_api_v1_projects__pid__curation_assignments_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssignmentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Assignments"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Assign Cases",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/binding": {
+   "get": {
+    "description": "Read-only dry run: the latest mask decisions classified as `current`, `earlier-content`\n(the set was re-imported or re-run, or its mask changed) or `legacy-unverified` (made before\ndecisions were bound), with counts by recorded actor kind. Nothing is written.",
+    "operationId": "binding_report_api_v1_projects__pid__curation_binding_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BindingReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Binding Report",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/comments": {
+   "post": {
+    "description": "A comment or a reply; pushes `comments.appended`.",
+    "operationId": "add_comment_api_v1_projects__pid__curation_comments_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "agent",
+          "script"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Client"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Comment"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Comment",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
   "/api/v1/projects/{pid}/curation/events": {
    "get": {
-    "description": "History, newest first; every event is kept.",
+    "description": "History, newest first; every event is kept. Under blind review only the events the\nreviewer may see (CUR-24).",
     "operationId": "list_events_api_v1_projects__pid__curation_events_get",
     "parameters": [
      {
@@ -22574,6 +24914,24 @@
        "title": "Limit",
        "type": "integer"
       }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
      }
     ],
     "responses": {
@@ -22604,7 +24962,7 @@
     ]
    },
    "post": {
-    "description": "Append one decision; pushes `curation.appended`.\n\n428 `reviewer-required` without `X-Reviewer`.",
+    "description": "Append one decision; pushes `curation.appended`.\n\nThe server stamps the decided set's revision and content digests and the actor kind; client\nvalues for those context keys are dropped. 428 `reviewer-required` without `X-Reviewer`.",
     "operationId": "append_event_api_v1_projects__pid__curation_events_post",
     "parameters": [
      {
@@ -22650,6 +25008,28 @@
        ],
        "description": "Per-tab id for audit",
        "title": "X-Session-Id"
+      }
+     },
+     {
+      "description": "Set by automated clients; their decisions never count as human",
+      "in": "header",
+      "name": "x-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "agent",
+          "script"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Set by automated clients; their decisions never count as human",
+       "title": "X-Client"
       }
      }
     ],
@@ -22966,7 +25346,7 @@
   },
   "/api/v1/projects/{pid}/curation/state": {
    "get": {
-    "description": "Derived latest state per item and per case (last writer wins).",
+    "description": "Derived latest state per item and per case (last writer wins); under blind review\nfrom the decisions the reviewer may see.",
     "operationId": "get_state_api_v1_projects__pid__curation_state_get",
     "parameters": [
      {
@@ -23009,6 +25389,24 @@
        ],
        "title": "Item Id"
       }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
      }
     ],
     "responses": {
@@ -23034,6 +25432,153 @@
      }
     },
     "summary": "Get State",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/threads": {
+   "get": {
+    "description": "The case's comment threads, oldest first (CUR-23).",
+    "operationId": "list_threads_api_v1_projects__pid__curation_threads_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Thread"
+         },
+         "title": "Response List Threads Api V1 Projects  Pid  Curation Threads Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Threads",
+    "tags": [
+     "curation"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/curation/threads/{comment_id}/state": {
+   "post": {
+    "description": "Resolve or reopen a thread.",
+    "operationId": "set_thread_state_api_v1_projects__pid__curation_threads__comment_id__state_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "comment_id",
+      "required": true,
+      "schema": {
+       "title": "Comment Id",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Reviewer name or initials; required for writes",
+      "in": "header",
+      "name": "x-reviewer",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Reviewer name or initials; required for writes",
+       "title": "X-Reviewer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ThreadStateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Thread State",
     "tags": [
      "curation"
     ]
@@ -24224,6 +26769,42 @@
     "summary": "List Layers",
     "tags": [
      "layers"
+    ]
+   }
+  },
+  "/api/v1/projects/{pid}/opened": {
+   "post": {
+    "description": "The app reports an open, so reads stay free of side effects.",
+    "operationId": "project_opened_api_v1_projects__pid__opened_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Project Opened",
+    "tags": [
+     "projects"
     ]
    }
   },
@@ -27246,6 +29827,7 @@
   },
   "/api/v1/projects/{pid}/task-runs/{rid}/resume": {
    "post": {
+    "description": "409 when the task code, manifest or app release changed since the last attempt, unless\n`accept_changes`.",
     "operationId": "resume_run_api_v1_projects__pid__task_runs__rid__resume_post",
     "parameters": [
      {
@@ -27273,7 +29855,7 @@
        "schema": {
         "anyOf": [
          {
-          "$ref": "#/components/schemas/RunAttemptControl"
+          "$ref": "#/components/schemas/RunResume"
          },
          {
           "type": "null"
@@ -27339,7 +29921,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RunAttemptControl"
+        "$ref": "#/components/schemas/RunResume"
        }
       }
      },
@@ -29275,6 +31857,194 @@
     "summary": "Retry Failed",
     "tags": [
      "source-operations"
+    ]
+   }
+  },
+  "/api/v1/storage": {
+   "get": {
+    "operationId": "get_storage_api_v1_storage_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorageState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Storage",
+    "tags": [
+     "storage"
+    ]
+   }
+  },
+  "/api/v1/storage/default": {
+   "put": {
+    "operationId": "set_default_location_api_v1_storage_default_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DefaultBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorageState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Default Location",
+    "tags": [
+     "storage"
+    ]
+   }
+  },
+  "/api/v1/storage/locations": {
+   "post": {
+    "description": "Only at or below a folder the operator allows; nothing on disk is changed.",
+    "operationId": "register_location_api_v1_storage_locations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LocationBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorageState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Register Location",
+    "tags": [
+     "storage"
+    ]
+   }
+  },
+  "/api/v1/storage/locations/{location_id}": {
+   "delete": {
+    "operationId": "remove_location_api_v1_storage_locations__location_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "location_id",
+      "required": true,
+      "schema": {
+       "title": "Location Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorageState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Location",
+    "tags": [
+     "storage"
+    ]
+   }
+  },
+  "/api/v1/storage/locations/{location_id}/test": {
+   "post": {
+    "operationId": "test_location_api_v1_storage_locations__location_id__test_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "location_id",
+      "required": true,
+      "schema": {
+       "title": "Location Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocationTest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Test Location",
+    "tags": [
+     "storage"
     ]
    }
   },

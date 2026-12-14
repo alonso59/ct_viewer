@@ -9,6 +9,7 @@ contributed by a `plugin.json`. Invalid manifests are listed with their error an
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 import json
@@ -59,12 +60,33 @@ def parse_manifest(path: Path) -> tuple[TaskManifest, str]:
 
 
 def _entry_available(entry: str) -> str | None:
+    """None, or why the entry cannot load: its module, or a package it imports at module level
+    (an optional library such as the DICOM converter), is not installed. Nothing is imported."""
     module = entry.partition(":")[0]
     try:
-        found = importlib.util.find_spec(module) is not None
+        spec = importlib.util.find_spec(module)
     except (ImportError, ValueError):
-        found = False
-    return None if found else f"entry module {module!r} is not installed"
+        spec = None
+    if spec is None:
+        return f"entry module {module!r} is not installed"
+    if not spec.origin or not spec.origin.endswith(".py"):
+        return None
+    own = module.partition(".")[0]
+    tree = ast.parse(Path(spec.origin).read_text(encoding="utf-8"))
+    for node in tree.body:
+        names = (
+            [node.module or ""]
+            if isinstance(node, ast.ImportFrom) and node.level == 0
+            else [a.name for a in node.names]
+            if isinstance(node, ast.Import)
+            else []
+        )
+        for name in names:
+            top = name.partition(".")[0]
+            local = not top or top == own or top in sys.stdlib_module_names
+            if not local and importlib.util.find_spec(top) is None:
+                return f"needs {top!r}, which is not installed"
+    return None
 
 
 @dataclass

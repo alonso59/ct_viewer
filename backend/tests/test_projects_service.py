@@ -20,11 +20,12 @@ from app.projects import migrations
 from app.projects.models import FORMAT_VERSION, PathRoot, ProjectPatch
 from app.projects.service import SUBDIRS, Workspace
 from tests.conftest import make_settings
+from tests.packs import PACKS
 
 
 @pytest.fixture
 def ws(settings: Settings) -> Workspace:
-    w = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks())
+    w = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks(), packs=PACKS)
     w.open()
     return w
 
@@ -68,7 +69,7 @@ def test_create_layout_and_registry(ws: Workspace) -> None:
 
 def test_registry_survives_reload(ws: Workspace, settings: Settings) -> None:
     ids = {run(ws.create(f"P{i}")).project_id for i in range(3)}
-    fresh = Workspace(settings, ws.guard, ProjectLocks())
+    fresh = Workspace(settings, ws.guard, ProjectLocks(), packs=PACKS)
     fresh.open()
     assert {s.project_id for s in fresh.list()} == ids
     assert fresh.get(next(iter(ids))).project_id in ids
@@ -182,6 +183,20 @@ def test_newer_format_version_rejected(ws: Workspace) -> None:
         ws.get(pid)
 
 
+@pytest.mark.parametrize("version", [2, "1", None])
+def test_newer_workspace_registry_refused_untouched(ws: Workspace, version: object) -> None:
+    run(ws.create("P"))
+    path = ws.root / "workspace.json"
+    atomic_write_json(path, {**read_json(path), "format_version": version})
+    before = path.read_bytes()
+    again = Workspace(ws.settings, ws.guard, ProjectLocks(), packs=PACKS)
+    with pytest.raises(FormatVersionUnsupported) as err:
+        again.open()
+    expected = "newer than this release supports" if version == 2 else "Unsupported workspace.json"
+    assert expected in err.value.detail
+    assert path.read_bytes() == before and not list(ws.root.glob("workspace.json?*"))
+
+
 def test_wrong_format_rejected(ws: Workspace) -> None:
     pid = run(ws.create("P")).project_id
     path = ws.project_dir(pid) / "project.json"
@@ -201,7 +216,7 @@ def test_missing_migration_rejected(ws: Workspace) -> None:
 
 
 def test_migration_runs_with_backup(ws: Workspace, monkeypatch: pytest.MonkeyPatch) -> None:
-    def v0_to_v1(raw: dict[str, Any]) -> dict[str, Any]:
+    def v0_to_v1(raw: dict[str, Any], _packs: Any) -> dict[str, Any]:
         raw["description"] = raw.pop("notes")
         return raw
 
@@ -261,7 +276,7 @@ def test_view_token_lookup_skips_an_unreadable_project(
     broken = run(ws.create("Broken", ""))
     good = run(ws.set_view_token(run(ws.create("Good", "")).project_id, True))
     _break(ws, broken.project_id, how)
-    fresh = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks())
+    fresh = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks(), packs=PACKS)
     fresh.open()
     assert good.view_token is not None
     assert fresh.by_view_token(good.view_token) == good.project_id
@@ -273,11 +288,11 @@ def test_an_unreadable_project_keeps_its_id_reserved_under_every_derived_root(
     derived = (tmp_path / "derived").resolve()
     derived.mkdir()
     s = settings.model_copy(update={"allowed_derived_roots": str(derived)})
-    ws = Workspace(s, PathGuard(s.allowed_roots), ProjectLocks())
+    ws = Workspace(s, PathGuard(s.allowed_roots), ProjectLocks(), packs=PACKS)
     ws.open()
     broken = run(ws.create("Broken", ""))
     _break(ws, broken.project_id, "not-json")
-    fresh = Workspace(s, PathGuard(s.allowed_roots), ProjectLocks())
+    fresh = Workspace(s, PathGuard(s.allowed_roots), ProjectLocks(), packs=PACKS)
     fresh.open()
     assert derived / broken.project_id in fresh.reserved_derived()
 
@@ -286,7 +301,7 @@ def test_a_project_whose_dataset_root_is_no_longer_allowed_is_left_out(tmp_path:
     ds = (tmp_path / "ds").resolve()
     ds.mkdir()
     before = make_settings(tmp_path, [ds])
-    ws = Workspace(before, PathGuard(before.allowed_roots), ProjectLocks())
+    ws = Workspace(before, PathGuard(before.allowed_roots), ProjectLocks(), packs=PACKS)
     ws.open()
     gone = run(ws.create("Gone", dataset_root=str(ds)))
     kept = run(ws.create("Kept"))
@@ -294,7 +309,7 @@ def test_a_project_whose_dataset_root_is_no_longer_allowed_is_left_out(tmp_path:
     other = tmp_path / "other"
     other.mkdir()
     after = make_settings(tmp_path, [other])
-    fresh = Workspace(after, PathGuard(after.allowed_roots), ProjectLocks())
+    fresh = Workspace(after, PathGuard(after.allowed_roots), ProjectLocks(), packs=PACKS)
     fresh.open()
     assert [p.project_id for p in fresh.list()] == [kept.project_id]
     with pytest.raises(ValidationProblem, match="'Gone' cannot be read"):

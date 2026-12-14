@@ -108,3 +108,20 @@ def test_a_script_run_starts_from_the_library_with_parameters(
     child = children(env, proj, started["run_id"])
     detail = env.get(f"/api/v1/projects/{proj}/task-runs/{child[0]['run_id']}").json()
     assert len(child) == 1 and detail["settings"]["threshold"] == 100  # the parameter's default
+
+
+def test_a_project_script_hiding_another_runs_only_when_asked(env: TestClient, proj: str) -> None:
+    env.put(f"{API}/scripts/mine.ctf", json={"text": "# workspace one\nset x 1"})
+    env.put(f"{API}/scripts/mine.ctf", params={"project": proj}, json={"text": "# mine\nset x 2"})
+    listed = {s["name"]: s for s in env.get(f"{API}/scripts", params={"project": proj}).json()}
+    assert (listed["mine.ctf"]["scope"], listed["mine.ctf"]["shadows"]) == ("project", "workspace")
+    assert "(hides workspace)" in "\n".join(eval_line(env, "scripts", proj)["steps"][0]["text"])
+    refused = env.post(RUNS, json={"library": "mine.ctf", "project_id": proj})
+    assert_problem(refused, "script-shadows")
+    assert refused.json()["actions"] == ["allow_shadowing"]
+    asked = {"library": "mine.ctf", "project_id": proj, "allow_shadowing": True}
+    run = until(env, env.post(RUNS, json=asked).json()["run_id"], ended)
+    assert run["status"] == "completed" and run["script"].endswith("set x 2")
+    sourced = {"script": "source mine.ctf", "project_id": proj}
+    run = until(env, env.post(RUNS, json=sourced).json()["run_id"], ended)
+    assert run["status"] == "failed" and "hides the workspace script" in run["error"]["detail"]

@@ -22,6 +22,13 @@ export function problemActions(e: unknown): string[] {
   })
 }
 
+/** The first next step the caller can take on the spot, as a button (label and handler) */
+export function problemButton(e: unknown, handlers: Record<string, () => void>): { label: string; run: () => void } | undefined {
+  if (!(e instanceof ProblemError)) return undefined
+  const name = e.actions.map((a) => parseAction(a).name).find((n) => n in handlers)
+  return name ? { label: i18n.t(`problemAction.${name}`, { arg: '', defaultValue: name }), run: handlers[name]! } : undefined
+}
+
 /** Toast text: the cause, then the next steps ("… Next: Choose the derived folder.") */
 export function problemToastText(e: unknown, fallback?: string): string {
   const next = problemActions(e)

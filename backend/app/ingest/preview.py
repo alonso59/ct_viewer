@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Literal
 
 from app.core.paths import open_source
-from app.ingest.counting import split_cases
 from app.ingest.normalize import PHASE_FIELDS
 from app.ingest.parsers import FILE_NAMES, IMAGE_FIELDS, FileKind, ParsedInputs, is_excluded
 from app.ingest.schemas import FieldMapping, ImportCounts, InputFile, PreviewError
+from app.projects.counting import split_cases
 
 MAX_PREVIEW_ERRORS = 50
 DETECT_PATHS: dict[FileKind, str] = {

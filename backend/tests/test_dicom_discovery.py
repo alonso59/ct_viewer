@@ -17,9 +17,8 @@ from rw_dicom import scan
 
 from app.config import Settings
 from app.main import create_app
-from app.sources import formats
+from app.sources import dicom_stage, formats
 from app.sources import open as om
-from app.tasks import dicom_stage
 from tools.dicom_fixtures import MARKER, write_series
 
 

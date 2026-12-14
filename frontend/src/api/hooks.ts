@@ -1,15 +1,22 @@
 import { isCancelledError, keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { requireReviewer } from '../state'
+import { requireReviewer, useReviewer } from '../state'
 import { api } from './client'
 import { POLL_MS, useConnection } from './connection'
 import { keys } from './keys'
+import { queryClient } from './queryClient'
+import { isViewPid } from './view'
 import { isTaskRunPending } from './taskStatus'
 import type { CaseFilter, LogKind } from './surface'
 import { targetSeg } from './types'
 import type {
   AnalysisSpec,
+  ComputeProfileBody,
+  ComputeState,
+  FsScope,
+  LocationBody,
+  StorageState,
   CaseSummary,
   DashboardView,
   DerivedDef,
@@ -20,6 +27,7 @@ import type {
   NewPhaseEvent,
   CohortBalanceRequest,
   CohortRowsRequest,
+  CommentIn,
   CurationEvent,
   CurationStateRow,
   Project,
@@ -52,6 +60,18 @@ export function useArchiveProject() {
     restore: useMutation({ mutationFn: (pid: string) => api.unarchiveProject(pid), onSuccess: done }),
   }
 }
+/** Reports opening a project once per project, which sorts the project list; reads write nothing */
+export function useReportOpen(pid: string) {
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!pid || isViewPid(pid)) return
+    api.projectOpened(pid).then(
+      () => qc.invalidateQueries({ queryKey: keys.projects() }),
+      () => undefined, // only the list order depends on it
+    )
+  }, [pid, qc])
+}
+
 export const useProject = (pid: string) =>
   useQuery({ queryKey: keys.project(pid), queryFn: () => api.getProject(pid), enabled: enabled(pid) })
 export const useRoots = (pid: string | null) =>
@@ -71,12 +91,14 @@ export const useVariables = (pid: string) =>
 export const useBrokenDerived = (pid: string) =>
   useQuery({ queryKey: keys.brokenDerived(pid), queryFn: () => api.brokenDerived(pid), enabled: enabled(pid) })
 export const useEvents = (pid: string, f: { item_id?: string; case_id?: string }) =>
-  useQuery({ queryKey: keys.events(pid, f), queryFn: () => api.listEvents(pid, f), enabled: enabled(pid) })
+  useQuery({ queryKey: keys.events(pid, f), queryFn: () => api.listEvents(pid, f, useReviewer.getState().name || undefined), enabled: enabled(pid) })
 /** Phase selections of one scan, newest first */
 export const usePhaseEvents = (pid: string, cid: string | null, scan: string | null) =>
   useQuery({ queryKey: keys.phaseEvents(pid, cid ?? '', scan ?? ''), queryFn: () => api.phaseEvents(pid, { case_id: cid ?? '', scan_idx: scan ?? '' }), enabled: enabled(pid, cid, scan) })
 export const useCurationState = (pid: string) =>
-  useQuery({ queryKey: keys.curationState(pid), queryFn: () => api.curationState(pid), enabled: enabled(pid) })
+  useQuery({ queryKey: keys.curationState(pid), queryFn: () => api.curationState(pid, useReviewer.getState().name || undefined), enabled: enabled(pid) })
+export const useCurationBinding = (pid: string) =>
+  useQuery({ queryKey: keys.curationBinding(pid), queryFn: () => api.curationBinding(pid), enabled: enabled(pid) })
 export const useQueue = (pid: string) =>
   useQuery({ queryKey: keys.queue(pid), queryFn: () => api.queue(pid), enabled: enabled(pid) })
 export const useRuns = (pid: string) =>
@@ -130,12 +152,88 @@ export function useRadiomicsValidation(body: { settings: RadiomicsSettings; labe
     staleTime: Infinity,
   })
 }
-export const useFsList = (path: string | null, role: RootRole = 'source') =>
-  useQuery({ queryKey: keys.fs(path, role), queryFn: () => api.fsList(path, role), placeholderData: (p) => p })
+export const useFsList = (path: string | null, role: RootRole = 'source', scope: FsScope = 'locations') =>
+  useQuery({ queryKey: keys.fs(path, role, scope), queryFn: () => api.fsList(path, role, scope), placeholderData: (p) => p })
+export const useCompute = () => useQuery({ queryKey: keys.compute(), queryFn: () => api.getCompute() })
+export const useStorage = () => useQuery({ queryKey: keys.storage(), queryFn: () => api.getStorage() })
+export const useBackups = (pid: string) => useQuery({ queryKey: keys.backups(pid), queryFn: () => api.listBackups(pid), enabled: enabled(pid) })
+/** Profile edits; a changed profile also changes the task form's choices */
+export function useComputeEdit() {
+  const qc = useQueryClient()
+  const done = (state: ComputeState) => {
+    qc.setQueryData(keys.compute(), state)
+    void qc.invalidateQueries({ queryKey: keys.tasks() })
+  }
+  return {
+    save: useMutation({ mutationFn: ({ id, body }: { id: string; body: ComputeProfileBody }) => api.putComputeProfile(id, body), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => api.deleteComputeProfile(id), onSuccess: done }),
+  }
+}
+/** Asks the runner to read the scheduler and test every profile again, then waits for its answer.
+ *  `failed` is `'timeout'` when no answer came, or the request's error */
+export function useComputeCheck(timeoutMs = 90_000) {
+  const qc = useQueryClient()
+  const [state, setState] = useState<{ checking: boolean; failed: unknown }>({ checking: false, failed: null })
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+  const check = async () => {
+    setState({ checking: true, failed: null })
+    try {
+      const { request } = await api.checkCompute()
+      const deadline = Date.now() + timeoutMs
+      while (alive.current && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        const fresh = await api.getCompute()
+        qc.setQueryData(keys.compute(), fresh)
+        if (fresh.answered === request) {
+          void qc.invalidateQueries({ queryKey: keys.tasks() })
+          if (alive.current) setState({ checking: false, failed: null })
+          return
+        }
+      }
+      if (alive.current) setState({ checking: false, failed: 'timeout' })
+    } catch (e) {
+      if (alive.current) setState({ checking: false, failed: e })
+    }
+  }
+  return { ...state, check }
+}
+export function useStorageEdit() {
+  const qc = useQueryClient()
+  const done = (state: StorageState) => {
+    qc.setQueryData(keys.storage(), state)
+    void qc.invalidateQueries({ queryKey: keys.fsAll() })
+  }
+  return {
+    register: useMutation({ mutationFn: (body: LocationBody) => api.registerLocation(body), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => api.removeLocation(id), onSuccess: done }),
+    setDefault: useMutation({ mutationFn: (id: string | null) => api.setDefaultLocation(id), onSuccess: done }),
+    test: useMutation({ mutationFn: (id: string) => api.testLocation(id) }),
+  }
+}
+export function useBackupEdit(pid: string) {
+  const qc = useQueryClient()
+  const done = () => void qc.invalidateQueries({ queryKey: keys.backups(pid) })
+  return {
+    create: useMutation({ mutationFn: () => api.createBackup(pid), onSuccess: done }),
+    remove: useMutation({ mutationFn: (name: string) => api.deleteBackup(pid, name), onSuccess: done }),
+  }
+}
 /** Server-owned opening of a file or folder */
 export const useStartOpen = () => useMutation({
   mutationFn: ({ path, key }: { path: string; key: string }) => api.startSourceOperation({ path, purpose: 'open', prepare_plan: false, idempotency_key: key }),
 })
+/** Opens the sample CT; its session is cached so its page shows at once */
+export function useOpenSample() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.openSample(),
+    onSuccess: (s) => qc.setQueryData(keys.open(s.sid), s),
+  })
+}
 /** `not-found` once the session is closed or after a server restart */
 export const useOpenSession = (sid: string | null) =>
   useQuery({ queryKey: keys.open(sid ?? ''), queryFn: () => api.getOpen(sid ?? ''), enabled: enabled(sid), staleTime: Infinity, retry: false })
@@ -155,7 +253,7 @@ export function useAttachOpen(sid: string) {
 }
 
 /** Complete item that represents a case in lists: the summary's, else derived from the case detail */
-export function pickThumbItem(items: ItemRecord[], priority: string[] = ['NP', 'CMP', 'NC', 'EP', 'UNK']): ItemRecord | null {
+export function pickThumbItem(items: ItemRecord[], priority: readonly string[] = []): ItemRecord | null {
   const ok = items.filter((i) => i.scope === 'complete' && i.status === 'active' && i.image)
   const rank = (i: ItemRecord) => {
     const k = priority.indexOf(i.phase.canonical)
@@ -428,6 +526,13 @@ export const useLabelHistory = (pid: string, tid: string, target: string | null,
   })
 export const usePacks = () => useQuery({ queryKey: keys.packs(), queryFn: () => api.listPacks(), staleTime: 60_000 })
 
+/** Plain names of the codes the packs use (`NP` → Nephrographic phase); the first pack naming a code wins */
+export function useGlossary(): Readonly<Record<string, string>> {
+  // The app's client, not the context's: code chips also render outside a query provider
+  const { data } = useQuery({ queryKey: keys.packs(), queryFn: () => api.listPacks(), staleTime: 60_000 }, queryClient)
+  return useMemo(() => Object.assign({}, ...[...(data ?? [])].reverse().map((p) => p.glossary ?? {})), [data])
+}
+
 export function useApplyPack(pid: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -556,7 +661,7 @@ export function useStartRun(pid: string) {
 export function useRunControl(pid: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (p: { rid: string; action: 'cancel' | 'resume' }) => (p.action === 'cancel' ? api.cancelRun(pid, p.rid) : api.resumeRun(pid, p.rid)),
+    mutationFn: (p: { rid: string; action: 'cancel' | 'resume'; acceptChanges?: boolean }) => (p.action === 'cancel' ? api.cancelRun(pid, p.rid) : api.resumeRun(pid, p.rid, p.acceptChanges)),
     onSuccess: () => invalidateRuns(qc, pid),
   })
 }
@@ -638,10 +743,14 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     for (const k of ['labeling', 'cohort', 'variables'] as const) void refreshQueries(qc, ['project', pid, k])
   // A selection here or in another browser (imports announce `project.updated` with `phase`)
   if (e.event === 'phase.appended' || (e.event === 'project.updated' && e.data.fields.includes('phase'))) invalidatePhase(qc, pid)
+  if (e.event === 'comments.appended') void qc.invalidateQueries({ queryKey: keys.allThreads(pid) })
+  if (e.event === 'assignments.appended') void qc.invalidateQueries({ queryKey: keys.assignments(pid) })
   if (e.event === 'curation.appended') {
     // Show the decision at once from the event (server order = last-writer-wins);
-    // the refetch below confirms it, but can queue behind other requests on a busy server
-    qc.setQueryData<CurationStateRow[]>(keys.curationState(pid), (old) => (old ? upsertStateRow(old, e.data) : old))
+    // the refetch below confirms it, but can queue behind other requests on a busy server.
+    // Under blind review only the server knows what this reviewer may see.
+    if (!qc.getQueryData<Project>(keys.project(pid))?.blind_review)
+      qc.setQueryData<CurationStateRow[]>(keys.curationState(pid), (old) => (old ? upsertStateRow(old, e.data) : old))
     invalidateCuration(qc, pid)
   }
   if (e.event === 'job.progress' || e.event === 'job.finished') {
@@ -674,6 +783,11 @@ export function applyServerEvent(qc: QueryClient, pid: string, e: ServerEvent) {
     // `waiting_for_runner` ↔ `running`
     qc.setQueryData(keys.jobs(pid), (old: Job[] | undefined) => old?.map((j) => (j.job_id === e.data.job_id ? { ...j, status: e.data.status } : j)))
     void qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
+  }
+  // Data loaded before the stream first went live may be older than an event it never saw
+  if (e.event === 'opened') {
+    for (const q of qc.getQueryCache().findAll({ queryKey: keys.project(pid) }))
+      if (q.state.dataUpdatedAt && q.state.dataUpdatedAt < e.data.at) void qc.invalidateQueries({ queryKey: q.queryKey, exact: true })
   }
   // Events were missed (server replay gap, or the stream reopened after an error)
   if (e.event === 'reset') {
@@ -775,13 +889,20 @@ export function useRestoreSegmentation(pid: string) {
 }
 /** Polls while a supervised run waits for its verified cleanup: no job event announces it */
 const STOPPING_RUN: readonly string[] = ['pausing', 'cancelling', 'reconciling', 'cleanup_pending']
+/** A scheduler's view of a run (state, pending reason, node, time) changes without a server event */
+const SCHEDULED_RUN: readonly string[] = ['queued', 'running', 'waiting_for_runner']
+const SCHEDULER_POLL_MS = 10_000
 export function useTaskRuns(pid: string) {
   const down = useConnection((s) => s.state !== 'live')
   return useQuery({
     queryKey: keys.taskRuns(pid),
     queryFn: () => api.listTaskRuns(pid),
     enabled: enabled(pid),
-    refetchInterval: (q) => (q.state.data?.some((r) => STOPPING_RUN.includes(r.status)) ? 2000 : down ? POLL_MS : false),
+    refetchInterval: (q) =>
+      q.state.data?.some((r) => STOPPING_RUN.includes(r.status)) ? 2000
+        : down ? POLL_MS
+          : q.state.data?.some((r) => SCHEDULED_RUN.includes(r.status) && r.execution?.scheduler) ? SCHEDULER_POLL_MS
+            : false,
   })
 }
 /** Archived supervised runs, fetched only when asked */
@@ -831,3 +952,41 @@ export function useDeleteRecycled(pid: string) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.recycleBin(pid) }),
   })
 }
+
+/** The reviewer name, asked for when unset; cancelling the prompt cancels the action */
+async function reviewerOrCancel(): Promise<string> {
+  const reviewer = await requireReviewer()
+  if (!reviewer) throw new ReviewerCancelled()
+  return reviewer
+}
+
+/** A case's comment threads (blind review: what this reviewer may see) */
+export const useThreads = (pid: string, caseId: string | null) =>
+  useQuery({ queryKey: keys.threads(pid, caseId ?? ''), queryFn: () => api.threads(pid, caseId ?? '', useReviewer.getState().name || undefined), enabled: enabled(pid, caseId) })
+
+export function useDiscussion(pid: string, caseId: string) {
+  const qc = useQueryClient()
+  const done = () => qc.invalidateQueries({ queryKey: keys.threads(pid, caseId) })
+  const comment = useMutation({
+    mutationFn: async (body: CommentIn) => api.addComment(pid, body, await reviewerOrCancel()),
+    onSuccess: done,
+  })
+  const state = useMutation({
+    mutationFn: async ({ id, kind }: { id: string; kind: 'resolve' | 'reopen' }) => api.setThreadState(pid, id, kind, await reviewerOrCancel()),
+    onSuccess: done,
+  })
+  return { comment, state }
+}
+
+export const useAssignments = (pid: string) => useQuery({ queryKey: keys.assignments(pid), queryFn: () => api.assignments(pid), enabled: enabled(pid) })
+
+export function useAssign(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { reviewer: string; case_ids: string[]; kind: 'assign' | 'unassign' }) => api.assign(pid, body, await reviewerOrCancel()),
+    onSuccess: (a) => qc.setQueryData(keys.assignments(pid), a),
+  })
+}
+
+export const useAgreement = (pid: string, reviewers: readonly string[]) =>
+  useQuery({ queryKey: keys.agreement(pid, reviewers), queryFn: () => api.agreement(pid, reviewers), enabled: enabled(pid), retry: false })

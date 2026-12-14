@@ -1,0 +1,1578 @@
+{
+  "schema_version": 1,
+  "profiled_at": "2026-11-29T08:34:33Z",
+  "import_id": "01M8K723V079TV4XPAXDWNVVWE",
+  "n_items": 101,
+  "n_cases": 49,
+  "variables": [
+    {
+      "name": "patient_id",
+      "source": "metadata",
+      "type": "identifier",
+      "inferred_type": "identifier",
+      "level": "case",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "patient",
+      "tags": [
+        "sensitive"
+      ],
+      "visible": false,
+      "confidence": 0.9,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 49,
+        "top": [
+          {
+            "value": "P001",
+            "n": 1
+          },
+          {
+            "value": "P002",
+            "n": 1
+          },
+          {
+            "value": "P003",
+            "n": 1
+          },
+          {
+            "value": "P010",
+            "n": 1
+          },
+          {
+            "value": "P011",
+            "n": 1
+          },
+          {
+            "value": "P012",
+            "n": 1
+          },
+          {
+            "value": "P013",
+            "n": 1
+          },
+          {
+            "value": "P014",
+            "n": 1
+          },
+          {
+            "value": "P015",
+            "n": 1
+          },
+          {
+            "value": "P016",
+            "n": 1
+          },
+          {
+            "value": "P017",
+            "n": 1
+          },
+          {
+            "value": "P018",
+            "n": 1
+          },
+          {
+            "value": "P019",
+            "n": 1
+          },
+          {
+            "value": "P020",
+            "n": 1
+          },
+          {
+            "value": "P021",
+            "n": 1
+          },
+          {
+            "value": "P023",
+            "n": 1
+          },
+          {
+            "value": "P030",
+            "n": 1
+          },
+          {
+            "value": "P031",
+            "n": 1
+          },
+          {
+            "value": "P032",
+            "n": 1
+          },
+          {
+            "value": "P033",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "P001",
+          "P002",
+          "P003",
+          "P010",
+          "P011"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "dataset_id",
+      "source": "metadata",
+      "type": "constant",
+      "inferred_type": "constant",
+      "level": "case",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "provenance",
+      "tags": [],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 1,
+        "top": [
+          {
+            "value": "Dataset900",
+            "n": 49
+          }
+        ],
+        "examples": [
+          "Dataset900"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "modality",
+      "source": "metadata",
+      "type": "categorical",
+      "inferred_type": "categorical",
+      "level": "scan",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "series",
+      "tags": [
+        "confounder"
+      ],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 87,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 2,
+        "top": [
+          {
+            "value": "CT",
+            "n": 86
+          },
+          {
+            "value": "MR",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "CT",
+          "MR"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "status",
+      "source": "metadata",
+      "type": "constant",
+      "inferred_type": "constant",
+      "level": "case",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "provenance",
+      "tags": [],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 1,
+        "top": [
+          {
+            "value": "converted",
+            "n": 49
+          }
+        ],
+        "examples": [
+          "converted"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "acquisition_date",
+      "source": "metadata",
+      "type": "date",
+      "inferred_type": "date",
+      "level": "scan",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "dates",
+      "tags": [
+        "sensitive"
+      ],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 87,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 27,
+        "top": [
+          {
+            "value": "20210209",
+            "n": 5
+          },
+          {
+            "value": "20210316",
+            "n": 5
+          },
+          {
+            "value": "20211223",
+            "n": 5
+          },
+          {
+            "value": "20210102",
+            "n": 4
+          },
+          {
+            "value": "20210210",
+            "n": 4
+          },
+          {
+            "value": "20210423",
+            "n": 4
+          },
+          {
+            "value": "20210716",
+            "n": 4
+          },
+          {
+            "value": "20210823",
+            "n": 4
+          },
+          {
+            "value": "20210902",
+            "n": 4
+          },
+          {
+            "value": "20211009",
+            "n": 4
+          },
+          {
+            "value": "20211116",
+            "n": 4
+          },
+          {
+            "value": "20210103",
+            "n": 3
+          },
+          {
+            "value": "20210317",
+            "n": 3
+          },
+          {
+            "value": "20210424",
+            "n": 3
+          },
+          {
+            "value": "20210502",
+            "n": 3
+          },
+          {
+            "value": "20210609",
+            "n": 3
+          },
+          {
+            "value": "20210717",
+            "n": 3
+          },
+          {
+            "value": "20210824",
+            "n": 3
+          },
+          {
+            "value": "20210903",
+            "n": 3
+          },
+          {
+            "value": "20211010",
+            "n": 3
+          }
+        ],
+        "examples": [
+          "20210209",
+          "20210316",
+          "20211223",
+          "20210102",
+          "20210210"
+        ],
+        "numeric_pct": 100.0,
+        "min": 20210102.0,
+        "max": 20211224.0,
+        "median": 20210610.0
+      }
+    },
+    {
+      "name": "convolution_kernel",
+      "source": "metadata",
+      "type": "categorical",
+      "inferred_type": "categorical",
+      "level": "case",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "technique",
+      "tags": [
+        "confounder"
+      ],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 4,
+        "top": [
+          {
+            "value": "FC18",
+            "n": 13
+          },
+          {
+            "value": "STANDARD",
+            "n": 13
+          },
+          {
+            "value": "Br40",
+            "n": 12
+          },
+          {
+            "value": "B30f",
+            "n": 11
+          }
+        ],
+        "examples": [
+          "FC18",
+          "STANDARD",
+          "Br40",
+          "B30f"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "kvp",
+      "source": "metadata",
+      "type": "numeric-discrete",
+      "inferred_type": "numeric-discrete",
+      "level": "scan",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "technique",
+      "tags": [
+        "confounder"
+      ],
+      "visible": false,
+      "confidence": 0.5,
+      "review": true,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 87,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 3,
+        "top": [
+          {
+            "value": "100",
+            "n": 30
+          },
+          {
+            "value": "140",
+            "n": 29
+          },
+          {
+            "value": "120",
+            "n": 28
+          }
+        ],
+        "examples": [
+          "100",
+          "140",
+          "120"
+        ],
+        "numeric_pct": 100.0,
+        "min": 100.0,
+        "max": 140.0,
+        "median": 120.0
+      }
+    },
+    {
+      "name": "manufacturer",
+      "source": "metadata",
+      "type": "categorical",
+      "inferred_type": "categorical",
+      "level": "case",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "equipment",
+      "tags": [
+        "confounder"
+      ],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 5,
+        "top": [
+          {
+            "value": "Siemens Healthineers",
+            "n": 11
+          },
+          {
+            "value": "PHILIPS",
+            "n": 10
+          },
+          {
+            "value": "Philips Medical Systems",
+            "n": 10
+          },
+          {
+            "value": "SIEMENS",
+            "n": 10
+          },
+          {
+            "value": "GE MEDICAL SYSTEMS",
+            "n": 8
+          }
+        ],
+        "examples": [
+          "Siemens Healthineers",
+          "PHILIPS",
+          "Philips Medical Systems",
+          "SIEMENS",
+          "GE MEDICAL SYSTEMS"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "manufacturer_model",
+      "source": "metadata",
+      "type": "categorical",
+      "inferred_type": "categorical",
+      "level": "case",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "equipment",
+      "tags": [
+        "confounder"
+      ],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 5,
+        "top": [
+          {
+            "value": "SOMATOM go.Top",
+            "n": 11
+          },
+          {
+            "value": "Brilliance 64",
+            "n": 10
+          },
+          {
+            "value": "IQon",
+            "n": 10
+          },
+          {
+            "value": "SOMATOM Force",
+            "n": 10
+          },
+          {
+            "value": "Revolution CT",
+            "n": 8
+          }
+        ],
+        "examples": [
+          "SOMATOM go.Top",
+          "Brilliance 64",
+          "IQon",
+          "SOMATOM Force",
+          "Revolution CT"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "phase_guess_evidence",
+      "source": "metadata",
+      "type": "identifier",
+      "inferred_type": "identifier",
+      "level": "scan",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "phase_readiness",
+      "tags": [],
+      "visible": false,
+      "confidence": 0.9,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 87,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 87,
+        "top": [
+          {
+            "value": "series 1-1: contrast timing note 1",
+            "n": 1
+          },
+          {
+            "value": "series 1-2: contrast timing note 2",
+            "n": 1
+          },
+          {
+            "value": "series 1-3: contrast timing note 3",
+            "n": 1
+          },
+          {
+            "value": "series 10-1: contrast timing note 10",
+            "n": 1
+          },
+          {
+            "value": "series 11-1: contrast timing note 11",
+            "n": 1
+          },
+          {
+            "value": "series 12-1: contrast timing note 12",
+            "n": 1
+          },
+          {
+            "value": "series 13-1: contrast timing note 13",
+            "n": 1
+          },
+          {
+            "value": "series 14-1: contrast timing note 14",
+            "n": 1
+          },
+          {
+            "value": "series 15-1: contrast timing note 15",
+            "n": 1
+          },
+          {
+            "value": "series 16-1: contrast timing note 16",
+            "n": 1
+          },
+          {
+            "value": "series 17-1: contrast timing note 17",
+            "n": 1
+          },
+          {
+            "value": "series 18-1: contrast timing note 18",
+            "n": 1
+          },
+          {
+            "value": "series 19-1: contrast timing note 19",
+            "n": 1
+          },
+          {
+            "value": "series 2-1: contrast timing note 2",
+            "n": 1
+          },
+          {
+            "value": "series 2-2: contrast timing note 4",
+            "n": 1
+          },
+          {
+            "value": "series 2-3: contrast timing note 6",
+            "n": 1
+          },
+          {
+            "value": "series 2-4: contrast timing note 8",
+            "n": 1
+          },
+          {
+            "value": "series 20-1: contrast timing note 20",
+            "n": 1
+          },
+          {
+            "value": "series 21-1: contrast timing note 21",
+            "n": 1
+          },
+          {
+            "value": "series 23-1: contrast timing note 23",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "series 1-1: contrast timing note 1",
+          "series 1-2: contrast timing note 2",
+          "series 1-3: contrast timing note 3",
+          "series 10-1: contrast timing note 10",
+          "series 11-1: contrast timing note 11"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "scan_date",
+      "source": "metadata",
+      "type": "date",
+      "inferred_type": "date",
+      "level": "scan",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "dates",
+      "tags": [
+        "sensitive"
+      ],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 87,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 27,
+        "top": [
+          {
+            "value": "2021-02-09",
+            "n": 5
+          },
+          {
+            "value": "2021-03-16",
+            "n": 5
+          },
+          {
+            "value": "2021-12-23",
+            "n": 5
+          },
+          {
+            "value": "2021-01-02",
+            "n": 4
+          },
+          {
+            "value": "2021-02-10",
+            "n": 4
+          },
+          {
+            "value": "2021-04-23",
+            "n": 4
+          },
+          {
+            "value": "2021-07-16",
+            "n": 4
+          },
+          {
+            "value": "2021-08-23",
+            "n": 4
+          },
+          {
+            "value": "2021-09-02",
+            "n": 4
+          },
+          {
+            "value": "2021-10-09",
+            "n": 4
+          },
+          {
+            "value": "2021-11-16",
+            "n": 4
+          },
+          {
+            "value": "2021-01-03",
+            "n": 3
+          },
+          {
+            "value": "2021-03-17",
+            "n": 3
+          },
+          {
+            "value": "2021-04-24",
+            "n": 3
+          },
+          {
+            "value": "2021-05-02",
+            "n": 3
+          },
+          {
+            "value": "2021-06-09",
+            "n": 3
+          },
+          {
+            "value": "2021-07-17",
+            "n": 3
+          },
+          {
+            "value": "2021-08-24",
+            "n": 3
+          },
+          {
+            "value": "2021-09-03",
+            "n": 3
+          },
+          {
+            "value": "2021-10-10",
+            "n": 3
+          }
+        ],
+        "examples": [
+          "2021-02-09",
+          "2021-03-16",
+          "2021-12-23",
+          "2021-01-02",
+          "2021-02-10"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "slice_thickness",
+      "source": "metadata",
+      "type": "numeric-discrete",
+      "inferred_type": "numeric-discrete",
+      "level": "case",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "geometry",
+      "tags": [
+        "confounder"
+      ],
+      "visible": false,
+      "confidence": 0.5,
+      "review": true,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 4,
+        "top": [
+          {
+            "value": "2.5",
+            "n": 13
+          },
+          {
+            "value": "5",
+            "n": 13
+          },
+          {
+            "value": "1.25",
+            "n": 12
+          },
+          {
+            "value": "1",
+            "n": 11
+          }
+        ],
+        "examples": [
+          "2.5",
+          "5",
+          "1.25",
+          "1"
+        ],
+        "numeric_pct": 100.0,
+        "min": 1.0,
+        "max": 5.0,
+        "median": 2.5
+      }
+    },
+    {
+      "name": "xray_tube_current",
+      "source": "metadata",
+      "type": "continuous",
+      "inferred_type": "continuous",
+      "level": "scan",
+      "group": "acquisition",
+      "origin": "metadata",
+      "category": "technique",
+      "tags": [],
+      "visible": false,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 87,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 84,
+        "top": [
+          {
+            "value": "250",
+            "n": 2
+          },
+          {
+            "value": "287",
+            "n": 2
+          },
+          {
+            "value": "298",
+            "n": 2
+          },
+          {
+            "value": "186",
+            "n": 1
+          },
+          {
+            "value": "187",
+            "n": 1
+          },
+          {
+            "value": "188",
+            "n": 1
+          },
+          {
+            "value": "192",
+            "n": 1
+          },
+          {
+            "value": "194",
+            "n": 1
+          },
+          {
+            "value": "195",
+            "n": 1
+          },
+          {
+            "value": "205",
+            "n": 1
+          },
+          {
+            "value": "206",
+            "n": 1
+          },
+          {
+            "value": "211",
+            "n": 1
+          },
+          {
+            "value": "212",
+            "n": 1
+          },
+          {
+            "value": "213",
+            "n": 1
+          },
+          {
+            "value": "214",
+            "n": 1
+          },
+          {
+            "value": "223",
+            "n": 1
+          },
+          {
+            "value": "224",
+            "n": 1
+          },
+          {
+            "value": "225",
+            "n": 1
+          },
+          {
+            "value": "228",
+            "n": 1
+          },
+          {
+            "value": "229",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "250",
+          "287",
+          "298",
+          "186",
+          "187"
+        ],
+        "numeric_pct": 100.0,
+        "min": 186.0,
+        "max": 417.0,
+        "median": 298.0
+      }
+    },
+    {
+      "name": "patient_sex",
+      "source": "raw",
+      "type": "categorical",
+      "inferred_type": "categorical",
+      "level": "case",
+      "group": "study",
+      "origin": "metadata",
+      "category": "patient",
+      "tags": [],
+      "visible": true,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 2,
+        "top": [
+          {
+            "value": "F",
+            "n": 25
+          },
+          {
+            "value": "M",
+            "n": 24
+          }
+        ],
+        "examples": [
+          "F",
+          "M"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    },
+    {
+      "name": "patient_age",
+      "source": "raw",
+      "type": "continuous",
+      "inferred_type": "continuous",
+      "level": "case",
+      "group": "study",
+      "origin": "metadata",
+      "category": "patient",
+      "tags": [],
+      "visible": true,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 33,
+        "top": [
+          {
+            "value": "41",
+            "n": 2
+          },
+          {
+            "value": "42",
+            "n": 2
+          },
+          {
+            "value": "43",
+            "n": 2
+          },
+          {
+            "value": "50",
+            "n": 2
+          },
+          {
+            "value": "51",
+            "n": 2
+          },
+          {
+            "value": "52",
+            "n": 2
+          },
+          {
+            "value": "53",
+            "n": 2
+          },
+          {
+            "value": "54",
+            "n": 2
+          },
+          {
+            "value": "55",
+            "n": 2
+          },
+          {
+            "value": "56",
+            "n": 2
+          },
+          {
+            "value": "57",
+            "n": 2
+          },
+          {
+            "value": "58",
+            "n": 2
+          },
+          {
+            "value": "59",
+            "n": 2
+          },
+          {
+            "value": "60",
+            "n": 2
+          },
+          {
+            "value": "61",
+            "n": 2
+          },
+          {
+            "value": "63",
+            "n": 2
+          },
+          {
+            "value": "40",
+            "n": 1
+          },
+          {
+            "value": "44",
+            "n": 1
+          },
+          {
+            "value": "45",
+            "n": 1
+          },
+          {
+            "value": "46",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "41",
+          "42",
+          "43",
+          "50",
+          "51"
+        ],
+        "numeric_pct": 100.0,
+        "min": 40.0,
+        "max": 76.0,
+        "median": 55.0
+      }
+    },
+    {
+      "name": "grade",
+      "source": "metadata",
+      "type": "numeric-discrete",
+      "inferred_type": "numeric-discrete",
+      "level": "case",
+      "group": "study",
+      "origin": "metadata",
+      "category": "dataset",
+      "tags": [],
+      "visible": true,
+      "confidence": 0.5,
+      "review": true,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 23,
+        "missing_pct": 46.94,
+        "distinct": 4,
+        "top": [
+          {
+            "value": "2",
+            "n": 7
+          },
+          {
+            "value": "3",
+            "n": 7
+          },
+          {
+            "value": "1",
+            "n": 6
+          },
+          {
+            "value": "4",
+            "n": 6
+          }
+        ],
+        "examples": [
+          "2",
+          "3",
+          "1",
+          "4"
+        ],
+        "numeric_pct": 100.0,
+        "min": 1.0,
+        "max": 4.0,
+        "median": 2.5
+      }
+    },
+    {
+      "name": "marker_a",
+      "source": "metadata",
+      "type": "continuous",
+      "inferred_type": "continuous",
+      "level": "case",
+      "group": "study",
+      "origin": "metadata",
+      "category": "dataset",
+      "tags": [],
+      "visible": true,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 32,
+        "missing_pct": 65.31,
+        "distinct": 17,
+        "top": [
+          {
+            "value": "11.7",
+            "n": 1
+          },
+          {
+            "value": "14.2",
+            "n": 1
+          },
+          {
+            "value": "24.6",
+            "n": 1
+          },
+          {
+            "value": "31.4",
+            "n": 1
+          },
+          {
+            "value": "31.8",
+            "n": 1
+          },
+          {
+            "value": "42.3",
+            "n": 1
+          },
+          {
+            "value": "43.4",
+            "n": 1
+          },
+          {
+            "value": "44.5",
+            "n": 1
+          },
+          {
+            "value": "51.6",
+            "n": 1
+          },
+          {
+            "value": "55.3",
+            "n": 1
+          },
+          {
+            "value": "64.7",
+            "n": 1
+          },
+          {
+            "value": "65.3",
+            "n": 1
+          },
+          {
+            "value": "65.9",
+            "n": 1
+          },
+          {
+            "value": "66.1",
+            "n": 1
+          },
+          {
+            "value": "74.7",
+            "n": 1
+          },
+          {
+            "value": "83.3",
+            "n": 1
+          },
+          {
+            "value": "93.6",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "11.7",
+          "14.2",
+          "24.6",
+          "31.4",
+          "31.8"
+        ],
+        "numeric_pct": 100.0,
+        "min": 11.7,
+        "max": 93.6,
+        "median": 51.6
+      }
+    },
+    {
+      "name": "marker_b",
+      "source": "metadata",
+      "type": "continuous",
+      "inferred_type": "continuous",
+      "level": "case",
+      "group": "study",
+      "origin": "metadata",
+      "category": "dataset",
+      "tags": [],
+      "visible": true,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 32,
+        "missing_pct": 65.31,
+        "distinct": 17,
+        "top": [
+          {
+            "value": "16.7",
+            "n": 1
+          },
+          {
+            "value": "25.3",
+            "n": 1
+          },
+          {
+            "value": "33.9",
+            "n": 1
+          },
+          {
+            "value": "34.1",
+            "n": 1
+          },
+          {
+            "value": "34.7",
+            "n": 1
+          },
+          {
+            "value": "35.3",
+            "n": 1
+          },
+          {
+            "value": "44.7",
+            "n": 1
+          },
+          {
+            "value": "48.4",
+            "n": 1
+          },
+          {
+            "value": "55.5",
+            "n": 1
+          },
+          {
+            "value": "56.6",
+            "n": 1
+          },
+          {
+            "value": "57.7",
+            "n": 1
+          },
+          {
+            "value": "6.4",
+            "n": 1
+          },
+          {
+            "value": "68.2",
+            "n": 1
+          },
+          {
+            "value": "68.6",
+            "n": 1
+          },
+          {
+            "value": "75.4",
+            "n": 1
+          },
+          {
+            "value": "85.8",
+            "n": 1
+          },
+          {
+            "value": "88.3",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "16.7",
+          "25.3",
+          "33.9",
+          "34.1",
+          "34.7"
+        ],
+        "numeric_pct": 100.0,
+        "min": 6.4,
+        "max": 88.3,
+        "median": 48.4
+      }
+    },
+    {
+      "name": "score",
+      "source": "metadata",
+      "type": "continuous",
+      "inferred_type": "continuous",
+      "level": "case",
+      "group": "study",
+      "origin": "metadata",
+      "category": "dataset",
+      "tags": [],
+      "visible": true,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": false,
+      "profile": {
+        "n_units": 49,
+        "n_missing": 16,
+        "missing_pct": 32.65,
+        "distinct": 33,
+        "top": [
+          {
+            "value": "20.03",
+            "n": 1
+          },
+          {
+            "value": "30.56",
+            "n": 1
+          },
+          {
+            "value": "38.60",
+            "n": 1
+          },
+          {
+            "value": "38.94",
+            "n": 1
+          },
+          {
+            "value": "39.35",
+            "n": 1
+          },
+          {
+            "value": "39.72",
+            "n": 1
+          },
+          {
+            "value": "44.43",
+            "n": 1
+          },
+          {
+            "value": "46.72",
+            "n": 1
+          },
+          {
+            "value": "49.71",
+            "n": 1
+          },
+          {
+            "value": "49.74",
+            "n": 1
+          },
+          {
+            "value": "50.42",
+            "n": 1
+          },
+          {
+            "value": "51.18",
+            "n": 1
+          },
+          {
+            "value": "51.56",
+            "n": 1
+          },
+          {
+            "value": "51.81",
+            "n": 1
+          },
+          {
+            "value": "52.06",
+            "n": 1
+          },
+          {
+            "value": "52.98",
+            "n": 1
+          },
+          {
+            "value": "53.49",
+            "n": 1
+          },
+          {
+            "value": "55.13",
+            "n": 1
+          },
+          {
+            "value": "55.81",
+            "n": 1
+          },
+          {
+            "value": "56.20",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "20.03",
+          "30.56",
+          "38.60",
+          "38.94",
+          "39.35"
+        ],
+        "numeric_pct": 100.0,
+        "min": 20.03,
+        "max": 81.23,
+        "median": 53.49
+      }
+    },
+    {
+      "name": "phase.effective",
+      "source": "layer",
+      "type": "categorical",
+      "inferred_type": "categorical",
+      "level": "scan",
+      "group": "study",
+      "origin": "review",
+      "category": null,
+      "tags": [],
+      "visible": true,
+      "confidence": 1.0,
+      "review": false,
+      "overridden": false,
+      "comparable": true,
+      "profile": {
+        "n_units": 87,
+        "n_missing": 0,
+        "missing_pct": 0.0,
+        "distinct": 5,
+        "top": [
+          {
+            "value": "NP",
+            "n": 48
+          },
+          {
+            "value": "CMP",
+            "n": 34
+          },
+          {
+            "value": "EP",
+            "n": 2
+          },
+          {
+            "value": "NC",
+            "n": 2
+          },
+          {
+            "value": "UNK",
+            "n": 1
+          }
+        ],
+        "examples": [
+          "NP",
+          "CMP",
+          "EP",
+          "NC",
+          "UNK"
+        ],
+        "numeric_pct": 0.0,
+        "min": null,
+        "max": null,
+        "median": null
+      }
+    }
+  ],
+  "excluded": [
+    {
+      "name": "phase",
+      "reason": "core"
+    },
+    {
+      "name": "series_uid",
+      "reason": "uid"
+    },
+    {
+      "name": "study_uid",
+      "reason": "uid"
+    },
+    {
+      "name": "accession_number",
+      "reason": "accession"
+    },
+    {
+      "name": "first_file",
+      "reason": "path"
+    },
+    {
+      "name": "raw_metadata",
+      "reason": "blob"
+    }
+  ],
+  "derived": [],
+  "broken": [],
+  "external": [],
+  "overrides": {}
+}

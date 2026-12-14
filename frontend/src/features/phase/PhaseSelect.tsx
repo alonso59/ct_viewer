@@ -41,7 +41,7 @@ export function PhaseSelect({ pid, scan, className }: { pid: string; scan: Scan;
   }
   const was = cur.source === 'manual' ? cur.resolved?.canonical : null
   if (registry.readOnly) return <PhaseChip phase={cur.canonical} />
-  const vocabulary = phaseOptions(project?.phase_vocabulary)
+  const vocabulary = phaseOptions(project?.phase_vocabulary, project?.phases_in_use)
   // a value outside the vocabulary (raw metadata) stays visible as the current choice
   const options = vocabulary.includes(cur.canonical) ? vocabulary : [cur.canonical, ...vocabulary]
   return (

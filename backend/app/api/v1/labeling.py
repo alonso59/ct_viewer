@@ -8,7 +8,8 @@ from fastapi.responses import Response
 from app.api.v1.deps import Ctx
 from app.api.v1.paging import Paging, offset_of
 from app.context import AppContext
-from app.labeling.models import (
+from app.labeling.service import LabelingService
+from app.review.labeling.models import (
     CellEvent,
     CellsPage,
     CellsWrite,
@@ -21,7 +22,6 @@ from app.labeling.models import (
     TableInfo,
     TablePatch,
 )
-from app.labeling.service import LabelingService
 from app.variables.rebuild import schedule_variables_rebuild
 from app.variables.service import VariableService
 

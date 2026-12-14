@@ -2,7 +2,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useCurationState, useItem, useProject, useSegmentations, type CurationStatus, type Priority } from '../../api'
+import { useCurationBinding, useCurationState, useItem, useProject, useSegmentations, type CurationStatus, type Priority } from '../../api'
 import { ItemName, ProblemCard, StatusBadge, StatusIcon, fmtAgo } from '../../lib'
 import { bindingOf, formatChord, registry, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
@@ -36,6 +36,7 @@ export function CurationForm() {
   const project = useProject(pid).data
   const labels = project?.label_map ?? []
   const stateQ = useCurationState(pid)
+  const binding = useCurationBinding(pid)
   const d = useDraft()
   const [busy, setBusy] = useState(false)
   const held = useConflict((s) => s.held)
@@ -52,6 +53,7 @@ export function CurationForm() {
       setBusy(false)
     }
   }
+  const earlier = new Set((binding.data?.earlier_content ?? []).map((r) => r.event_id))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 'var(--fs-panel)' }}>
       <div className="muted small">{iid ? <ItemName id={iid} phase={item?.phase.canonical} /> : cid}</div>
@@ -138,6 +140,7 @@ export function CurationForm() {
               <span className="muted" title={s.target}>{targetName(s.target, labels, t, s.scan_idx)}</span>
               {s.seg_id && (sets?.length ?? 0) > 1 ? <span className="badge" title={t('curation.segSet')}>{segName(s.seg_id)}</span> : null}
               <StatusBadge status={s.status} />
+              {earlier.has(s.event_id) ? <span className="badge" title={t('curation.earlierContentHelp')}>{t('curation.earlierContent')}</span> : null}
               {s.proposed_side ? <span className="muted">{t('history.proposedSide', { side: s.proposed_side })}</span> : null}
               {s.add_to_queue ? <span className="muted" title={t('history.queued')}><Icon spec={codicon('checklist')} /></span> : null}
               <span className="muted" style={{ marginLeft: 'auto', fontSize: 'var(--fs-badge)' }}>

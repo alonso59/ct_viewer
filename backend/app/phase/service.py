@@ -15,8 +15,8 @@ from app.core.locks import ProjectLocks
 from app.core.reviewer import require as require_reviewer
 from app.events.bus import EventBus
 from app.eventstore.store import EventStore, stamp
+from app.ingest import phase_state as state
 from app.ingest.store import IndexStore
-from app.phase import state
 from app.phase.models import (
     PhaseEvent,
     PhaseExportResult,

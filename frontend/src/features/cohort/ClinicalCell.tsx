@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { LabelCellIn, Variable } from '../../api'
-import { CellEditor } from '../../plugins/labeling'
+import { CellEditor } from '../../lib/CellEditor'
 import { registry, useWorkbench } from '../../shell'
 import { targetOf, useCellWriter, type ClinicalColumn } from './clinical'
 import { useCohort } from './store'

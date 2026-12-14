@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1.deps import Ctx
+from app.api.v1.deps import Ctx, switchable
 from app.context import AppContext
 from app.plugins.models import PluginList
 from app.plugins.registry import StatusInputs, status_of
@@ -34,7 +34,11 @@ def _inputs(ctx: AppContext, project: str | None) -> StatusInputs:
 @router.get("/plugins", response_model=PluginList)
 def list_plugins(ctx: Ctx, project: str | None = None) -> PluginList:
     inputs = _inputs(ctx, project)
+    off = switchable(ctx)
     return PluginList(
-        plugins=[status_of(m, inputs) for m in ctx.plugins.listed()],
+        plugins=[
+            status_of(m, inputs).model_copy(update={"switchable": m.id in off})
+            for m in ctx.plugins.listed()
+        ],
         invalid=list(ctx.plugins.invalid),
     )

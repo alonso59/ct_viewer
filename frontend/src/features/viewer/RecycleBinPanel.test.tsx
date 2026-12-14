@@ -34,7 +34,7 @@ test('CUR-17 restore previews first, and only confirmation sends the token and r
   const scan = `${restorable.case_id} · ${restorable.scan_idx}`
   fireEvent.click(await screen.findByRole('button', { name: `Restore ${scan}` }))
   let dialog = await screen.findByRole('dialog')
-  expect(await within(dialog).findByText(/3 files/)).toBeInTheDocument()
+  expect(await within(dialog).findByText(/2 files/)).toBeInTheDocument()
   expect(preview).toHaveBeenCalledWith(DEMO_PID, restorable.recycle_id)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   expect(restore).not.toHaveBeenCalled()

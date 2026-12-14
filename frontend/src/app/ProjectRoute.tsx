@@ -4,15 +4,14 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
-import { isViewPid, ProblemError, useProject, useProjectEvents, useProjectSync, type ServerEvent } from '../api'
+import { isViewPid, ProblemError, useProject, useProjectEvents, useProjectSync, useReportOpen, type ServerEvent } from '../api'
 import { usePhaseRuntime } from '../features/phase'
-import { useCurationRuntime } from '../plugins'
 import { ImportWizard } from '../features/import'
 import { logEvent } from '../features/jobs'
 import { ProjectSwitcher, RelinkDialog, ShareMenu, useProjectDialogs, useRootsCheck } from '../features/projects'
 import { TaskCommands } from '../features/tasks'
 import { applyProjectDisplay } from '../features/viewer'
-import { ShellOverlays, Workbench } from '../shell'
+import { registry, ShellOverlays, Workbench } from '../shell'
 import { BrandMark } from '../theme'
 import { ProblemCard } from '../lib'
 import { ProjectTitle } from './useDocumentTitle'
@@ -63,9 +62,11 @@ export function ProjectRoute() {
   const { pid = '' } = useParams()
   const readOnly = isViewPid(pid)
   const project = useProject(pid)
+  registry.setDisabled(project.data?.disabled_plugins ?? []) // before the workbench renders
   const relink = useRootsCheck(readOnly ? '' : pid)
   const relinkAsked = useProjectDialogs((s) => s.relink === pid)
   useProjectSync(pid)
+  useReportOpen(pid)
   // The project's display settings; the initial layout once per project unless the URL has one
   const displayed = useRef<string | null>(null)
   useEffect(() => {
@@ -74,7 +75,6 @@ export function ProjectRoute() {
     displayed.current = pid
     applyProjectDisplay(project.data, first && !new URLSearchParams(location.search).has('layout'))
   }, [project.data, pid])
-  useCurationRuntime(pid)
   usePhaseRuntime(pid)
   useProjectEvents(pid, useCallback((e: ServerEvent) => logEvent(e), []))
   if (project.error instanceof ProblemError && project.error.status === 404)
@@ -83,6 +83,9 @@ export function ProjectRoute() {
   return (
     <>
       <ProjectTitle pid={pid} name={project.data?.name} />
+      {registry.runtimes.map(({ id, component: Runtime }) => (
+        <Runtime key={id} pid={pid} />
+      ))}
       <Workbench pid={pid} brand={readOnly ? <ViewOnlyBrand name={project.data?.name ?? ''} /> : <ProjectSwitcher pid={pid} />} share={<ShareMenu pid={pid} />} />
       {readOnly ? null : <ImportWizard />}
       {readOnly ? null : <TaskCommands />}

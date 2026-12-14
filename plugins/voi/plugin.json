@@ -9,7 +9,41 @@
   "contributes": {
     "tasks": [
       "voi.extract"
-    ]
+    ],
+    "configuration": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "string",
+          "title": "Default region",
+          "enum": [
+            "kidney",
+            "lung",
+            "liver",
+            "pancreas",
+            "stomach",
+            "heart",
+            "custom"
+          ],
+          "default": "kidney",
+          "description": "The region a new VOI extraction starts with in this project"
+        },
+        "resample_mm": {
+          "type": "number",
+          "title": "Default voxel size (mm)",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 1.0,
+          "description": "The isotropic voxel size a new VOI extraction starts with; 0 keeps the scan's voxels"
+        },
+        "skip_existing": {
+          "type": "boolean",
+          "title": "Skip scans that already have VOIs",
+          "default": true,
+          "description": "The starting choice of a new VOI extraction in this project"
+        }
+      }
+    }
   },
   "requires": {
     "capabilities": [

@@ -1,131 +1,6 @@
 // The API surface every backend binding implements: the HTTP client (default) and the in-memory
 // mock (VITE_API_MODE=mock, the standalone prototype and unit tests). Hooks only see this interface.
-import type {
-  Analysis,
-  AnalysisExportFile,
-  AnalysisSpec,
-  AnalysisSummary,
-  BatchPlanCreate,
-  BundleImportResult,
-  CaseDetail,
-  CaseSummary,
-  CommitResult,
-  CohortRowsRequest,
-  CohortRowsResponse,
-  CohortSummary,
-  CohortBalance,
-  CohortBalanceRequest,
-  CohortSummaryRequest,
-  CohortTimeline,
-  ConsoleCommand,
-  ConsoleResult,
-  CurationEvent,
-  CurationExport,
-  CurationStatus,
-  CurationStateRow,
-  DashboardView,
-  BrokenDerived,
-  DerivedDef,
-  EstimateResult,
-  FeatureRow,
-  FsListing,
-  HashJobStarted,
-  Health,
-  ImportHistory,
-  ImportPreview,
-  ItemDetail,
-  ItemFilter,
-  ItemPage,
-  Job,
-  LabelDef,
-  NewCurationEvent,
-  PackApplied,
-  PackInfo,
-  ProjectModality,
-  ProjectPatch,
-  ViewToken,
-  VoiCandidates,
-  VoiRegion,
-  VoiRequest,
-  VoiResultsQuery,
-  VoiRunResults,
-  VoiProfile,
-  VoiProfileSettings,
-  VoiProfileSummary,
-  TableManifest,
-  TableSummary,
-  PreviewRequest,
-  Profile,
-  Project,
-  ProjectBundle,
-  ProjectSummary,
-  QCWarning,
-  QueueRow,
-  RadiomicsSettings,
-  RelinkResult,
-  RootInfo,
-  RunDetail,
-  RunError,
-  RunExportFormat,
-  RunExportShape,
-  RunSummary,
-  RunAttemptControl,
-  Selection,
-  AnnotationSources,
-  AxisOrder,
-  SaveOpenBody,
-  SavedOpen,
-  DetectResult,
-  OpenSession,
-  OpenItemPage,
-  PreflightResult,
-  RootRole,
-  SegmentationInfo,
-  SegmentationImportRequest,
-  SegmentationImportStarted,
-  ServerEvent,
-  PluginList,
-  LabelCellEvent,
-  LabelCellIn,
-  LabelCellsPage,
-  LabelRowEvent,
-  LabelImportReport,
-  LabelTable,
-  LabelTableCreate,
-  LabelTableInfo,
-  LabelTablePatch,
-  NewPhaseEvent,
-  PhaseEvent,
-  PhaseExport,
-  LayerInfo,
-  WorkspaceRun,
-  SourceOperation,
-  SourceOperationStart,
-  SourceImportCommit,
-  SourceOperationControl,
-  SourceImportUpdate,
-  SourceOperationEstimate,
-  SourceOperationConvert,
-  SourceBatchPlan,
-  SourcePlanPage,
-  LogPage,
-  TaskEstimate,
-  TaskList,
-  TaskRunDetail,
-  TaskRunOutput,
-  TaskRunRequest,
-  TaskRunStarted,
-  TaskRunSummary,
-  TaskSelection,
-  SettingsSchema,
-  StartRunBody,
-  V2ImportReport,
-  ValidateResult,
-  Variable,
-  VariablePatch,
-  ViewRequest,
-  ViewResponse,
-} from './types'
+import type { AgreementReport, Analysis, AnalysisExportFile, AnalysisSpec, AnalysisSummary, AnnotationSources, Assignments, AxisOrder, Backup, BackupState, BatchPlanCreate, BindingReport, BrokenDerived, BundleImportResult, CaseDetail, CaseSummary, CohortBalance, CohortBalanceRequest, CohortRowsRequest, CohortRowsResponse, CohortSummary, CohortSummaryRequest, CohortTimeline, CommentIn, CommentRecord, CommitResult, ComputeProfileBody, ComputeState, ConsoleCommand, ConsoleResult, CurationEvent, CurationExport, CurationStateRow, CurationStatus, DashboardView, DerivedDef, DetectResult, EstimateResult, FeatureRow, FsListing, FsScope, HashJobStarted, Health, ImportHistory, ImportPreview, ItemDetail, ItemFilter, ItemPage, Job, LabelCellEvent, LabelCellIn, LabelCellsPage, LabelDef, LabelImportReport, LabelRowEvent, LabelTable, LabelTableCreate, LabelTableInfo, LabelTablePatch, LayerInfo, LocationBody, LocationTest, LogPage, NewCurationEvent, NewPhaseEvent, OpenItemPage, OpenSession, PackApplied, PackInfo, PhaseEvent, PhaseExport, PluginList, PreflightResult, PreviewRequest, Profile, Project, ProjectBundle, ProjectModality, ProjectPatch, ProjectSummary, QCWarning, QueueRow, RadiomicsSettings, RelinkResult, RootInfo, RootRole, RunAttemptControl, RunDetail, RunError, RunExportFormat, RunExportShape, RunResume, RunSummary, SaveOpenBody, SavedOpen, SegmentationImportRequest, SegmentationImportStarted, SegmentationInfo, Selection, ServerEvent, SettingsSchema, SourceBatchPlan, SourceImportCommit, SourceImportUpdate, SourceOperation, SourceOperationControl, SourceOperationConvert, SourceOperationEstimate, SourceOperationStart, SourcePlanPage, StartRunBody, StorageState, TableManifest, TableSummary, TaskEstimate, TaskList, TaskRunDetail, TaskRunOutput, TaskRunRequest, TaskRunStarted, TaskRunSummary, TaskSelection, Thread, V2ImportReport, ValidateResult, Variable, VariablePatch, ViewRequest, ViewResponse, ViewToken, VoiCandidates, VoiProfile, VoiProfileSettings, VoiProfileSummary, VoiRegion, VoiRequest, VoiResultsQuery, VoiRunResults, WorkspaceRun } from './types'
 
 export interface CaseFilter {
   q?: string
@@ -171,6 +46,8 @@ export interface Api {
   /** 409 `job-conflict` while a job of the project runs */
   archiveProject(pid: string): Promise<ProjectSummary>
   unarchiveProject(pid: string): Promise<Project>
+  /** Stamps the list's "last opened"; reading a project writes nothing */
+  projectOpened(pid: string): Promise<void>
   getProject(pid: string): Promise<Project>
   openDataset(path: string): Promise<Project[]>
   createProject(p: { name: string; description?: string; default_modality?: ProjectModality; dataset_root?: string }): Promise<Project>
@@ -192,6 +69,8 @@ export interface Api {
   importBundle(file: File): Promise<BundleImportResult>
 
   openPath(path: string): Promise<OpenSession>
+  /** The app's synthetic sample CT with its mask, for first use */
+  openSample(): Promise<OpenSession>
   openSourceOperation(operation: string): Promise<OpenSession>
   /** Header info of an Open-mode DICOM item */
   openDicomTags(sid: string, n: number): Promise<Record<string, unknown>>
@@ -207,8 +86,25 @@ export interface Api {
   /** A new .nii.gz under ALLOWED_DERIVED_ROOTS; never overwrites */
   saveOpen(sid: string, n: number, body: SaveOpenBody): Promise<SavedOpen>
 
-  /** `role: 'derived'` browses ALLOWED_DERIVED_ROOTS */
-  fsList(path: string | null, role?: RootRole): Promise<FsListing>
+  /** `role: 'derived'` browses ALLOWED_DERIVED_ROOTS; `scope: 'allowed'` ignores the storage locations */
+  fsList(path: string | null, role?: RootRole, scope?: FsScope): Promise<FsListing>
+  getCompute(): Promise<ComputeState>
+  /** Stores the profile; the runner checks it against the scheduler and reports the verdict */
+  putComputeProfile(id: string, body: ComputeProfileBody): Promise<ComputeState>
+  deleteComputeProfile(id: string): Promise<ComputeState>
+  /** Asks the runner to read the scheduler again; it answers in `ComputeState.answered` */
+  checkCompute(): Promise<{ request: string }>
+  getStorage(): Promise<StorageState>
+  registerLocation(body: LocationBody): Promise<StorageState>
+  /** Forgets the location; nothing on disk changes */
+  removeLocation(id: string): Promise<StorageState>
+  testLocation(id: string): Promise<LocationTest>
+  setDefaultLocation(id: string | null): Promise<StorageState>
+  listBackups(pid: string): Promise<BackupState>
+  createBackup(pid: string): Promise<Backup>
+  deleteBackup(pid: string, name: string): Promise<void>
+  /** Download of a backup, restored with the bundle import; `#` in the mock */
+  backupUrl(pid: string, name: string): string
   importPreview(pid: string, req: PreviewRequest): Promise<ImportPreview>
   /** `allowIncomplete`: acknowledge a converter dataset with failed or pending series (DCM-34) */
   commitImport(pid: string, previewId: string, allowIncomplete?: boolean): Promise<CommitResult>
@@ -327,7 +223,7 @@ export interface Api {
   pauseTaskRun(pid: string, rid: string): Promise<TaskRunDetail>
   /** Hide an inactive supervised run; its records and masks stay */
   archiveTaskRun(pid: string, rid: string): Promise<TaskRunDetail>
-  resumeTaskRun(pid: string, rid: string, body?: RunAttemptControl): Promise<TaskRunStarted>
+  resumeTaskRun(pid: string, rid: string, body?: Partial<RunResume>): Promise<TaskRunStarted>
   /** DCM-34: import the converted series of a DICOM run that ended `completed_with_errors` */
   registerConvertedRun(pid: string, rid: string): Promise<TaskRunDetail>
   retryFailedTaskRun(pid: string, rid: string, body: RunAttemptControl): Promise<TaskRunStarted>
@@ -340,7 +236,8 @@ export interface Api {
   importConverterCuration(pid: string, file: File, reviewer: string): Promise<V2ImportReport>
 
   /** Newest first */
-  listEvents(pid: string, f?: { item_id?: string; case_id?: string }): Promise<CurationEvent[]>
+  /** `reviewer`: who is looking (blind review hides others' decisions they have not made) */
+  listEvents(pid: string, f?: { item_id?: string; case_id?: string }, reviewer?: string): Promise<CurationEvent[]>
   appendEvent(pid: string, ev: NewCurationEvent, reviewer: string): Promise<CurationEvent>
   /** Phase selections of one scan (or all), newest first */
   phaseEvents(pid: string, f?: { case_id?: string; scan_idx?: string }): Promise<PhaseEvent[]>
@@ -348,7 +245,15 @@ export interface Api {
   appendPhase(pid: string, ev: NewPhaseEvent, reviewer: string): Promise<PhaseEvent>
   /** Write `exports/phase_selections.json` */
   exportPhase(pid: string): Promise<PhaseExport>
-  curationState(pid: string): Promise<CurationStateRow[]>
+  curationState(pid: string, reviewer?: string): Promise<CurationStateRow[]>
+  threads(pid: string, caseId: string, reviewer?: string): Promise<Thread[]>
+  addComment(pid: string, body: CommentIn, reviewer: string): Promise<CommentRecord>
+  setThreadState(pid: string, commentId: string, kind: 'resolve' | 'reopen', reviewer: string): Promise<void>
+  assignments(pid: string): Promise<Assignments>
+  assign(pid: string, body: { reviewer: string; case_ids: string[]; kind: 'assign' | 'unassign' }, by: string): Promise<Assignments>
+  agreement(pid: string, reviewers: readonly string[]): Promise<AgreementReport>
+  /** Which latest mask decisions were made on content that has changed since */
+  curationBinding(pid: string): Promise<BindingReport>
   queue(pid: string): Promise<QueueRow[]>
   /** `format=csv`: the server resolves absolute paths for 3D Slicer */
   /** The queue as CSV; only the rows with `status` when given */
@@ -375,7 +280,7 @@ export interface Api {
   getRun(pid: string, rid: string): Promise<RunDetail>
   startRun(pid: string, body: StartRunBody, reviewer: string): Promise<RunDetail>
   cancelRun(pid: string, rid: string): Promise<RunDetail>
-  resumeRun(pid: string, rid: string): Promise<RunDetail>
+  resumeRun(pid: string, rid: string, acceptChanges?: boolean): Promise<RunDetail>
   /** A new finished run joining finished runs with the same settings */
   combineRuns(pid: string, runIds: string[], name: string, reviewer: string): Promise<RunDetail>
   /** JSON long rows (Measurements panel) */

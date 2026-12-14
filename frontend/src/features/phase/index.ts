@@ -1,17 +1,22 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import i18n from '../../i18n'
-import { api, appendPhaseNow, keys, PHASES, queryClient, ReviewerCancelled, useProjectEvents, type CaseDetail, type Project, type ServerEvent } from '../../api'
-import { phaseOptions } from '../../lib'
+import { api, appendPhaseNow, keys, queryClient, ReviewerCancelled, useProjectEvents, type CaseDetail, type Project, type ServerEvent } from '../../api'
+import { phaseOptions, useProjectPhases } from '../../lib'
 import { registry, toast, useWorkbench, toastProblem } from '../../shell'
 import { useViewerSync } from '../../state'
 
 export { PhaseHistoryButton, PhaseSelect } from './PhaseSelect'
 
-/** "Updated by" toasts for other browsers' selections; mount once per project */
+/** "Updated by" toasts for other browsers' selections and the palette's "Set phase" commands for
+ *  the project's vocabulary; mount once per project */
 export function usePhaseRuntime(pid: string) {
   const { t } = useTranslation()
+  const options = useProjectPhases(pid).join(',')
+  useEffect(() => {
+    if (options) options.split(',').forEach(registerSetPhase)
+  }, [options])
   const onEvent = useCallback(
     (e: ServerEvent) => {
       if (e.event !== 'phase.appended' || e.data.session_id === api.sessionId) return
@@ -67,22 +72,26 @@ function setPhase(value: string) {
 
 const vocabulary = () => {
   const pid = useWorkbench.getState().pid
-  return phaseOptions(pid ? queryClient.getQueryData<Project>(keys.project(pid))?.phase_vocabulary : undefined)
+  const project = pid ? queryClient.getQueryData<Project>(keys.project(pid)) : undefined
+  return phaseOptions(project?.phase_vocabulary, project?.phases_in_use)
+}
+
+/** One "Set phase" command per code; a code another project added stays registered but disabled */
+function registerSetPhase(p: string) {
+  registry.command({
+    id: `phase.set.${p}`,
+    writes: true,
+    title: 'cmd.setPhase',
+    titleArgs: { phase: p },
+    category: 'cat.phase',
+    keywords: ['kw.phase'],
+    menuGroup: 1,
+    enabled: () => activeScan() !== null && vocabulary().includes(p),
+    run: () => setPhase(p),
+  })
 }
 
 export function registerPhase() {
-  for (const p of PHASES)
-    registry.command({
-      id: `phase.set.${p}`,
-      writes: true,
-      title: 'cmd.setPhase',
-      titleArgs: { phase: p },
-      category: 'cat.phase',
-      keywords: ['kw.phase'],
-      menuGroup: 1,
-      enabled: () => activeScan() !== null && vocabulary().includes(p),
-      run: () => setPhase(p),
-    })
   registry.command({
     id: 'phase.export', writes: true,
     title: 'phaseSel.export',

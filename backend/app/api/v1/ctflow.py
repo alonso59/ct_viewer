@@ -72,7 +72,7 @@ def list_scripts(ctx: Ctx, project: str | None = None) -> list[ScriptInfo]:
 
 @router.get("/ctflow/scripts/{name}", response_model=ScriptText)
 def read_script(ctx: Ctx, name: str, project: str | None = None) -> ScriptText:
-    return console(ctx).library.read(name, project)
+    return console(ctx).library.read(name, project, allow_shadowing=True)  # reading runs nothing
 
 
 @router.put("/ctflow/scripts/{name}", response_model=ScriptInfo)

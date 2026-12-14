@@ -35,13 +35,21 @@ _WEBP: dict[int | str, dict[str, Any]] = {
 }
 
 
+def voi_entry(ctx: AppContext) -> str:
+    """The VOI extension's code is located through its task manifest."""
+    task = ctx.registry.tasks.get("voi.extract")
+    if task is None or not task.manifest.runtime.entry:
+        raise NotFound("The VOI extension is not installed on this server")
+    return task.manifest.runtime.entry
+
+
 def svc(ctx: AppContext, pid: str) -> VoiService:
-    return VoiService(ctx.jobs, ctx.workspace.project_dir(pid))
+    return VoiService(ctx.jobs, ctx.workspace.project_dir(pid), voi_entry(ctx))
 
 
 @router.get("/regions", response_model=list[VoiRegion])
-def list_regions() -> list[VoiRegion]:
-    return regions()
+def list_regions(ctx: Ctx) -> list[VoiRegion]:
+    return regions(voi_entry(ctx))
 
 
 @router.post("/projects/{pid}/items/{iid}/candidates", response_model=VoiCandidates)
@@ -163,7 +171,7 @@ async def recompute_profile(ctx: Ctx, pid: str, rid: str, body: VoiProfileSettin
     lesions (no volume is read), plus the lesion volumes for the distribution."""
     run = await _voi_run(ctx, pid, rid)
     _, out = _dirs(ctx, pid, run)
-    return await asyncio.to_thread(profiles.compute, out, run.settings, body)
+    return await asyncio.to_thread(profiles.compute, voi_entry(ctx), out, run.settings, body)
 
 
 @router.get("/projects/{pid}/runs/{rid}/profiles", response_model=list[VoiProfileSummary])
@@ -180,7 +188,7 @@ async def save_profile(
     """Compute and save a named variant (replacing one of the same name)."""
     run = await _voi_run(ctx, pid, rid)
     run_dir, out = _dirs(ctx, pid, run)
-    computed = await asyncio.to_thread(profiles.compute, out, run.settings, body)
+    computed = await asyncio.to_thread(profiles.compute, voi_entry(ctx), out, run.settings, body)
     return await asyncio.to_thread(profiles.save, run_dir, name, computed, x_reviewer)
 
 

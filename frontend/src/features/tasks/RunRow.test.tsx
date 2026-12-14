@@ -89,7 +89,7 @@ test('D29 phase controls use the displayed attempt and preserve the ordinary tas
   const resume = vi.spyOn(api, 'resumeTaskRun').mockResolvedValue({} as never)
   show({ status: 'interrupted', supervised: false, task: { ...base.task, id: 'analyzer.phase' }, attempts: 3, execution: { phase_step: true, cleanup_verified: true } })
   fireEvent.click(await screen.findByRole('button', { name: 'Resume' }))
-  await waitFor(() => expect(resume).toHaveBeenCalledWith(DEMO_PID, base.run_id, { expected_attempt: 3 }))
+  await waitFor(() => expect(resume).toHaveBeenCalledWith(DEMO_PID, base.run_id, { expected_attempt: 3, accept_changes: false }))
 })
 
 test('D23 DICOM partial failures offer a separately fenced retry', async () => {
@@ -115,4 +115,10 @@ test.each([
 ] as const)('a %s run explains its wait (UI-20)', async (status, help) => {
   show({ status })
   expect(await screen.findByText(help)).toBeInTheDocument()
+})
+
+// CUR-21: a run whose files a recycle or restore rewrote says its counts predate those edits
+test('edits after the run ended are named next to its counts', async () => {
+  show({ status: 'completed', amendments: 2 })
+  expect(await screen.findByText(/Changed after it ended: 2 recycle or restore edits/)).toBeInTheDocument()
 })

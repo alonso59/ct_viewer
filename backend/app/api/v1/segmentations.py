@@ -17,6 +17,7 @@ from app.ingest.segmentation_imports import (
 from app.ingest.service import IngestService
 from app.jobs.types import JobInfo
 from app.projects.models import SegmentationSet
+from app.variables.service import VariableService
 
 router = APIRouter(tags=["segmentations"])
 
@@ -87,13 +88,21 @@ async def patch_segmentation(
 async def import_segmentation(
     ctx: Ctx, pid: str, body: SegmentationImportRequest
 ) -> SegmentationImportStarted:
-    return await start_import(ctx, pid, body)
+    return await start_import(
+        ctx, pid, body, VariableService(ctx.workspace, ctx.index, ctx.locks, ctx.bus)
+    )
 
 
 @router.post("/projects/{pid}/segmentations/reindex", response_model=JobInfo, status_code=202)
 async def reindex_segmentations(ctx: Ctx, pid: str) -> JobInfo:
     job_id = await IngestService(
-        ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks, ctx.after_index
+        ctx.workspace,
+        ctx.index,
+        ctx.jobs,
+        ctx.bus,
+        ctx.locks,
+        ctx.after_index,
+        variables=VariableService(ctx.workspace, ctx.index, ctx.locks, ctx.bus),
     ).reindex(pid)
     if job_id is None:
         raise ValidationProblem("The project has no committed source import to reindex")
@@ -130,7 +139,13 @@ async def restore_segmentation(ctx: Ctx, pid: str, seg: str) -> SegmentationInfo
         raise JobConflict("Wait for indexing or segmentation import to finish")
     await ctx.workspace.set_segmentation_active(pid, seg, True)
     await IngestService(
-        ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks, ctx.after_index
+        ctx.workspace,
+        ctx.index,
+        ctx.jobs,
+        ctx.bus,
+        ctx.locks,
+        ctx.after_index,
+        variables=VariableService(ctx.workspace, ctx.index, ctx.locks, ctx.bus),
     ).reapply_segmentations(pid)
     ctx.bus.publish(pid, "project.updated", {"fields": ["segmentations", "default_seg"]})
     return next(i for i in _infos(ctx, pid) if i.seg_id == seg)

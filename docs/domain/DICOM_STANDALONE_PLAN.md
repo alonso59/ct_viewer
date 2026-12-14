@@ -34,7 +34,7 @@ Depends: ADR-0042, ADR-0035, ADR-0040, DICOM_CONVERTER.md, DICOM_JOB_PLAN.md, ..
 
 | Area | Current behavior |
 |---|---|
-| Core | `plugins/dicom` (with `plugins/analyzers` and `plugins/text.py`) never imports `app`; the backend, Open mode (`tasks/dicom_stage.py`) and the CLI call it. There is one pixel path, `convert.write_nifti`. |
+| Core | `plugins/dicom` (with `plugins/analyzers` and `plugins/text.py`) never imports `app`; the backend, Open mode (`sources/dicom_stage.py`) and the CLI call it. There is one pixel path, `convert.write_nifti`. |
 | App orchestration | One owned process per attempt (`tasks/dicom_process.py`, `dicom_worker.py`) under one admission lease (`dicom_execution.py`), plus the SQLite inventory (`tasks/source_inventory.py`), operations, batch plans and registration. |
 | CLI | `plugins/dicom/cli.py`: legacy YAML, lock, journal and outcomes; resumes when re-run; repeats in-memory discovery on every invocation. Writes only `metadata.jsonl`, `nifti/` and `sidecars/`, and cannot set `anonymize`, `sidecars`, `patient_folders` or `phase_analyzer`. |
 | Execution | `pipeline.run` converts series one at a time with ITK threads = 1; `SourceInventory._scan` reads files one at a time. |

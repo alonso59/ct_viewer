@@ -1,6 +1,7 @@
 import { createElement, lazy, Suspense, type ComponentProps } from 'react'
 
 import i18n from '../../i18n'
+import { COHORT_WIDGETS } from '../../lib/cohortWidgets'
 import { api, fetchSettled, FINISHED, keys, queryClient, useFeatures, useRuns, type TableSummary } from '../../api'
 import { openEditor, registry, toast, useWorkbench, type EditorProps } from '../../shell'
 import { useViewerSync } from '../../state'
@@ -13,17 +14,17 @@ import { DashboardsView } from './DashboardsView'
 const DashboardEditor = lazy(() => import('./DashboardEditor').then((m) => ({ default: m.DashboardEditor })))
 const MeasurementsPanel = lazy(() => import('./MeasurementsPanel').then((m) => ({ default: m.MeasurementsPanel })))
 
-// A column summary for other views; the chart loads on first use
+// The cohort's charts; each loads on first use
 const ValueSummaryLazy = lazy(() => import('./ValueSummary').then((m) => ({ default: m.ValueSummary })))
-export const ValueSummary = (props: ComponentProps<typeof ValueSummaryLazy>) =>
+const ValueSummary = (props: ComponentProps<typeof ValueSummaryLazy>) =>
   createElement(Suspense, { fallback: null }, createElement(ValueSummaryLazy, props))
 
 const ContingencyMapLazy = lazy(() => import('./ContingencyMap').then((m) => ({ default: m.ContingencyMap })))
-export const ContingencyMap = (props: ComponentProps<typeof ContingencyMapLazy>) =>
+const ContingencyMap = (props: ComponentProps<typeof ContingencyMapLazy>) =>
   createElement(Suspense, { fallback: null }, createElement(ContingencyMapLazy, props))
 
 const EventTimelineLazy = lazy(() => import('./EventTimeline').then((m) => ({ default: m.EventTimeline })))
-export const EventTimeline = (props: ComponentProps<typeof EventTimelineLazy>) =>
+const EventTimeline = (props: ComponentProps<typeof EventTimelineLazy>) =>
   createElement(Suspense, { fallback: null }, createElement(EventTimelineLazy, props))
 
 export const plugin: FrontendPlugin = {
@@ -62,8 +63,11 @@ function useMeasurementsContent() {
   return (useFeatures(pid, rid, iid).data?.length ?? 0) > 0
 }
 
-function registerDashboard() {
-  registry.view({ id: 'dashboards', writes: true, title: 'view.dashboards', icon: codicon('graph'), order: 70, component: DashboardsView, hideImageSection: true })
+export function registerDashboard() {
+  registry.widget(COHORT_WIDGETS.valueSummary, ValueSummary)
+  registry.widget(COHORT_WIDGETS.contingency, ContingencyMap)
+  registry.widget(COHORT_WIDGETS.timeline, EventTimeline)
+  registry.view({ id: 'dashboards', group: 'results', writes: true, title: 'view.dashboards', icon: codicon('graph'), order: 70, component: DashboardsView })
   registry.command({ id: 'dashboard.openLatest', writes: true, title: 'cmd.openLatestDashboard', category: 'cat.navigate', keywords: ['kw.radiomics', 'kw.features'], menuGroup: 3, run: () => void openLatest() })
   registry.panelTab({ id: 'measurements', title: 'panel.measurements', order: 10, component: MeasurementsPanel, useHasContent: useMeasurementsContent })
   registry.editor<TableParams>({

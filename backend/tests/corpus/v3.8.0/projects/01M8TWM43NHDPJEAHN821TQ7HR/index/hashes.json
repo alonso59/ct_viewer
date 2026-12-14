@@ -1,0 +1,64 @@
+{
+  "files": {
+    "DATA:nifti/01_case_00001_0000.nii.gz": {
+      "fp": "220545-dd8b5c7b1a116c290c7f0f4afa6c14bb",
+      "sha256": "b0243129aedd2fac76463a46da6122777816d48bf556346424007e4bc0a851e2",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:seg/01_case_00001.nii.gz": {
+      "fp": "951-96cae9094af34148529a35700841d287",
+      "sha256": "96cae9094af34148529a35700841d2878071667253307f0e3d2bd556d77fc07e",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:nifti/02_case_00001_0000.nii.gz": {
+      "fp": "220545-dd8b5c7b1a116c290c7f0f4afa6c14bb",
+      "sha256": "b0243129aedd2fac76463a46da6122777816d48bf556346424007e4bc0a851e2",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:seg/02_case_00001.nii.gz": {
+      "fp": "951-96cae9094af34148529a35700841d287",
+      "sha256": "96cae9094af34148529a35700841d2878071667253307f0e3d2bd556d77fc07e",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:nifti/03_case_00001_0000.nii.gz": {
+      "fp": "220545-dd8b5c7b1a116c290c7f0f4afa6c14bb",
+      "sha256": "b0243129aedd2fac76463a46da6122777816d48bf556346424007e4bc0a851e2",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:seg/03_case_00001.nii.gz": {
+      "fp": "951-96cae9094af34148529a35700841d287",
+      "sha256": "96cae9094af34148529a35700841d2878071667253307f0e3d2bd556d77fc07e",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:nifti/01_case_00002_0000.nii.gz": {
+      "fp": "220545-dd8b5c7b1a116c290c7f0f4afa6c14bb",
+      "sha256": "b0243129aedd2fac76463a46da6122777816d48bf556346424007e4bc0a851e2",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:seg/01_case_00002.nii.gz": {
+      "fp": "951-96cae9094af34148529a35700841d287",
+      "sha256": "96cae9094af34148529a35700841d2878071667253307f0e3d2bd556d77fc07e",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:nifti/02_case_00002_0000.nii.gz": {
+      "fp": "220545-dd8b5c7b1a116c290c7f0f4afa6c14bb",
+      "sha256": "b0243129aedd2fac76463a46da6122777816d48bf556346424007e4bc0a851e2",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:seg/02_case_00002.nii.gz": {
+      "fp": "951-96cae9094af34148529a35700841d287",
+      "sha256": "96cae9094af34148529a35700841d2878071667253307f0e3d2bd556d77fc07e",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:nifti/03_case_00002_0000.nii.gz": {
+      "fp": "220545-dd8b5c7b1a116c290c7f0f4afa6c14bb",
+      "sha256": "b0243129aedd2fac76463a46da6122777816d48bf556346424007e4bc0a851e2",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    },
+    "DATA:seg/03_case_00002.nii.gz": {
+      "fp": "951-96cae9094af34148529a35700841d287",
+      "sha256": "96cae9094af34148529a35700841d2878071667253307f0e3d2bd556d77fc07e",
+      "hashed_at": "2026-12-02T08:06:05Z"
+    }
+  }
+}

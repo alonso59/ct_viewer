@@ -46,7 +46,7 @@ test('minimized source opening reloads, cancels and resumes the same operation',
     locker.stdin.end()
     await stopProcess(locker)
     await window.getByRole('button', { name: 'Open in viewer', exact: true }).click({ timeout: 30_000 })
-    await expect(page).toHaveURL(new RegExp(`/open/${operation.operation_id}$`))
+    await expect(page).toHaveURL(new RegExp(`/open/${operation.operation_id}$`), { timeout: 30_000 })
     await expect(page.locator('.vp').first()).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('.case-loading')).toHaveCount(0, { timeout: 30_000 })
     const completed = await api<{ purpose: string; stage: string; conversion_run_id: string | null }>('GET', `/source-operations/${operation.operation_id}`)

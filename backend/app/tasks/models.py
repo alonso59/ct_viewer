@@ -11,7 +11,7 @@ from app.core.reviewer import Origin
 from app.radiomics.models import EstimateResult, RunDetail, RunError, RunSummary, ValidateResult
 
 TASK_ID_RE = r"^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)+$"
-TaskKind = Literal["conversion", "analyzer", "features", "segmentation"]
+TaskKind = Literal["conversion", "extraction", "analyzer", "features", "segmentation"]
 TaskInput = Literal["items", "rows", "source"]
 OutputType = Literal["images", "masks", "features", "metadata", "annotations", "tables"]
 VOLUME_OUTPUTS: frozenset[str] = frozenset({"images", "masks"})
@@ -59,6 +59,12 @@ class RuntimeSpec(BaseModel):
         if self.type == "external" and not self.command:
             raise ValueError("external runtime needs a command")
         return self
+
+
+def scheduled(runtime: RuntimeSpec) -> RuntimeSpec:
+    """A builtin entry sent to the scheduler through the runner; the runner builds the command."""
+    entry = str(runtime.entry)
+    return RuntimeSpec(type="external", entry=entry, command=["builtin", entry])
 
 
 class Resources(BaseModel):
@@ -378,6 +384,8 @@ class TaskRunListItem(TaskRunSummary):
     """A run list row; a radiomics.pyradiomics row carries its radiomics run summary."""
 
     radiomics: RunSummary | None = None
+    # Rewrites of its files by recycle or restore after it ended; `counts` stay as recorded
+    amendments: int = 0
 
 
 class TaskRunRecord(TaskRunSummary):
@@ -437,6 +445,14 @@ class TaskRunStarted(BaseModel):
 class RunAttemptControl(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_attempt: int | None = Field(default=None, ge=0)
+
+
+class RunResume(RunAttemptControl):
+    accept_changes: bool = Field(
+        default=False,
+        description="Resume although the task code, manifest or app release changed since the "
+        "last attempt; the exception is recorded in the run's provenance",
+    )
 
 
 class TaskItemError(BaseModel):

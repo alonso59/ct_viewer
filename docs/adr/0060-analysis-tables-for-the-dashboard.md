@@ -1,5 +1,5 @@
 # ADR-0060 The dashboard and analyses read analysis tables, not radiomics runs
-Status: Accepted (§5 run-view paths superseded by ADR-0063) · Date: 2026-11-20 (owner decision, same date)
+Status: Accepted (§5 run-view paths superseded by ADR-0077) · Date: 2026-11-20 (owner decision, same date)
 Extends: ADR-0009 (Parquet + DuckDB), ADR-0012 (guided statistics), ADR-0016 (tasks). Amends DB-01, ANA-01.
 
 **Context.** The dashboard and every analysis read one radiomics run: `radiomics/runs/{rid}/features.parquet`.

@@ -1,0 +1,13 @@
+{
+  "format": "radiology-workbench-workspace",
+  "format_version": 1,
+  "projects": [
+    {
+      "project_id": "01M8K72BSDV2NTKD2X7PY12WCX",
+      "name": "corpus",
+      "created_at": "2026-11-29T08:34:41Z",
+      "last_opened_at": null,
+      "archived": false
+    }
+  ]
+}

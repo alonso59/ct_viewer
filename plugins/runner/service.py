@@ -4,9 +4,44 @@ from __future__ import annotations
 
 import os
 import re
+import socket
 import subprocess
 from pathlib import Path
 from typing import Any
+
+
+def session_sockets() -> list[str]:
+    """The user's session bus and service-manager sockets. A task that reaches either can ask
+    the user's service manager to start a process outside its attempt; `@name` is abstract."""
+    runtime = f"/run/user/{os.getuid()}"
+    found = [f"{runtime}/bus", f"{runtime}/systemd/private"]
+    for part in os.environ.get("DBUS_SESSION_BUS_ADDRESS", "").split(";"):
+        kind, _, rest = part.partition(":")
+        values = dict(item.split("=", 1) for item in rest.split(",") if "=" in item)
+        if kind == "unix" and "path" in values:
+            found.append(values["path"])
+        elif kind == "unix" and "abstract" in values:
+            found.append("@" + values["abstract"])
+    return list(dict.fromkeys(found))
+
+
+def hide_session_sockets() -> str:
+    """Effective only where the host lets the user manager build namespaces; check, never assume."""
+    runtime = f"/run/user/{os.getuid()}"
+    return f"InaccessiblePaths=-{runtime}/bus -{runtime}/systemd"
+
+
+def reachable(sockets: list[str]) -> list[str]:
+    out = []
+    for path in sockets:
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(0.5)
+            try:
+                connection.connect("\0" + path[1:] if path.startswith("@") else path)
+                out.append(path)
+            except OSError:
+                pass
+    return out
 
 
 def command(argv: list[str], timeout: float = 15) -> subprocess.CompletedProcess[str]:
@@ -100,6 +135,7 @@ def launch(record: dict[str, Any], limits: dict[str, int], python: Path, job: Pa
         f"RuntimeMaxSec={limits['seconds']}",
         "LimitFSIZE=2147483648",
         "LimitNOFILE=1024",
+        hide_session_sockets(),
     ]
     worker = Path(__file__).with_name("attempt.py")
     argv = [

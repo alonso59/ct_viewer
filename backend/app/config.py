@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +34,10 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     public_base_url: str = ""
+    # Extra Host names accepted besides loopback, HOST and PUBLIC_BASE_URL (comma-separated).
+    allowed_hosts: str = ""
+    # `lab-server`: one shared server on a trusted network, reached by its PUBLIC_BASE_URL name.
+    deployment_profile: Literal["local", "lab-server"] = "local"
     job_workers: int = 2
     project_cache_max: int = 4
     cache_max_gb: int = 20
@@ -39,6 +45,8 @@ class Settings(BaseSettings):
     log_level: str = "info"
     static_root: Path = Path("/app/static")
     host_allocation_root: Path | None = None
+    # Set by the scheduler-job launcher: every request then needs a session (`app.session`).
+    session_credential_file: Path | None = None
     dicom_memory_mb: int | None = Field(default=None, ge=512, le=1048576)
     dicom_cpu_threads: int = Field(default=4, ge=1, le=12)
     dicom_workers: int = Field(default=1, ge=1, le=12)
@@ -48,6 +56,9 @@ class Settings(BaseSettings):
     dicom_batch_size: int = Field(default=64, ge=1, le=512)
     dicom_cleanup_seconds: float = Field(default=28.0, ge=0.1, le=28.0)
     dicom_retention_days: int = Field(default=30, ge=1, le=3650)
+    # Explicit project-state backups kept in the application state folder.
+    backup_max_mb: int = Field(default=1024, ge=1, le=1048576)
+    backup_total_mb: int = Field(default=2048, ge=1, le=1048576)
 
     @model_validator(mode="after")
     def _dicom_limits(self) -> Settings:
@@ -106,6 +117,48 @@ class Settings(BaseSettings):
     def _roots_required_in_container(self) -> Settings:
         if self.container_mode and not self.allowed_roots:
             raise ValueError("ALLOWED_DATA_ROOTS must not be empty in container mode")
+        return self
+
+    @model_validator(mode="after")
+    def _shared_bind_is_a_choice(self) -> Settings:
+        """There are no accounts, so serving other machines is opted into, never a default. The
+        image binds inside its own network; a scheduler job serves behind its session code."""
+        if self.deployment_profile == "lab-server":
+            if not self.public_base_url:
+                raise ValueError(
+                    "DEPLOYMENT_PROFILE=lab-server needs PUBLIC_BASE_URL, the address people open "
+                    "(for example http://labserver:5180)"
+                )
+            return self
+        if self.container_mode or self.session_credential_file is not None:
+            return self
+        try:
+            loopback = self.host == "localhost" or ipaddress.ip_address(self.host).is_loopback
+        except ValueError:
+            loopback = False
+        if not loopback:
+            raise ValueError(
+                f"non-loopback-bind: HOST {self.host!r} serves other machines, and without "
+                "accounts anyone who reaches the port can read and write. Bind 127.0.0.1, or set "
+                "DEPLOYMENT_PROFILE=lab-server for one shared server on a trusted network"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _roots_hold_no_app_state(self) -> Settings:
+        """App state below a data root must sit behind a hidden folder, which the path guard
+        refuses (e.g. a home root with the state in `~/.local/share`)."""
+        state = [self.workspace_root, self.managed_derived_root]
+        for s in self.allowed_roots:
+            for p in (p.resolve() for p in state if p is not None):
+                if (p == s or s in p.parents) and not any(
+                    part.startswith(".") for part in p.relative_to(s).parts
+                ):
+                    raise ValueError(
+                        f"roots-contain-app-state: ALLOWED_DATA_ROOTS entry {str(s)!r} contains "
+                        f"{str(p)!r}; list the dataset folders instead of a parent of the app's "
+                        "own folders"
+                    )
         return self
 
     @model_validator(mode="after")

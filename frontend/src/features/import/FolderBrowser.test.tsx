@@ -2,7 +2,7 @@
 // AUD-A1-16 (API-10, SRC-09): a filter for long folders, type-to-select, no Parent row at a root.
 // On the recorded fixtures (TST-04) the shared folders are the data root and the workspace datasets.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { vi } from 'vitest'
 
@@ -63,5 +63,32 @@ test('SRC-18 content discovery can select unknown suffixes while directories use
     expect(pick.mock.calls.map(([path]) => path)).toEqual(['/data/series/slice.001', '/data/series/image'])
     fireEvent.click(screen.getByRole('option', { name: /study\.dcm/ }))
     expect(navigate).toHaveBeenCalledWith('/data/series/study.dcm')
+  } finally { vi.restoreAllMocks() }
+})
+
+// UX audit §4.1: a pasted path goes there; a pasted file opens its folder with the file selected
+test('the path bar takes a typed folder or file path', async () => {
+  const sample = await api.fsList('/data')
+  const first = sample.entries[0]!
+  const listing = { ...sample, path: '/data/series', parent: '/data', entries: [
+    { ...first, name: 'image.nii.gz', path: '/data/series/image.nii.gz', kind: 'file' as const },
+    { ...first, name: 'study.dcm', path: '/data/series/study.dcm', kind: 'dir' as const },
+  ] }
+  vi.spyOn(api, 'fsList').mockResolvedValue(listing)
+  const navigate = vi.fn()
+  const pick = vi.fn()
+  try {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FolderBrowser path="/data" onPath={navigate} onSelectFile={pick} fileFilter={() => true} />
+    </QueryClientProvider>)
+    const field = screen.getByRole('textbox', { name: /Folder path/ })
+    fireEvent.change(field, { target: { value: '/data/series/study.dcm/' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(navigate).toHaveBeenLastCalledWith('/data/series/study.dcm'))
+    expect(pick).not.toHaveBeenCalled()
+    fireEvent.change(field, { target: { value: '/data/series/image.nii.gz' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(pick).toHaveBeenCalledWith('/data/series/image.nii.gz'))
+    expect(navigate).toHaveBeenLastCalledWith('/data/series')
   } finally { vi.restoreAllMocks() }
 })

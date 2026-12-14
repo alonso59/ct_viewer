@@ -19,10 +19,7 @@ from app.ingest.codes import QcCode
 from app.ingest.models import ItemStatus, PhaseInfo, PhaseSource
 from app.ingest.parsers import CONVERSION_INCOMPLETE, ParsedInputs, PhaseOverrides, Row, is_excluded
 from app.projects.presets import (
-    CCRCC,
-    MISSING_PHASE_VALUES,
     UNKNOWN_PHASE,
-    load_packs,
     normalize_phase_value,
 )
 
@@ -43,13 +40,6 @@ class PhaseRules:
         return known + sorted(phases - set(known))
 
 
-_CCRCC = load_packs()[CCRCC]
-CCRCC_RULES = PhaseRules(_CCRCC.phase_vocabulary, _CCRCC.phase_mapping)
-# ccRCC pack table, incl. the "no phase" row.
-PHASE_TABLE: dict[str, str] = {
-    **_CCRCC.phase_mapping,
-    **dict.fromkeys(MISSING_PHASE_VALUES, UNKNOWN_PHASE),
-}
 PHASE_FIELDS: tuple[PhaseSource, ...] = ("curated_phase", "canonical_phase", "phase", "phase_guess")
 CONFLICT_FIELDS = ("curated_phase", "canonical_phase", "phase")
 SIDES: dict[str, Literal["L", "R"]] = {
@@ -115,7 +105,7 @@ def image_path(row: Row) -> str | None:
 def resolve_phase(
     row: Row,
     override: str | None,
-    rules: PhaseRules = CCRCC_RULES,
+    rules: PhaseRules,
     annotation: Annotation | None = None,
 ) -> tuple[PhaseInfo, bool]:
     """Returns the phase and whether it is ambiguous (UNK, or conflicting sources).
@@ -355,7 +345,8 @@ def _sidecar_ref(d: Draft, resolver: PathResolver, alias: str) -> None:
 def _voi_draft(
     row: Row, parent: Draft | None, resolver: PathResolver, alias: str, rules: PhaseRules
 ) -> Draft:
-    side = parse_side(row.text("side"))
+    raw_side = row.text("side")
+    side = parse_side(raw_side)
     if parent is not None:
         phase = parent.phase
         ambiguous = False
@@ -383,8 +374,8 @@ def _voi_draft(
         d.extra.setdefault("mri_image_component", parent.extra["mri_image_component"])
     if excluded:
         return d
-    if side is None:
-        d.warn(QcCode.AMBIGUOUS_SIDE, "side", f"side {row.text('side')!r} is not L or R")
+    if side is None and (raw_side or "").strip() != "-":  # `-`: an unpaired organ
+        d.warn(QcCode.AMBIGUOUS_SIDE, "side", f"side {raw_side!r} is not L, R or -")
     _check_axis_order(d, row)
     if ambiguous:
         d.warn(QcCode.AMBIGUOUS_PHASE, "phase", f"catalog phase {phase.raw!r} is unknown")
@@ -403,7 +394,7 @@ def build_drafts(
     inputs: ParsedInputs,
     resolver: PathResolver,
     alias: str,
-    rules: PhaseRules = CCRCC_RULES,
+    rules: PhaseRules,
     annotations: Annotations | None = None,
 ) -> list[Draft]:
     """One `complete` draft per metadata row and one `voi` draft per catalog row (deduped)."""

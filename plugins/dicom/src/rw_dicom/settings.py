@@ -1,4 +1,4 @@
-"""Settings validation for the task manifest's JSON Schema subset, shared by ct_viewer and `rw-dicom`.
+"""Settings validation for the task manifest's JSON Schema subset, used by `rw-dicom`.
 
 Supported: `object` with `properties` / `required` / `additionalProperties` (default false),
 `boolean`, `integer`, `number` (`minimum`, `maximum`), `string` (`enum`, `minLength`,
@@ -6,6 +6,8 @@ Supported: `object` with `properties` / `required` / `additionalProperties` (def
 UI hints `x-group`, `x-help`, `x-advanced` are ignored here.
 The converter's own schema is a copy of `plugins/dicom/task.json` kept equal by a test
 (`make gen-dicom-schema` rewrites it).
+The app keeps its own copy of this code (`app.tasks.schema`) so that it runs without this
+package; a test keeps the two equal.
 """
 
 from __future__ import annotations

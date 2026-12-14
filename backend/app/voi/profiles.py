@@ -12,9 +12,10 @@ from app.core.fsio import atomic_write_json, read_json
 from app.core.ids import utc_now
 from app.voi.catalog import load
 from app.voi.models import VoiProfile, VoiProfileSettings, VoiProfileSummary
+from app.voi.service import extension
 
 if TYPE_CHECKING:
-    from types import ModuleType
+    pass
 
 PROFILES: Final = "profiles"
 RUN_PROFILE: Final = "sampling_profile.json"  # the one the run wrote, with its own settings
@@ -22,16 +23,11 @@ NAME_RE: Final = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 RUN: Final = "run"  # the name that downloads the run's own profile
 
 
-def _profile() -> ModuleType:
-    from plugins.voi import profile
-
-    return profile
-
-
 def compute(
-    output_dir: Path, run_settings: dict[str, Any], change: VoiProfileSettings
+    entry: str, output_dir: Path, run_settings: dict[str, Any], change: VoiProfileSettings
 ) -> VoiProfile:
-    pm = _profile()
+    """`entry`: the voi.extract task's builtin entry, which locates the profile module."""
+    pm = extension(entry, "profile")
     rows = pm.latest_rows(load(output_dir))
     lesions = pm.lesion_rows(rows)
     settings = {**run_settings, **change.model_dump(exclude_none=True)}

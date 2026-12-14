@@ -10,10 +10,14 @@
       "dashboards"
     ],
     "editors": [
-      "run"
+      "run",
+      "table"
     ],
     "panels": [
       "measurements"
+    ],
+    "commands": [
+      "dashboard.openLatest"
     ]
   },
   "requires": {

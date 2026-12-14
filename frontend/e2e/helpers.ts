@@ -34,7 +34,43 @@ export async function importedProject(name: string, { packs = ['ccrcc'], root = 
   return pid
 }
 
+/** Opens a new project, then imports into it, so the jobs indexing starts (the full hash) reach an open event stream. */
+export async function importWhileOpen(page: Page, name: string): Promise<string> {
+  const { project_id: pid } = await api<{ project_id: string }>('POST', '/projects', { name, packs: ['ccrcc'] })
+  const pv = await api<{ preview_id: string }>('POST', `/projects/${pid}/imports/preview`, { root: DATASET, alias: 'DATA', detect: true })
+  const stream = page.waitForResponse((r) => r.url().includes(`/projects/${pid}/events`))
+  await page.goto(`/p/${pid}`)
+  await stream
+  await api('POST', `/projects/${pid}/imports`, { preview_id: pv.preview_id })
+  return pid
+}
+
 // The overlay suggests the last destination used in this browser, else the folder holding the source.
+// UI-02: views that share an activity-bar icon (UX audit 4.2), by the icon's name
+const VIEW_GROUP: Record<string, string> = {
+  Curation: 'Review', History: 'Review', Cohort: 'Data', Variables: 'Data', Labeling: 'Data',
+  Labels: 'Data', Radiomics: 'Results', Dashboards: 'Results',
+}
+
+/** Shows a side-bar view: its own icon, or its group's icon and then its tab */
+export async function showView(page: Page, name: string): Promise<void> {
+  const side = page.getByRole('complementary', { name, exact: true })
+  if (await side.isVisible()) return
+  const tab = page.getByRole('tablist', { name: 'Views of this group' }).getByRole('tab', { name, exact: true })
+  const group = page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: VIEW_GROUP[name] ?? name, exact: true })
+  // Clicking the group that is already shown hides the side bar, so each try decides from its
+  // state, not from a tab that may not have rendered yet. Right after a page load the workbench
+  // can still switch the side bar to the route's own view after our click, and CI Firefox (WebGL
+  // in software) renders late, so the choice is made again until the view shows.
+  await expect(async () => {
+    if (await side.isVisible()) return
+    if ((await group.getAttribute('aria-current')) !== 'true') await group.click()
+    await expect(side.or(tab).first()).toBeVisible({ timeout: 5_000 })
+    if (!(await side.isVisible())) await tab.click()
+    await expect(side).toBeVisible({ timeout: 5_000 })
+  }).toPass({ timeout: 30_000 })
+}
+
 export async function converterDestination(target: Page | BrowserContext, folder = process.env.E2E_DATASETS!): Promise<void> {
   await target.addInitScript((path) => localStorage.setItem('rw.converter.destination', path), folder)
 }

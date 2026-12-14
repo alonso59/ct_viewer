@@ -16,7 +16,7 @@ from app.config import Settings
 from app.main import create_app
 from tests.conftest import make_settings
 from tests.test_contract import assert_problem
-from tests.test_e2e_import import import_root, sha_tree, wait_job
+from tests.test_e2e_import import import_root, sha_tree, wait_hashed
 from tests.test_imaging import forbid_source_writes
 
 API = "/api/v1"
@@ -52,7 +52,7 @@ def exported(
         f"{API}/projects", json={"name": "Bundle me / ccRCC", "packs": ["ccrcc"]}
     ).json()["project_id"]
     import_root(client, pid, data_root)
-    wait_job(client, client.post(f"{API}/projects/{pid}/hash-jobs").json()["job_id"])
+    wait_hashed(client, pid)  # every index starts a full hash (IMP-17)
     forbid_source_writes(monkeypatch, data_root)
     pdir: Path = client.app.state.ctx.workspace.project_dir(pid)  # type: ignore[attr-defined]
     (pdir / "cache" / "junk.bin").write_bytes(b"x")
@@ -139,6 +139,25 @@ def test_import_with_unresolvable_root_needs_relink(
         pid = body["project"]["project_id"]
         r = c.put(f"{API}/projects/{pid}/roots/DATA", json={"path": str(moved)})
         assert r.status_code == 200 and r.json()["verify"]["mismatched"] == 0
+
+
+def test_an_import_clears_a_view_token_and_never_probes_disallowed_roots(
+    exported: tuple[str, bytes, dict[str, str]], tmp_path: Path, data_root: Path
+) -> None:
+    """A hand-made bundle may carry a view token or point at folders the server does not allow."""
+    pid, data, _ = exported
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        entries = {n: zf.read(n) for n in zf.namelist()}
+    cfg = json.loads(entries[f"{pid}/project.json"])
+    entries[f"{pid}/project.json"] = json.dumps({**cfg, "view_token": "t" * 32}).encode()
+    other = make_settings(tmp_path / "other", [tmp_path / "elsewhere"])  # data_root exists
+    with TestClient(create_app(other, inline_jobs=True)) as c:
+        body = _import(c, _zip(entries)).json()
+        pid = body["project"]["project_id"]
+        assert body["project"]["view_url"] is None
+        assert c.get(f"{API}/view/{'t' * 32}").status_code == 404
+        [root] = c.get(f"{API}/projects/{pid}/roots").json()
+        assert Path(root["path"]).is_dir() and root["exists"] is False
 
 
 def test_rejects_bad_bundles(

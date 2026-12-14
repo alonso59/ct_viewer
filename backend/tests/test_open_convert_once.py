@@ -39,7 +39,7 @@ def test_two_writers_of_one_volume_both_succeed(tmp_path: Path) -> None:
     """Across processes (no shared future), temp names are unique and the loser sees the file."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from app.tasks import dicom_stage
+    from app.sources import dicom_stage
     from tools.dicom_fixtures import write_series
 
     write_series(tmp_path / "s")

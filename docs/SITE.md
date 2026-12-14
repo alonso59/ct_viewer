@@ -11,6 +11,7 @@ product/MVP
 product/NFR
 product/GLOSSARY
 product/ROADMAP
+product/PLATFORM
 ```
 
 ```{toctree}
@@ -35,6 +36,9 @@ frontend/*
 :maxdepth: 1
 
 ops/DEPLOYMENT
+ops/STORAGE_SETUP
+ops/HPC_INSTALL
+ops/HPC_ACCEPTANCE
 ops/DEV_ENV
 ops/TESTING
 ```

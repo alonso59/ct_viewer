@@ -65,7 +65,7 @@ Columns added by the build: **Journeys** (the G paths whose refs include the row
 
 ### 3.4 Design and runtime constraints
 
-```{srs-table} BE FE OPS
+```{srs-table} BE FE OPS AP
 ```
 
 ## 4 Verification

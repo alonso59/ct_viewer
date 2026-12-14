@@ -67,6 +67,15 @@
     "EP",
     "UNK"
   ],
+  "glossary": {
+    "NC": "Non-contrast phase",
+    "CMP": "Corticomedullary phase",
+    "NP": "Nephrographic phase",
+    "EP": "Excretory phase",
+    "UNK": "Phase not known",
+    "VOI L": "Left kidney crop",
+    "VOI R": "Right kidney crop"
+  },
   "target_profile": "kidneys",
   "radiomics_profile": null,
   "clinical_tables": [

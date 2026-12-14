@@ -8,9 +8,29 @@ import os
 import signal
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
+
+
+@contextmanager
+def conversion_inventory_path(spec: dict[str, Any]) -> Iterator[Path]:
+    path = Path(spec["source_inventory"]["path"])
+    if not (spec.get("settings") or {}).get("compute_profile"):
+        yield path
+        return
+    import sqlite3
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="rw-dicom-inventory-") as scratch:
+        local = Path(scratch) / "inventory.sqlite"
+        with (
+            closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source,
+            closing(sqlite3.connect(local)) as destination,
+        ):
+            source.backup(destination)
+        yield local
 
 
 def arm_parent_death(expected_parent: int) -> None:
@@ -106,7 +126,7 @@ def main(job_dir: Path) -> int:
         )
         return 0
     if spec.get("operation") == "open":
-        from app.tasks.dicom_stage import convert_series
+        from app.sources.dicom_stage import convert_series
 
         error = convert_series(
             spec["source"],
@@ -118,15 +138,20 @@ def main(job_dir: Path) -> int:
         atomic_write_json(job_dir / protocol.RESULT, {"error": error})
         return 0
     if spec.get("operation", "task") == "task":
-        from plugins.dicom.task import run
-
+        from app.tasks.builtin import load_entry
         from app.tasks.dicom_eta import for_job
+
+        # jobs written before the spec named its entry carry only the task id
+        run = load_entry(spec["task"].get("entry") or "plugins.dicom.task:run")
 
         timer = for_job(job_dir)
 
         binding = spec.get("source_inventory")
         if binding:
-            with SourceInventory(Path(binding["path"]), Path(spec["source"]["path"])) as inventory:
+            with (
+                conversion_inventory_path(spec) as path,
+                SourceInventory(path, Path(spec["source"]["path"])) as inventory,
+            ):
                 # The planned inventory is the conversion's input; a later source change needs a
                 # new analysis. A file that changes while it is read is still refused.
                 summary: dict[str, Any] = (
@@ -178,7 +203,7 @@ def main(job_dir: Path) -> int:
                 int(counts.get("converted", 0)) + int(counts.get("already_converted", 0)),
                 complete=not stop() and not counts.get("failed") and not counts.get("pending"),
             )
-        return code
+        return int(code)
     last_tick = float("-inf")
 
     def progress(counters: Mapping[str, object]) -> None:

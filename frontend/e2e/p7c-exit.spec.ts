@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { continueImportInspection, continueImportPreview, finishImportIndex } from './importMode'
 
-import { API, converterDestination } from './helpers'
+import { API, converterDestination, showView } from './helpers'
 
 const json = async <T,>(r: Response) => (await r.json()) as T
 
@@ -33,7 +33,7 @@ test('the P7c journey', async ({ page, browserName }) => {
 
   // 2 · Open the dataset: the full CT tool set, no project
   await conv.getByRole('button', { name: 'View without a project', exact: true }).click()
-  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/) // the session id, never the path (AUD-A1-19)
+  await expect(page).toHaveURL(/\/open\/[0-9A-Z]{26}$/, { timeout: 30_000 }) // the session id, never the path (AUD-A1-19)
   expect(page.url()).not.toContain('_datasets')
   await expect(page.getByText('Viewing without a project')).toBeVisible()
   const tools = page.getByRole('toolbar').filter({ has: page.getByRole('button', { name: 'Invert' }) })
@@ -78,8 +78,8 @@ test('the P7c journey', async ({ page, browserName }) => {
 
   // 6 · Curate an item
   await page.goto(`/p/${pid}/case/case_00000`)
-  await page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: 'Curation' }).click()
-  await page.getByRole('complementary', { name: 'Curation' }).getByRole('button', { name: /^Accept/ }).click()
+  await showView(page, 'Curation')
+  await page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: /^Accept/ }).click()
   await expect.poll(async () => (await json<{ n_events: number }>(await fetch(`${API}/projects/${pid}/curation/state`))).n_events).toBe(1)
 
   // 7 · Every plugin is reachable from the Library

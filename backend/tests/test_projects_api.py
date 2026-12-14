@@ -12,9 +12,9 @@ from app.core.fsio import atomic_write_json, read_json
 from app.core.ids import new_ulid
 from app.imaging.fingerprint import quick_fingerprint
 from app.ingest.models import Item, PhaseInfo, VolumeRef
+from app.ingest.relink import evenly_spaced
 from app.ingest.store import IndexStore
 from app.jobs.types import JobInfo
-from app.projects.relink import evenly_spaced
 from tests.test_fs_api import assert_problem
 
 API = "/api/v1"
@@ -47,6 +47,9 @@ def test_create_list_get(client: TestClient) -> None:
     assert rows[0]["last_opened_at"] is None and rows[0]["n_cases"] == 0
     got = client.get(f"{API}/projects/{pid}")
     assert got.status_code == 200 and got.json()["project_id"] == pid
+    # a read writes nothing
+    assert client.get(f"{API}/projects").json()[0]["last_opened_at"] is None
+    assert client.post(f"{API}/projects/{pid}/opened").status_code == 204
     assert client.get(f"{API}/projects").json()[0]["last_opened_at"] is not None
 
 

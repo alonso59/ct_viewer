@@ -20,6 +20,7 @@ from app.jobs.types import JobSpec, WorkUnit
 from app.main import create_app
 from app.projects.service import Workspace
 from tests.conftest import make_settings
+from tests.packs import PACKS
 from tests.test_api_ingest import ctx_of, wait
 
 API = "/api/v1"
@@ -107,7 +108,7 @@ def test_dataset_project_pools_need_no_project_summary(
     ds = (tmp_path / "ds").resolve()
     ds.mkdir()
     settings = make_settings(tmp_path, [ds])
-    ws = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks())
+    ws = Workspace(settings, PathGuard(settings.allowed_roots), ProjectLocks(), packs=PACKS)
     ws.open()
     dataset = asyncio.run(ws.create("Dataset", dataset_root=str(ds)))
     asyncio.run(ws.create("Workspace project"))

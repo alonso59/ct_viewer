@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from app.tasks import dicom_stage
+from app.sources import dicom_stage
 
 Kind = Literal["nifti", "dicom", "npy"]
 REFUSED = {".npz": "NumPy archives (.npz) are not supported; save one array per .npy"}

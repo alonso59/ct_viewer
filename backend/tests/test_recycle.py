@@ -73,6 +73,7 @@ def test_CUR16_recycles_scan_and_all_metadata(client: TestClient, data_root: Pat
     )
     journal = read_jsonl(ctx.workspace.project_dir(pid) / "logs/recycle.jsonl")
     assert journal[-1]["recycle_id"] == response.json()["recycle_id"]
+    assert journal[-1]["schema_version"] == 1
     # Immutable import snapshots do not bring deleted scans back on analyzer activation.
     from app.api.v1.imports import ingest_service
 
@@ -183,6 +184,21 @@ def test_CUR16_cleans_derived_tables_and_shared_projects(
         {"item_id": "retained", "feature": 2.0}
     ]
     assert read_jsonl(pdir / "tasks/runs/example/masks.jsonl") == [{"item_id": "retained"}]
+    # CUR-21: every rewritten run file is journaled, hash-chained, in its run's amendments.jsonl
+    import hashlib
+    import itertools
+    import json
+
+    for folder, name in ((run, "features.parquet"), (pdir / "tasks/runs/example", "masks.jsonl")):
+        journal = read_jsonl(folder / "amendments.jsonl")
+        [entry] = [e for e in journal if e["file"] == name]
+        assert entry["kind"] == "recycle" and entry["recycle_id"] == res.json()["recycle_id"]
+        assert entry["sha256_after"] == hashlib.sha256((folder / name).read_bytes()).hexdigest()
+        assert entry["sha256_before"] != entry["sha256_after"]
+        body = json.dumps({k: v for k, v in entry.items() if k != "hash"}, sort_keys=True)
+        assert entry["hash"] == hashlib.sha256(body.encode()).hexdigest()
+        assert journal[0]["prev"] is None
+        assert all(b["prev"] == a["hash"] for a, b in itertools.pairwise(journal))
 
 
 def test_CUR16_refuses_symlinked_recycle_bin(

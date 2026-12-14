@@ -1,5 +1,5 @@
 // Engine math: texture mappings, 3D proxy grid, NIfTI writer (no WebGL needed)
-import { apply, fromGl, invert4, labelArray, mul4, niftiBytes, proxyGrid, resampleNearest, roiStats, texMatrix, toGl, type Full, type Mat } from './volumeMath'
+import { apply, fromGl, invert4, labelArray, maskExtent, mul4, niftiBytes, proxyGrid, resampleNearest, roiStats, texMatrix, toGl, type Full, type Mat } from './volumeMath'
 import type { Vec3 } from '../model/types'
 
 const I4: Mat = [
@@ -132,4 +132,17 @@ test('roiStats on the slab equals the scan of the whole cube, axis-aligned and o
         }
     expect(roiStats(v, 2, 0.5, apply(affine, [100, 100, 100]), 5)).toBeNull()
   }
+})
+
+test('maskExtent lists, per RAS axis, the slices that hold a label', () => {
+  // 3 × 2 × 4 voxels; label 2 at i=1, j=0, k=0..1 and label 5 at i=2, j=1, k=3
+  const data = new Uint8Array(3 * 2 * 4)
+  const at = (i: number, j: number, k: number) => i + j * 3 + k * 6
+  data[at(1, 0, 0)] = 2
+  data[at(1, 0, 1)] = 2
+  data[at(2, 1, 3)] = 5
+  expect(maskExtent(data, [3, 2, 4], I4)).toEqual([[[2, 3]], [[1, 2]], [[1, 2], [4, 4]]])
+  // LPS-like affine: x and y run backwards, so their slice order reverses; z is unchanged
+  expect(maskExtent(data, [3, 2, 4], LPS)).toEqual([[[1, 2]], [[1, 2]], [[1, 2], [4, 4]]])
+  expect(maskExtent(new Uint8Array(4), [2, 2, 1], I4)).toEqual([[], [], []])
 })

@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.curation.models import QUEUE_COLUMNS
+from app.review.curation.models import QUEUE_COLUMNS
 from tests.test_api_ingest import API, ctx_of, do_import
 from tests.test_contract import assert_problem
 

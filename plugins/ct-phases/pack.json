@@ -62,6 +62,14 @@
     "DEL",
     "UNK"
   ],
+  "glossary": {
+    "NC": "Non-contrast phase",
+    "EA": "Early arterial phase",
+    "LA": "Late arterial phase",
+    "PV": "Portal venous phase",
+    "DEL": "Delayed phase",
+    "UNK": "Phase not known"
+  },
   "target_profile": "generic",
   "radiomics_profile": null
 }

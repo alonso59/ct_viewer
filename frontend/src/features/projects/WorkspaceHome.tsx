@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { pickThumbItem, useCase, useCases, useArchiveProject, useProjects, useWorkspaceRuns, type ProjectSummary } from '../../api'
+import { pickThumbItem, useCase, useCases, useArchiveProject, useOpenSample, useProjects, useTasks, useWorkspaceRuns, type ProjectSummary } from '../../api'
 import { IconButton, Progress, SliceThumb, fmtAgo, ProblemCard } from '../../lib'
 import { runCommand, toast, toastProblem } from '../../shell'
 import { BrandMark, Icon, codicon } from '../../theme'
@@ -38,6 +38,7 @@ function ProjectCard({ p, onRelink }: { p: ProjectSummary; onRelink: () => void 
           <span className="home-project-name">
             {p.name}
             {empty ? <span className="badge">{t('projects.empty')}</span> : null}
+            {!p.storage_available ? <span className="badge" data-tone="warn" title={t('projects.storageUnavailableHelp')}>{t('projects.storageUnavailable')}</span> : null}
           </span>
           {/* excluded cases are not counted in n_cases */}
           <span className="muted" title={p.n_cases_excluded ? t('projects.casesHelp', { excluded: p.n_cases_excluded }) : undefined}>
@@ -70,8 +71,12 @@ function RecentDatasets({ onCreate }: { onCreate: (path: string) => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const runs = useWorkspaceRuns().data ?? []
+  // Only conversions make a dataset; analyzer runs over a source do not
+  const conversions = new Set(useTasks().data?.tasks.filter((x) => x.manifest.kind === 'conversion').map((x) => x.manifest.id))
   const seen = new Set<string>()
-  const done = runs.filter((r) => r.status === 'completed' && !seen.has(r.dataset_dir) && seen.add(r.dataset_dir)).slice(0, MAX_DATASETS)
+  const done = runs
+    .filter((r) => r.status === 'completed' && r.dataset_exists && conversions.has(r.task.id) && !seen.has(r.dataset_dir) && seen.add(r.dataset_dir))
+    .slice(0, MAX_DATASETS)
   if (!done.length) return null
   return (
     <>
@@ -133,6 +138,8 @@ function ArchivedList() {
 
 export function WorkspaceHome() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const sample = useOpenSample()
   const projects = useProjects()
   const creating = useProjectDialogs((s) => s.creating)
   const setCreating = (creating: boolean) => useProjectDialogs.getState().set({ creating })
@@ -184,6 +191,18 @@ export function WorkspaceHome() {
                   <span className="muted">{t('home.convertDicomHelp')}</span>
                 </span>
               </button>
+              <button
+                type="button"
+                className="home-action"
+                disabled={sample.isPending}
+                onClick={() => sample.mutate(undefined, { onSuccess: (s) => void navigate(`/open/${encodeURIComponent(s.sid)}`), onError: (e) => toastProblem(e) })}
+              >
+                <Icon spec={codicon('beaker')} size={20} />
+                <span>
+                  <strong>{t('home.openSample')}</strong>
+                  <span className="muted">{t('home.openSampleHelp')}</span>
+                </span>
+              </button>
             </div>
             <h2>{t('home.projects')}</h2>
             <div className="home-actions">
@@ -218,6 +237,17 @@ export function WorkspaceHome() {
                   if (f) setBundle(f)
                 }}
               />
+            </div>
+            <h2>{t('home.setup')}</h2>
+            <div className="home-actions">
+              <button type="button" className="home-action" onClick={() => runCommand('setup.storage')}>
+                <Icon spec={codicon('database')} size={20} />
+                <span><strong>{t('cmd.storage')}</strong><span className="muted">{t('home.storageHelp')}</span></span>
+              </button>
+              <button type="button" className="home-action" onClick={() => runCommand('setup.compute')}>
+                <Icon spec={codicon('server-process')} size={20} />
+                <span><strong>{t('cmd.compute')}</strong><span className="muted">{t('home.computeHelp')}</span></span>
+              </button>
             </div>
             <h2>{t('home.tips')}</h2>
             <ul className="home-tips muted">

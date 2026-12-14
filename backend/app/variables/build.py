@@ -14,8 +14,8 @@ from typing import Any
 import numpy as np
 
 from app.core.errors import ValidationProblem
-from app.ingest.counting import visible_cases
 from app.ingest.models import Item
+from app.projects.counting import visible_cases
 from app.variables import schema
 from app.variables.models import (
     NUMERIC_TYPES,

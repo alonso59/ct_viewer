@@ -11,8 +11,6 @@ from hypothesis import strategies as st
 
 from app.core.ids import CASE_ID_RE
 from app.ingest.normalize import (
-    CCRCC_RULES,
-    PHASE_TABLE,
     parse_side,
     resolve_phase,
     seg_convention,
@@ -25,6 +23,7 @@ from app.ingest.parsers import (
     parse_phase_json,
     parse_voi_catalog,
 )
+from tests.packs import CCRCC_RULES, PHASE_TABLE
 
 
 def jsonl(*rows: Any) -> bytes:
@@ -175,19 +174,19 @@ def test_phase_unknown_strings_are_unk(text: str) -> None:
 
 def test_resolve_phase_order_and_ambiguity() -> None:
     row = Row(1, {"phase": "VEN", "canonical_phase": "NP", "phase_guess": "ART"})
-    info, amb = resolve_phase(row, None)
+    info, amb = resolve_phase(row, None, CCRCC_RULES)
     assert (info.canonical, info.raw, info.source, amb) == ("NP", "NP", "canonical_phase", False)
-    info, amb = resolve_phase(row, "EP")
+    info, amb = resolve_phase(row, "EP", CCRCC_RULES)
     assert (info.canonical, info.source, amb) == ("EP", "phase.json", False)
     conflict = Row(1, {"curated_phase": "ART", "phase": "VEN"})
-    assert resolve_phase(conflict, None)[1] is True
-    assert resolve_phase(conflict, "NP")[1] is False  # override wins silently
+    assert resolve_phase(conflict, None, CCRCC_RULES)[1] is True
+    assert resolve_phase(conflict, "NP", CCRCC_RULES)[1] is False  # override wins silently
     guess_only = Row(1, {"phase": "UNDEFINED", "phase_guess": "NP"})
-    info, amb = resolve_phase(guess_only, None)
+    info, amb = resolve_phase(guess_only, None, CCRCC_RULES)
     assert (info.canonical, info.source, amb) == ("UNK", "phase", True)
-    info, amb = resolve_phase(Row(1, {"phase_guess": "art"}), None)
+    info, amb = resolve_phase(Row(1, {"phase_guess": "art"}), None, CCRCC_RULES)
     assert (info.canonical, info.source, amb) == ("CMP", "phase_guess", False)
-    info, amb = resolve_phase(Row(1, {}), None)
+    info, amb = resolve_phase(Row(1, {}), None, CCRCC_RULES)
     assert (info.canonical, info.source, amb) == ("UNK", "none", True)
 
 

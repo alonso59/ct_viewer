@@ -15,14 +15,20 @@ from pathlib import Path
 from typing import Any, Final
 
 from app.core.errors import JobConflict
-from app.core.fsio import append_jsonl, iter_jsonl
+from app.core.fsio import append_jsonl, atomic_write_json, iter_jsonl, read_json
 from app.core.ids import new_ulid, utc_now
 from app.ingest.models import Item
 from app.ingest.segsets import record_masks
+from app.jobs import provenance
 from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import control, protocol, registry
 from app.tasks.dicom_bytes import progress_fields, stage_fields
-from app.tasks.dicom_execution import attempt_cleaned, launched
+from app.tasks.dicom_execution import (
+    attempt_cleaned,
+    attempt_job_dir,
+    launched,
+    map_scheduler_attempt,
+)
 from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.identity import committed_outputs
 from app.tasks.jobspec import inventory_spec
@@ -37,6 +43,7 @@ from app.tasks.models import (
     TaskRunRecord,
     TaskRunStarted,
     TaskRunStatus,
+    scheduled,
 )
 from app.tasks.records import (
     CANCEL_GRACE_S,
@@ -52,13 +59,25 @@ from app.tasks.registration import RegistrationBase
 
 log = logging.getLogger("app.tasks")
 POLL_S: Final = 0.2
+SCHEDULER_COPY_S: Final = 60.0  # how often a running job's elapsed time reaches the run record
 RUNNER_LOST_S: Final = 60.0  # a claimed job whose runner has no fresh heartbeat for this long
 _UNSET: Final = object()
 RUNNER_SCAN_S: Final = 2.0  # heartbeats stay fresh for 30 s; reading them every poll is waste
 
 
+def _outlives_the_app(m: TaskManifest) -> bool:
+    """A supervised GPU attempt or a scheduler job: owned outside the API, found again later."""
+    return m.runtime.type == "external" and (
+        m.resources.gpu in {"required", "optional"} or m.runtime.entry is not None
+    )
+
+
 class DriverBase(RegistrationBase):
     """One attempt of a run: builtin worker or external runner, then `_finish`."""
+
+    def code_sha256(self, task_id: str) -> str | None:
+        folder = self.registry.plugin_dir(task_id)
+        return provenance.code_digest(folder) if folder is not None else None
 
     def _check_conflict(self, pid: str, task_id: str) -> None:
         cur = self.jobs.active(pid, "task", task_id)
@@ -77,9 +96,17 @@ class DriverBase(RegistrationBase):
         recover: bool = False,
         resume_request_id: str | None = None,
         retry_item_ids: list[str] | None = None,
+        accepted_changes: list[str] | None = None,
     ) -> TaskRunStarted:
         rid = run_dir.name
         rec = self.runs.read(run_dir)
+        if not recover and m.id == DICOM_CONVERT and rec.settings.get("compute_profile"):
+            from app.tasks.compute import require_cpu_profile
+
+            require_cpu_profile(
+                self.settings.workspace_root, self.queue_dir, rec.settings["compute_profile"]
+            )
+            m = m.model_copy(update={"runtime": scheduled(m.runtime)})
         if not recover and rec.attempts and rec.status not in RESUMABLE_TASK_RUN:
             raise JobConflict("Task run is already active; reload before resuming")
         phase_run_id = rec.phase_run_id
@@ -91,7 +118,13 @@ class DriverBase(RegistrationBase):
             raise JobConflict("External recovery has no recorded job identity")
         job_dir = self.job_dir(m, job_id)
         if m.id == DICOM_CONVERT:
-            job_dir = run_dir / "attempts" / job_id
+            attempt_dir = run_dir / "attempts" / job_id
+            if recover:
+                job_dir = attempt_job_dir(attempt_dir)
+            elif m.runtime.type == "external":
+                map_scheduler_attempt(attempt_dir, job_dir)
+            else:
+                job_dir = attempt_dir
         spec = (
             json.loads((job_dir / "job.json").read_text())
             if recover
@@ -151,6 +184,8 @@ class DriverBase(RegistrationBase):
             }
             if not publish_in_driver:
                 protocol.write_job(job_dir, payload)
+            elif m.id == DICOM_CONVERT:
+                atomic_write_json(job_dir / "pending-job.json", payload)
         target_seg = rec.settings.get("seg_id")
         live = Live(
             pid,
@@ -216,14 +251,14 @@ class DriverBase(RegistrationBase):
             project_id=pid,
             kind="task",
             units=[],
-            drain_workers=preparing_masks,
+            drain_workers=preparing_masks
+            or (m.runtime.type == "builtin" and m.id != DICOM_CONVERT),
             driver=driver,
             on_finish=on_finish,
             ref=rid,
             job_id=job_id,
             key=m.id,
-            detach_on_shutdown=m.runtime.type == "external"
-            and m.resources.gpu in {"required", "optional"},
+            detach_on_shutdown=_outlives_the_app(m),
         )
 
         def prepare(rec: TaskRunRecord) -> None:
@@ -261,6 +296,19 @@ class DriverBase(RegistrationBase):
                 prepare=prepare,
                 on_error=lambda: shutil.rmtree(job_dir, ignore_errors=True),
             )
+            async with self.locks(pid):
+                rec = self.runs.read(run_dir)
+                provenance.record_attempt(
+                    run_dir,
+                    task={"id": rec.task.id, "version": rec.task.version},
+                    settings_hash=rec.settings_hash,
+                    seg_id=rec.selection.seg_id,
+                    inputs=[i.model_dump(mode="json") for i in rec.inputs],
+                    job_id=job_id,
+                    attempt=rec.attempts,
+                    current=provenance.identity(rec.task.manifest_hash, self.code_sha256(m.id)),
+                    exception=accepted_changes,
+                )
         if m.id == DICOM_CONVERT:
             async with self.locks(pid):
                 self.phase_runs.prepare(pid, self.runs.read(run_dir))
@@ -280,7 +328,13 @@ class DriverBase(RegistrationBase):
             return False
         job = self.queue_dir / rec.job_id
         if not (job / "job.json").is_file():
-            return False
+            pending = job / "pending-job.json"
+            if rec.task.id != DICOM_CONVERT or not pending.is_file():
+                return False
+            payload = read_json(pending)
+            if payload.get("run_id") != rec.run_id or payload.get("job_id") != rec.job_id:
+                raise JobConflict("Pending conversion identity changed")
+            protocol.write_job(job, payload)
         if rec.manifest_snapshot is not None:
             manifest = rec.manifest_snapshot
         else:
@@ -290,13 +344,40 @@ class DriverBase(RegistrationBase):
                     "Installed task manifest changed; external recovery requires review"
                 )
             manifest = info.manifest
-        if manifest.resources.gpu not in {"required", "optional"}:
+        if not _outlives_the_app(manifest):
             return False
         spec = json.loads((job / "job.json").read_text())
         if spec.get("run_id") != rec.run_id or spec.get("job_id") != rec.job_id:
             raise JobConflict("External attempt identity does not match the run")
         await self._submit(pid, run_dir, manifest, [], rec.selection.seg_id, [], recover=True)
         return True
+
+    async def _show_scheduler(
+        self, live: Live, shown: dict[str, Any], *, final: bool = False
+    ) -> dict[str, Any]:
+        """Copy what the runner last learned from the scheduler into the run record: when more
+        than the clock changed, once a minute while it runs, and once at the end."""
+        try:
+            status = read_json(live.job_dir / "scheduler.json")
+        except (OSError, ValueError):
+            return shown
+        if not isinstance(status, dict):
+            return shown
+        steady = {k: v for k, v in status.items() if k not in ("elapsed", "at")}
+        copied = steady == shown.get("steady") and (
+            final or time.monotonic() - shown.get("copied_at", 0.0) < SCHEDULER_COPY_S
+        )
+        if copied and (not final or status == shown.get("status")):
+            return shown
+
+        def edit(rec: TaskRunRecord) -> bool:
+            if rec.job_id != live.job_dir.name:
+                return False
+            rec.execution = {**(rec.execution or {}), "scheduler": status}
+            return True
+
+        await self.runs.update(live.pid, live.run_dir, edit)
+        return {"steady": steady, "status": status, "copied_at": time.monotonic()}
 
     async def _set_status(self, live: Live, status: TaskRunStatus) -> None:
         """Forward only, as `RunStore.set_status`; a pending control keeps pausing/cancelling."""
@@ -320,25 +401,20 @@ class DriverBase(RegistrationBase):
         tail = protocol.Tail(live.job_dir / protocol.PROGRESS)
         await self._set_status(live, "running")
         dicom = live.manifest.id == DICOM_CONVERT
-        stop_at: float | None = None
         try:
+            # A cancelled entry is waited for, never abandoned: it holds a pool slot and its
+            # scratch folder until it returns, so the run stays exclusive until then.
             async with launched(h, live.manifest, live.job_dir, self.settings) as fut:
                 while True:
                     await self._on_lines(live, tail.read())
                     h.set_done(live.done)
                     if fut.done():
                         break
-                    if h.stopped:
-                        if not live.cancel_sent:
-                            protocol.request_cancel(live.job_dir)
-                            live.cancel_sent = True
-                            stop_at = time.monotonic()
-                        elif (
-                            not dicom
-                            and stop_at is not None
-                            and time.monotonic() - stop_at > CANCEL_GRACE_S
-                        ):
-                            break
+                    if h.stopped and not live.cancel_sent:
+                        protocol.request_cancel(live.job_dir)
+                        live.cancel_sent = True
+                        if not dicom:
+                            await self._set_status(live, "cancelling")
                     await asyncio.sleep(POLL_S)
         finally:
             if fut.done() and not fut.cancelled():
@@ -364,9 +440,11 @@ class DriverBase(RegistrationBase):
         lost_since: float | None = None
         stop_at: float | None = None
         next_scan = 0.0
+        shown: dict[str, Any] = {}
         while True:
             await self._on_lines(live, tail.read(), cursor=tail.offset)
             h.set_done(live.done)
+            shown = await self._show_scheduler(live, shown)
             if protocol.external_finished(live.job_dir):
                 break
             claim = protocol.read_claim(live.job_dir)
@@ -412,6 +490,16 @@ class DriverBase(RegistrationBase):
             await asyncio.sleep(POLL_S)
         await self._on_lines(live, tail.read(), cursor=tail.offset)
         h.set_done(live.done)
+        await self._show_scheduler(live, shown, final=True)
+        if not h.stopped and self.runs.read(live.run_dir).settings.get("compute_profile"):
+            outcome = protocol.read_exit(live.job_dir) or {}
+            if outcome.get("code"):
+                raise RuntimeError(
+                    "Scheduler task failed: "
+                    + str(outcome.get("scheduler_state", "unknown"))
+                    + ": "
+                    + protocol.log_tail(live.job_dir)[-500:]
+                )
 
     async def _on_lines(
         self, live: Live, lines: Sequence[dict[str, Any]], *, cursor: int | None = None

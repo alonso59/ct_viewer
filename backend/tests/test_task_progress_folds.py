@@ -120,7 +120,7 @@ def manifest(task_id: str) -> Any:
     return SimpleNamespace(
         id=task_id,
         version="1",
-        runtime=SimpleNamespace(entry="pkg.mod:main"),
+        runtime=SimpleNamespace(type="builtin", entry="pkg.mod:main"),
         resources=SimpleNamespace(gpu="none"),
         outputs=[],
     )

@@ -6,7 +6,7 @@ const openPhase = () => openEditor('task', { taskId: 'analyzer.phase' })
 export const plugin: FrontendPlugin = {
   id: 'analyzers',
   activate: ({ registry }) => {
-    registry.command({ id: 'analyzers.phase', writes: true, title: 'cmd.runPhaseAnalyzer', category: 'cat.tasks', menuGroup: 3, run: openPhase })
+    registry.command({ id: 'analyzers.phase', task: 'analyzer.phase', writes: true, title: 'cmd.runPhaseAnalyzer', category: 'cat.tasks', menuGroup: 3, run: openPhase })
   },
   open: openPhase,
 }

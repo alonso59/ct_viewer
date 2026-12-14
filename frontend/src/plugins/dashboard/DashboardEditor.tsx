@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import i18n from '../../i18n'
-import { api, useRun, useTable, type RunStatus } from '../../api'
+import { api, useRun, useTable } from '../../api'
 import { RunStatusBadge, ProblemCard } from '../../lib'
-import { toast, type EditorProps } from '../../shell'
+import { toast, useWorkbench, type EditorProps } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { showItemsInExplorer } from '../../features/explorer'
 import '../../i18n/lazy'
@@ -131,11 +131,18 @@ function SelectionChip({ tableId }: { tableId: string }) {
   )
 }
 
-export function DashboardEditor({ params }: EditorProps<TableParams>) {
+export function DashboardEditor({ params, panelId }: EditorProps<TableParams>) {
   const { t } = useTranslation()
   const pid = usePid()
   const tableId = params.tableId
   const table = useTable(pid, tableId)
+  // a tab opened before the table list loaded carries the generic title until now
+  const tableTitle = table.data?.title
+  useEffect(() => {
+    if (!tableTitle) return
+    const panel = useWorkbench.getState().dock?.getPanel(panelId)
+    if (panel && panel.title !== tableTitle) panel.api.setTitle(tableTitle)
+  }, [panelId, tableTitle])
   // a radiomics run also names its engine and settings
   const run = useRun(pid, table.data?.kind === 'radiomics' ? tableId : null)
   const hasVolume = !!table.data?.roles?.volume
@@ -181,7 +188,7 @@ export function DashboardEditor({ params }: EditorProps<TableParams>) {
       <div className="db-top">
         <Icon spec={codicon('graph')} />
         <strong>{tb.title}</strong>
-        <RunStatusBadge status={tb.status as RunStatus} />
+        <RunStatusBadge status={tb.status} />
         {r?.engine ? (
           <span className="muted mono db-meta">{t('dashboard.meta', { engine: `${r.engine.name} ${r.engine.version}`, hash: r.profile_hash.replace(/^sha256:/, '').slice(0, 12) })}</span>
         ) : tb.grain === 'instance' ? (

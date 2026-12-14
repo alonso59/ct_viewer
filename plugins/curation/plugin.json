@@ -11,13 +11,21 @@
       "history"
     ],
     "editors": [
+      "agreement",
       "queue"
     ],
     "panels": [
       "history"
     ],
     "commands": [
+      "curation.accept",
+      "curation.agreement",
+      "curation.clearDraft",
+      "curation.major",
+      "curation.minor",
       "curation.openQueue",
+      "curation.queue",
+      "curation.reject",
       "curation.writeExports"
     ]
   },

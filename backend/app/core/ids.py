@@ -37,6 +37,12 @@ def parse_item_id(value: str) -> tuple[str, str, Scope, Side] | None:
     return m.group(1), m.group(2), scope, side
 
 
+def scan_order(scan_idx: str) -> tuple[tuple[int, int | str], ...]:
+    """Sort key: digit runs compare as numbers, so scan `10` follows scan `9`."""
+    parts = re.split(r"(\d+)", scan_idx)
+    return tuple((0, int(p)) if p.isdigit() else (1, p) for p in parts if p)
+
+
 def utc_now() -> str:
     """UTC ISO-8601 with `Z`, second precision."""
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")

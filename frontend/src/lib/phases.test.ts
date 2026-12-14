@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
+// PHS-09: a vocabulary is offered as it is; without one, the phases in use, else suggestions.
+import { expect, test } from 'vitest'
+
 import { phaseOptions } from './phases'
 
-test('phase options are the vocabulary as is, or the defaults when it is empty', () => {
-  expect(phaseOptions(['NC', 'EA', 'PV'])).toEqual(['NC', 'EA', 'PV'])
-  expect(phaseOptions([])).toContain('NP')
-  expect(phaseOptions(undefined)).toContain('NP')
+test('vocabulary first, then the phases in use, then suggestions', () => {
+  expect(phaseOptions(['NC', 'CM', 'NG', 'EX'], ['ART'])).toEqual(['NC', 'CM', 'NG', 'EX'])
+  expect(phaseOptions([], ['ART', 'PV', 'UNK'])).toEqual(['ART', 'PV', 'UNK'])
+  expect(phaseOptions(null)).toEqual(['NC', 'CMP', 'NP', 'EP', 'UNK'])
 })

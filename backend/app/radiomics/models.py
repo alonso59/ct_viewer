@@ -18,7 +18,14 @@ IbsiStatus = Literal["compliant", "deviates", "not_defined"]
 OptionType = Literal["bool", "int", "float", "str", "enum", "float_list", "int_list"]
 Severity = Literal["error", "warning"]
 RunStatus = Literal[
-    "queued", "running", "completed", "completed_with_errors", "failed", "cancelled", "interrupted"
+    "queued",
+    "running",
+    "cancelling",
+    "completed",
+    "completed_with_errors",
+    "failed",
+    "cancelled",
+    "interrupted",
 ]
 TERMINAL_RUN: frozenset[str] = frozenset(
     {"completed", "completed_with_errors", "failed", "cancelled", "interrupted"}
@@ -245,6 +252,9 @@ class RunRecord(BaseModel):
     counts: RunCounts
     job_id: str | None = None
     error: str | None = None
+    # Set when the run is one scheduler job instead of job workers of the app.
+    compute_profile: str | None = None
+    execution: dict[str, Any] | None = None
     sources: list[str] = Field(default_factory=list)  # a combined run: the runs it joins
 
 
@@ -278,6 +288,7 @@ class RunSummary(BaseModel):
     selection: RunSelection
     counts: RunCounts
     job_id: str | None = None
+    execution: dict[str, Any] | None = None
     sources: list[str] = Field(default_factory=list)
 
 

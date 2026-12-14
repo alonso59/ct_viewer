@@ -42,3 +42,27 @@ def test_relative_root_rejected() -> None:
 def test_privileged_or_invalid_port_rejected(port: int) -> None:
     with pytest.raises(ValidationError, match="PORT"):
         Settings(_env_file=None, port=port)
+
+
+@pytest.mark.parametrize("inside", ["workspace", "derived"])
+def test_a_data_root_holding_the_workspace_or_managed_derived_root_is_refused(
+    tmp_path: Path, inside: str
+) -> None:
+    home = tmp_path / "home"
+    with pytest.raises(ValidationError, match="roots-contain-app-state"):
+        Settings(
+            _env_file=None,
+            workspace_root=home / "rw/workspace",
+            managed_derived_root=home / "rw/derived" if inside == "derived" else None,
+            allowed_data_roots=str(home if inside == "workspace" else home / "rw/derived"),
+        )
+
+
+def test_data_roots_beside_the_workspace_are_accepted(tmp_path: Path) -> None:
+    s = Settings(
+        _env_file=None,
+        workspace_root=tmp_path / "rw/workspace",
+        managed_derived_root=tmp_path / "rw/derived",
+        allowed_data_roots=f"{tmp_path / 'data'}:{tmp_path / 'more'}",
+    )
+    assert len(s.allowed_roots) == 2

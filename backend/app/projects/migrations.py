@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, get_args
 
-from app.core.errors import FormatVersionUnsupported
+from app.core.errors import FormatVersionUnsupported, ValidationProblem
 from app.projects.models import FORMAT, FORMAT_VERSION, IMPORTED_SEG, Layout
-from app.projects.presets import get_pack, pack_fields
+from app.projects.presets import Pack, pack_fields
 
-Migration = Callable[[dict[str, Any]], dict[str, Any]]
+Migration = Callable[[dict[str, Any], Mapping[str, Pack]], dict[str, Any]]
 
 
-def _v1_to_v2(raw: dict[str, Any]) -> dict[str, Any]:
+def _v1_to_v2(raw: dict[str, Any], _packs: Mapping[str, Pack]) -> dict[str, Any]:
     """Roots get `role: source`; one `imported` segmentation set; no active annotations.
 
     Item `mask` → `masks.imported` happens when the (derived) index is read or rebuilt.
@@ -42,7 +42,7 @@ def _layout(v2: object) -> str:
     return v if v in known else "four-up"
 
 
-def _v2_to_v3(raw: dict[str, Any]) -> dict[str, Any]:
+def _v2_to_v3(raw: dict[str, Any], packs: Mapping[str, Pack]) -> dict[str, Any]:
     """`preset` → `packs`, `viewer_defaults` → `display`, default modality CT.
 
     Files without `preset` predate presets and meant ccRCC; fields a v2 file left to the old
@@ -50,8 +50,13 @@ def _v2_to_v3(raw: dict[str, Any]) -> dict[str, Any]:
     """
     preset = raw.pop("preset", "ccrcc")
     raw["packs"] = [] if preset in (None, "none") else [str(preset)]
-    pack = get_pack(str(preset)) if preset not in (None, "none") else None
-    if pack is not None:
+    if preset not in (None, "none"):
+        pack = packs.get(str(preset))
+        if pack is None:
+            raise ValidationProblem(
+                f"This project file (format 2) needs the study pack {preset!r} to upgrade, and "
+                "the pack is not available on this server; restore its plugin"
+            )
         for key, value in pack_fields(pack).items():
             raw.setdefault(key, value)
     raw.setdefault("default_modality", "CT")
@@ -84,13 +89,13 @@ def check_version(raw: object) -> int:
     return version
 
 
-def migrate(raw: dict[str, Any], version: int) -> dict[str, Any]:
+def migrate(raw: dict[str, Any], version: int, packs: Mapping[str, Pack]) -> dict[str, Any]:
     """Apply migrations from `version` up to FORMAT_VERSION."""
     while version < FORMAT_VERSION:
         step = MIGRATIONS.get(version)
         if step is None:
             raise FormatVersionUnsupported(f"No migration from format_version {version}")
-        raw = step(dict(raw))
+        raw = step(dict(raw), packs)
         version += 1
         raw["format_version"] = version
     return raw

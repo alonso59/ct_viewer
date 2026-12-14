@@ -22,9 +22,12 @@ from app.config import Settings, get_settings
 from app.context import build_context
 from app.core.errors import install_handlers
 from app.core.logs import configure
+from app.core.same_origin import SameOriginGuard, allowed_hosts
 from app.ctflow.service import Console
 from app.imaging import thumbnails
+from app.ingest import hashing
 from app.ingest.recycle import RecycleService
+from app.session import SessionGate, read_credential
 from app.tasks import source_recovery
 from app.tasks.dicom_resources import initialize as initialize_dicom_resources
 from app.tasks.service import TaskService
@@ -48,6 +51,9 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             initialize_dicom_resources(s)
             RecycleService(ctx.workspace, ctx.index, ctx.jobs, ctx.bus).recover()
             ctx.after_index.append(thumbnails.after_index_hook(ctx.workspace, ctx.index, ctx.jobs))
+            ctx.after_index.append(
+                hashing.after_index_hook(ctx.workspace, ctx.index, ctx.jobs, ctx.locks)
+            )
             ctx.source_operations.ingest.after_index = ctx.after_index
             ctx.jobs.on_finished.append(
                 lambda info: ctx.cache_budget.request() if info.kind in CACHE_WRITERS else None
@@ -58,6 +64,7 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             await TaskService(
                 s, ctx.registry, ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks
             ).recover_all()
+            ctx.source_operations.workspace_tasks.recover_all()
             await source_recovery.recover_all(ctx.source_operations)
             # script runs execute through the console
             Console(ctx.source_operations, ctx.ctflow_runs, ctx.source_batches)
@@ -75,9 +82,17 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             ctx.server_lock.release()
 
     app = FastAPI(title="Radiology Workbench", version=__version__, lifespan=lifespan)
+    cfg = settings or get_settings()
+    if cfg.session_credential_file is not None:
+        app.add_middleware(SessionGate, credential=read_credential(cfg.session_credential_file))
+    # Added last so it runs first: sign-in is refused to other origins too.
+    app.add_middleware(
+        SameOriginGuard,
+        hosts=allowed_hosts(cfg.host, cfg.public_base_url, cfg.allowed_hosts.split(",")),
+    )
     install_handlers(app)
     app.include_router(v1_router, prefix="/api/v1")
-    mount_spa(app, (settings or get_settings()).static_root)  # after every API router
+    mount_spa(app, cfg.static_root)  # after every API router
     return app
 
 

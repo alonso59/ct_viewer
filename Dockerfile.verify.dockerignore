@@ -8,12 +8,15 @@
 !Dockerfile.verify.dockerignore
 !docker-compose.yml
 !.env.example
+!rw.env.example
 !backend/
 !frontend/
 !plugins/
 !scripts/
 !docs/
 !.github/
+!.claude/skills/
+!.agents/
 backend/.venv
 **/__pycache__
 **/*.py[cod]

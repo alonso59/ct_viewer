@@ -85,10 +85,6 @@ def _read(path: Path) -> dict[str, Any]:
     return raw
 
 
-def _write(path: Path, record: dict[str, Any]) -> None:
-    write_json_atomic(path, record)
-
-
 def _output(out: Path, name: str) -> Path:
     relative = Path(name)
     first = relative.parts[0] if relative.parts else ""
@@ -268,7 +264,9 @@ def convert(
                 # Keep the unacknowledged fragment before repairing the append boundary.
                 with outcomes_path.open("rb") as fh:
                     fh.seek(valid_end)
-                    _write(checkpoint_path.parent / f"torn-{uuid.uuid4().hex}.json", {"fragment": fh.read().hex()})
+                    write_json_atomic(
+                        checkpoint_path.parent / f"torn-{uuid.uuid4().hex}.json", {"fragment": fh.read().hex()}
+                    )
                 os.ftruncate(ledger_fd, valid_end)
             os.fsync(ledger_fd)
             for directory in (checkpoint_path.parent, run_dirs):
@@ -280,7 +278,7 @@ def convert(
                 updated_at=utc_now(),
                 outcomes_version=1,
             )
-            _write(record_path, record)
+            write_json_atomic(record_path, record)
             inventory_dir = run_dirs
             if state_root is not None:  # one inventory per output, also for batches sharing the folder
                 state_root.mkdir(parents=True, exist_ok=True)
@@ -296,7 +294,7 @@ def convert(
             if not dry and name == "converting" and not record.get("plan_pinned"):
                 assert checkpoint_path is not None
                 record.update(plan_pinned=True, pin_sha256=commits.file_digest(checkpoint_path)["sha256"])
-                _write(record_path, record)
+                write_json_atomic(record_path, record)
             if on_stage is not None:
                 on_stage(name, done, total)
 
@@ -387,19 +385,19 @@ def convert(
                 complete=successful,
                 metadata_name=str(meta_path.relative_to(out)),
             )
-            _write(registry_path, identity.as_dict())
+            write_json_atomic(registry_path, identity.as_dict())
             status = "completed" if successful else "interrupted" if result.counts["pending"] or stop() else "failed"
             record.update(status=status, counts=result.counts, updated_at=utc_now())
-            _write(record_path, record)
+            write_json_atomic(record_path, record)
         except _Stopped:
             record.update(status="interrupted", updated_at=utc_now())
-            _write(record_path, record)
+            write_json_atomic(record_path, record)
             return {"status": "interrupted", "complete": False, "counts": {}, "storage": {}}
         except BaseException:
             if not dry:
                 record.update(status="interrupted", updated_at=utc_now())
                 with suppress(OSError):
-                    _write(record_path, record)
+                    write_json_atomic(record_path, record)
             raise
     return {"status": status, "complete": successful, "counts": result.counts, "storage": result.storage}
 
@@ -467,7 +465,7 @@ def convert_batches(
             }
             fdp = os.open(plan_path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
             os.close(fdp)
-            _write(plan_path, plan)
+            write_json_atomic(plan_path, plan)
         planned = {name for batch in plan["batches"] for name in batch}
         width = max(2, len(str(len(plan["batches"]))))
         report = []

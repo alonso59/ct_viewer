@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { parseItemId } from '../../lib'
 
-import { isMaskTarget, targetSeg, type CurationStateRow, type CurationStatus, type ItemRecord, type LabelDef } from '../../api'
+import { isMaskTarget, targetSeg, type CurationEvent, type CurationStateRow, type CurationStatus, type ItemRecord, type LabelDef } from '../../api'
 
 /** Targets: the whole mask, each label of the project map, VOI mask, side, case */
 export function targetsFor(item: Pick<ItemRecord, 'scope'> | undefined, labels: Pick<LabelDef, 'value' | 'name'>[]): string[] {
@@ -15,6 +15,13 @@ const TARGET_KEYS: Record<string, string> = {
   side: 'curation.target.side',
   case: 'curation.target.case',
   scan: 'curation.target.scan',
+}
+
+/** Who made a decision: a person in the browser, an agent, or the system (imports, scripts) */
+export function actorOf(e: Pick<CurationEvent, 'source' | 'context'>): 'human' | 'agent' | 'system' {
+  if (e.source === 'v2_import' || e.source === 'converter_import') return 'system'
+  const actor = e.context?.actor
+  return actor === 'agent' || actor === 'system' ? actor : 'human'
 }
 
 /** A target in words ("Segmentation (all labels)", "Label: kidney"); the raw target stays in tooltips */

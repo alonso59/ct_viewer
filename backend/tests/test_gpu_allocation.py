@@ -152,5 +152,5 @@ def test_active_gpu_with_sufficient_free_memory_can_be_selected() -> None:
 def test_the_task_form_offers_the_devices_and_count_the_runner_admits() -> None:
     manifest = json.loads((REPO / "plugins/nnunet/task.json").read_text())
     field = manifest["settings_schema"]["properties"]["gpu_ids"]
-    assert field["maxItems"] == gpu.MAX_GPUS <= gpu.MAX_ATTEMPT_GPUS <= gpu.MAX_POOL_GPUS
+    assert field["maxItems"] == gpu.MAX_POOL_GPUS
     assert field["items"]["enum"] == [str(index) for index in range(gpu.MAX_POOL_GPUS)]

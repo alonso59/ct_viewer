@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from app.core.errors import JobConflict, Problem
+from app.core.errors import JobConflict, Problem, ValidationProblem
 from app.core.fsio import atomic_write_json, read_json
 from app.core.ids import is_ulid
 from app.imaging import maskset, npy_convert
@@ -17,6 +17,7 @@ from app.ingest.models import Item
 from app.jobs.types import JobHandle
 from app.projects.presets import target_profile
 from app.sources import identity as identity_store
+from app.tasks.catalog import task_info
 from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.models import VOLUME_OUTPUTS, TaskManifest
 from app.tasks.records import validated_settings
@@ -69,7 +70,7 @@ class JobSpecBase(SelectionBase):
         settings: dict[str, Any],
         scratch: Path,
     ) -> dict[str, Any]:
-        manifest = self.registry.get(task_id).manifest
+        manifest = task_info(self.registry.get(task_id), self.queue_dir).manifest
         normalized, _ = validated_settings(manifest, settings)
         return self._job_spec(
             pid,
@@ -204,14 +205,22 @@ class JobSpecBase(SelectionBase):
     ) -> dict[str, Any]:
         """`scratch`: an estimate's disposable dir (no derived root needed)."""
         cfg = self.workspace.get(pid)
+        missing = [p for p in cfg.packs if p not in self.workspace.packs]
+        uses_profile = "target_profile" in (m.settings_schema.get("properties") or {})
+        if missing and uses_profile and "target_profile" not in settings:
+            raise ValidationProblem(
+                f"Study pack {missing[0]!r} is applied to this project but not available on this "
+                "server, so its organ profile is unknown; restore the pack's plugin or choose a "
+                "target profile in the settings"
+            )
         spec: dict[str, Any] = {
-            "task": {"id": m.id, "version": m.version},
+            "task": {"id": m.id, "version": m.version, "entry": m.runtime.entry},
             "settings": settings,
             # the project's study packs configure the analyzers
             "context": {
                 "phase_vocabulary": list(cfg.phase_vocabulary),
                 "packs": list(cfg.packs),
-                "target_profile": target_profile(cfg.packs),
+                "target_profile": target_profile(cfg.packs, self.workspace.packs),
                 "labels": {e.name: e.value for e in cfg.label_map},
             },
             "items": self._job_items(pid, items, seg_id) if m.input == "items" else [],
@@ -234,6 +243,11 @@ class JobSpecBase(SelectionBase):
         if m.id == DICOM_CONVERT:
             timing_root = cfg.derived_root()
             spec["timing_destination"] = timing_root.path if timing_root else None
+            spec["dicom_runtime"] = {
+                **self.settings.dicom_limits,
+                "inventory_total_mb": self.settings.dicom_inventory_total_mb,
+                "job_workers": self.settings.job_workers,
+            }
         if "metadata" in m.outputs:
             reg = identity_store.load(self.workspace.project_dir(pid) / "sources")
             if not reg.cases:

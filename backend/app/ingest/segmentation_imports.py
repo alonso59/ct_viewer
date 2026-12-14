@@ -10,11 +10,10 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 from string import Formatter
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
-from app.context import AppContext
 from app.core.errors import JobConflict, ValidationProblem
 from app.core.fsio import atomic_write_json, write_jsonl_atomic
 from app.core.ids import new_ulid, utc_now
@@ -28,6 +27,10 @@ from app.projects.labels import match_labels
 from app.projects.models import LabelEntry, SegmentationSet
 from app.projects.presets import AUTO_LABEL_COLORS, auto_label_name
 from app.sources.formats import classify
+
+if TYPE_CHECKING:
+    from app.context import AppContext
+    from app.ingest.service import Variables
 
 ImportMode = Literal["auto", "combined", "binary"]
 ALLOWED_FIELDS = frozenset({"case_id", "scan_idx", "item_id", "side", "scope"})
@@ -246,7 +249,7 @@ def _combined_labels(
 
 
 async def start_import(
-    ctx: AppContext, pid: str, body: SegmentationImportRequest
+    ctx: AppContext, pid: str, body: SegmentationImportRequest, variables: Variables
 ) -> SegmentationImportStarted:
     planned, missing, mode = await asyncio.to_thread(_plan, ctx, pid, body)
     current = ctx.workspace.get(pid).segmentation(body.seg_id, include_removed=True)
@@ -361,7 +364,13 @@ async def start_import(
         from app.ingest.service import IngestService
 
         await IngestService(
-            ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks, ctx.after_index
+            ctx.workspace,
+            ctx.index,
+            ctx.jobs,
+            ctx.bus,
+            ctx.locks,
+            ctx.after_index,
+            variables=variables,
         ).reapply_segmentations(pid)
         ctx.bus.publish(pid, "project.updated", {"fields": ["segmentations", "label_map"]})
         return import_id

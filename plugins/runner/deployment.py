@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from plugins.runner.gpu import MAX_ATTEMPT_GPUS, MAX_POOL_GPUS
+from plugins.runner.gpu import MAX_POOL_GPUS
 
 BACKENDS = {"local", "server", "slurm"}
 
@@ -85,7 +86,9 @@ def validate_config(raw: dict[str, Any]) -> dict[str, Any]:
     if any(overlaps(state.resolve(), root.resolve()) for root in readonly):
         raise ValueError("state root overlaps source/model roots")
     limits = raw.get("limits")
-    bounds = {"cpus": 12, "memory_mb": 1048576, "tasks": 1024, "seconds": 604800, "gpus": MAX_ATTEMPT_GPUS}
+    # A run may take the whole host: every CPU and every device a pool can name.
+    cpus = max(12, os.cpu_count() or 1)
+    bounds = {"cpus": cpus, "memory_mb": 1048576, "tasks": 1024, "seconds": 604800, "gpus": MAX_POOL_GPUS}
     if not isinstance(limits, dict) or limits.keys() != bounds.keys():
         raise ValueError("limits must declare cpus, memory_mb, tasks, seconds and gpus")
     for name, maximum in bounds.items():
@@ -112,6 +115,9 @@ def validate_config(raw: dict[str, Any]) -> dict[str, Any]:
         "constraint",
         "max_parallel",
         "scratch",
+        "accounts",
+        "partitions",
+        "gpu_request",
     }:
         raise ValueError("unknown slurm configuration")
     for name, value in scheduler.items():
@@ -119,6 +125,16 @@ def validate_config(raw: dict[str, Any]) -> dict[str, Any]:
             scratch = absolute_path(value, "slurm scratch").resolve()
             if any(overlaps(scratch, root.resolve()) for root in readonly):
                 raise ValueError("slurm scratch overlaps source/model roots")
+        elif name in ("accounts", "partitions"):
+            if (
+                not isinstance(value, list)
+                or not value
+                or any(not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]*", v) for v in value)
+            ):
+                raise ValueError(f"invalid slurm {name}")
+        elif name == "gpu_request":
+            if value not in ("gres", "gpus"):
+                raise ValueError("slurm gpu_request is gres or gpus")
         elif name == "max_parallel":
             if type(value) is not int or not 1 <= value <= 64:
                 raise ValueError("invalid max_parallel")

@@ -4,7 +4,6 @@ import { create } from 'zustand'
 interface LayoutState {
   sidebarVisible: boolean
   sidebarWidth: number
-  imageSectionOpen: boolean
   panelVisible: boolean
   /** Height set by the user (sash, maximize); `null` = the automatic default (`panelAutoHeight`) */
   panelHeight: number | null
@@ -32,7 +31,6 @@ const OLD_DEFAULT_HEIGHT = 220
 const DEFAULTS: LayoutState = {
   sidebarVisible: true,
   sidebarWidth: 300,
-  imageSectionOpen: true,
   panelVisible: true,
   panelHeight: null,
   inspectorVisible: true,
@@ -59,7 +57,7 @@ interface Store extends LayoutState {
   set: (patch: Partial<LayoutState>) => void
   /** Writes the layout to storage; a sash drag changes the size unsaved and persists once at its end */
   persist: () => void
-  toggle: (k: 'sidebarVisible' | 'panelVisible' | 'inspectorVisible' | 'imageSectionOpen') => void
+  toggle: (k: 'sidebarVisible' | 'panelVisible' | 'inspectorVisible') => void
   showView: (id: string) => void
   showPanelTab: (id: string) => void
   /** Back to the default size (a sash's Enter) */

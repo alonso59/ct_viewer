@@ -2,7 +2,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useFsList, type RootRole } from '../../api'
+import { api, useFsList, type FsScope, type RootRole } from '../../api'
 import { ProblemCard, midEllipsis, useRowKeys } from '../../lib'
 import { Icon, codicon } from '../../theme'
 import { ACCEPTED } from './store'
@@ -12,13 +12,38 @@ const FILTER_FROM = 12
 /** The Parent folder / All shared folders row's id among the options */
 const UP = '..'
 
-/** Browse folders under ALLOWED_DATA_ROOTS (or ALLOWED_DERIVED_ROOTS); `null` = the roots */
+/** The current folder as an editable path: paste or type one and press Enter to go there */
+function PathField({ path, onGo }: { path: string | null; onGo: (typed: string) => void }) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState(path ?? '')
+  return (
+    <input
+      className="fs-path-input"
+      value={draft}
+      placeholder={t('import.allowedRootsTitle')}
+      aria-label={t('import.pathField')}
+      spellCheck={false}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        const typed = draft.trim().replace(/\/+$/, '')
+        if (e.key === 'Enter' && typed && typed !== path) onGo(typed)
+        else if (e.key === 'Escape' && draft !== (path ?? '')) {
+          e.stopPropagation() // restores the path; a second Escape closes the dialog
+          setDraft(path ?? '')
+        }
+      }}
+    />
+  )
+}
+
+/** Browse folders under the storage locations, else ALLOWED_DATA_ROOTS (or ALLOWED_DERIVED_ROOTS); `null` = the roots */
 export function FolderBrowser({
   path,
   onPath,
   selected,
   onSelectFile,
   role = 'source',
+  scope = 'locations',
   fileFilter = (name: string) => ACCEPTED.test(name),
 }: {
   path: string | null
@@ -28,11 +53,13 @@ export function FolderBrowser({
   /** Makes accepted files clickable */
   onSelectFile?: (p: string) => void
   role?: RootRole
+  /** `allowed`: every folder the operator allows, not only the storage locations */
+  scope?: FsScope
   fileFilter?: (name: string) => boolean
 }) {
   const { t } = useTranslation()
-  const { data, isLoading, isError, error, refetch } = useFsList(path, role)
-  const roots = useFsList(null, role).data
+  const { data, isLoading, isError, error, refetch } = useFsList(path, role, scope)
+  const roots = useFsList(null, role, scope).data
   // the filter resets per folder
   const [filter, setFilter] = useState({ path, text: '' })
   const text = filter.path === path ? filter.text : ''
@@ -44,6 +71,20 @@ export function FolderBrowser({
   const atRoot = path !== null && data?.path === path && data.parent === null
   const upRow = path === null ? null : !atRoot ? 'up' : (roots?.entries.length ?? 0) > 1 ? 'roots' : null
   const rowKeys = useRowKeys([...(upRow ? [UP] : []), ...entries.map((e) => e.path)])
+  /** A typed folder opens; a typed file the browser may pick opens its folder with it selected */
+  const go = async (typed: string) => {
+    const cut = typed.lastIndexOf('/')
+    if (onSelectFile && cut > 0) {
+      const parent = typed.slice(0, cut)
+      const entry = await api.fsList(parent, role, scope).then((l) => l.entries.find((e) => e.path === typed), () => undefined)
+      if (entry && entry.kind !== 'dir' && fileFilter(entry.name)) {
+        onPath(parent)
+        onSelectFile(typed)
+        return
+      }
+    }
+    onPath(typed)
+  }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey || e.key === ' ') return
     const now = Date.now()
@@ -59,9 +100,7 @@ export function FolderBrowser({
     <div className="stack">
       <div className="fs-path mono" title={path ?? ''}>
         <Icon spec={codicon('folder-opened')} />
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', direction: 'rtl', textAlign: 'left' }}>
-          {path ?? t('import.allowedRootsTitle')}
-        </span>
+        <PathField key={path ?? ''} path={path} onGo={(typed) => void go(typed)} />
       </div>
       {(data?.entries.length ?? 0) > FILTER_FROM || text ? (
         <input className="input fs-filter" type="search" value={text} placeholder={t('import.filter')} aria-label={t('import.filter')} onChange={(e) => setFilter({ path, text: e.target.value })} />

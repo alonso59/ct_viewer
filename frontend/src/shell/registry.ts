@@ -21,12 +21,23 @@ export interface ViewContribution {
   component: ComponentType
   /** Header actions (icon buttons) rendered right of the view title */
   actions?: ComponentType
-  /** Hide the QuPath-style Image section under this view */
-  hideImageSection?: boolean
   useBadge?: () => number | null
   /** Needs write routes: hidden on a view-only link */
   writes?: boolean
+  /** The activity-bar group it is a tab of (e.g. `review`); alone, it has its own icon */
+  group?: string
 }
+
+/** One activity-bar icon for several views, shown as tabs at the top of the side bar */
+interface ViewGroupContribution {
+  id: string
+  title: string
+  icon: IconSpec
+  order: number
+}
+
+/** An activity-bar entry: a view of its own, or a group with its views in order */
+export type ActivityEntry = { kind: 'view'; view: ViewContribution } | { kind: 'group'; group: ViewGroupContribution; views: ViewContribution[] }
 
 export interface EditorProps<P> {
   params: P
@@ -117,6 +128,8 @@ export interface Command {
   run: (arg?: string) => void
   /** Changes data: hidden and disabled on a view-only link */
   writes?: boolean
+  /** The task it starts; that task then gets no generic "Run …" command */
+  task?: string
 }
 
 interface ItemContribution {
@@ -129,9 +142,11 @@ interface StatusItemContribution extends ItemContribution {
   align: 'left' | 'right'
 }
 
-interface InspectorSectionContribution extends ItemContribution {
+export interface InspectorSectionContribution extends ItemContribution {
   title: string
   writes?: boolean
+  /** Editor types it belongs to (e.g. `case`); absent: every editor */
+  editors?: string[]
 }
 
 /** Modal work windows launched by a button (a plugin's `overlays`, e.g. the converter); rendered
@@ -163,15 +178,30 @@ interface QuickOpenProvider {
 }
 
 /** Replace the entry with the same id (or append), then keep the list ordered by `order` (stable) */
+/** The plugin that registered a contribution (set while its `activate` runs) */
+const owners = new WeakMap<object, string>()
+let activating: string | null = null
+
 function upsert<T extends { id: string; order?: number }>(list: T[], item: T) {
+  if (activating) owners.set(item, activating)
   const i = list.findIndex((x) => x.id === item.id)
   if (i >= 0) list[i] = item
   else list.push(item)
   list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
 }
 
+/** Mounted once per open project (event listeners, trackers); renders nothing */
+interface RuntimeContribution {
+  id: string
+  component: ComponentType<{ pid: string }>
+}
+
 class Registry {
   readonly views: ViewContribution[] = []
+  readonly viewGroups: ViewGroupContribution[] = []
+  readonly runtimes: RuntimeContribution[] = []
+  /** Components a plugin lends to core views by slot name (a chart in the cohort, say) */
+  readonly widgets = new Map<string, ComponentType<never>>()
   readonly editors = new Map<string, EditorContribution<never>>()
   readonly panelTabs: PanelTabContribution[] = []
   readonly commands = new Map<string, Command>()
@@ -179,7 +209,6 @@ class Registry {
   readonly statusItems: StatusItemContribution[] = []
   readonly inspectorSections: InspectorSectionContribution[] = []
   readonly quickOpen: QuickOpenProvider[] = []
-  readonly imageSection: ItemContribution[] = []
   readonly overlays: OverlayContribution[] = []
   /** Replaced (never mutated) on change, so it is a stable snapshot for `useSyncExternalStore` */
   outputChannels: readonly OutputChannelContribution[] = []
@@ -187,12 +216,30 @@ class Registry {
   /** True on a view-only link (the app sets it from the URL on every route); contributions with `writes` are hidden */
   readOnly = false
 
+  /** Plugins switched off in the open project: what they registered is hidden */
+  disabled: ReadonlySet<string> = new Set()
+  setDisabled(ids: readonly string[]) {
+    this.disabled = new Set(ids)
+  }
+  /** Registers `activate`'s contributions as `plugin`'s */
+  as(plugin: string, activate: () => void) {
+    activating = plugin
+    try {
+      activate()
+    } finally {
+      activating = null
+    }
+  }
+  ownerOf(c: object): string | undefined {
+    return owners.get(c)
+  }
   setReadOnly(on: boolean) {
     this.readOnly = on
   }
 
   allowed(c: { writes?: boolean }): boolean {
-    return !(this.readOnly && c.writes)
+    const owner = owners.get(c)
+    return !(this.readOnly && c.writes) && !(owner && this.disabled.has(owner))
   }
 
   /** Allowed and offered on the current route */
@@ -212,7 +259,33 @@ class Registry {
   view(v: ViewContribution) {
     upsert(this.views, v)
   }
+  viewGroup(g: ViewGroupContribution) {
+    upsert(this.viewGroups, g)
+  }
+  /** The views of `position` as activity-bar entries; a group without an allowed view is left out */
+  activityEntries(position: 'top' | 'bottom'): ActivityEntry[] {
+    const views = this.views.filter((v) => (v.position ?? 'top') === position && this.allowed(v))
+    const entries: ActivityEntry[] = views
+      .filter((v) => !v.group || !this.viewGroups.some((g) => g.id === v.group))
+      .map((view) => ({ kind: 'view', view }))
+    for (const group of this.viewGroups) {
+      const members = views.filter((v) => v.group === group.id)
+      if (members.length) entries.push({ kind: 'group', group, views: members })
+    }
+    const order = (e: ActivityEntry) => (e.kind === 'view' ? e.view.order : e.group.order)
+    return entries.sort((a, b) => order(a) - order(b))
+  }
+  runtime(r: RuntimeContribution) {
+    upsert(this.runtimes, r)
+  }
+  widget<P>(slot: string, component: ComponentType<P>) {
+    this.widgets.set(slot, component as unknown as ComponentType<never>)
+  }
+  getWidget<P>(slot: string): ComponentType<P> | undefined {
+    return this.widgets.get(slot) as unknown as ComponentType<P> | undefined
+  }
   editor<P extends object>(e: EditorContribution<P>) {
+    if (activating) owners.set(e, activating)
     this.editors.set(e.type, e as unknown as EditorContribution<never>)
   }
   readonly taskExtensions = new Map<string, TaskExtension>()
@@ -223,6 +296,7 @@ class Registry {
     upsert(this.panelTabs, p)
   }
   command(c: Command) {
+    if (activating) owners.set(c, activating)
     this.commands.set(c.id, c)
   }
   tool(t: ItemContribution) {
@@ -255,9 +329,6 @@ class Registry {
   private setChannels(list: readonly OutputChannelContribution[]) {
     this.outputChannels = list
     this.channelListeners.forEach((l) => l())
-  }
-  imageSectionContent(s: ItemContribution) {
-    upsert(this.imageSection, s)
   }
   getEditor<P extends object>(type: string): EditorContribution<P> | undefined {
     return this.editors.get(type) as unknown as EditorContribution<P> | undefined

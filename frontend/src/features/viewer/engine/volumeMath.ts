@@ -207,3 +207,41 @@ export function roiStats(v: Full, axis: 0 | 1 | 2, halfSlice: number, center: Ve
   const mean = sum / n
   return { n, mean, sd: Math.sqrt(Math.max(0, sq / n - mean * mean)), min, max, areaMm2: Math.PI * r * r }
 }
+
+/** 1-based runs of set flags: [first, last] slice of each run */
+function runs(flags: ArrayLike<number>): [number, number][] {
+  const out: [number, number][] = []
+  for (let i = 0; i < flags.length; i++) {
+    if (!flags[i]) continue
+    const last = out.at(-1)
+    if (last && last[1] === i) last[1] = i + 1
+    else out.push([i + 1, i + 1])
+  }
+  return out
+}
+
+/**
+ * Per RAS axis (x, y, z), the 1-based slice runs of a mask that hold any label. A voxel axis maps
+ * to the RAS axis its affine column points along most; a negative direction reverses the slice
+ * order, as the viewer's RAS reorientation does.
+ */
+export function maskExtent(labels: ArrayLike<number>, dims: Vec3, affine: Mat): [number, number][][] {
+  const [nx, ny, nz] = dims
+  const hit = [new Uint8Array(nx), new Uint8Array(ny), new Uint8Array(nz)] as const
+  let idx = 0
+  for (let k = 0; k < nz; k++)
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++, idx++) {
+        if (labels[idx] === 0) continue
+        hit[0][i] = 1
+        hit[1][j] = 1
+        hit[2][k] = 1
+      }
+  const slices: [number, number][][] = [[], [], []]
+  for (let v = 0; v < 3; v++) {
+    const column = [0, 1, 2].map((r) => affine[r]![v]!)
+    const axis = column.reduce((best, x, r) => (Math.abs(x) > Math.abs(column[best]!) ? r : best), 0)
+    slices[axis] = runs(column[axis]! < 0 ? hit[v]!.slice().reverse() : hit[v]!)
+  }
+  return slices
+}

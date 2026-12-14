@@ -13,7 +13,7 @@ import multiprocessing
 import time
 from collections import deque
 from collections.abc import Callable, Iterator
-from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import BrokenExecutor, Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -63,14 +63,45 @@ class JobManager:
         self.on_finished: list[Callable[[JobInfo], None]] = []
 
     async def start(self) -> None:
-        if self._executor is not None:
-            return
+        if self._executor is None:
+            self._executor = self._new_executor()
+
+    def _new_executor(self) -> Executor:
         if self.inline:
-            self._executor = ThreadPoolExecutor(self.workers, thread_name_prefix="job")
-        else:
-            self._executor = ProcessPoolExecutor(
-                max_workers=self.workers, mp_context=multiprocessing.get_context("spawn")
-            )
+            return ThreadPoolExecutor(self.workers, thread_name_prefix="job")
+        return ProcessPoolExecutor(
+            max_workers=self.workers, mp_context=multiprocessing.get_context("spawn")
+        )
+
+    def _renew(self, broken: Executor) -> None:
+        """A dead worker (an OOM kill, say) breaks the whole pool; later work gets a new one.
+
+        The units that were in flight on the broken pool fail; nothing else does.
+        """
+        if self._executor is not broken or self._closing:
+            return
+        log.warning("process pool broken; starting a new one")
+        broken.shutdown(wait=False, cancel_futures=True)
+        self._executor = self._new_executor()
+
+    def _submit(self, fn: Callable[..., Any], *args: Any) -> asyncio.Future[Any]:
+        loop = asyncio.get_running_loop()
+        if self._closing or self._executor is None:
+            raise ServerBusy("Job manager is not accepting work")
+        ex = self._executor
+        try:
+            fut = loop.run_in_executor(ex, fn, *args)
+        except BrokenExecutor:
+            self._renew(ex)
+            ex = self._executor
+            fut = loop.run_in_executor(ex, fn, *args)
+
+        def check(f: asyncio.Future[Any]) -> None:
+            if not f.cancelled() and isinstance(f.exception(), BrokenExecutor):
+                self._renew(ex)
+
+        fut.add_done_callback(check)
+        return fut
 
     async def shutdown(self) -> None:
         """Stop accepting jobs; running/queued jobs become `interrupted`."""
@@ -186,9 +217,7 @@ class JobManager:
 
     async def run_in_worker(self, fn: Callable[..., Any], *args: Any) -> Any:
         """One-off worker call outside job tracking."""
-        if self._closing or self._executor is None:
-            raise ServerBusy("Job manager is not accepting work")
-        return await asyncio.get_running_loop().run_in_executor(self._executor, fn, *args)
+        return await self._submit(fn, *args)
 
     async def _run(self, job: _Job) -> None:
         spec, info = job.spec, job.info
@@ -226,7 +255,6 @@ class JobManager:
 
     async def _execute(self, job: _Job) -> None:
         spec, info = job.spec, job.info
-        loop = asyncio.get_running_loop()
         units: Iterator[Any] = iter(spec.units)
         exhausted = False
         try:
@@ -236,9 +264,7 @@ class JobManager:
                     if unit is None:
                         exhausted = True
                         break
-                    if self._executor is None:
-                        raise ServerBusy("Job manager is shut down")
-                    job.inflight.add(loop.run_in_executor(self._executor, unit.fn, *unit.args))
+                    job.inflight.add(self._submit(unit.fn, *unit.args))
                 if not job.inflight:
                     break
                 done, _ = await asyncio.wait(job.inflight, return_when=asyncio.FIRST_COMPLETED)

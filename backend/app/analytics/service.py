@@ -11,10 +11,11 @@ import csv
 import io
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 from pydantic import BaseModel
@@ -44,10 +45,11 @@ from app.core.errors import NotFound
 from app.core.fsio import atomic_write_bytes, atomic_write_json, iter_jsonl, read_json
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import ProjectLocks
-from app.curation import state as curation_state
 from app.events.bus import EventBus
+from app.ingest import phase_state
 from app.ingest.store import IndexStore
 from app.projects.service import Workspace
+from app.review.curation import state as curation_state
 from app.tables.service import RUN_JSON, Source, source
 from app.tasks.records import item_outcomes
 from app.variables.service import VariableService
@@ -99,7 +101,13 @@ class AnalyticsBase:
         phases = self.store.effective_phases(pid)
 
         def work() -> Inputs:
-            rd = dt.join_phase(dt.load_table(src), phases)
+            rd = dt.load_table(src)
+            rd = replace(
+                rd,
+                phase=np.asarray(
+                    phase_state.at_read(rd.item_id, rd.phase_at_run, phases), dtype=object
+                ),
+            )
             statuses = curation_state.item_statuses(pdir, self.store.load(pid).by_id.keys())
             n_total = rd.n
             rd, status = dt.apply_filters(rd, filters, statuses, var_items)

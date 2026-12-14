@@ -23,11 +23,12 @@ The converter writes only core fields and DICOM facts (DCM-13, ADR-0020). Legacy
 | IMP-09 | Optional "Compute full hashes" job adds SHA-256 per file, stored in `index/hashes.json` keyed by ref + quick fingerprint (a changed file loses its hash); `force` rehashes all. | C |
 | IMP-10 | Legacy `.npy` VOIs are accepted; they are converted to NIfTI in `cache/` on first view, using catalog spacing and axis order (SOURCES §NumPy). | S |
 | IMP-11 | Metadata-only mode: a project may be indexed without a seg or VOI catalog; the viewer adapts (VW-12). | M |
-| IMP-12 | Thumbnail job (after indexing, in workers): a 128 px mid-axial slice at the default W/L for each `complete` item, with a mask outline if one exists; stored in `cache/thumbs/{image_fp}.webp` (UI-08). | S |
+| IMP-12 | Thumbnail job (after indexing, in workers): a 128 px mid-axial slice at the default W/L for each `complete` item, with a mask outline if one exists; stored in `cache/thumbs/{key}.webp`, the key covering the image, its mask, the CT window and the label colours, so a change to any of them renders it again (a project change to the window or the colours schedules the pass) (UI-08). | S |
 | IMP-13 | The import wizard's Data root step offers "Skip for now", which closes the wizard without importing. The project already exists (PRJ-14, created before the wizard opens) and shows its empty state with an Import data entry point; nothing is lost. | S |
 | IMP-14 | The alias field (IMP-01) validates inline — format and collision with an existing alias of the project — instead of surfacing only as a preview/commit failure. | S |
 | IMP-15 | `metadata-v1` import offers, opt-in, reconstructed per-row DICOM sidecars from converter-extra fields already in the row (ADR-0025); never generated when a row's `dicom_sidecar` ref already resolves, never on by default. | S |
 | IMP-16 | Normalize legacy VOI path fields to contract v1 at import and reindex using §VOI path compatibility. Preserve source files and original snapshots; reject ambiguous or unsafe legacy paths in preview. | M |
+| IMP-17 | Every successful index starts the full-hash job (IMP-09) in the background for the files not hashed yet; it never delays or fails the index, and it is skipped while a hash job of the project runs. Measured on PanTS (17,802 files, 318 GB): minutes (PLATFORM.md §Owner decisions, W1-P). | M |
 
 ## Implementation notes (IMP-15, ADR-0025 §2)
 
@@ -71,7 +72,7 @@ The converter writes only core fields and DICOM facts (DCM-13, ADR-0020). Legacy
 |---|---|---|
 | `voi_id` | | Stable VOI ID if present |
 | `case_id`, `scan_idx` | ✓ | Link to parent scan |
-| `side` | ✓ | `L` / `R` (also accepts `sideL`/`sideR`, `_L`/`_R`) |
+| `side` | ✓ | `L` / `R` (also accepts `sideL`/`sideR`, `_L`/`_R`); `-` for an unpaired organ (VOI-17) |
 | `image_path`, `mask_path` | ✓ / | VOI image / mask, relative to data root |
 | `phase` | | Informational; phase is **never** inferred from folders. `{group}` path segments are ignored |
 | any metrics | | Kept in `extra` |

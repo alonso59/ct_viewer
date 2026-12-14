@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 EventType = Literal[
     "curation.appended",
+    "comments.appended",
+    "assignments.appended",
     "labeling.appended",
     "phase.appended",
     "job.progress",

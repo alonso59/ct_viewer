@@ -3,6 +3,8 @@ codes, vocabulary mapping. Pure functions over rows (no pixels)."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -152,3 +154,16 @@ def test_deterministic_and_keyed_in_converter_mode() -> None:
     rows = [{"case_identity_key": "P1", "series_uid": "1.2", "series_description": "NC"}]
     a = phase.analyze(rows, {"phase_vocabulary": CCRCC})
     assert a == phase.analyze(rows, {"phase_vocabulary": CCRCC}) and a[0]["key"] == "P1|1.2"
+
+
+def test_a_cancelled_analyzer_run_writes_nothing(tmp_path: Path) -> None:
+    """TSK-20: the analyzers honour cancel; a cancelled run ends `cancelled` with no annotations."""
+    from plugins.analyzers.task import run_phase
+
+    job = tmp_path / "job"
+    job.mkdir()
+    (job / "job.json").write_text(json.dumps({"protocol": 1, "rows": [row()], "settings": {}}))
+    (job / "cancel").touch()
+    assert run_phase(str(job)) == 0
+    assert json.loads((job / "result.json").read_text())["status"] == "cancelled"
+    assert not (job / "annotations.jsonl").exists()

@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import re
 from collections import Counter
 from pathlib import Path
@@ -19,13 +20,15 @@ from typing import Any
 
 from app.core import reviewer as reviewer_stamp
 from app.core.errors import JobConflict, Problem, ValidationProblem
-from app.core.fsio import append_jsonl, read_json
+from app.core.fsio import append_jsonl, iter_jsonl, read_json
 from app.core.ids import is_ulid, new_ulid, utc_now
+from app.core.paths import is_within, realpath
 from app.core.reviewer import Origin
+from app.jobs import provenance
 from app.jobs.types import TERMINAL, JobHandle, JobSpec
 from app.projects.models import SEG_ID_RE
 from app.tasks import control, dry_run, protocol, registry
-from app.tasks.dicom_execution import attempt_cleaned
+from app.tasks.dicom_execution import attempt_cleaned, attempt_job_dir
 from app.tasks.dicom_resources import require_pixel_budget
 from app.tasks.driver import DriverBase
 from app.tasks.dry_run import DICOM_CONVERT
@@ -48,12 +51,13 @@ from app.tasks.models import (
     TaskRunRequest,
     TaskRunStarted,
     TaskValidateResult,
+    scheduled,
 )
 from app.tasks.records import (
-    CANCEL_GRACE_S,
     ITEMS,
     Live,
     dicom_history,
+    hashed,
     item_outcomes,
     validated_settings,
 )
@@ -73,6 +77,7 @@ class TaskService(DriverBase):
                 for run_dir in self.runs.run_dirs(project.project_id):
                     await self._recover_dicom(project.project_id, run_dir)
                     await self._recover_external(project.project_id, run_dir)
+                await self._radiomics().recover(project.project_id)
             except (Problem, OSError, ValueError):
                 log.warning(
                     "External recovery needs review", extra={"project_id": project.project_id}
@@ -102,11 +107,13 @@ class TaskService(DriverBase):
                 pid, run_dir, rec, native_job_id, retry_registration=retry_registration
             )
             return True
+        if rec.runtime == "external":
+            return await self._recover_external(pid, run_dir, rec)
         if rec.status in TERMINAL_TASK_RUN or (
             self.runs.job(rec.job_id) is not None and rec.status != "cleanup_pending"
         ):
             return False
-        job = run_dir / "attempts" / native_job_id
+        job = attempt_job_dir(run_dir / "attempts" / native_job_id)
         cleaned = attempt_cleaned(job, rec.attempts)
         outcomes, total = await asyncio.to_thread(dicom_history, run_dir, rec.attempts)
         n = Counter(event["status"] for event in outcomes.values())
@@ -189,7 +196,7 @@ class TaskService(DriverBase):
             )
         ):
             return
-        job = run_dir / "attempts" / native_job_id
+        job = attempt_job_dir(run_dir / "attempts" / native_job_id)
         result = protocol.read_result(job)
         if result is None or not attempt_cleaned(job, rec.attempts):
             return
@@ -271,7 +278,7 @@ class TaskService(DriverBase):
             ok=ok,
             issues=issues,
             settings=norm if ok else None,
-            settings_hash=settings_hash(m.id, m.version, norm) if ok else None,
+            settings_hash=settings_hash(m.id, m.version, hashed(norm)) if ok else None,
         )
 
     async def start(
@@ -327,6 +334,17 @@ class TaskService(DriverBase):
             raise ValidationProblem(f"Task {m.id} is unavailable: {info.unavailable_reason}")
         who = reviewer_stamp.optional(reviewer)
         settings, shash = validated_settings(m, req.settings)
+        if m.runtime.type == "builtin":
+            if settings.get("compute_profile"):
+                if m.id == DICOM_CONVERT:
+                    from app.tasks.compute import require_cpu_profile
+
+                    require_cpu_profile(
+                        self.settings.workspace_root, self.queue_dir, settings["compute_profile"]
+                    )
+                m = m.model_copy(update={"runtime": scheduled(m.runtime)})
+            else:
+                settings.pop("compute_profile", None)
         cfg = self.workspace.get(pid)
         source = self._source(req.selection) if m.input == "source" else None
         if source is not None and source_inventory is None:
@@ -362,7 +380,14 @@ class TaskService(DriverBase):
         )
         rid = run_id or new_ulid()
         out_dir = self._output_dir(pid, m, rid)
-        if m.id == DICOM_CONVERT:
+        storage = self.workspace.storage
+        if out_dir is not None and storage is not None and storage.read_only(out_dir):
+            raise ValidationProblem(
+                f"The output folder {out_dir.parent} is in a read-only storage location"
+            )
+        if out_dir is not None and m.runtime.type == "external":
+            _check_output(out_dir, (info.execution or {}).get("roots"))
+        if m.id == DICOM_CONVERT and not settings.get("compute_profile"):
             require_pixel_budget(self.settings)
         now = utc_now()
         selected_seg = cfg.segmentation(seg_id) if seg_id else None
@@ -495,6 +520,11 @@ class TaskService(DriverBase):
             out += await self._radiomics().task_summaries(pid)
         if task_id is not None:
             out = [r for r in out if r.task.id == task_id]
+        rad = self._radiomics().runs
+        for r in out:
+            runs = rad if r.task.id == RADIOMICS_TASK else self.runs
+            journal = runs.runs_dir(pid) / r.run_id / provenance.AMENDMENTS
+            r.amendments = sum(1 for _ in iter_jsonl(journal))
         return sorted(out, key=lambda r: r.run_id, reverse=True)
 
     async def cancel(
@@ -526,7 +556,7 @@ class TaskService(DriverBase):
             return await self.get_run(pid, rid)
         if rec.task.id == DICOM_CONVERT and rec.status not in TERMINAL_TASK_RUN:
             if rec.job_id and self.runs.job(rec.job_id) is not None:
-                protocol.request_cancel(run_dir / "attempts" / rec.job_id)
+                protocol.request_cancel(attempt_job_dir(run_dir / "attempts" / rec.job_id))
 
                 def cancelling(current: TaskRunRecord) -> bool:
                     if current.attempts != rec.attempts:
@@ -541,7 +571,7 @@ class TaskService(DriverBase):
                 await self.runs.update(pid, run_dir, cancelling)
                 self.jobs.cancel(rec.job_id)
             return await self.get_run(pid, rid)
-        await self.runs.cancel(pid, run_dir, CANCEL_GRACE_S + 5)
+        await self.runs.cancel(pid, run_dir)
         return await self.get_run(pid, rid)
 
     async def pause(self, pid: str, rid: str) -> TaskRunDetail:
@@ -564,13 +594,17 @@ class TaskService(DriverBase):
         expected_attempt: int | None = None,
         request_id: str | None = None,
         failed_only: bool = False,
+        accept_changes: bool = False,
     ) -> TaskRunStarted:
-        """A new attempt that skips the items already `ok`."""
+        """A new attempt that skips the items already `ok`.
+
+        Refused when the task code, manifest or app release changed since the last attempt,
+        unless `accept_changes`, which records the exception in the run's provenance."""
         rad = self._radiomics()
         if rad.has_run(pid, rid):
             if failed_only:
                 raise JobConflict("Retry failed is supported only for DICOM conversion")
-            d = await rad.resume(pid, rid)
+            d = await rad.resume(pid, rid, accept_changes=accept_changes)
             return TaskRunStarted(run_id=rid, job_id=d.job_id, status="queued")
         rec = self.runs.read(self.runs.run_dir(pid, rid))
         if failed_only and (rec.task.id != DICOM_CONVERT or expected_attempt is None):
@@ -585,6 +619,7 @@ class TaskService(DriverBase):
                 expected_attempt=expected_attempt,
                 request_id=request_id,
                 failed_only=failed_only,
+                accept_changes=accept_changes,
             )
 
     async def _resume(
@@ -595,6 +630,7 @@ class TaskService(DriverBase):
         expected_attempt: int | None = None,
         request_id: str | None = None,
         failed_only: bool = False,
+        accept_changes: bool = False,
     ) -> TaskRunStarted:
         run_dir = self.runs.run_dir(pid, rid)
         previous = await self._refresh(pid, run_dir)
@@ -609,13 +645,22 @@ class TaskService(DriverBase):
             raise JobConflict("Archived runs are read-only")
         if previous.runtime == "external" and previous.job_id:
             job = self.queue_dir / previous.job_id
-            if (job / "attempt.json").exists() and not protocol.external_finished(job):
+            if (job / protocol.JOB).exists() and not control.cleanup_confirmed(job):
                 raise JobConflict("Prior external attempt cleanup is pending; resume is blocked")
         rec = await self.runs.resumable(pid, run_dir)
         if expected_attempt is not None and rec.attempts != expected_attempt:
             raise JobConflict("Conversion run attempt changed; reload before controlling it")
         if rec.task.id == DICOM_CONVERT:
-            require_pixel_budget(self.settings)
+            if rec.settings.get("compute_profile"):
+                from app.tasks.compute import require_cpu_profile
+
+                require_cpu_profile(
+                    self.settings.workspace_root,
+                    self.queue_dir,
+                    rec.settings["compute_profile"],
+                )
+            else:
+                require_pixel_budget(self.settings)
         if (
             rec.task.id == DICOM_CONVERT
             and rec.job_id
@@ -624,11 +669,24 @@ class TaskService(DriverBase):
             raise JobConflict("Prior DICOM execution cleanup is unconfirmed; resume is blocked")
         info = self.get(rec.task.id)
         m = info.manifest
+        if rec.task.id == DICOM_CONVERT and rec.settings.get("compute_profile"):
+            m = m.model_copy(update={"runtime": scheduled(m.runtime)})
         if m.version != rec.task.version:
             raise JobConflict(
                 f"Run used {m.id} {rec.task.version}; installed is {m.version}. Start a new run."
             )
         self._check_conflict(pid, m.id)
+        changes = provenance.drift(
+            run_dir,
+            provenance.identity(info.manifest_hash, self.code_sha256(m.id)),
+            rec.task.manifest_hash,
+        )
+        if changes and not accept_changes:
+            raise JobConflict(
+                f"Cannot resume: {'; '.join(changes)} since the last attempt. Start a new run, "
+                "or resume accepting the changes; the exception is recorded with the run.",
+                actions=["accept_changes"],
+            )
         segmentation = (
             self.workspace.get(pid).segmentation(rec.selection.seg_id)
             if rec.selection.seg_id
@@ -677,6 +735,7 @@ class TaskService(DriverBase):
             skip=ok,
             resume_request_id=request_id,
             retry_item_ids=retry_item_ids,
+            accepted_changes=changes or None,
         )
 
     def errors(self, pid: str, rid: str) -> list[TaskItemError]:
@@ -695,3 +754,21 @@ class TaskService(DriverBase):
         if rad.has_run(pid, rid):
             return rad.task_outputs(pid, rid)
         return self.runs.read(self.runs.run_dir(pid, rid)).outputs
+
+
+def _check_output(out_dir: Path, runner_roots: Any) -> None:
+    """Refuse a run whose outputs have nowhere to go, before it is queued."""
+    existing = out_dir
+    while not existing.exists() and existing.parent != existing:
+        existing = existing.parent
+    if not os.access(existing, os.W_OK | os.X_OK):
+        raise ValidationProblem(
+            f"The output folder {existing} is missing or not writable; check Settings, Storage"
+        )
+    approved = (runner_roots or {}).get("derived_roots") if isinstance(runner_roots, dict) else None
+    real = realpath(out_dir)
+    if approved and not any(is_within(real, realpath(root)) for root in approved):
+        raise ValidationProblem(
+            "The runner is not set up to write this project's outputs: its operator file "
+            f"does not list {existing} among its derived roots"
+        )

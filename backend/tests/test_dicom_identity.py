@@ -7,7 +7,7 @@ import pydicom
 import pytest
 from rw_dicom import convert, scan
 
-from app.tasks.dicom_stage import probe_series
+from app.sources.dicom_stage import probe_series
 from app.tasks.source_inventory import SourceInventory
 from tests.test_dicom_resume import run_conversion
 from tools.dicom_fixtures import write_series

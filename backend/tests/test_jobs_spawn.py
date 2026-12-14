@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import signal
 import time
+from concurrent.futures import BrokenExecutor
+
+import pytest
 
 from app.events.bus import EventBus
 from app.jobs.manager import JobManager
@@ -22,6 +26,36 @@ def fail(x: int) -> int:
 def slow(x: int) -> int:
     time.sleep(0.2)
     return x
+
+
+def die(x: int) -> int:
+    os.kill(os.getpid(), signal.SIGKILL)
+    return x
+
+
+def test_a_killed_worker_fails_only_its_job() -> None:
+    """RB5: before, the pool stayed broken and every later job failed until a restart."""
+
+    async def body() -> None:
+        jm = JobManager(EventBus(), 2, inline=False)
+        await jm.start()
+        try:
+            crashed = jm.submit(JobSpec("p", "radiomics", [WorkUnit(die, (1,))]))
+            done = await jm.wait(crashed.job_id, 60)
+            assert done.status == "failed" and "BrokenProcessPool" in (done.error or "")
+
+            later = jm.submit(JobSpec("p", "thumbnail", [WorkUnit(pid_of, (i,)) for i in range(3)]))
+            assert (await jm.wait(later.job_id, 60)).status == "succeeded"
+            assert (await jm.run_in_worker(pid_of, 9))[0] == 9
+
+            # A crash seen only by a one-off call heals the pool too.
+            with pytest.raises(BrokenExecutor):
+                await jm.run_in_worker(die, 2)
+            assert (await jm.run_in_worker(pid_of, 4))[0] == 4
+        finally:
+            await asyncio.wait_for(jm.shutdown(), 10)
+
+    asyncio.run(asyncio.wait_for(body(), 120))
 
 
 def test_spawn_pool_success_failure_cancel() -> None:

@@ -26,7 +26,7 @@ def test_open_refuses_source_change_during_native_conversion(
     from rw_dicom import convert
     from rw_dicom.scan import Series
 
-    from app.tasks import dicom_stage
+    from app.sources import dicom_stage
     from tools.dicom_fixtures import write_series
 
     root = tmp_path / "source"

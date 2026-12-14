@@ -1,0 +1,11 @@
+{
+  "phases": [
+    {
+      "case_id": "case_00003",
+      "phase": "EP",
+      "scan_idx": "02"
+    }
+  ],
+  "schema_version": 1,
+  "updated_at": "2026-09-23T00:00:00Z"
+}

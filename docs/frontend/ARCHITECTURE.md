@@ -9,13 +9,13 @@ Depends: backend/API.md, ADR-0001, ADR-0003, ADR-0008, ADR-0018.
 | Concern | Choice |
 |---|---|
 | Core | React 19, TypeScript (strict), Vite |
-| Server state | TanStack Query; SSE events patch or invalidate caches |
+| Server state | TanStack Query; SSE events patch or invalidate caches; when the stream first goes live, project data fetched before that moment is refetched (it may have missed an event published while the stream connected), and a reopen after an error refetches the project |
 | UI state | Zustand (small stores per concern) |
 | Routing | React Router v7 (library mode) |
 | Docking layout | dockview (VS Code-like tabs, splits, drag-to-dock) |
 | Primitives | Radix UI (menu, dialog, select, tooltip, tabs), styled by our tokens; **no MUI** (ADR-0008) |
 | Icons | `@vscode/codicons` (bundled font/SVG) |
-| Fonts | `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono` (bundled woff2, OFL-1.1; ADR-0064) |
+| Fonts | `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono` (bundled woff2, OFL-1.1; ADR-0078) |
 | Command palette | cmdk |
 | i18n | i18next + react-i18next; English only in v3 |
 | Tables / trees | TanStack Table + TanStack Virtual |
@@ -42,7 +42,8 @@ frontend/src/
 │   ├── library/    # Plugin Library view (UI-22, PLG-05)
 │   ├── cohort/     # cohort dashboard: metadata, clinical and labels columns, panels (COH-*)
 │   ├── console/    # CTFlow console (CTF-*)
-│   └── jobs/       # Jobs panel, Output panel, shared log view (UI-29)
+│   ├── jobs/       # Jobs panel, Output panel, shared log view (UI-29)
+│   └── setup/      # Storage locations and compute profiles dialogs (ADR-0063, ADR-0064)
 ├── plugins/        # host.ts (FrontendPlugin, activatePlugins, openerOf) + index.ts (FIRST_PARTY)
 │   ├── curation/   # inspector form, history, queue (CUR-*)
 │   ├── labeling/   # Labeling view + one tab per table (LBL-*)
@@ -60,7 +61,7 @@ frontend/src/
 └── lib/          # shared UI pieces (ProblemCard, NumberInput, SliceThumb), number format, item names
 ```
 
-**Boundaries:** a feature or plugin exposes only its `index.ts` (plugins export `plugin: FrontendPlugin`). Features and plugins never import another one's internals; plugins may use feature `index.ts` exports; a feature reaches a plugin through a registry command (`runCommand(id, arg)`, e.g. `tasks.convertDicom` with a source folder), never through its modules. Slices depend on each other one way only and there is no import cycle; `app/boundaries.test.ts` checks all three (AUD-A6-10/11). Known exception, not yet resolved: `features/cohort` renders plugin components inline (`labeling` `CellEditor`; `dashboard` `ContingencyMap`, `EventTimeline`, `ValueSummary`) through their `index.ts`; a registry command cannot return a component, so either those widgets move down into `lib/` or this rule allows feature → plugin `index.ts` imports.
+**Boundaries:** a feature or plugin exposes only its `index.ts` (plugins export `plugin: FrontendPlugin`). Features and plugins never import another one's internals; plugins may use feature `index.ts` exports; a feature reaches a plugin through a registry command (`runCommand(id, arg)`, e.g. `tasks.convertDicom` with a source folder), never through its modules. Slices depend on each other one way only and there is no import cycle; `app/boundaries.test.ts` checks all three (AUD-A6-10/11). No core module imports a plugin (PLG-16): a generic component lives in `lib/` (`CellEditor`); a plugin lends a component to a core view through a named slot (`registry.widget`, e.g. the cohort's charts in `lib/cohortWidgets.ts`, with a notice when no plugin fills it); per-project behaviour mounts through `registry.runtime` (the curation "updated by" listener). `scripts/zero-plugin-check.mjs`, part of `make typecheck`, type-checks `src` and its tests with every plugin folder removed.
 `shell/` holds no domain logic; features register views and commands through a registry (UI-02); every registry list is an upsert by id, so bootstrap and plugin activation may run again (Vite HMR re-executes them with fresh guards) without duplicates (`shell/registry.idempotent.test.ts`). Error text comes from one helper, `lib/problem.ts` (`problemMessage`, `problemToastText`; `toastProblem` in the shell shows the problem's next steps, UI-18).
 
 ## Routes

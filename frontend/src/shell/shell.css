@@ -278,6 +278,13 @@
   color: var(--fg-muted);
   flex: none;
 }
+/* A grouped view: its group's views as tabs in the header */
+.sidebar-tabs {
+  display: flex;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow-x: auto;
+}
 .sidebar-header-actions {
   display: flex;
   margin-left: auto;
@@ -285,12 +292,6 @@
 .sidebar-body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-}
-.sidebar-section {
-  flex: none;
-  border-top: var(--border-width) solid var(--border-muted);
-  max-height: 45%;
   overflow: auto;
 }
 .sidebar-section-toggle {

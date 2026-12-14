@@ -28,6 +28,11 @@ SLUGS: dict[str, tuple[int, str]] = {
     "roots-overlap": (409, "Roots overlap"),
     "precondition-failed": (412, "Precondition failed"),
     "precondition-required": (428, "Precondition required"),
+    "session-required": (401, "Sign-in required"),
+    "host-not-allowed": (400, "Host not allowed"),
+    "cross-origin-request": (403, "Cross-origin request refused"),
+    "plugin-disabled": (409, "Plugin switched off in this project"),
+    "script-shadows": (409, "A project script hides another of that name"),
 }
 
 
@@ -101,6 +106,14 @@ class FormatVersionUnsupported(Problem):
 
 class JobConflict(Problem):
     slug = "job-conflict"
+
+
+class PluginDisabled(Problem):
+    slug = "plugin-disabled"
+
+
+class ScriptShadows(Problem):
+    slug = "script-shadows"
 
 
 class ReviewerRequired(Problem):

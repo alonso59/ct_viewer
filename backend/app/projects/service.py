@@ -15,7 +15,7 @@ import re
 import secrets
 import shutil
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import IO, Any, Final
 
@@ -43,9 +43,9 @@ from app.core.fsio import (
 from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import FileLock, LockHeldError, ProjectLocks
 from app.core.paths import MANAGED_DIRS, PathGuard, PathResolver, is_within, realpath
-from app.curation.state import case_reviews
-from app.ingest.counting import split_cases
+from app.projects.backups import Backup, Backups
 from app.projects.bundle import extract_bundle, write_bundle
+from app.projects.counting import split_cases
 from app.projects.migrations import check_version, migrate
 from app.projects.models import (
     FORMAT_VERSION,
@@ -60,7 +60,9 @@ from app.projects.models import (
     SegmentationSet,
     WorkspaceEntry,
 )
-from app.projects.presets import get_pack, pack_fields
+from app.projects.presets import Pack, pack_fields
+from app.projects.storage import Storage
+from app.review.curation.state import case_reviews
 
 log = logging.getLogger("app.projects")
 
@@ -88,9 +90,14 @@ class Workspace:
         guard: PathGuard,
         locks: ProjectLocks,
         derived_guard: PathGuard | None = None,
+        storage: Storage | None = None,
+        *,
+        packs: Mapping[str, Pack],
     ) -> None:
         self.settings = settings
+        self.packs = packs  # study packs of the loaded plugins
         self.guard = guard
+        self.storage = storage
         # ALLOWED_DERIVED_ROOTS; empty allows no derived root at all.
         self.derived_guard = derived_guard or PathGuard(
             settings.derived_roots, name="ALLOWED_DERIVED_ROOTS", strict=True
@@ -125,8 +132,16 @@ class Workspace:
         raw = read_json(self.registry_path)
         if not isinstance(raw, dict) or raw.get("format") != WORKSPACE_FORMAT:
             raise FormatVersionUnsupported(f"Not a {WORKSPACE_FORMAT} document")
-        if raw.get("format_version") != WORKSPACE_FORMAT_VERSION:
-            raise FormatVersionUnsupported("Unsupported workspace.json format_version")
+        version = raw.get("format_version")
+        if version != WORKSPACE_FORMAT_VERSION:
+            # Refused before any write, so the release that wrote it can still open it.
+            newer = isinstance(version, int) and version > WORKSPACE_FORMAT_VERSION
+            raise FormatVersionUnsupported(
+                f"workspace.json format_version {version} is newer than this release supports "
+                f"({WORKSPACE_FORMAT_VERSION}); start the release that wrote it"
+                if newer
+                else f"Unsupported workspace.json format_version {version!r}"
+            )
         entries = [WorkspaceEntry.model_validate(e) for e in raw.get("projects", [])]
         self._registry = {e.project_id: e for e in entries}
         return self._registry
@@ -233,6 +248,7 @@ class Workspace:
             n_cases_excluded=len(excluded),
             curation_progress=reviewed / len(case_ids) if case_ids else 0.0,
             share_url=self.share_url(project_id),
+            storage_available=folder.is_dir(),
         )
 
     def list(self, *, archived: bool = False, strict: bool = False) -> list[ProjectSummary]:
@@ -330,8 +346,17 @@ class Workspace:
         raise NotFound("Unknown or revoked view-only link")
 
     def roots(self, project_id: str) -> builtins.list[RootInfo]:
+        """`exists` only through the guards, so a project's stored paths (an imported one's
+        too) never probe folders the operator did not allow."""
+        derived = self.project_derived_guard(project_id)
         return [
-            RootInfo(alias=r.alias, path=r.path, exists=Path(r.path).is_dir(), role=r.role)
+            RootInfo(
+                alias=r.alias,
+                path=r.path,
+                exists=(derived if r.role == "derived" else self.guard).is_allowed(Path(r.path))
+                and Path(r.path).is_dir(),
+                role=r.role,
+            )
             for r in self.get(project_id).path_roots
         ]
 
@@ -374,7 +399,7 @@ class Workspace:
         if version < FORMAT_VERSION:
             shutil.copy2(path, path.with_name(f"{PROJECT_FILE}.v{version}.bak"))
             try:
-                raw = migrate(raw, version)
+                raw = migrate(raw, version, self.packs)
             except (KeyError, TypeError, AttributeError, ValueError):
                 raise ValidationProblem("project.json is invalid") from None
         try:
@@ -414,12 +439,12 @@ class Workspace:
                 default_modality=default_modality,
             )
             for pack_id in packs or []:
-                if get_pack(pack_id) is None:
+                if pack_id not in self.packs:
                     raise ValidationProblem(
                         f"Unknown study pack {pack_id!r}",
                         errors=[{"loc": ["body", "packs"], "msg": f"unknown pack {pack_id!r}"}],
                     )
-                cfg = with_pack(cfg, pack_id)
+                cfg = with_pack(cfg, self.packs, pack_id)
         except ValidationError as exc:
             raise ValidationProblem("Invalid project", errors=_errors(exc)) from None
         if dataset_root:
@@ -473,6 +498,11 @@ class Workspace:
             )
         if root != path:
             raise ValidationProblem("The dataset folder path cannot go through a symlink")
+        if self.storage is not None and self.storage.read_only(root):
+            raise ValidationProblem(
+                "This folder is in a read-only storage location; a project keeps its state in its "
+                "dataset folder, so choose a read-write location"
+            )
         if create and not root.exists():
             if not root.parent.is_dir():
                 raise ValidationProblem("The parent folder must exist before creating a dataset")
@@ -569,7 +599,7 @@ class Workspace:
         """Merge a pack's labels and phase rules; records it in `packs[]`."""
         async with self.locks(project_id):
             cur = self.get(project_id)
-            new = with_pack(cur, pack_id).model_copy(update={"updated_at": utc_now()})
+            new = with_pack(cur, self.packs, pack_id).model_copy(update={"updated_at": utc_now()})
             return self._save(new)
 
     async def set_view_token(self, project_id: str, create: bool) -> ProjectConfig:
@@ -796,6 +826,20 @@ class Workspace:
         slug = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-.") or "project"
         return out, f"{slug}-{project_id}.zip"
 
+    async def backup(self, project_id: str, backups: Backups) -> Backup:
+        """An explicit backup of a dataset-local project's state; refused with the reason when
+        the storage is unavailable or a limit would be exceeded."""
+        entry = self.entry(project_id)
+        local = bool(entry.dataset_root)
+        state = backups.state(project_id, self.folder(project_id) if local else None, local)
+        if state.blocked:
+            raise ValidationProblem(state.blocked)
+        folder = self.project_dir(project_id)
+        async with self.locks(project_id):
+            folders = [str(self.settings.workspace_root), *map(str, self.guard.allowed_roots)]
+            folders += map(str, self.derived_guard.allowed_roots)
+            return await asyncio.to_thread(backups.create, project_id, folder, folders)
+
     async def import_bundle(self, fileobj: IO[bytes]) -> tuple[ProjectConfig, str]:
         """Extract a bundle as a new project; returns (config, the bundle's project_id).
 
@@ -809,9 +853,12 @@ class Workspace:
         self.staging_dir.mkdir(parents=True, exist_ok=True)
         staging = self.staging_dir / new_ulid()
         try:
-            cfg, original = await asyncio.to_thread(extract_bundle, fileobj, staging, taken)
-            if cfg.dataset_root is not None:
-                cfg = cfg.model_copy(update={"dataset_root": None})
+            cfg, original = await asyncio.to_thread(
+                extract_bundle, fileobj, staging, taken, self.packs
+            )
+            if cfg.dataset_root is not None or cfg.view_token is not None:
+                # the sender's view link must not open the copy
+                cfg = cfg.model_copy(update={"dataset_root": None, "view_token": None})
                 self._write_config(staging, cfg)
             async with self.locks(cfg.project_id):
                 dest = self.projects_dir / cfg.project_id
@@ -910,10 +957,10 @@ def etag_of(cfg: ProjectConfig) -> str:
     return '"' + hashlib.sha256(raw).hexdigest()[:20] + '"'
 
 
-def with_pack(cfg: ProjectConfig, pack_id: str) -> ProjectConfig:
+def with_pack(cfg: ProjectConfig, packs: Mapping[str, Pack], pack_id: str) -> ProjectConfig:
     """Pack labels replace entries with the same value, others are kept; the phase vocabulary,
     priority and mapping become the pack's (mapping merged); nothing is deleted."""
-    pack = get_pack(pack_id)
+    pack = packs.get(pack_id)
     if pack is None:
         raise NotFound(f"Study pack {pack_id!r} not found")
     fields = pack_fields(pack)

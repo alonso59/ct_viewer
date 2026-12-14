@@ -57,7 +57,9 @@ def run(
             json.loads(line) for line in Path(prev_path).read_text(encoding="utf-8").splitlines() if line.strip()
         ]
     identity = Identity.from_dict(spec.get("identity"))
-    settings = pipeline.Settings.from_dict({**job.context, **job.settings})
+    settings = pipeline.Settings.from_dict(
+        {**job.context, **{key: value for key, value in job.settings.items() if key != "compute_profile"}}
+    )
     dry = job.mode == "estimate"
     runtime = json.loads((job.dir / "resources.json").read_text()) if (job.dir / "resources.json").exists() else {}
 

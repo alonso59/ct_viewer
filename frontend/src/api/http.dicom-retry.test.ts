@@ -15,6 +15,6 @@ test('D23 failed-series controls keep native and source-operation attempt fences
   await api.retryFailedTaskRun('project', 'conversion', { expected_attempt: 3 })
   expect(requests).toEqual([
     { path: '/api/v1/source-operations/source/retry-failed', body: command },
-    { path: '/api/v1/projects/project/task-runs/conversion/retry-failed', body: { expected_attempt: 3 } },
+    { path: '/api/v1/projects/project/task-runs/conversion/retry-failed', body: { accept_changes: false, expected_attempt: 3 } },
   ])
 })

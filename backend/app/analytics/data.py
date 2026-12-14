@@ -47,7 +47,7 @@ def bad(loc: Sequence[str], msg: str) -> ValidationProblem:
 class TableData:
     """Wide observation matrix. `x[i, j]` is NaN where the column is absent (`present`).
 
-    `phase` is the effective phase once `join_phase` ran; `phase_at_run` keeps the value the
+    `phase` is the effective phase once joined at read time; `phase_at_run` keeps the value the
     producer recorded. `roles` names the columns with a known meaning (`volume`).
     """
 
@@ -197,16 +197,6 @@ def _pivot(t: pa.Table, table_id: str, roles: dict[str, str]) -> TableData:
         phase_at_run=phase.copy(),
         roles=dict(roles),
     )
-
-
-def join_phase(rd: TableData, effective: dict[str, str]) -> TableData:
-    """Each item's effective phase replaces the producer's value, kept in `phase_at_run`.
-    Items no longer in the index keep the producer's value."""
-    phase = np.asarray(
-        [effective.get(str(i), p) for i, p in zip(rd.item_id, rd.phase_at_run, strict=True)],
-        dtype=object,
-    )
-    return replace(rd, phase=phase)
 
 
 def select_features(

@@ -131,7 +131,7 @@ def probe(
             row["error"] = f"{type(exc).__name__}: {exc}"
         out.append(row)
     if dicom:
-        from app.tasks.dicom_stage import probe_series
+        from app.sources.dicom_stage import probe_series
 
         out += probe_series(root, dicom, cancelled=cancelled)
     return out

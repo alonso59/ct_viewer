@@ -61,6 +61,8 @@ class ScriptRunStart(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     project_id: str | None = None
     client: Literal["console", "terminal"] = "console"
+    # Run (and `source`) a project script that hides a workspace or shipped one of that name
+    allow_shadowing: bool = False
 
 
 class JournalEntry(BaseModel):
@@ -89,6 +91,7 @@ class ScriptRun(BaseModel):
     script_sha256: str
     library: str | None = None
     params: dict[str, str] = Field(default_factory=dict)  # every declared parameter, resolved
+    allow_shadowing: bool = False
     attempts: int = 0
     job_id: str | None = None
     control: Literal["pause", "cancel"] | None = None
@@ -184,7 +187,12 @@ class ScriptRuns:
             console.tasks.workspace.get(req.project_id)  # unknown: not found
         if (req.script is None) == (req.library is None):
             raise ValidationProblem("Send either a script's text or a library script name")
-        script = req.script or console.library.read(str(req.library), req.project_id).text
+        script = (
+            req.script
+            or console.library.read(
+                str(req.library), req.project_id, allow_shadowing=req.allow_shadowing
+            ).text
+        )
         _, declared = header(script)
         unknown = set(req.params) - {p.name for p in declared}
         missing = [p.name for p in declared if p.default is None and p.name not in req.params]
@@ -210,6 +218,7 @@ class ScriptRuns:
             script_sha256="sha256:" + hashlib.sha256(script.encode()).hexdigest(),
             library=req.library,
             params=params,
+            allow_shadowing=req.allow_shadowing,
         )
         self._dir(rid).mkdir(parents=True)
         self._write(run)
@@ -315,7 +324,7 @@ class ScriptRuns:
         output.append(f"— attempt {run.attempts} —")
         call = Call(
             project=run.project_id, plan=False, origin=Origin(client="script"),
-            reviewer=run.reviewer,
+            reviewer=run.reviewer, allow_shadowing=run.allow_shadowing,
         )  # fmt: skip
         by_name = console._by_name()
         seq = 0

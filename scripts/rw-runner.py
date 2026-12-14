@@ -11,7 +11,8 @@ talks to the app only through files under `WORKSPACE_ROOT/queue/`:
 - Claims a job by creating `queue/{job_id}/claim` with O_EXCL, then runs the manifest's
   `runtime.command` in the plugin folder (`{python}` = this interpreter, `{job_dir}` = the job
   folder); stdout/stderr go to `task.log`, the exit code to `exit.json`.
-- A `cancel` file → SIGTERM, then SIGKILL after 30 s. A queued job with `pause` is never claimed.
+- A `cancel` file → SIGTERM to the task's process group, then SIGKILL after 30 s; whatever is left
+  of the group when the task exits is killed. A queued job with `pause` is never claimed.
 The backend writes only `job.json` and `cancel`; this runner and its tasks write the rest.
 """
 
@@ -33,13 +34,34 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from plugins.protocol import utc_now, write_json_atomic
-from plugins.runner import gpu
 from plugins.runner.preflight import inspect_host
 from plugins.runner.slurm import supervisor as configured_supervisor
 from plugins.runner.supervised import Supervisor, isolated_argv, stopping
 
 HEARTBEAT_S = 10.0
 KILL_AFTER_S = 30.0
+
+
+# What an unsupervised task and a plugin's check.py inherit from the runner; the deployment
+# file adds names in RW_TASK_ENV (e.g. nnUNet_results), so other secrets in the runner's
+# environment stay out of task code.
+TASK_ENV = frozenset({
+    "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR",
+    "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "LD_LIBRARY_PATH",
+    "CUDA_VISIBLE_DEVICES", "CUDA_HOME", "NVIDIA_VISIBLE_DEVICES",
+})  # fmt: skip
+
+
+def task_environment(environ: dict[str, str] | os._Environ[str] = os.environ) -> dict[str, str]:
+    kept = TASK_ENV | {n.strip() for n in environ.get("RW_TASK_ENV", "").split(":") if n.strip()}
+    return {name: value for name, value in environ.items() if name in kept}
+
+
+def signal_group(proc: subprocess.Popen[bytes], sig: int) -> None:
+    try:
+        os.killpg(proc.pid, sig)
+    except ProcessLookupError:
+        pass
 
 
 def job_task_id(job_dir: Path) -> str | None:
@@ -56,8 +78,19 @@ def job_task_id(job_dir: Path) -> str | None:
     return task_id if isinstance(task_id, str) else None
 
 
+def contributed_tasks(plugin_dir: Path) -> set[str]:
+    """Task ids the folder's `plugin.json` contributes; a folder without one runs nothing."""
+    try:
+        plugin = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
+        tasks = plugin["contributes"]["tasks"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+    return {t for t in tasks if isinstance(t, str)} if isinstance(tasks, list) else set()
+
+
 def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, Any], Path]]:
-    """External manifests under PLUGINS_ROOT (`*/task.json`), by task id."""
+    """External manifests under PLUGINS_ROOT (`*/task.json`) that their folder's `plugin.json`
+    contributes, by task id."""
     out: dict[str, tuple[dict[str, Any], Path]] = {}
     for path in sorted(plugins.glob("*/task.json")):
         try:
@@ -68,9 +101,47 @@ def load_manifests(plugins: Path, only: set[str]) -> dict[str, tuple[dict[str, A
         tid = m.get("id")
         if not isinstance(tid, str) or runtime.get("type") != "external" or not runtime.get("command"):
             continue
+        if tid not in contributed_tasks(path.parent):
+            print(f"[rw-runner] {tid}: no plugin.json in {path.parent.name} contributes it", file=sys.stderr)
+            continue
         if only and tid not in only:
             continue
         out[tid] = (m, path.parent)
+    return out
+
+
+# A builtin entry `module:function` as its own process, for a scheduler job.
+ENTRY_PROCESS = (
+    "import importlib, sys; module, _, name = sys.argv[1].partition(':'); "
+    "raise SystemExit(int(getattr(importlib.import_module(module), name)(sys.argv[2]) or 0))"
+)
+
+
+def scheduled_manifests(plugins: Path, only: set[str], python: Path) -> dict[str, tuple[dict[str, Any], Path]]:
+    """Builtin item and row tasks of the plugins and the app, as scheduler jobs run by the app's interpreter."""
+    out: dict[str, tuple[dict[str, Any], Path]] = {}
+    root = plugins.parent
+    for path in sorted([*plugins.glob("*/task*.json"), *root.glob("backend/app/*/task.json")]):
+        try:
+            m = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        runtime = m.get("runtime") if isinstance(m, dict) else None
+        if not isinstance(runtime, dict) or runtime.get("type") != "builtin" or ":" not in str(runtime.get("entry")):
+            continue
+        tid = m.get("id")
+        source_dicom = tid == "dicom.convert" and m.get("input") == "source"
+        if (
+            not isinstance(tid, str)
+            or (m.get("input") not in ("items", "rows") and not source_dicom)
+            or (only and tid not in only)
+        ):
+            continue
+        if source_dicom:
+            runtime = {"entry": "app.tasks.scheduled_dicom:run"}
+        command = [str(python), "-c", ENTRY_PROCESS, runtime["entry"], "{job_dir}"]
+        environment = {"PYTHONPATH": f"{root}:{root / 'backend'}:{root / 'plugins/dicom/src'}"}
+        out[tid] = ({**m, "runtime": {"type": "external", "command": command, "environment": environment}}, path.parent)
     return out
 
 
@@ -105,7 +176,7 @@ def checked_manifests(
                     "CUDA_VISIBLE_DEVICES": ",".join(supervisor.check_devices()),
                 }
                 if supervisor
-                else os.environ,
+                else task_environment(),
                 capture_output=True,
                 timeout=120,
                 check=False,
@@ -147,6 +218,7 @@ class Runner:
         tasks: set[str],
         concurrency: int,
         deployment: Path | None = None,
+        app_python: Path | None = None,
     ) -> None:
         self.queue = workspace / "queue"
         self.plugins = plugins
@@ -158,8 +230,18 @@ class Runner:
         self.supervisor = configured_supervisor(deployment, workspace) if deployment else None
         if self.supervisor:
             self.supervisor.verify()
+            if bus := self.supervisor.session_bus:
+                reachable = ", ".join(bus["reachable"] or ["unknown"])
+                state = "contained" if bus["contained"] else f"reachable from GPU attempts ({reachable})"
+                print(f"[rw-runner] session bus: {state}", flush=True)
         self.reports: dict[str, Any] = {}
         self.manifests = checked_manifests(load_manifests(plugins, tasks), self.supervisor, self.reports)
+        self.scheduled = (
+            scheduled_manifests(plugins, tasks, app_python)
+            if app_python and self.supervisor and self.supervisor.config["backend"] == "slurm"
+            else {}
+        )
+        self.manifests = {**self.scheduled, **self.manifests}
 
     def heartbeat(self, force: bool = False) -> None:
         now = time.monotonic()
@@ -190,11 +272,17 @@ class Runner:
                 "execution": {
                     "backend": self.supervisor.config["backend"],
                     "limits": self.supervisor.config["limits"],
-                    "gpus_per_run": min(gpu.MAX_GPUS, self.supervisor.config["limits"]["gpus"]),
+                    "session_bus": self.supervisor.session_bus,
+                    "gpus_per_run": self.supervisor.config["limits"]["gpus"],
                     "allocation": self.supervisor.pool.identity(),
                     **self.supervisor.capabilities,
                     "last_error": self.supervisor.last_error,
                     "inventory": self.supervisor.inventory_snapshot(),
+                    "scheduler": self.supervisor.scheduler_snapshot(),
+                    "roots": {
+                        name: self.supervisor.config.get(name, [])
+                        for name in ("source_roots", "derived_roots", "managed_datasets")
+                    },
                 }
                 if self.supervisor
                 else None,
@@ -229,25 +317,30 @@ class Runner:
             out.append(job)
         return out
 
+    def supervised(self, tid: str | None) -> bool:
+        """GPU and scheduled tasks start through the supervisor (admission, devices, attempt record)."""
+        if tid not in self.manifests or self.supervisor is None:
+            return False
+        manifest, _ = self.manifests[tid]
+        return (manifest.get("resources") or {}).get("gpu") in {"required", "optional"} or tid in self.scheduled
+
     def start(self, job_dir: Path) -> None:
         if job_dir.is_symlink() or job_dir.resolve().parent != self.queue.resolve():
             return
         if (job_dir / "job.json").is_symlink() or stopping(job_dir):
             return
         tid = job_task_id(job_dir)
-        if tid in self.manifests and self.supervisor is not None:
+        if self.supervised(tid):
+            assert tid is not None and self.supervisor is not None
             manifest, plugin_dir = self.manifests[tid]
-            if (manifest.get("resources") or {}).get("gpu") in {"required", "optional"}:
-                try:
-                    self.supervisor.start(job_dir, manifest, plugin_dir, self.claim)
-                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-                    self.supervisor.last_error = str(exc)
-                    if self.claim(job_dir):
-                        write_json_atomic(job_dir / "result.json", {"status": "failed", "error": str(exc)})
-                        write_json_atomic(
-                            job_dir / "exit.json", {"code": 125, "at": utc_now(), "cleanup_verified": True}
-                        )
-                return
+            try:
+                self.supervisor.start(job_dir, manifest, plugin_dir, self.claim)
+            except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                self.supervisor.last_error = str(exc)
+                if self.claim(job_dir):
+                    write_json_atomic(job_dir / "result.json", {"status": "failed", "error": str(exc)})
+                    write_json_atomic(job_dir / "exit.json", {"code": 125, "at": utc_now(), "cleanup_verified": True})
+            return
         if tid is None or tid not in self.manifests or not self.claim(job_dir):
             return
         if (job_dir / "cancel").exists():
@@ -265,8 +358,10 @@ class Runner:
         try:
             fd = os.open(job_dir / "task.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
             log = os.fdopen(fd, "ab")
-            env = {**os.environ, "RW_JOB_DIR": str(job_dir)}
-            proc = subprocess.Popen(argv, cwd=plugin_dir, stdout=log, stderr=subprocess.STDOUT, env=env)
+            env = {**task_environment(), "RW_JOB_DIR": str(job_dir)}
+            proc = subprocess.Popen(
+                argv, cwd=plugin_dir, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True
+            )
         except OSError as exc:
             if log is not None:
                 log.close()
@@ -291,11 +386,12 @@ class Runner:
             if code is None:
                 if (r.job_dir / "cancel").exists():
                     if r.term_at is None:
-                        r.proc.send_signal(signal.SIGTERM)
+                        signal_group(r.proc, signal.SIGTERM)
                         r.term_at = time.monotonic()
                     elif time.monotonic() - r.term_at > KILL_AFTER_S:
-                        r.proc.kill()
+                        signal_group(r.proc, signal.SIGKILL)
                 continue
+            signal_group(r.proc, signal.SIGKILL)  # a leftover child must not keep writing the job folder
             r.log.close()
             write_json_atomic(
                 r.job_dir / "exit.json",
@@ -307,10 +403,18 @@ class Runner:
     def step(self) -> None:
         self.heartbeat()
         self.reap()
+        supervised = False
         for job_dir in self.pending():
             if len(self.running) >= self.concurrency:
                 break
+            if self.supervised(job_task_id(job_dir)):
+                # One supervised start per poll: its admission can hash gigabytes, and the
+                # supervisor holds one attempt at a time anyway.
+                if supervised:
+                    continue
+                supervised = True
             self.start(job_dir)
+            self.heartbeat()  # a long admission must not make the runner look stale
 
     def run(self, poll: float, once: bool) -> int:
         self.heartbeat(force=True)
@@ -338,13 +442,13 @@ class Runner:
             self.supervisor.stop()
         for running in self.running.values():
             if running.proc.poll() is None:
-                running.proc.terminate()
+                signal_group(running.proc, signal.SIGTERM)
         deadline = time.monotonic() + KILL_AFTER_S
         while any(r.proc.poll() is None for r in self.running.values()) and time.monotonic() < deadline:
             time.sleep(0.05)
         for running in self.running.values():
             if running.proc.poll() is None:
-                running.proc.kill()
+                signal_group(running.proc, signal.SIGKILL)
             running.proc.wait(timeout=5)
         self.reap()
 
@@ -359,6 +463,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workspace", type=Path, help="WORKSPACE_ROOT as seen on the host")
     ap.add_argument("--plugins", type=Path, help="PLUGINS_ROOT (external manifests)")
     ap.add_argument("--deployment", type=Path, help="Private operator-owned deployment JSON")
+    ap.add_argument("--app-python", type=Path, help="The app's interpreter: builtin tasks may run as scheduler jobs")
     ap.add_argument(
         "--verify-host",
         action="store_true",
@@ -391,7 +496,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--workspace and --plugins are required unless --preflight is used")
     only = {t.strip() for t in a.tasks.split(",") if t.strip()}
     try:
-        runner = Runner(a.workspace.resolve(), a.plugins.resolve(), only, a.concurrency, a.deployment)
+        runner = Runner(a.workspace.resolve(), a.plugins.resolve(), only, a.concurrency, a.deployment, a.app_python)
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"[rw-runner] deployment unavailable: {exc}", file=sys.stderr)
         return 2

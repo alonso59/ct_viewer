@@ -42,6 +42,11 @@ def test_resume_requires_the_original_run_identity(
     assert original["identity"]["inputs"][item.item_id].startswith("sha256:")
     client.post(f"{base}/{rid}/cancel")
     wait(client, job_id)
+    if drift == "none":
+        queued = ctx.settings.workspace_root / "queue" / job_id
+        assert (queued / "cancel").is_file()
+        assert not (queued / "claim").exists()
+        assert not (queued / "attempt.json").exists()
     if drift == "input":
         assert item.image is not None
         path = ctx.workspace.resolver(pid).resolve(item.image.ref)

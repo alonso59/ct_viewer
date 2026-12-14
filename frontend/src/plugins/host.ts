@@ -28,7 +28,7 @@ const context: PluginContext = { registry, revealView }
 export function activatePlugins(plugins: FrontendPlugin[]) {
   for (const p of plugins) {
     if (active.has(p.id)) continue
-    p.activate(context)
+    registry.as(p.id, () => p.activate(context))
     active.set(p.id, p)
   }
 }

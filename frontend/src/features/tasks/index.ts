@@ -12,7 +12,7 @@ const View = lazyWithStrings(() => import('./TasksView'))
 const Editor = lazyWithStrings(() => import('./TaskEditor'))
 
 export function registerTasks() {
-  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: codicon('run-all'), order: 55, component: View, hideImageSection: true })
+  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: codicon('run-all'), order: 55, component: View })
   registry.editor<TaskParams>({
     type: 'task',
     writes: true,
@@ -32,6 +32,7 @@ export function registerTasks() {
 }
 
 export { listedTasks, syncTaskCommands, taskCommandId } from './commands'
+export { SchemaForm } from './SchemaForm'
 
 /** Mount once per writable project: keeps the `Task: Run …` commands in step with the task list */
 export function TaskCommands() {

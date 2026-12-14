@@ -9,11 +9,12 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from app.api.v1.deps import Ctx
+from app.api.v1.deps import Ctx, check_plugin_patch
 from app.api.v1.imports import ingest_service
 from app.context import AppContext
 from app.core.errors import JobConflict
-from app.labeling.models import TableCreate
+from app.imaging import thumbnails
+from app.ingest.relink import VerifyReport, verify_root
 from app.projects.models import (
     Modality,
     PathRoot,
@@ -23,8 +24,7 @@ from app.projects.models import (
     RootInfo,
     RootRole,
 )
-from app.projects.presets import load_packs
-from app.projects.relink import VerifyReport, verify_root
+from app.review.labeling.models import TableCreate
 
 router = APIRouter(tags=["projects"])
 
@@ -51,6 +51,10 @@ class PackInfo(BaseModel):
     target_profile: str
     clinical_tables: list[TableCreate] = Field(
         default_factory=list, description="Label table templates the pack offers"
+    )
+    glossary: dict[str, str] = Field(
+        default_factory=dict,
+        description="Plain names of the codes the pack uses, e.g. `NP` → Nephrographic phase",
     )
 
 
@@ -109,10 +113,16 @@ async def open_dataset(ctx: Ctx, body: DatasetOpen) -> list[ProjectDetail]:
 
 @router.get("/projects/{pid}", response_model=ProjectDetail)
 async def get_project(ctx: Ctx, pid: str, response: Response) -> ProjectDetail:
-    await ctx.workspace.touch_opened(pid)
     detail = ctx.workspace.detail(pid)
+    detail.phases_in_use = sorted({it.phase.canonical for it in ctx.index.load(pid).items})
     response.headers["ETag"] = detail.etag
     return detail
+
+
+@router.post("/projects/{pid}/opened", status_code=204)
+async def project_opened(ctx: Ctx, pid: str) -> None:
+    """The app reports an open, so reads stay free of side effects."""
+    await ctx.workspace.touch_opened(pid)
 
 
 @router.patch(
@@ -131,6 +141,7 @@ async def patch_project(
     if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> ProjectDetail:
     ctx.workspace.check_etag(pid, if_match)
+    check_plugin_patch(ctx, patch)
     before = ctx.workspace.get(pid)
     after = await ctx.workspace.update(pid, patch, expected_etag=if_match)
     fields = [f for f in sorted(patch.model_fields_set) if getattr(before, f) != getattr(after, f)]
@@ -138,13 +149,16 @@ async def patch_project(
         ctx.index.invalidate(pid)  # the deprecated `mask` alias follows default_seg
     if fields:
         ctx.bus.publish(pid, "project.updated", {"fields": fields})
+    if {"display", "label_map"} & set(fields):
+        # thumbnails show the CT window and the label colours
+        await thumbnails.schedule_thumbnails(ctx.workspace, ctx.index, ctx.jobs, pid)
     detail = ctx.workspace.detail(pid)
     response.headers["ETag"] = detail.etag
     return detail
 
 
 @router.get("/packs", response_model=list[PackInfo])
-def list_packs() -> list[PackInfo]:
+def list_packs(ctx: Ctx) -> list[PackInfo]:
     return [
         PackInfo(
             pack_id=p.id,
@@ -155,8 +169,9 @@ def list_packs() -> list[PackInfo]:
             phase_vocabulary=list(p.phase_vocabulary),
             target_profile=p.target_profile,
             clinical_tables=[TableCreate.model_validate(t) for t in p.clinical_tables],
+            glossary=dict(p.glossary),
         )
-        for p in load_packs().values()
+        for p in ctx.plugins.packs.values()
     ]
 
 

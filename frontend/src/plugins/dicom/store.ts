@@ -15,6 +15,8 @@ interface ConvSettings {
   name: string
   /** Folder the new dataset folder is created in */
   destination: string
+  /** Optional SLURM CPU profile; empty runs in the app. */
+  compute_profile?: string
 }
 
 export interface Draft {
@@ -91,7 +93,7 @@ const draft = (source: string | null, pid: string | null): Draft => ({
   browse: source ? parent(source) : null,
   source,
   target: pid ? 'project' : 'dataset',
-  settings: { target_profile: 'generic', phase_analyzer: true, anonymize: 'none', name: defaultDatasetName(), destination: defaultDestination(source) },
+  settings: { target_profile: 'generic', phase_analyzer: true, anonymize: 'none', name: defaultDatasetName(), destination: defaultDestination(source), compute_profile: '' },
   allowMixedVersions: false,
   error: null,
   batchMode: false,

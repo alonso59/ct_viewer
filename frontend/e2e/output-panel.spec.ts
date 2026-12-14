@@ -5,14 +5,12 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test } from '@playwright/test'
 
-import { importedProject } from './helpers'
+import { importWhileOpen } from './helpers'
 
 test('Activity follows a job, filters by text, copies with a count and downloads a .log', async ({ page }) => {
   test.setTimeout(120_000)
-  const pid = await importedProject(`Output ${Date.now()}`)
-  await page.goto(`/p/${pid}`)
+  await importWhileOpen(page, `Output ${Date.now()}`) // indexing starts the full-hash job
   await expect(page.getByRole('tree', { name: 'Explorer' })).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('button', { name: /Compute full hashes/ }).click()
   const output = page.getByRole('tab', { name: 'Log', exact: true })
   const log = page.getByRole('log')
   // a starting job can move the bottom panel while it is being opened: retry until the log shows

@@ -32,5 +32,4 @@ test('the audit queries find their command first', () => {
   expect(rank('segmentation')[0]).toBe('viewer.segmentations')
   expect(rank('next segmentation set')[0]).toBe('viewer.nextSegSet')
   expect(rank('unreviewed')[0]).toBe('explorer.nextUnreviewed')
-  expect(rank('image')).toContain('view.show.image')
 })

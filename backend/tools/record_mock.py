@@ -65,7 +65,8 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
     call("POST", f"{P}/imports", {"preview_id": pv["preview_id"]})
     wait_jobs(c, pid)
 
-    # A stale settings write (412), a fresh one, a view link created and revoked
+    # The app reports the open; a stale settings write (412), a fresh one, a view link
+    call("POST", f"{P}/opened")
     etag = get(P)["etag"]
     call("PATCH", P, {"description": "stale"}, {"If-Match": '"stale"'}, ok=(412,))
     call("PATCH", P, {"description": "Synthetic demo dataset"}, {"If-Match": etag})
@@ -384,6 +385,7 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
     get(f"{P}/segmentations?removed=true")
     get(f"{P}/layers")
     get(f"{P}/curation/state")
+    get(f"{P}/curation/binding")
     get(f"{P}/curation/queue?format=json")
     get(f"{P}/curation/events", paged=True)
     get(f"{P}/phase/events?limit=500")
@@ -406,13 +408,17 @@ def scenario(rec: Recorder, data: Path, derived: Path) -> None:
             for it in scan["items"]:
                 get(f"{P}/items/{it['item_id']}")
     # Folder browser over the fixtures
-    call("POST", f"{API}/fs/list", {"path": None, "role": "source"})
+    call("POST", f"{API}/fs/list", {"path": None, "role": "source", "scope": "locations"})
     for sub in ("", "Dataset900", "Dataset900/nifti", "dicom"):
         call(
             "POST",
             f"{API}/fs/list",
-            {"path": str(data / sub) if sub else str(data), "role": "source"},
+            {"path": str(data / sub) if sub else str(data), "role": "source", "scope": "locations"},
         )
+    # Settings: storage, compute (no runner: nothing about a scheduler is known) and backups
+    get(f"{API}/storage")
+    get(f"{API}/compute")
+    get(f"{P}/backups")
 
 
 def main() -> None:

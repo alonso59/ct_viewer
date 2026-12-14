@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from app.core.fsio import iter_jsonl, read_json
-from app.curation import state as curation_state
-from app.labeling import state as labeling_state
+from app.review.curation import state as curation_state
+from app.review.labeling import state as labeling_state
 
 Level = Literal["item", "case", "scan"]
 

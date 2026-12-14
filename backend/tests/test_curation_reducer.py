@@ -8,10 +8,10 @@ from typing import Any
 
 from app.core.fsio import append_jsonl
 from app.core.ids import new_ulid
-from app.curation import state as st
 from app.curation import v2
-from app.curation.models import SEVERITY, CurationEvent
-from app.curation.reducer import Reduced
+from app.review.curation import state as st
+from app.review.curation.models import SEVERITY, CurationEvent
+from app.review.curation.reducer import Reduced
 
 C1, C2 = "case_00001", "case_00002"
 

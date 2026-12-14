@@ -9,9 +9,11 @@ file marks the unit done.
 from __future__ import annotations
 
 import json
+import multiprocessing
 import os
 import tempfile
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,7 @@ from app.radiomics import ibsi
 from app.radiomics.engine import get_engine
 
 PARTS = "parts"
+JOB_UNITS = "units.jsonl"  # a scheduler job's work units, in its job folder
 DIAG_META = b"radiomics.diagnostics"
 ITEM_COLS = ("case_id", "scan_idx", "scope", "side", "phase")
 FEATURE_SCHEMA = pa.schema(
@@ -108,6 +111,50 @@ def extract_unit(task: dict[str, Any]) -> dict[str, Any]:
             "elapsed_s": time.perf_counter() - t0,
         }
     return {**base, "ok": True, "n_features": table.num_rows, "elapsed_s": time.perf_counter() - t0}
+
+
+def run(job_dir: str) -> int:
+    """A whole run as one process tree: the units of `units.jsonl`, one progress line each."""
+    job = Path(job_dir)
+    with (job / JOB_UNITS).open(encoding="utf-8") as handle:
+        tasks = [json.loads(line) for line in handle if line.strip()]
+    counts = {"ok": 0, "failed": 0}
+    workers = max(1, int(os.environ.get("RW_CPU_WORKERS", "1")))
+    spawn = multiprocessing.get_context("spawn")
+    with (
+        (job / "progress.jsonl").open("a", encoding="utf-8") as progress,
+        ProcessPoolExecutor(max_workers=workers, mp_context=spawn) as pool,
+    ):
+        pending = (
+            [] if (job / "cancel").exists() else [pool.submit(extract_unit, task) for task in tasks]
+        )
+        for done in as_completed(pending):
+            if (job / "cancel").exists():
+                for future in pending:
+                    future.cancel()
+                break
+            res = done.result()
+            line = {
+                "t": "item",
+                "item_id": res["item_id"],
+                "label": res["label"],
+                "status": "ok" if res["ok"] else "failed",
+                "message": res.get("error"),
+            }
+            counts[line["status"]] += 1
+            progress.write(json.dumps(line) + "\n")
+            progress.flush()
+    result = job / "result.json"
+    status = (
+        "cancelled"
+        if (job / "cancel").exists()
+        else "completed_with_errors"
+        if counts["failed"]
+        else "completed"
+    )
+    result.with_suffix(".tmp").write_text(json.dumps({"status": status, "counts": counts}))
+    os.replace(result.with_suffix(".tmp"), result)
+    return 0
 
 
 def estimate_sample(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:

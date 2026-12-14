@@ -8,7 +8,7 @@ import { api, keys, useItem, useLabelCells, useLabelTables, type ItemRecord, typ
 import { openEditor, registry, useWorkbench, toastProblem } from '../../shell'
 import { requireReviewer, useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
-import { CellEditor } from './CellEditor'
+import { CellEditor } from '../../lib/CellEditor'
 import { display } from './model'
 import './labeling.css'
 

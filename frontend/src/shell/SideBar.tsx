@@ -2,7 +2,6 @@ import { Suspense, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useLayout } from '../state'
-import { Icon, codicon } from '../theme'
 import { registry } from './registry'
 import { Sash } from './Sash'
 
@@ -11,17 +10,27 @@ export function SideBar() {
   const visible = useLayout((s) => s.sidebarVisible)
   const width = useLayout((s) => s.sidebarWidth)
   const activeView = useLayout((s) => s.activeView)
-  const imageSectionOpen = useLayout((s) => s.imageSectionOpen)
   const start = useRef(width)
   const views = registry.views.filter((v) => registry.allowed(v))
   const view = views.find((v) => v.id === activeView) ?? views[0]
   if (!visible || !view) return null
   const { component: View, actions: Actions } = view
+  const siblings = view.group ? views.filter((v) => v.group === view.group) : []
   return (
     <>
       <aside className="sidebar" style={{ width }} aria-label={t(view.title)}>
         <div className="sidebar-header">
-          <span>{t(view.title)}</span>
+          {siblings.length > 1 ? (
+            <div className="sidebar-tabs" role="tablist" aria-label={t('shell.viewTabs')}>
+              {siblings.map((v) => (
+                <button key={v.id} type="button" role="tab" className="pill-tab" aria-selected={v.id === view.id} onClick={() => useLayout.getState().set({ activeView: v.id })}>
+                  {t(v.title)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span>{t(view.title)}</span>
+          )}
           <div className="sidebar-header-actions">{Actions ? <Suspense fallback={null}><Actions /></Suspense> : null}</div>
         </div>
         {/* views and their actions may load on first show, each without blanking the other */}
@@ -30,22 +39,6 @@ export function SideBar() {
             <View />
           </Suspense>
         </div>
-        {!view.hideImageSection && registry.imageSection.length > 0 ? (
-          <section className="sidebar-section" aria-label={t('view.image')}>
-            <button
-              type="button"
-              className="sidebar-section-toggle"
-              aria-expanded={imageSectionOpen}
-              onClick={() => useLayout.getState().toggle('imageSectionOpen')}
-            >
-              <Icon spec={codicon(imageSectionOpen ? 'chevron-down' : 'chevron-right')} />
-              {t('view.image')}
-            </button>
-            {imageSectionOpen
-              ? registry.imageSection.map(({ id, component: C }) => <C key={id} />)
-              : null}
-          </section>
-        ) : null}
       </aside>
       <Sash
         direction="v"

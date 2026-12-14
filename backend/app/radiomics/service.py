@@ -15,7 +15,7 @@ import math
 import os
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -42,6 +42,7 @@ from app.imaging import maskset, npy_convert
 from app.imaging.fingerprint import quick_fingerprint
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
+from app.jobs import provenance
 from app.jobs.manager import JobManager
 from app.jobs.runs import RunStore
 from app.jobs.types import JobInfo, JobSpec, WorkUnit
@@ -93,7 +94,6 @@ FEATURES = "features.parquet"
 DIAGNOSTICS = "diagnostics.parquet"
 FINISHED: Final = frozenset({"completed", "completed_with_errors"})
 SAMPLE_ITEMS: Final = 3
-CANCEL_WAIT_S: Final = 30.0
 MSG_NOTHING: Final = "Nothing to extract"
 HASH_RE = re.compile(r"^(?:sha256:)?([0-9a-f]{64})$")
 ID_COLS: Final = (
@@ -306,6 +306,17 @@ def _cell(v: Any) -> Cell:
     if v is None or isinstance(v, str | int | float):
         return v
     return str(v)
+
+
+MANIFEST = Path(__file__).with_name("task.json")
+TASK: dict[str, str] = json.loads(MANIFEST.read_text())
+
+
+def _identity() -> dict[str, Any]:
+    """This task's manifest and code digests and the release environment, recorded per attempt."""
+    return provenance.identity(
+        provenance.file_digest(MANIFEST), provenance.code_digest(MANIFEST.parent)
+    )
 
 
 class RadiomicsService:
@@ -710,7 +721,12 @@ class RadiomicsService:
         return self.workspace.project_dir(pid) / RADIOMICS / RUNS
 
     async def start(
-        self, pid: str, req: RunRequest, reviewer: str | None, origin: Origin | None = None
+        self,
+        pid: str,
+        req: RunRequest,
+        reviewer: str | None,
+        origin: Origin | None = None,
+        compute_profile: str | None = None,
     ) -> RunDetail:
         """Validate, select, snapshot, then one `radiomics` job."""
         who = reviewer_stamp.require(reviewer)
@@ -759,6 +775,7 @@ class RadiomicsService:
                 for i in items
             ],
             counts=RunCounts(items=len(items), skipped=len(skips)),
+            compute_profile=compute_profile,
         )
         async with self.locks(pid):
             (run_dir / worker.PARTS).mkdir(parents=True, exist_ok=True)
@@ -865,43 +882,78 @@ class RadiomicsService:
             self.runs.write(run_dir, rec)  # last: the folder is a run once its record exists
         return await self.get(pid, run_id)
 
-    async def _submit(self, pid: str, run_dir: Path, tasks: list[dict[str, Any]]) -> None:
+    async def _submit(
+        self,
+        pid: str,
+        run_dir: Path,
+        tasks: list[dict[str, Any]],
+        accepted: list[str] | None = None,
+    ) -> None:
         run_id = run_dir.name
 
         async def on_result(res: dict[str, Any]) -> None:
-            if res.get("ok"):
-                return
-            raw = str(res.get("error") or "extraction failed")
-            code = causes.explain(raw)
-            kind: Literal["failed", "skipped"] = "skipped" if code == "label_absent" else "failed"
-            row = _row(res["item_id"], int(res["label"]), kind, code, raw)
-            async with self.locks(pid):
-                append_jsonl(run_dir / ERRORS, [row.model_dump()])
-
-        async def on_finish(info: JobInfo) -> str | None:
-            async with self.locks(pid):
-                rec = self.runs.read(run_dir)
-                try:
-                    await self._finish(run_dir, rec, info)
-                except Exception as exc:
-                    log.exception("radiomics finish failed", extra={"run_id": run_id})
-                    rec.status, rec.error = "failed", f"{type(exc).__name__}: {exc}"
-                rec.started_at = rec.started_at or info.started_at
-                rec.finished_at = utc_now()
-                self.runs.write(run_dir, rec)
-            return run_id
+            if not res.get("ok"):
+                await self._record_failures(pid, run_dir, [res])
 
         spec = JobSpec(
             project_id=pid,
             kind="radiomics",
             units=[WorkUnit(worker.extract_unit, (t,)) for t in tasks],
             on_result=on_result,
-            on_finish=on_finish,
+            on_finish=self._on_finish(pid, run_dir),
             ref=run_id,
             job_id=new_ulid(),
         )
         await self.runs.submit(pid, run_dir, spec)
+        await self._record_attempt(pid, run_dir, str(spec.job_id), accepted)
         await self.runs.set_status(pid, run_dir, "running")
+
+    async def _record_attempt(
+        self, pid: str, run_dir: Path, job_id: str, accepted: list[str] | None
+    ) -> None:
+        async with self.locks(pid):
+            rec = self.runs.read(run_dir)
+            provenance.record_attempt(
+                run_dir,
+                task={"id": TASK["id"], "version": TASK["version"]},
+                settings_hash=rec.profile_hash,
+                seg_id=rec.selection.seg_id,
+                inputs=[i.model_dump(mode="json") for i in rec.inputs],
+                job_id=job_id,
+                attempt=provenance.attempts(run_dir) + 1,
+                current=_identity(),
+                exception=accepted,
+            )
+
+    async def _record_failures(
+        self, pid: str, run_dir: Path, results: Sequence[dict[str, Any]]
+    ) -> None:
+        rows = []
+        for res in results:
+            raw = str(res.get("error") or "extraction failed")
+            code = causes.explain(raw)
+            kind: Literal["failed", "skipped"] = "skipped" if code == "label_absent" else "failed"
+            rows.append(_row(res["item_id"], int(res["label"]), kind, code, raw))
+        async with self.locks(pid):
+            append_jsonl(run_dir / ERRORS, [row.model_dump() for row in rows])
+
+    def _on_finish(self, pid: str, run_dir: Path) -> Callable[[JobInfo], Awaitable[str | None]]:
+        async def on_finish(info: JobInfo) -> str | None:
+            async with self.locks(pid):
+                rec = self.runs.read(run_dir)
+                if rec.job_id != info.job_id:
+                    return run_dir.name
+                try:
+                    await self._finish(run_dir, rec, info)
+                except Exception as exc:
+                    log.exception("radiomics finish failed", extra={"run_id": run_dir.name})
+                    rec.status, rec.error = "failed", f"{type(exc).__name__}: {exc}"
+                rec.started_at = rec.started_at or info.started_at
+                rec.finished_at = utc_now()
+                self.runs.write(run_dir, rec)
+            return run_dir.name
+
+        return on_finish
 
     async def _finish(self, run_dir: Path, rec: RunRecord, info: JobInfo) -> None:
         errors = [RunError.model_validate(r) for r in read_jsonl(run_dir / ERRORS)]
@@ -949,13 +1001,22 @@ class RadiomicsService:
 
     async def cancel(self, pid: str, rid: str) -> RunDetail:
         """Cancel the run's job; idempotent for finished runs."""
-        await self.runs.cancel(pid, self.runs.run_dir(pid, rid), CANCEL_WAIT_S)
+        await self.runs.cancel(pid, self.runs.run_dir(pid, rid))
         return await self.get(pid, rid)
 
-    async def resume(self, pid: str, rid: str) -> RunDetail:
-        """Re-run units without a part file; failures are retried."""
+    async def resume(self, pid: str, rid: str, *, accept_changes: bool = False) -> RunDetail:
+        """Re-run units without a part file; failures are retried. Refused when the task code,
+        manifest or app release changed since the last attempt, unless `accept_changes`, which
+        records the exception with the run."""
         run_dir = self.runs.run_dir(pid, rid)
         rec = await self.runs.resumable(pid, run_dir)
+        changes = provenance.drift(run_dir, _identity(), "")
+        if changes and not accept_changes:
+            raise JobConflict(
+                f"Cannot resume: {'; '.join(changes)} since the last attempt. Start a new run, "
+                "or resume accepting the changes; the exception is recorded with the run.",
+                actions=["accept_changes"],
+            )
         eng = self.engine()
         if eng.name != rec.engine.name or eng.version != rec.engine.version:
             raise FormatVersionUnsupported(
@@ -967,18 +1028,24 @@ class RadiomicsService:
             raise JobConflict(f"A radiomics run is already active: {cur.job_id}")
         units = read_jsonl(run_dir / UNITS)
         remaining = [u for u in units if not worker.part_path(run_dir, u["key"]).is_file()]
+        retried = {u["key"] for u in remaining}
         tasks, pre = await self.tasks(
             pid, run_dir, rid, remaining, rec.settings, eng.name, check_fp=True
         )
         async with self.locks(pid):
-            kept = [r for r in read_jsonl(run_dir / ERRORS) if r.get("kind") == "skipped"]
+            kept = [
+                r
+                for r in read_jsonl(run_dir / ERRORS)
+                if r.get("kind") == "skipped"
+                and worker.unit_key(r["item_id"], r["label"]) not in retried
+            ]
             write_jsonl_atomic(run_dir / ERRORS, [*kept, *(e.model_dump() for e in pre)])
             (run_dir / FEATURES).unlink(missing_ok=True)
             (run_dir / DIAGNOSTICS).unlink(missing_ok=True)
             rec = self.runs.read(run_dir)
             rec.status, rec.finished_at, rec.error = "queued", None, None
             self.runs.write(run_dir, rec)
-        await self._submit(pid, run_dir, tasks)
+        await self._submit(pid, run_dir, tasks, changes or None)
         return await self.get(pid, rid)
 
     def features(self, pid: str, rid: str, item_id: str | None, shape: str) -> pa.Table:

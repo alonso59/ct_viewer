@@ -7,7 +7,11 @@ import type { paths } from './schema'
 import { viewPath } from './view'
 import { filterByItems, type Api, type CaseFilter, type ConnectionState } from './surface'
 import type {
+  BackupState,
   BundleImportResult,
+  ComputeState,
+  LocationTest,
+  StorageState,
   CurationEvent,
   CurationStateRow,
   DerivedDef,
@@ -87,7 +91,7 @@ function normalizeCase(c: RawCase): CaseSummary {
     phases: [],
     last_reviewed_at: null,
     ...c,
-    curation_status: (c.curation_status ?? 'not_reviewed') as CaseSummary['curation_status'],
+    curation_status: c.curation_status ?? 'not_reviewed',
     variables: c.variables ?? {},
     thumb_item_id: c.thumb_item_id ?? null,
     excluded: c.excluded ?? false,
@@ -123,6 +127,9 @@ const normalizeProject = (p: Schemas['ProjectDetail']): Project => ({
   dataset_root: null,
   path_roots: [],
   phase_vocabulary: [],
+  plugin_settings: {},
+  disabled_plugins: [],
+  phases_in_use: [],
   phase_priority: [],
   segmentations: [],
   annotation_sources: {},
@@ -250,7 +257,7 @@ const normalizeEvent = (e: Schemas['CurationEvent']): CurationEvent => ({
   add_to_queue: e.add_to_queue ?? false,
   source: e.source ?? 'ui',
   seg_id: e.seg_id ?? null,
-  context: (e.context ?? {}) as CurationEvent['context'],
+  context: e.context ?? {},
 })
 
 type Cell = string | number | null | undefined
@@ -286,7 +293,7 @@ function featureRows(t: Schemas['FeaturesTable']): FeatureRow[] {
 }
 
 // One EventSource per project, shared by all subscribers
-const EVENT_TYPES: ServerEvent['event'][] = ['curation.appended', 'phase.appended', 'labeling.appended', 'job.progress', 'job.finished', 'job.status', 'index.rebuilt', 'project.updated', 'reset']
+const EVENT_TYPES: ServerEvent['event'][] = ['curation.appended', 'comments.appended', 'assignments.appended', 'phase.appended', 'labeling.appended', 'job.progress', 'job.finished', 'job.status', 'index.rebuilt', 'project.updated', 'reset']
 interface Stream {
   es: EventSource
   listeners: Set<(e: ServerEvent) => void>
@@ -307,11 +314,14 @@ function openStream(pid: string): Stream {
     for (const l of s.listeners) l(e)
   }
   let dropped = false
+  let opened = false
   es.onopen = () => {
     setState('live')
     // Events published while we were away may be beyond the server's replay buffer
     // (or lost with a restart), so a reopen after an error refetches the project
     if (dropped) emit({ event: 'reset', data: {} })
+    else if (!opened) emit({ event: 'opened', data: { at: Date.now() } })
+    opened = true
     dropped = false
   }
   es.onerror = () => {
@@ -400,6 +410,9 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     },
     archiveProject: async (pid) => (await unwrap(client.POST('/api/v1/projects/{pid}/archive', { params: { path: { pid } } }))) as ProjectSummary,
     unarchiveProject: async (pid) => normalizeProject(await unwrap(client.POST('/api/v1/projects/{pid}/unarchive', { params: { path: { pid } } }))),
+    async projectOpened(pid) {
+      await unwrap(client.POST('/api/v1/projects/{pid}/opened', { params: { path: { pid } } }))
+    },
     getProject: async (pid) => normalizeProject(await unwrap(client.GET('/api/v1/projects/{pid}', { params: { path: { pid } } }))),
     openDataset: async (dataset_root) => (await unwrap(client.POST('/api/v1/projects/open', { body: { dataset_root } }))).map(normalizeProject),
     createProject({ name, description = '', default_modality = 'CT', dataset_root }) {
@@ -432,11 +445,28 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
       return send<BundleImportResult>('POST', '/projects/import-bundle', fd)
     },
 
-    fsList: (path, role = 'source') =>
+    fsList: (path, role = 'source', scope = 'locations') =>
       // a POST: browsed folders (often patient names) stay out of URLs and access logs
-      unwrap(client.POST('/api/v1/fs/list', { body: { path: path || null, role } })).then(normalizeFs),
+      unwrap(client.POST('/api/v1/fs/list', { body: { path: path || null, role, scope } })).then(normalizeFs),
+    // the server serializes every default, so the domain types make those fields required
+    getCompute: async () => (await unwrap(client.GET('/api/v1/compute'))) as ComputeState,
+    putComputeProfile: async (id, body) => (await unwrap(client.PUT('/api/v1/compute/profiles/{profile_id}', { params: { path: { profile_id: id } }, body }))) as ComputeState,
+    deleteComputeProfile: async (id) => (await unwrap(client.DELETE('/api/v1/compute/profiles/{profile_id}', { params: { path: { profile_id: id } } }))) as ComputeState,
+    checkCompute: () => unwrap(client.POST('/api/v1/compute/check')),
+    getStorage: async () => (await unwrap(client.GET('/api/v1/storage'))) as StorageState,
+    registerLocation: async (body) => (await unwrap(client.POST('/api/v1/storage/locations', { body }))) as StorageState,
+    removeLocation: async (id) => (await unwrap(client.DELETE('/api/v1/storage/locations/{location_id}', { params: { path: { location_id: id } } }))) as StorageState,
+    testLocation: async (id) => (await unwrap(client.POST('/api/v1/storage/locations/{location_id}/test', { params: { path: { location_id: id } } }))) as LocationTest,
+    setDefaultLocation: async (id) => (await unwrap(client.PUT('/api/v1/storage/default', { body: { location_id: id } }))) as StorageState,
+    listBackups: async (pid) => (await unwrap(client.GET('/api/v1/projects/{pid}/backups', { params: { path: { pid } } }))) as BackupState,
+    createBackup: (pid) => unwrap(client.POST('/api/v1/projects/{pid}/backups', { params: { path: { pid } } })),
+    backupUrl: (pid, name) => `${V1}/projects/${enc(pid)}/backups/${enc(name)}`,
+    async deleteBackup(pid, name) {
+      await send('DELETE', `/projects/${enc(pid)}/backups/${enc(name)}`)
+    },
     openDicomTags: (sid, n) => unwrap(client.GET('/api/v1/open/{sid}/items/{n}/dicom-tags', { params: { path: { sid, n } } })),
     openPath: (path) => unwrap(client.POST('/api/v1/open', { body: { path } })),
+    openSample: () => unwrap(client.POST('/api/v1/open/sample')),
     openSourceOperation: (oid) => unwrap(client.POST('/api/v1/source-operations/{oid}/open', { params: { path: { oid } } })),
     getOpen: (sid, item) => unwrap(client.GET('/api/v1/open/{sid}', { params: { path: { sid }, query: { item } } })),
     openItems: (sid, options) => unwrap(client.GET('/api/v1/open/{sid}/items', { params: { path: { sid }, query: { ...options, kind: 'image' } } })),
@@ -538,9 +568,10 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     },
     thumbnailUrl: (pid, iid) => viewPath(`${V1}/projects/${enc(pid)}/items/${enc(iid)}/thumbnail`),
 
-    async listEvents(pid, f = {}) {
+    async listEvents(pid, f = {}, reviewer) {
+      const header = reviewer ? reviewerHeader(reviewer) : {}
       const out = (
-        await allPages((cursor) => unwrap(client.GET('/api/v1/projects/{pid}/curation/events', { params: { path: { pid }, query: { ...f, limit: PAGE, cursor } } })))
+        await allPages((cursor) => unwrap(client.GET('/api/v1/projects/{pid}/curation/events', { params: { path: { pid }, query: { ...f, limit: PAGE, cursor }, header } })))
       ).map(normalizeEvent)
       // The server pages in append order; the history shows newest first
       return out.sort((a, b) => b.at.localeCompare(a.at) || b.event_id.localeCompare(a.event_id))
@@ -564,7 +595,19 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
           }),
         ),
       ),
-    curationState: async (pid) => stateRows(await unwrap(client.GET('/api/v1/projects/{pid}/curation/state', { params: { path: { pid } } }))),
+    threads: async (pid, caseId, reviewer) =>
+      unwrap(client.GET('/api/v1/projects/{pid}/curation/threads', { params: { path: { pid }, query: { case_id: caseId }, header: reviewer ? { 'x-reviewer': reviewer } : {} } })),
+    addComment: async (pid, body, reviewer) =>
+      unwrap(client.POST('/api/v1/projects/{pid}/curation/comments', { params: { path: { pid }, header: { 'x-reviewer': reviewer } }, body })),
+    async setThreadState(pid, commentId, kind, reviewer) {
+      await unwrap(client.POST('/api/v1/projects/{pid}/curation/threads/{comment_id}/state', { params: { path: { pid, comment_id: commentId }, header: { 'x-reviewer': reviewer } }, body: { kind } }))
+    },
+    assignments: async (pid) => unwrap(client.GET('/api/v1/projects/{pid}/curation/assignments', { params: { path: { pid } } })),
+    assign: async (pid, body, by) => unwrap(client.POST('/api/v1/projects/{pid}/curation/assignments', { params: { path: { pid }, header: { 'x-reviewer': by } }, body })),
+    agreement: async (pid, reviewers) =>
+      unwrap(client.GET('/api/v1/projects/{pid}/curation/agreement', { params: { path: { pid }, query: reviewers.length ? { reviewers: [...reviewers] } : {} } })),
+    curationState: async (pid, reviewer) => stateRows(await unwrap(client.GET('/api/v1/projects/{pid}/curation/state', { params: { path: { pid }, header: reviewer ? reviewerHeader(reviewer) : {} } }))),
+    curationBinding: async (pid) => unwrap(client.GET('/api/v1/projects/{pid}/curation/binding', { params: { path: { pid } } })),
     queue: async (pid) =>
       ((await unwrap(client.GET('/api/v1/projects/{pid}/curation/queue', { params: { path: { pid }, query: { format: 'json' } } }))) as Schemas['QueueRow'][]).map((r) => ({
         scope: null,
@@ -611,7 +654,7 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
       const r = await unwrap(
         client.POST('/api/v1/projects/{pid}/task-runs', {
           params: { path: { pid }, header: { 'X-Reviewer': reviewer } },
-          body: { task_id: RADIOMICS_TASK, name: body.name, settings: body.settings, selection: body.selection },
+          body: { task_id: RADIOMICS_TASK, name: body.name, settings: body.compute_profile ? { ...body.settings, compute_profile: body.compute_profile } : body.settings, selection: body.selection },
         }),
       )
       return radiomicsRun(pid, r.run_id)
@@ -624,8 +667,8 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
           body: { run_ids: runIds, name },
         }),
       ),
-    async resumeRun(pid, rid) {
-      await unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } } }))
+    async resumeRun(pid, rid, acceptChanges = false) {
+      await unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } }, body: { accept_changes: acceptChanges } }))
       return radiomicsRun(pid, rid)
     },
     runFeatures: async (pid, rid, itemId) =>
@@ -782,9 +825,9 @@ export function createHttpApi(doFetch: FetchFn, base = BASE): Api {
     cancelTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/cancel', { params: { path: { pid, rid } }, body })),
     pauseTaskRun: (pid, rid) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/pause', { params: { path: { pid, rid } } })),
     archiveTaskRun: (pid, rid) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/archive', { params: { path: { pid, rid } } })),
-    resumeTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } }, body })),
+    resumeTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/resume', { params: { path: { pid, rid } }, body: { accept_changes: false, ...body } })),
     registerConvertedRun: (pid, rid) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/register-converted', { params: { path: { pid, rid } } })),
-    retryFailedTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/retry-failed', { params: { path: { pid, rid } }, body })),
+    retryFailedTaskRun: (pid, rid, body) => unwrap(client.POST('/api/v1/projects/{pid}/task-runs/{rid}/retry-failed', { params: { path: { pid, rid } }, body: { accept_changes: false, ...body } })),
     taskRunOutputs: (pid, rid) => unwrap(client.GET('/api/v1/projects/{pid}/task-runs/{rid}/outputs', { params: { path: { pid, rid } } })),
 
     setAnnotationSource: (pid, field, run_id) =>

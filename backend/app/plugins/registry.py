@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.plugins.models import InvalidPlugin, PluginInfo, PluginManifest, PluginStatus
+from app.projects.presets import Pack, parse_pack
 
 
 def parse_plugin(path: Path) -> PluginManifest:
@@ -37,6 +38,7 @@ def parse_plugin(path: Path) -> PluginManifest:
 class PluginRegistry:
     plugins: dict[str, PluginManifest] = field(default_factory=dict)
     invalid: list[InvalidPlugin] = field(default_factory=list)
+    packs: dict[str, Pack] = field(default_factory=dict)  # study packs of the loaded plugins
 
     def load(self, root: Path) -> None:
         for p in sorted(root.glob("*/plugin.json")) if root.is_dir() else []:
@@ -56,6 +58,19 @@ class PluginRegistry:
                 self.invalid.append(
                     InvalidPlugin(path=m.id, error=f"requires unknown plugins: {missing}")
                 )
+        for m in self.plugins.values():
+            if m.contributes.packs:
+                self._load_pack(root / m.id / "pack.json", m)
+
+    def _load_pack(self, path: Path, m: PluginManifest) -> None:
+        try:
+            pack = parse_pack(json.loads(path.read_text(encoding="utf-8")), m.id)
+            if pack.id not in m.contributes.packs:
+                raise ValueError(f"pack {pack.id!r} is not listed in contributes.packs")
+        except (OSError, ValueError) as exc:
+            self.invalid.append(InvalidPlugin(path=str(path), error=str(exc)))
+            return
+        self.packs[pack.id] = pack
 
     def task_owner(self) -> dict[str, str]:
         """Task id → owning plugin id."""

@@ -234,3 +234,17 @@ def test_no_lesions_writes_the_files_but_no_table(tmp_path: Path) -> None:
     out, tables = finish(tmp_path, [catalog_row("b.01.complete.-", "L", [], "h.json")])
     assert json.loads((out / "sampling_profile.json").read_text())["num_lesions"] == 0
     assert (out / "lesion_catalog.jsonl").read_text() == "" and tables == []
+
+
+def test_outputs_do_not_depend_on_worker_completion_order(tmp_path: Path) -> None:
+    """R08-M05: the catalog is appended as workers finish; the files and the table are not."""
+    rows = [
+        catalog_row("a.01.complete.-", "L", [lesion(2000.0)], "h.json"),
+        catalog_row("b.01.complete.-", "R", [lesion(9000.0), lesion(300.0, n=2)], "h.json"),
+        catalog_row("c.01.complete.-", "L", [lesion(50.0)], "h.json"),
+    ]
+    first, first_tables = finish(tmp_path / "one", rows)
+    second, second_tables = finish(tmp_path / "two", rows[::-1])
+    for f in ("lesion_catalog.jsonl", "sampling_profile.json", "dataset_fingerprint.json"):
+        assert (first / f).read_bytes() == (second / f).read_bytes(), f
+    assert first_tables[0][1].read_bytes() == second_tables[0][1].read_bytes()

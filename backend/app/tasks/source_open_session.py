@@ -14,7 +14,6 @@ from app.core.fsio import atomic_write_json, read_json
 from app.core.ids import utc_now
 from app.sources import open as open_mode
 from app.sources.open_service import RETRY as OPEN_ACTIONS
-from app.tasks.source_inventory import SourceInventory
 from app.tasks.source_open import dependency_stat, reader_identity, validate_prepared_open
 from app.tasks.source_queries import require_inventory
 
@@ -96,6 +95,8 @@ def _load_open_session(
     try:
         if not database.is_file():
             raise JobConflict("Prepared Open inventory is missing")
+        from app.tasks.source_inventory import SourceInventory
+
         with SourceInventory(database, Path(record.source)) as inventory:
             validate_prepared_open(inventory, record.summary["generation"], prepared)
     except (OSError, sqlite3.Error, JobConflict, KeyError, ValueError) as exc:

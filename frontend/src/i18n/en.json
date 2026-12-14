@@ -97,7 +97,9 @@
       "orbitUp": "Rotate the 3D view up",
       "orbitDown": "Rotate the 3D view down",
       "measurePoint": "Place a measurement point at the crosshair"
-    }
+    },
+    "storage": "Storage",
+    "compute": "Compute"
   },
   "shell": {
     "activityBar": "Activity bar",
@@ -107,6 +109,7 @@
     "dismiss": "Dismiss",
     "goToCase": "Go to case…",
     "inspector": "Inspector",
+    "viewTabs": "Views of this group",
     "maximizePanel": "Maximize panel",
     "menus": "Application menu",
     "panel": "Panel",
@@ -115,7 +118,7 @@
     "shareLinkCopied": "Share link copied: {{url}}",
     "statusBar": "Status bar",
     "toolbar": "Tool bar",
-    "unknownEditor": "No editor for “{{type}}”",
+    "unknownEditor": "This tab needs “{{type}}”, whose plugin is not available on this server. The tab stays and works again once the plugin is back.",
     "shareLinkManual": "Copy this link: {{url}}",
     "share": "Share",
     "copyEditLink": "Copy edit link",
@@ -153,7 +156,6 @@
     "curation": "Curation",
     "dashboards": "Dashboards",
     "history": "History",
-    "image": "Image",
     "labels": "Labels",
     "project": "Explorer",
     "radiomics": "Radiomics",
@@ -161,7 +163,13 @@
     "variables": "Variables",
     "tasks": "Tasks",
     "library": "Plugin Library",
-    "labeling": "Labeling"
+    "labeling": "Labeling",
+    "group": {
+      "explorer": "Explorer",
+      "review": "Review",
+      "data": "Data",
+      "results": "Results"
+    }
   },
   "panel": {
     "history": "History",
@@ -176,6 +184,9 @@
     "layers": "Layers",
     "labels": "Labels · this case / scan",
     "window": "Window / level",
+    "info": "Info",
+    "comments": "Comments",
+    "agreement": "Reviewer agreement",
     "needsViewer": "Open a case or a file to use these controls."
   },
   "status": {
@@ -322,6 +333,8 @@
     "openPath": "Open file or folder…",
     "sourceOperations": "Show recent work…",
     "openPathHelp": "View NIfTI, NumPy or DICOM without creating a project",
+    "openSample": "Open the sample CT",
+    "openSampleHelp": "A synthetic CT with kidneys and a lesion, to try the viewer",
     "convertDicom": "Convert DICOM…",
     "convertDicomHelp": "DICOM folder → NIfTI dataset with metadata, no project needed",
     "archived": "Archived projects",
@@ -332,7 +345,10 @@
     "datasetOpen": "View without a project",
     "datasetCreate": "Create project",
     "viewFiles": "View files",
-    "projects": "Projects"
+    "projects": "Projects",
+    "setup": "Setup",
+    "storageHelp": "Choose the folders you work in; workspace expiry on a cluster",
+    "computeHelp": "Compute profiles for a scheduler; check the queue"
   },
   "projects": {
     "alias": "Alias",
@@ -341,7 +357,7 @@
     "home": "Workspace home",
     "meta": "{{cases}} cases · opened {{ago}}",
     "name": "Project name",
-    "namePlaceholder": "e.g. ccRCC Dataset820",
+    "namePlaceholder": "e.g. Dataset820",
     "newHelp": "The project folder holds curation, radiomics and exports. Source data stays read-only.",
     "newPath": "New root path",
     "newPathPlaceholder": "/data/Dataset820",
@@ -394,7 +410,9 @@
     "switchNamed": "Project {{name}}: switch project",
     "unavailable": "Project unavailable",
     "casesShort_one": "{{count}} case",
-    "casesShort_other": "{{count}} cases"
+    "casesShort_other": "{{count}} cases",
+    "storageUnavailable": "Storage unavailable",
+    "storageUnavailableHelp": "The project's folder cannot be reached (an expired workspace or a missing mount). The project stays listed; nothing was deleted."
   },
   "welcome": {
     "commands": "Show all commands",
@@ -437,6 +455,7 @@
     "truncated": "Listing truncated",
     "allowedDerived": "Only output folders shared with the app are listed.",
     "filter": "Filter this folder",
+    "pathField": "Folder path: paste or type one and press Enter",
     "noMatch": "Nothing here matches “{{text}}”",
     "allRoots": "All shared folders",
     "noRootsAdmin": "An administrator lists them in ALLOWED_DATA_ROOTS on the server."
@@ -566,6 +585,8 @@
     "screenshot": "Screenshot (PNG)",
     "side": "Side",
     "sliceOf": "{{index}} · {{total}}",
+    "markAt": "Pinned comment on slice {{slice}}",
+    "sliceMm": "{{index}} · {{mm}} mm",
     "tool": {
       "pan": "Move / pan",
       "window": "Window / level (drag)",
@@ -664,7 +685,7 @@
   },
   "labels": {
     "color": "{{name}} color",
-    "defaultsNote": "Seeded with the ccRCC defaults. Changes apply to everyone on this project.",
+    "defaultsNote": "Seeded from the project's study pack, or named after the mask values when none applies. Changes apply to everyone on this project.",
     "help": "Label map for this project. Keys 1–9 toggle visibility in the viewer.",
     "conflict": "The label map was changed by someone else. Reload it and apply your edits again, or discard them.",
     "discard": "Discard my edits",
@@ -674,6 +695,31 @@
     "value": "Label value in the mask",
     "visible": "Show {{name}}"
   },
+  "browser": {
+    "title": "Data browser",
+    "open": "Open the data browser",
+    "subjects": "Subjects",
+    "studies": "Studies",
+    "seriesList": "Series",
+    "subject": "Subject",
+    "cases": "Cases",
+    "review": "Review",
+    "case": "Case",
+    "study": "Study",
+    "series": "Series",
+    "scan": "Scan",
+    "phase": "Phase",
+    "slices": "Slices",
+    "spacing": "Spacing (mm)",
+    "masks": "Masks",
+    "warnings": "Warnings",
+    "day": "Day {{day}}",
+    "exam": "Exam",
+    "allScans": "All scans",
+    "pick": "Select scan {{scan}}",
+    "toExplorer_one": "Select {{count}} scan in the Explorer",
+    "toExplorer_other": "Select {{count}} scans in the Explorer"
+  },
   "cohort": {
     "open": "Open Cohort",
     "showCase": "Show in Cohort"
@@ -682,6 +728,7 @@
     "addToQueue": "Add to correction queue",
     "clearDraft": "Clear curation draft",
     "openQueue": "Open correction queue",
+    "showForm": "Show the decision form",
     "saveFailedDetail": "Could not save: {{detail}}",
     "saved": "{{status}} · {{target}} · {{id}}",
     "target": {
@@ -768,7 +815,7 @@
     "showTask": "Show task",
     "stale": "The live connection is down: progress refreshes every few seconds and may lag.",
     "cancel": "Cancel job",
-    "cancelNamed": "Cancel {{name}}"
+    "cancelNamed": "Cancel job: {{name}}"
   },
   "output": {
     "activity": "Activity",
@@ -830,7 +877,9 @@
     "pressKeysFor": "Press keys for {{command}}",
     "keyConflict": "{{keys}} is already used by {{command}}. Replace takes it from there.",
     "replaceKey": "Replace",
-    "resetMockConfirm": "Reset the prototype's tabs and layout? The page reloads."
+    "resetMockConfirm": "Reset the prototype's tabs and layout? The page reloads.",
+    "setup": "Workspace setup",
+    "setupHelp": "Where projects and data live, and what a scheduler is asked for. The same for a workstation and a cluster."
   },
   "design": {
     "open": "Open design reference",
@@ -867,6 +916,7 @@
     "errorCode": "HTTP {{status}} · {{code}}",
     "noWebgl": "This viewer needs WebGL2, which this browser does not provide.",
     "slice": "Slice {{index}} of {{total}}",
+    "sliceGo": "Slice number (1 to {{total}})",
     "linkZoom": "Link zoom across views",
     "unloaded": "Unloaded to save memory; it reloads when the tab is shown",
     "render": {
@@ -1003,6 +1053,7 @@
     "offlineDetail": "The app could not contact its server. Check that it is running, then try again."
   },
   "problemAction": {
+    "accept_changes": "Resume with the changes (recorded with the run)",
     "import_as": "Import as {{arg}}",
     "open": "View without a project",
     "choose_another_path": "Choose another file or folder",
@@ -1070,7 +1121,9 @@
     "labeling": "labeling",
     "phase": "phase",
     "focus": "focus",
-    "hu": "HU value"
+    "hu": "HU value",
+    "storage": "storage folder workspace location backup",
+    "compute": "compute scheduler slurm gpu partition account profile queue"
   },
   "about": {
     "statusTip": "Radiology Workbench {{version}} · Research use only"
@@ -1171,6 +1224,7 @@
     "datasetFolder": "Choose a dataset folder",
     "noFile": "Select a file first",
     "chooseFileOrFolder": "Choose a file or folder",
+    "pathNotOpened": "This path could not be opened",
     "fileError": "This file could not be read",
     "npyAdd": "NumPy files are added as NIfTI: save as NIfTI first",
     "axisOrder": "Choose the axis order first",
@@ -1196,5 +1250,19 @@
     "error": "Error",
     "warning": "Warning",
     "info": "Info"
+  },
+  "sched": {
+    "state": "Scheduler: {{state}}",
+    "reason": "{{reason}}",
+    "job": "job {{id}}",
+    "node": "node {{node}}",
+    "time": "{{elapsed}} of {{limit}}",
+    "profile": "profile {{name}}",
+    "accounting": "Accounting: {{state}} · {{elapsed}} · exit {{code}}",
+    "efficiency": "Efficiency report"
+  },
+  "session": {
+    "ended": "Your session for this app job has ended. Sign in again with the session code.",
+    "signIn": "Sign in"
   }
 }

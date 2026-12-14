@@ -34,7 +34,7 @@ export const plugin: FrontendPlugin = {
     registry.command({ id: 'sources.openBackground', writes: true, title: 'home.sourceOperations', scope: ['home', 'open', 'project'], menu: false, run: (id) => { const state = useConverter.getState(); if (id) state.attach(id, false, true); else if (state.operationId) state.attach(state.operationId); else openConverter() } })
     registry.command({ id: 'sources.minimizeBackground', writes: true, title: 'home.sourceOperations', scope: ['home', 'open', 'project'], menu: false, run: (id) => { if (id) useConverter.getState().attach(id, true) } })
     registry.command({ id: 'sources.dismissBackground', writes: true, title: 'home.sourceOperations', scope: ['home', 'open', 'project'], menu: false, run: () => useConverter.getState().close() })
-    registry.command({ id: 'tasks.convertDicom', writes: true, title: 'cmd.convertDicom', category: 'cat.tasks', scope: ['home', 'open', 'project'], menuGroup: 1, run: (source) => openConverter(source) })
+    registry.command({ id: 'tasks.convertDicom', task: 'dicom.convert', writes: true, title: 'cmd.convertDicom', category: 'cat.tasks', scope: ['home', 'open', 'project'], menuGroup: 1, run: (source) => openConverter(source) })
   },
   open: () => openConverter(),
 }

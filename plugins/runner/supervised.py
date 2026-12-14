@@ -69,6 +69,10 @@ class Supervisor:
         )
         self.record: dict[str, Any] | None = None
         self.last_error = ""
+        self.session_bus: dict[str, Any] | None = None  # None: not checked (no user-service attempts)
+        # The job whose admission passed: a job waiting for GPUs is not re-hashed on every poll.
+        # The task verifies its identity again at launch.
+        self.admitted: tuple[str, int] | None = None
 
     def diagnostics(self, *, verify_host: bool = False) -> dict[str, Any]:
         report = self.verify() if verify_host else {"ready": False, "blockers": ["effective_checks_not_run"]}
@@ -104,11 +108,16 @@ class Supervisor:
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return {"at": utc_now(), "devices": [], "error": "GPU inventory unavailable"}
 
+    def scheduler_snapshot(self) -> dict[str, Any] | None:
+        """Only a scheduler backend has one."""
+        return None
+
     def verify(self) -> dict[str, Any]:
         from plugins.runner.probe import run_probe
 
         self.verify_allocation_policy()
         report = run_probe(unprivileged=True)
+        self.session_bus = report.get("session_bus")
         if not report["ready"]:
             raise ValueError("unprivileged containment failed: " + ", ".join(report.get("blockers", [])))
         self.recover()
@@ -180,11 +189,84 @@ class Supervisor:
         spec: dict[str, Any],
         selected: list[str],
     ) -> dict[str, Any]:
-        output = Path(spec["output_dir"]).resolve()
-        if not within(output, self.config["derived_roots"]):
+        # A task without volume outputs writes only its job folder.
+        output = Path(spec["output_dir"]).resolve() if spec.get("output_dir") else job
+        workspace_output = False
+        if manifest.get("id") == "dicom.convert" and spec.get("workspace") is True:
+            run_id = spec.get("run_id", "")
+            if not isinstance(run_id, str) or len(run_id) != 26 or not run_id.isalnum():
+                raise ValueError("invalid workspace conversion identity")
+            record_path = self.workspace / "plugins/dicom/runs" / run_id / "run.json"
+            if record_path.resolve() != record_path:
+                raise ValueError("workspace conversion record must be canonical")
+            record = json.loads(record_path.read_text())
+            source = Path((spec.get("source") or {}).get("path", ""))
+            workspace_output = bool(
+                record.get("run_id") == run_id
+                and record.get("task", {}).get("id") == "dicom.convert"
+                and record.get("job_id") == job.name
+                and record.get("dataset_dir") == str(output)
+                and record.get("source") == str(source)
+                and Path(spec.get("output_dir", "")) == output
+                and Path(spec.get("dataset_dir", "")) == output
+                and within(output, [*self.config["source_roots"], *self.config["derived_roots"]])
+                and not overlaps(output, source)
+            )
+            if not workspace_output:
+                raise ValueError("workspace conversion destination does not match its run")
+        if output != job and not workspace_output and not within(output, self.config["derived_roots"]):
             raise ValueError("output is outside approved derived roots")
         sources = [Path(item["image"]["path"]).resolve() for item in spec.get("items", []) if item.get("image")]
-        if any(not within(path, self.config["source_roots"]) or not path.is_file() for path in sources):
+        dicom = manifest.get("id") == "dicom.convert"
+        if dicom:
+            source = Path((spec.get("source") or {}).get("path", ""))
+            if not source.is_absolute() or source.resolve() != source:
+                raise ValueError("DICOM source must be canonical")
+            sources.append(source)
+            dataset_output = Path(spec.get("dataset_dir", ""))
+            if (
+                not dataset_output.is_absolute()
+                or dataset_output.resolve() != dataset_output
+                or not (workspace_output or within(dataset_output, self.config["derived_roots"]))
+            ):
+                raise ValueError("DICOM dataset is outside approved derived roots")
+            if any(overlaps(dataset_output, path) for path in sources):
+                raise ValueError("DICOM input/dataset overlap")
+        radiomics = manifest.get("id") == "radiomics.pyradiomics"
+        read_roots = list(self.config["source_roots"])
+        if radiomics:
+            sources.extend(
+                Path(mask["path"]).resolve()
+                for item in spec.get("items", [])
+                for mask in item.get("masks", {}).values()
+            )
+            project = spec.get("project_id", "")
+            if not isinstance(project, str) or len(project) != 26 or not project.isalnum():
+                raise ValueError("invalid radiomics project identity")
+            read_roots.extend(self.config["derived_roots"])
+            caches = [
+                self.workspace / "projects" / project / "cache",
+                *(
+                    Path(root) / ".workbench/projects" / project / "cache"
+                    for root in self.config.get("managed_datasets", [])
+                ),
+            ]
+            if any(path.resolve() != path for path in caches):
+                raise ValueError("radiomics cache roots must be canonical")
+            read_roots.extend(map(str, caches))
+            units = (job / "units.jsonl").read_text().splitlines()
+            declared = {
+                (str(item["image"]["path"]), str(item["masks"]["selected"]["path"])) for item in spec.get("items", [])
+            }
+            for line in units:
+                unit = json.loads(line)
+                if (
+                    unit.get("run_id") != spec.get("run_id")
+                    or Path(unit["run_dir"]).resolve() != job / "radiomics"
+                    or (str(unit["image_path"]), str(unit["mask_path"])) not in declared
+                ):
+                    raise ValueError("radiomics units do not match the admitted job")
+        if any(not within(path, read_roots) or not (path.is_file() or (dicom and path.is_dir())) for path in sources):
             raise ValueError("input is outside approved source roots or missing")
         if any(overlaps(output, path) or overlaps(job, path) for path in sources):
             raise ValueError("input/output overlap")
@@ -196,7 +278,9 @@ class Supervisor:
                 or not (dataset / ".workbench/projects").is_dir()
             ):
                 raise ValueError("managed dataset/output roots must be canonical registered paths")
-            if any(path.is_relative_to(dataset / name) for path in sources for name in ("derived", ".workbench")):
+            if not radiomics and any(
+                path.is_relative_to(dataset / name) for path in sources for name in ("derived", ".workbench")
+            ):
                 raise ValueError("managed generated/state data cannot be used as source input")
         for value in self.config["model_roots"]:
             root = Path(value).resolve()
@@ -204,9 +288,13 @@ class Supervisor:
                 raise ValueError("resolved model roots overlap writable paths")
         for value in self.config["source_roots"]:
             root = Path(value).resolve()
-            if overlaps(job, root) or (overlaps(output, root) and not managed_output(output, root, managed)):
+            if overlaps(job, root) or (
+                overlaps(output, root) and not workspace_output and not managed_output(output, root, managed)
+            ):
                 raise ValueError("resolved source/model roots overlap writable paths")
         output.mkdir(parents=True, exist_ok=True)
+        if dicom:
+            dataset_output.mkdir(parents=True, exist_ok=True)
         command = [
             str(value).replace("{python}", str(self.python)).replace("{job_dir}", str(job))
             for value in manifest["runtime"]["command"]
@@ -225,7 +313,9 @@ class Supervisor:
             ]
             if path.exists()
         ]
-        writes = [str(job), str(output)]
+        writes = list(dict.fromkeys([str(job), str(output)]))
+        if dicom:
+            writes.append(str(dataset_output))
         if Path("/dev/shm").is_dir():
             writes.append("/dev/shm")
         attempt = uuid.uuid4().hex
@@ -254,6 +344,9 @@ class Supervisor:
         script = manifest["runtime"].get("admission")
         if not script:
             return
+        key = (str(job), (job / "job.json").stat().st_mtime_ns)
+        if self.admitted == key:
+            return
         result = subprocess.run(
             isolated_argv(self.python, plugin / script, str(job)),
             cwd=plugin,
@@ -265,6 +358,7 @@ class Supervisor:
         )
         if result.returncode != 0:
             raise ValueError("admission refused: " + result.stderr.strip()[-1500:])
+        self.admitted = key
 
     def start(self, job: Path, manifest: dict[str, Any], plugin: Path, claim: Any) -> bool:
         if self.record is not None or stopping(job):
@@ -278,7 +372,7 @@ class Supervisor:
             if item.get("item_id") not in (spec.get("resume") or {}).get("skip", [])
         ]
         settings = spec.get("settings") or {}
-        cap = min(gpu.MAX_GPUS, self.config["limits"]["gpus"])
+        cap = self.config["limits"]["gpus"]
         requested = settings.get("gpu_ids") or []
         if (
             not isinstance(requested, list)

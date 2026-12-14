@@ -10,14 +10,13 @@ import asyncio
 import gzip
 import shutil
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from app.config import Settings
 from app.core.cache_budget import touch
 from app.core.errors import (
     DerivedRootRequired,
@@ -27,15 +26,16 @@ from app.core.errors import (
     UnsupportedFormat,
     ValidationProblem,
 )
-from app.core.paths import PathGuard, is_within
+from app.core.paths import PathGuard, is_within, realpath
 from app.imaging import npy_convert
 from app.imaging.fingerprint import quick_fingerprint
 from app.jobs.manager import JobManager
-from app.sources import formats
+from app.sources import dicom_stage, formats, sample
 from app.sources import open as om
-from app.tasks import dicom_stage
 
 AxisOrder = Literal["xyz", "zyx"]
+# (root, files, dst, expected fingerprint) → error text or None
+ConvertDicom = Callable[[str, list[str], Path, str | None], Awaitable[str | None]]
 RETRY = ["choose_another_path", "home"]
 NOT_SHARED = (
     "The server does not share this folder with the app. Choose a file or folder inside one "
@@ -66,7 +66,7 @@ async def convert_once(
     files: list[str],
     dst: Path,
     *,
-    settings: Settings | None = None,
+    convert: ConvertDicom | None = None,
     expected_fingerprint: str | None = None,
 ) -> str | None:
     key = str(dst)
@@ -76,14 +76,10 @@ async def convert_once(
     fut: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
     _converting[key] = fut
     try:
-        if settings is None:
+        if convert is None:
             err: str | None = await jobs.run_in_worker(dicom_stage.convert_series, root, files, key)
         else:
-            from app.tasks.dicom_open import convert_volume
-
-            err = await convert_volume(
-                settings, root, files, dst, expected_fingerprint=expected_fingerprint
-            )
+            err = await convert(root, files, dst, expected_fingerprint)
         fut.set_result(err)
         return err
     except BaseException as exc:
@@ -135,7 +131,7 @@ class OpenService:
         jobs: JobManager,
         sessions: om.OpenSessions,
         workspace_root: Path,
-        settings: Settings,
+        convert_dicom: ConvertDicom,
         on_cache_write: Callable[[], None],
         restore_session: Callable[[str], om.OpenSession] | None = None,
         persist_session: Callable[[om.OpenSession], None] = lambda _: None,
@@ -146,7 +142,7 @@ class OpenService:
         self.jobs = jobs
         self.sessions = sessions
         self.workspace_root = workspace_root
-        self.settings = settings
+        self.convert_dicom = convert_dicom
         self.restore_session = restore_session
         self.persist_session = persist_session
         self.on_cache_write = on_cache_write  # CACHE_MAX_GB sweep
@@ -164,8 +160,26 @@ class OpenService:
             self.sessions.put(restored)
             return restored
 
+    @property
+    def sample_dir(self) -> Path:
+        return self.workspace_root / "sample"
+
+    def _check(self, path: Path) -> Path:
+        """A source path under ALLOWED_DATA_ROOTS, or the app's own sample."""
+        real = realpath(path)
+        return real if is_within(real, realpath(self.sample_dir)) else self.guard.check(path)
+
     def guarded(self, raw: str) -> Path:
+        real = realpath(Path(raw))
+        if Path(raw).is_absolute() and is_within(real, realpath(self.sample_dir)) and real.exists():
+            return real
         return guarded_source(self.guard, raw)
+
+    async def open_sample(self) -> om.OpenSession:
+        """The synthetic sample CT with its mask attached, written into the app state once."""
+        image, mask = await asyncio.to_thread(sample.ensure, self.sample_dir)
+        opened = await self.open(str(image))
+        return await self.attach(opened.sid, 0, str(mask))
 
     async def open(self, raw: str) -> om.OpenSession:
         real = self.guarded(raw)
@@ -192,7 +206,7 @@ class OpenService:
         src = om.source_path(s, it)
         if not src.is_file():
             raise SourceMissing(f"{it.name} is missing", actions=RETRY)
-        self.guard.check(src)
+        self._check(src)
         if it.error:
             raise UnsupportedFormat(it.error, actions=RETRY)
         if it.format == "nifti":
@@ -216,7 +230,7 @@ class OpenService:
                     s.root,
                     it.files or [it.rel],
                     dst,
-                    settings=self.settings,
+                    convert=self.convert_dicom,
                     expected_fingerprint=fp,
                 )
                 if err is not None or not dst.is_file():
@@ -243,7 +257,7 @@ class OpenService:
         it = om.item(s, n)
         if it.format != "dicom":
             raise NotFound(f"{it.name} has no DICOM header")
-        self.guard.check(om.source_path(s, it))
+        self._check(om.source_path(s, it))
         tags: dict[str, Any] = await self.jobs.run_in_worker(dicom_stage.dicom_tags, s.root, it.rel)
         return tags
 

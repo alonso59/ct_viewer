@@ -135,7 +135,7 @@ export function ScanCard({ pid, itemId, data, error, fetching, values, onChange,
       </header>
       {!data && fetching ? <p className="muted voi-pad">{t('voi.computing')}</p> : null}
       {error ? <ProblemCard error={error} /> : null}
-      {data && data.missing_labels.length ? (
+      {data?.missing_labels.length ? (
         // only a problem when nothing was found; otherwise the region simply has extra names
         <p className={`voi-pad ${data.candidates.length ? 'muted voi-note' : 'voi-warn'}`}>{t('voi.missingLabels', { labels: data.missing_labels.join(', ') })}</p>
       ) : null}

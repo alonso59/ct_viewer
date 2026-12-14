@@ -65,6 +65,14 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
   const [handle, setHandle] = useState<ViewerHandle | null>(null)
   const [loadState, setLoad] = useState<LoadState>(LOADING(''))
   const [view, setView] = useState<ViewState | null>(null)
+  // The position other panels read (comment pins); a go-to request from them moves the views
+  useEffect(() => {
+    if (view) useViewerSync.setState({ position: { ras: view.ras, slices: Object.fromEntries(Object.entries(view.planes).map(([p, pv]) => [p, pv?.index ?? 0])) } })
+  }, [view])
+  const gotoSlice = useViewerSync((s) => s.gotoSlice)
+  useEffect(() => {
+    if (gotoSlice) handle?.goto(gotoSlice.plane, gotoSlice.index)
+  }, [gotoSlice, handle])
   const [webgl] = useState(hasWebgl2)
   const drag = useRef<Drag | null>(null)
   const space = useRef(false)
@@ -449,7 +457,9 @@ export function ViewerSurface({ item, imageUrl, maskUrl, labels, meshUrl, active
             maximized={v.maximized === id}
             onMaximize={() => useViewerSync.setState({ maximized: v.maximized === id ? null : id })}
             onFit={() => handle?.fitView(id)}
-            onGoto={(i) => isPlane(id) && handle?.goto(id as Plane, i)}
+            onGoto={(i) => isPlane(id) && handle?.goto(id, i)}
+            maskSlices={isPlane(id) && hasMask ? handle?.maskSlices(id) : undefined}
+            sliceMm={isPlane(id) && handle ? (i) => handle.sliceMm(id, i) : undefined}
             meshState={meshState}
             probe={local.scene3d.annotations !== 'none' && load.phase === 'ready' && active && hovered === id && isPlane(id) ? <ProbeReadout /> : null}
             bodyProps={{

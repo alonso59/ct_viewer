@@ -30,6 +30,7 @@ def main() -> None:
             first = rec.call(
                 "POST", url, {"confirmed": True, "token": plan["token"]}, {"X-Reviewer": "Dr. AP"}
             )["recycle_id"]
+            wait_jobs(client)  # a recycle re-indexes, which starts the hash pass
             # A second recycled scan, so the bin lists one to restore and one to delete
             other = next(
                 i["item_id"]
@@ -43,12 +44,14 @@ def main() -> None:
                 json={"confirmed": True, "token": plan["token"]},
                 headers={"X-Reviewer": "Dr. AP"},
             ).json()["recycle_id"]
+            wait_jobs(client)
             rec.get(f"{base}/recycle-bin")
             url = f"{base}/recycle-bin/{first}/restore"
             plan = rec.get(url)
             rec.call(
                 "POST", url, {"confirmed": True, "token": plan["token"]}, {"X-Reviewer": "Dr. AP"}
             )
+            wait_jobs(client)
             rec.call("POST", f"{base}/recycle-bin/{second}/delete", {"confirmed": True})
         merge(json.loads(redact(dump(list(rec.log.values())), pid, *s)))
         print(f"Recorded {len(rec.log)} recycle exchanges")
