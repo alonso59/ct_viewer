@@ -14,7 +14,12 @@ import '../theme/dockview.css'
 import { registry } from './registry'
 import { flushPendingOpen, openEditor, pinEditor, requeueOpen, toast, useWorkbench, type EditorParams } from './workbenchStore'
 
-const THEME = { name: 'rw', className: 'dockview-theme-dark dv-rw', gap: 0 }
+// editor groups are islands: dockview's gap is the canvas gutter
+const THEME = {
+  name: 'rw',
+  className: 'dockview-theme-dark dv-rw dv-islands',
+  gap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gap-region')) || 0,
+}
 const tabsKey = (pid: string) => `rw.tabs.${pid}`
 
 /** The saved tabs of a project; null when none (or no storage); throws when they cannot be read */

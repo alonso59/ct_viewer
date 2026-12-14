@@ -68,7 +68,7 @@
   height: 24px;
   padding: 0 8px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-panel);
+  background: var(--bg-inset);
   color: var(--fg-muted);
   font-size: var(--fs-badge);
   font-weight: var(--fw-semibold);

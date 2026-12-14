@@ -23,7 +23,7 @@
 .lbl-grid { flex: 1; display: flex; flex-direction: column; min-width: 0; outline: none; }
 .lbl-grid:focus-visible { box-shadow: inset 0 0 0 1px var(--focus); }
 .lbl-head { display: grid; grid-template-columns: inherit; border-bottom: 1px solid var(--border); }
-.lbl-th { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--bg-sidebar); border: 0; border-right: 1px solid var(--border-muted); color: var(--fg); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.lbl-th { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--bg-inset); border: 0; border-right: 1px solid var(--border-muted); color: var(--fg); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .lbl-filters .lbl-th { font-weight: normal; cursor: default; }
 .lbl-th-col { padding: 0 2px 0 0; cursor: default; }
 .lbl-sort { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; }
@@ -44,6 +44,6 @@
 .lbl-isection .lbl-card-head .badge { margin-left: auto; }
 .lbl-irow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 6px; align-items: center; min-height: 22px; }
 .lbl-irow > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lbl-icell { width: 100%; min-height: 22px; padding: 0 6px; border: 1px solid var(--border-muted); border-radius: 4px; background: var(--bg-input); color: var(--fg); font: inherit; text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbl-icell { width: 100%; min-height: 22px; padding: 0 6px; border: 1px solid var(--border-muted); border-radius: var(--radius-sm); background: var(--bg-input); color: var(--fg); font: inherit; text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lbl-icell:hover { border-color: var(--border); }
-.lbl-irow .lbl-input { border: 1px solid var(--focus); border-radius: 4px; }
+.lbl-irow .lbl-input { border: 1px solid var(--focus); border-radius: var(--radius-sm); }

@@ -4,25 +4,26 @@
 
 .dockview-theme-dark.dv-rw {
   --dv-group-view-background-color: var(--bg-editor);
-  --dv-tabs-and-actions-container-background-color: var(--bg-tab-inactive);
+  --dv-tabs-and-actions-container-background-color: var(--bg-editor);
   --dv-tabs-and-actions-container-height: var(--h-tab);
   --dv-tabs-and-actions-container-font-size: var(--fs-ui);
+  --dv-tab-margin: var(--sp-1) 0 var(--sp-1) var(--sp-1);
   --dv-activegroup-visiblepanel-tab-background-color: var(--bg-tab-active);
-  --dv-activegroup-hiddenpanel-tab-background-color: var(--bg-tab-inactive);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg-tab-active);
-  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--bg-tab-inactive);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--fg);
   --dv-activegroup-hiddenpanel-tab-color: var(--fg-muted);
   --dv-inactivegroup-visiblepanel-tab-color: var(--fg-muted);
   --dv-inactivegroup-hiddenpanel-tab-color: var(--fg-muted);
-  --dv-tab-divider-color: var(--border);
+  --dv-tab-divider-color: var(--border-muted);
   --dv-separator-border: var(--border);
   --dv-paneview-header-border-color: var(--border);
   --dv-paneview-active-outline-color: var(--focus);
   --dv-drag-over-background-color: var(--bg-drop);
   --dv-drag-over-border-color: var(--focus);
   --dv-sash-color: transparent;
-  --dv-active-sash-color: var(--focus);
+  --dv-active-sash-color: var(--border-control);
   --dv-icon-hover-background-color: var(--bg-hover);
   --dv-scrollbar-background-color: var(--border);
   --dv-context-menu-background-color: var(--bg-overlay);
@@ -32,16 +33,27 @@
   --dv-floating-border: 1px solid var(--border);
   color-scheme: inherit;
 }
-.dockview-theme-dark.dv-rw .dv-tabs-and-actions-container {
-  border-bottom: var(--border-width) solid var(--border);
-}
+/* Pill tabs: the active one is a raised chip, an inactive group's keeps only its edge */
 .dockview-theme-dark.dv-rw .dv-tab {
   padding: 0;
-  border-right: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+.dockview-theme-dark.dv-rw .dv-tab.dv-inactive-tab:hover {
+  background: var(--bg-hover);
 }
 .dockview-theme-dark.dv-rw .dv-tab.dv-active-tab {
-  box-shadow: inset 0 2px 0 var(--tab-active-indicator);
+  box-shadow: inset 0 0 0 var(--border-width) var(--border);
 }
 .dockview-theme-dark.dv-rw .dv-inactive-group .dv-tab.dv-active-tab {
-  box-shadow: inset 0 2px 0 var(--border);
+  box-shadow: inset 0 0 0 var(--border-width) var(--border-muted);
+}
+/* the shell's editor groups are islands on the canvas */
+.dv-rw.dv-islands {
+  --dv-separator-border: transparent;
+  background: var(--bg-canvas);
+}
+.dv-rw.dv-islands .dv-groupview {
+  border: var(--border-width) solid var(--border-muted);
+  border-radius: var(--radius-region);
+  overflow: hidden;
 }

@@ -8,8 +8,9 @@
 :root {
   --viewer-light-foreground: #111;
   --viewer-light-halo: #fff;
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /* bundled with the app (no CDN); the system stack covers a glyph outside their subsets */
+  --font-ui: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --fs-ui: 14px;
   --fs-panel: 13px;
   --fs-badge: 12px;
@@ -30,8 +31,11 @@
   --sp-5: 24px;
   --sp-6: 32px;
 
+  --radius-sm: 4px;
   --radius: 6px;
+  --radius-region: 10px; /* islands: side bar, editor groups, panel, inspector, status bar */
   --radius-pill: 999px;
+  --gap-region: 6px; /* the canvas gutter between islands */
   --border-width: 1px;
 
   --h-control: 30px;
@@ -115,13 +119,12 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --bg-canvas: #010409; /* behind the islands: title, tool and activity bars, gutters */
   --bg-editor: #0D1117;
-  --bg-sidebar: #010409;
-  --bg-activitybar: #010409;
-  --bg-panel: #010409;
+  --bg-sidebar: #0D1117;
+  --bg-panel: #0D1117;
   --bg-overlay: #161B22;
-  --bg-tab-active: #0D1117;
-  --bg-tab-inactive: #010409;
+  --bg-tab-active: #21262D; /* the raised chip of the active tab */
   --bg-statusbar: #0D1117;
   --bg-hover: #1F2428;
   --bg-selected: #1F6FEB1F; /* text, muted and status colours stay >= 4.5:1 on it over every surface */
@@ -138,7 +141,6 @@
   --border-control: #7D8590; /* also >= 3:1 on a hovered secondary button */
   --focus: #1F6FEB;
   --accent: #58A6FF; /* text only: >= 4.5:1 on every surface, hovered and selected; fills use --focus */
-  --tab-active-indicator: var(--fg); /* neutral, not GitHub's orange */
   --btn-primary: #238636;
   --btn-primary-hover: #1F7A32; /* darker, not GitHub's lighter green: white text stays >= 4.5:1 */
   --btn-secondary: #21262D;
@@ -169,14 +171,13 @@
 /* Light (GitHub Light Default values) */
 :root[data-theme="light"] {
   color-scheme: light;
+  --bg-canvas: #F6F8FA;
   --bg-editor: #FFFFFF;
-  --bg-sidebar: #F6F8FA;
-  --bg-activitybar: #F6F8FA;
-  --bg-panel: #F6F8FA;
+  --bg-sidebar: #FFFFFF;
+  --bg-panel: #FFFFFF;
   --bg-overlay: #FFFFFF;
-  --bg-tab-active: #FFFFFF;
-  --bg-tab-inactive: #F6F8FA;
-  --bg-statusbar: #F6F8FA;
+  --bg-tab-active: #EAEEF2;
+  --bg-statusbar: #FFFFFF;
   --bg-hover: #EAEEF2;
   --bg-selected: #EBF3FC; /* opaque: the same on every surface; text and status colours >= 4.5:1 */
   --bg-drop: #0969DA1A;
@@ -192,7 +193,6 @@
   --focus: #0969DA;
   /* text colours a few % darker than GitHub's: >= 4.5:1 on --bg-hover and --bg-selected too */
   --accent: #0966D3;
-  --tab-active-indicator: var(--fg);
   --btn-primary: #1F883D;
   --btn-primary-hover: #1A7F37;
   --btn-secondary: #F6F8FA;

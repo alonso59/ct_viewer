@@ -1,15 +1,16 @@
-# UI Shell (QuPath layout × VS Code shell × GitHub Dark)
+# UI Shell (QuPath layout × Islands shell × GitHub Dark)
 
 Scope: workbench layout, QuPath-style panes, toolbar, panels, status bar, commands, keybindings, theme, icons.
 Read when: building shell, navigation, theming, icons, or keyboard UX.
-Depends: frontend/ARCHITECTURE.md, ADR-0008, ADR-0010, ADR-0023, ADR-0028. Viewer internals: VIEWER.md.
+Depends: frontend/ARCHITECTURE.md, ADR-0008, ADR-0010, ADR-0023, ADR-0028, ADR-0064. Viewer internals: VIEWER.md.
 
 ## Concept
 
 | Borrowed from | What |
 |---|---|
 | **QuPath** | Project-centric left pane with tabs (Project · Image · Curation · Labels · History), an image list with thumbnails, a tool toolbar above the viewer, and a Measurements table for the selected object |
-| **VS Code** | Activity bar, editor tabs + splits, bottom panel, status bar, command palette, quick open, keybindings |
+| **VS Code** | The ergonomics only: activity bar, editor tabs + splits, bottom panel, status bar, command palette, quick open, keybindings |
+| **Islands** (ADR-0064) | The app's own look: rounded panes on a canvas, pill tabs, a floating status bar, Inter and JetBrains Mono |
 | **GitHub Dark** | Colors, borders, density, and badge/label style (Primer) |
 | **3D Slicer** | The central 2×2 CT viewer (axial / sagittal / coronal / 3D), the addition beyond QuPath |
 
@@ -40,6 +41,7 @@ Depends: frontend/ARCHITECTURE.md, ADR-0008, ADR-0010, ADR-0023, ADR-0028. Viewe
 ```
 
 AB = activity bar. The left pane has a QuPath-style split: the active view on top, and a compact **Image** properties section below it (collapsible). Image is also a full activity-bar view; views that need the height (Radiomics, Dashboards, Settings) hide the section.
+The side bar, each editor group, the panel, the inspector and the status bar are **islands** (ADR-0064): rounded panes on the canvas, a `--gap-region` gutter between them that is also the resize sash; the title, tool and activity bars sit on the canvas. The diagram shows the regions, not the gutters.
 An optional right **Inspector** (curation form, labels of the case / scan (LBL-03), layers, W/L) toggles with `Ctrl/Cmd+Alt+B`; it starts visible, with independently collapsible sections and persisted per-project choices (UI-13).
 
 ## Left pane views (activity bar)
@@ -191,13 +193,12 @@ Values follow the GitHub Dark Default VS Code theme; check them against the pinn
 
 | Token | Value | Token | Value |
 |---|---|---|---|
-| `--bg-editor` | `#0D1117` | `--fg` | `#E6EDF3` |
-| `--bg-sidebar` | `#010409` | `--fg-muted` | `#9BA3AC` |
-| `--bg-activitybar` | `#010409` | `--border` | `#30363D` |
-| `--bg-panel` | `#010409` | `--border-muted` | `#21262D` |
+| `--bg-canvas` (title, tool and activity bars, gutters) | `#010409` | `--fg` | `#E6EDF3` |
+| `--bg-editor`, `--bg-sidebar`, `--bg-panel` (islands) | `#0D1117` | `--fg-muted` | `#9BA3AC` |
+| `--bg-inset` (table heads, sub-navigation inside an island) | `#010409` | `--border` | `#30363D` |
+| `--border-muted` (island edge, dividers inside an island) | `#21262D` | | |
 | `--bg-overlay` (menus, popovers) | `#161B22` | `--focus` | `#1F6FEB` |
-| `--bg-tab-active` | `#0D1117` | `--bg-tab-inactive` | `#010409` |
-| `--tab-active-indicator` | `var(--fg)` (ADR-0028) | `--accent` (text; fills use `--focus`) | `#58A6FF` |
+| `--bg-tab-active` (the active tab's raised chip) | `#21262D` | `--accent` (text; fills use `--focus`) | `#58A6FF` |
 | `--bg-statusbar` | `#0D1117` | `--bg-viewport` | `#000000` |
 | `--ok` | `#3FB950` | `--warn` | `#D29922` |
 | `--error` | `#FF7B72` | `--done` | `#BC8CFF` |
@@ -207,8 +208,8 @@ Values follow the GitHub Dark Default VS Code theme; check them against the pinn
 | `--bg-drop` (dockview drop target) | `#1F6FEB26` (Light `#0969DA1A`) | | |
 | `--btn-danger` (destructive confirm; white text ≥ 4.5:1) | `#B62324` (Light `#CF222E`) | `--btn-danger-hover` | `#A40E26` |
 
-- **Typography:** `-apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif`. Sizes (UI-27, Default · Compact): UI 14 · 13 px, panels 13 · 12, badges 12 · 11, chips `--fs-chip` 13 · 11, headings 17 · 16, titles 22 · 20, home title `--fs-hero` 30 · 28; no px font size outside `tokens.css`. `ui-monospace` for numbers, except the viewer's slice index (VW-03, ADR-0023).
-- **Shape:** 6 px radius on buttons, inputs and cards; 1 px borders; no shadows except overlays. Focus is a 2 px `--focus` outline inside the control; on a filled control (primary, danger, recycle, pressed toggle) the outline is `--fg-on-emphasis`. Text on a fill is `--fg-on-emphasis` over `--btn-primary`, `--btn-danger`, `--focus` or `--warn-emphasis`, never over a status text colour.
+- **Typography:** Inter, then the system stack (`-apple-system, "Segoe UI", "Noto Sans", …`); numbers and code in JetBrains Mono. Both are variable woff2 files bundled with the app (`@fontsource-variable/*`), never loaded from a CDN (ADR-0064, R5). Sizes (UI-27, Default · Compact): UI 14 · 13 px, panels 13 · 12, badges 12 · 11, chips `--fs-chip` 13 · 11, headings 17 · 16, titles 22 · 20, home title `--fs-hero` 30 · 28; no px font size outside `tokens.css`. The mono face for numbers, except the viewer's slice index (VW-03, ADR-0023).
+- **Shape:** radius scale `--radius-sm` 4 px (menu items, list-row insets, small chips), `--radius` 6 px (buttons, inputs, cards, tabs), `--radius-region` 10 px (islands, activity-bar tiles); 1 px borders; no shadows except overlays. Focus is a 2 px `--focus` outline inside the control; on a filled control (primary, danger, recycle, pressed toggle) the outline is `--fg-on-emphasis`. Text on a fill is `--fg-on-emphasis` over `--btn-primary`, `--btn-danger`, `--focus` or `--warn-emphasis`, never over a status text colour.
 - **Contrast by construction (UI-11):** every text colour (`--fg`, `--fg-muted`, `--accent`, status colours) is ≥ 4.5:1 on every surface, on `--bg-hover`, on secondary buttons (`kbd` hints) and on a selected row; controls are bounded by `--border-control` (≥ 3:1 on every surface; dividers and cards keep `--border`); `--bg-pressed` is ≥ 3:1 against the bars and `--bg-hover`. `theme/tokens.test.ts` computes every pair, so a token change that breaks one fails the unit tests. To get there the Dark muted and accent text and the Light status text are a few percent off GitHub's values.
 - **Danger:** the filled `.btn-danger` only confirms a destructive action. An irreversible action (delete, revoke, reindex, cancel) asks inline first (`lib/ui` `ConfirmInline`) and says what is kept; a reversible one (archive) is a secondary button in its confirm dialog.
 - **Badges:** Primer "Label" pills (outline in the status color, `--fs-chip`), used for phase chips and QC status; a pressed chip is `--fg` on `--bg-selected` (AUD-A3-19). Segmented controls (`.seg`, `theme/base.css`) are as wide as their options (AUD-A3-08).
@@ -218,6 +219,7 @@ Values follow the GitHub Dark Default VS Code theme; check them against the pinn
 - Light values and the categorical palette (`--cat-1..8`, DB-07) are in `theme/tokens.css`; viewports stay black in both themes.
 - The Design reference tab (Help → Open design reference) shows all tokens, type, badges and icons.
 - **Identity signals decoupled from literal VS Code/GitHub chrome (ADR-0023), structure and density unchanged:** section/sidebar/panel-tab labels are sentence case, no `letter-spacing`, no `text-transform: uppercase` (was tracked uppercase, identical to VS Code's "EXPLORER"/"OUTLINE"); a pressed `.icon-btn[aria-pressed='true']` uses the flat `--bg-pressed` fill (AUD-A3-02), not `--bg-selected` + a `--focus` inset outline (was identical to the search bar's "Match Case" toggle); `--focus`/`--accent` blue stays reserved for live interaction, never a resting toggle state. Viewport panel borders and plane colors follow VW-04.
+- **Islands (ADR-0064), sizes unchanged:** the active activity-bar view is a `--bg-selected` tile inside its 48 px item; editor, dashboard, panel and page tabs are pills (`.pill-tab`, and the dockview tabs in `theme/dockview.css`) whose active tab is a `--bg-tab-active` chip with a `--border` edge; the status bar floats inset by the gutter; a sash shows a neutral `--border-control` line on hover and `--focus` only while dragging or focused; menu and palette selection is `--bg-selected`, not solid blue; list rows hover and select as a rounded inset.
 
 ## Implementation notes
 

@@ -15,6 +15,8 @@
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@niivue/niivue": "0.69.0",
     "@radix-ui/react-dialog": "^1.1.23",
     "@radix-ui/react-dropdown-menu": "^2.1.24",

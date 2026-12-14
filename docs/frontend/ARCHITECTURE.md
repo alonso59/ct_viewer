@@ -15,6 +15,7 @@ Depends: backend/API.md, ADR-0001, ADR-0003, ADR-0008, ADR-0018.
 | Docking layout | dockview (VS Code-like tabs, splits, drag-to-dock) |
 | Primitives | Radix UI (menu, dialog, select, tooltip, tabs), styled by our tokens; **no MUI** (ADR-0008) |
 | Icons | `@vscode/codicons` (bundled font/SVG) |
+| Fonts | `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono` (bundled woff2, OFL-1.1; ADR-0064) |
 | Command palette | cmdk |
 | i18n | i18next + react-i18next; English only in v3 |
 | Tables / trees | TanStack Table + TanStack Virtual |

@@ -410,7 +410,7 @@
 .vp-measure circle.vp-measure-pt { fill: var(--warn); }
 .vp-measure text { fill: var(--warn); font-family: var(--font-mono); font-size: var(--fs-badge); paint-order: stroke; stroke: var(--bg-viewport); stroke-width: 3px; }
 /* HU probe inside the hovered view's body, bottom-left above its slider and clear of the bottom orientation letter */
-.vp-probe { position: absolute; left: 6px; bottom: 24px; z-index: 2; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border-radius: 4px; background: var(--bg-viewport-overlay); color: var(--fg-viewport); font-size: var(--fs-badge); pointer-events: none; }
+.vp-probe { position: absolute; left: 6px; bottom: 24px; z-index: 2; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--bg-viewport-overlay); color: var(--fg-viewport); font-size: var(--fs-badge); pointer-events: none; }
 .toolbar-num { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-panel); }
 .toolbar-num input { width: 64px; }
 .ct-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }

@@ -18,7 +18,7 @@ function Item({ v }: { v: ViewContribution }) {
         aria-current={current}
         onClick={() => useLayout.getState().showView(v.id)}
       >
-        <Icon spec={v.icon} size={24} />
+        <Icon spec={v.icon} />
         {badge ? <span className="activitybar-badge">{badge}</span> : null}
       </button>
     </Tooltip>

@@ -436,7 +436,7 @@ export default function ProjectSettings({ params }: EditorProps<SettingsParams>)
               aria-selected={tab === k}
               aria-controls="psettings-panel"
               tabIndex={tab === k ? 0 : -1}
-              className="psettings-tab"
+              className="pill-tab"
               onClick={() => setTab(k)}
             >
               {t(`psettings.tab.${k}`)}

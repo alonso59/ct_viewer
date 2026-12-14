@@ -19,7 +19,7 @@
 .db-filters {
   font-size: var(--fs-panel);
   flex-wrap: wrap;
-  background: var(--bg-sidebar);
+  background: var(--bg-inset);
   color: var(--fg-muted);
 }
 .db-filter,

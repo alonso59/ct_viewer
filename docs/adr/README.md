@@ -28,12 +28,12 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0020 | `metadata.jsonl` belongs to the converter; plugin data lives in layers | Accepted (amended by 0026) |
 | 0021 | CT tools without a project; workspace tasks; the converter overlay | Accepted (write-once clause partially superseded by 0029) |
 | 0022 | Shared event store; Curation & QC and Labeling table as plugins | Accepted (amended by 0026) |
-| 0023 | Decouple literal VS Code/GitHub signals from the shell's visual identity | Accepted (scope clause on title-bar toggles and the active indicator superseded by 0028) |
+| 0023 | Decouple literal VS Code/GitHub signals from the shell's visual identity | Accepted (scope clause on title-bar toggles and the active indicator superseded by 0028, and for shell surfaces by 0064) |
 | 0024 | Open mode shows images only (segmentations by attach); nnU-Net naming moves to the nnU-Net plugin | Accepted (amended by 0027) |
 | 0025 | A JSONL whole-project export; reconstructed sidecars for `metadata-v1` imports | Accepted (amended by 0026) |
 | 0026 | Phase selection is native to the app, not a curation decision | Accepted (Explorer editing clause superseded by 0031) |
 | 0027 | Open mode: attach a segmentation from anywhere under the shared folders; it travels into the import | Accepted |
-| 0028 | One "Layout" menu in the title bar; a neutral active indicator | Accepted |
+| 0028 | One "Layout" menu in the title bar; a neutral active indicator | Accepted (§2–3 superseded by 0064) |
 | 0029 | Explicit scan recycling with full audit metadata | Accepted (partially supersedes 0014 and 0021 for CUR-16; restore and permanent delete superseded by 0058; scope extended by 0062) |
 | 0030 | Dataset-local projects with a lightweight global workspace | Accepted (partially supersedes 0002 and 0014) |
 | 0031 | Explorer phases are read-only indicators | Accepted (partially supersedes 0026) |
@@ -69,3 +69,4 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0061 | The VOI extractor measures lesions and writes the training contract | Accepted (extends 0050, 0060) |
 | 0062 | Recycle an individual VOI | Accepted (extends 0029 and 0058) |
 | 0063 | Retire endpoints without a caller | Accepted (partially supersedes 0035 §8 and 0060 §5) |
+| 0064 | Islands identity | Accepted (supersedes 0028 §2–3 and the 0023 scope clause for shell surfaces) |

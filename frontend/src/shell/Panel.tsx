@@ -11,7 +11,7 @@ function Tab({ p, selected, onSelect }: { p: PanelTabContribution; selected: boo
   const { t } = useTranslation()
   const badge = p.useBadge?.() ?? null
   return (
-    <button type="button" role="tab" id={`panel-tab-${p.id}`} aria-controls="panel-body" tabIndex={selected ? 0 : -1} className="panel-tab" aria-selected={selected} onClick={onSelect}>
+    <button type="button" role="tab" id={`panel-tab-${p.id}`} aria-controls="panel-body" tabIndex={selected ? 0 : -1} className="panel-tab pill-tab" aria-selected={selected} onClick={onSelect}>
       {t(p.title)}
       {badge ? <span className="count">{badge}</span> : null}
     </button>

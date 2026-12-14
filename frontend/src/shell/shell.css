@@ -1,9 +1,9 @@
 .wb {
   display: grid;
   /* the tool bar row is as tall as the tool bar: no row when it is empty (hidden) */
-  grid-template-rows: var(--h-titlebar) auto minmax(0, 1fr) var(--h-statusbar);
+  grid-template-rows: var(--h-titlebar) auto minmax(0, 1fr) auto;
   height: 100%;
-  background: var(--bg-editor);
+  background: var(--bg-canvas);
 }
 /* Fixed rows, so a hidden tool bar never shifts the regions below it */
 .wb > .titlebar {
@@ -19,9 +19,19 @@
 .wb > .statusbar {
   grid-row: 4;
 }
+/* Islands on the canvas: the activity bar is the left margin, a sash is the gutter between two */
 .wb-main {
   display: flex;
   min-height: 0;
+  padding-right: var(--gap-region);
+}
+.sidebar,
+.panel,
+.inspector,
+.statusbar {
+  border: var(--border-width) solid var(--border-muted);
+  border-radius: var(--radius-region);
+  overflow: hidden;
 }
 .wb-center {
   display: flex;
@@ -64,8 +74,6 @@
   align-items: center;
   gap: var(--sp-2);
   padding: 0 var(--sp-2);
-  background: var(--bg-sidebar);
-  border-bottom: var(--border-width) solid var(--border);
   user-select: none;
 }
 .titlebar-brand {
@@ -141,8 +149,6 @@
   align-items: center;
   gap: 2px;
   padding: 0 var(--sp-2);
-  background: var(--bg-editor);
-  border-bottom: var(--border-width) solid var(--border);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -194,8 +200,6 @@
   flex-direction: column;
   width: var(--w-activitybar);
   flex: none;
-  background: var(--bg-activitybar);
-  border-right: var(--border-width) solid var(--border);
 }
 .activitybar-item {
   position: relative;
@@ -211,27 +215,37 @@
 }
 .activitybar-item .codicon,
 .activitybar-item svg {
-  font-size: var(--icon-activity) !important;
+  font-size: var(--icon-activity);
 }
-.activitybar-item:hover {
-  color: var(--fg);
+.activitybar-item svg {
+  width: 1em;
+  height: 1em;
 }
+/* the tile: the item keeps its full square as the pointer target */
+.activitybar-item::before {
+  content: '';
+  position: absolute;
+  inset: var(--gap-region);
+  z-index: -1;
+  border-radius: var(--radius-region);
+}
+.activitybar-item {
+  isolation: isolate;
+}
+.activitybar-item:hover,
 .activitybar-item[aria-current='true'] {
   color: var(--fg);
 }
+.activitybar-item:hover::before {
+  background: var(--bg-hover);
+}
 .activitybar-item[aria-current='true']::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--tab-active-indicator);
+  background: var(--bg-selected);
 }
 .activitybar-badge {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: var(--sp-1);
+  bottom: var(--sp-1);
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
@@ -253,7 +267,6 @@
   flex: none;
   min-width: 0;
   background: var(--bg-sidebar);
-  border-right: var(--border-width) solid var(--border);
 }
 .sidebar-header {
   display: flex;
@@ -276,7 +289,7 @@
 }
 .sidebar-section {
   flex: none;
-  border-top: var(--border-width) solid var(--border);
+  border-top: var(--border-width) solid var(--border-muted);
   max-height: 45%;
   overflow: auto;
 }
@@ -295,33 +308,44 @@
   cursor: pointer;
 }
 
-/* Sash (resize handle) */
+/* Sash (resize handle): the gutter itself, with a line down its middle */
 .sash {
   flex: none;
   position: relative;
-  z-index: 5;
-  background: transparent;
+}
+.sash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: var(--radius-pill);
   transition: background var(--dur-fast) var(--ease) 0.2s;
 }
 .sash-v {
-  width: 4px;
-  margin: 0 -2px;
+  width: var(--gap-region);
   cursor: col-resize;
 }
+.sash-v::after {
+  width: 2px;
+}
 .sash-h {
-  height: 4px;
-  margin: -2px 0;
+  height: var(--gap-region);
   cursor: row-resize;
 }
-.sash:hover,
-.sash:focus-visible,
-.sash[data-dragging='true'] {
-  background: var(--focus);
+.sash-h::after {
+  height: 2px;
 }
-/* the whole bar is the focus mark: an outline around 4 px would be lost under the panes */
+.sash:hover::after {
+  background: var(--border-control);
+}
+/* dragging is live interaction, and the line is the focus mark */
+.sash:focus-visible::after,
+.sash[data-dragging='true']::after {
+  background: var(--focus);
+  transition: none;
+}
 .sash:focus-visible {
   outline: none;
-  transition: none;
 }
 
 /* Bottom panel */
@@ -331,7 +355,6 @@
   flex: none;
   min-height: 0;
   background: var(--bg-panel);
-  border-top: var(--border-width) solid var(--border);
 }
 .panel-tabs {
   display: flex;
@@ -342,24 +365,7 @@
   flex: none;
 }
 .panel-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  height: 100%;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-bottom: 1px solid transparent;
-  background: transparent;
   font-size: var(--fs-badge);
-  color: var(--fg-muted);
-  cursor: pointer;
-}
-.panel-tab:hover {
-  color: var(--fg);
-}
-.panel-tab[aria-selected='true'] {
-  color: var(--fg);
-  border-bottom-color: var(--tab-active-indicator);
 }
 .panel-tablist {
   display: flex;
@@ -384,11 +390,10 @@
   flex-direction: column;
   flex: none;
   background: var(--bg-sidebar);
-  border-left: var(--border-width) solid var(--border);
   overflow: auto;
 }
 .inspector-section + .inspector-section {
-  border-top: var(--border-width) solid var(--border);
+  border-top: var(--border-width) solid var(--border-muted);
 }
 .inspector-body {
   padding: var(--sp-2) var(--sp-3) var(--sp-3);
@@ -409,9 +414,10 @@
   display: flex;
   align-items: center;
   gap: 0;
+  height: var(--h-statusbar);
+  margin: var(--gap-region);
   padding: 0 var(--sp-1);
   background: var(--bg-statusbar);
-  border-top: var(--border-width) solid var(--border);
   font-size: var(--fs-panel);
   color: var(--fg-muted);
   white-space: nowrap;
@@ -503,12 +509,11 @@ button.statusbar-item:hover {
   gap: var(--sp-2);
   min-height: 26px;
   padding: 2px var(--sp-2);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .palette [cmdk-item][data-selected='true'] {
   background: var(--bg-selected);
-  box-shadow: inset 0 0 0 1px var(--focus);
 }
 .palette [cmdk-empty] {
   padding: var(--sp-3);
@@ -532,7 +537,7 @@ button.statusbar-item:hover {
 .toasts {
   position: fixed;
   right: var(--sp-3);
-  bottom: calc(var(--h-statusbar) + var(--sp-3));
+  bottom: calc(var(--h-statusbar) + 2 * var(--gap-region) + var(--sp-3));
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
@@ -580,6 +585,8 @@ button.statusbar-item:hover {
   font-weight: var(--fw-normal);
 }
 .list-row {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -592,10 +599,18 @@ button.statusbar-item:hover {
   text-align: left;
   cursor: pointer;
 }
-.list-row:hover {
+/* hover and selection: a rounded inset, not an edge-to-edge band */
+.list-row::before {
+  content: '';
+  position: absolute;
+  inset: 1px var(--sp-1);
+  z-index: -1;
+  border-radius: var(--radius-sm);
+}
+.list-row:hover::before {
   background: var(--bg-hover);
 }
-.list-row[aria-selected='true'] {
+.list-row[aria-selected='true']::before {
   background: var(--bg-selected);
 }
 .list-row:focus-visible {
