@@ -104,7 +104,7 @@ def test_a_long_busy_task_moves_the_run_to_attention(
 
 def test_cancel_stops_the_script_and_its_child(env: TestClient, proj: str, tmp_path: Path) -> None:
     with_derived(env, proj, tmp_path)
-    rid = start(env, f"set r [{THR} all -delay-s 5]\nwait $r\nputs never", proj)
+    rid = start(env, f"set r [{THR} all -delay-s 1]\nwait $r\nputs never", proj)
     until(env, rid, lambda r: (r.get("waiting") or "").startswith("wait"))
     assert env.post(f"{RUNS}/{rid}/cancel").json()["status"] == "cancelling"
     run = until(env, rid, ended)

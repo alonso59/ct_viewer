@@ -212,7 +212,7 @@ def test_shipped_manifests_name_their_commands() -> None:
 
 def test_status_and_cancel_find_a_run_by_its_id(env: TestClient, proj: str, tmp_path: Path) -> None:
     with_derived(env, proj, tmp_path)
-    started = run(env, f"{THR} all -delay-s 5", proj)["started"]
+    started = run(env, f"{THR} all -delay-s 1", proj)["started"]
     status = run(env, f"status {started['id']}", proj)["work"]
     assert status["kind"] == "task-run" and status["project_id"] == proj
     cancelled = run(env, f"cancel {started['id']}", proj)["work"]
@@ -302,7 +302,7 @@ def test_resume_and_retry_find_a_cancelled_run_and_refuse_in_plan_mode(
     env: TestClient, proj: str, tmp_path: Path
 ) -> None:
     with_derived(env, proj, tmp_path)
-    started = run(env, f"{THR} all -delay-s 5", proj)["started"]
+    started = run(env, f"{THR} all -delay-s 1", proj)["started"]
     run(env, f"cancel {started['id']}", proj)
     finish(env, proj, {"run_id": started["id"], "job_id": started["job_id"]})
     for line in (f"resume {started['id']}", f"retry {started['id']}"):

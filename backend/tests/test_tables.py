@@ -1,4 +1,3 @@
-# ruff: noqa: F811  (module-scoped fixtures imported from test_analytics_support)
 """Analysis tables (ADR-0060): radiomics runs and task tables read by the dashboard and analyses."""
 
 from __future__ import annotations
@@ -19,14 +18,9 @@ from app.tables.models import TABLE_SCHEMA
 from app.tables.service import store_task_table
 from app.tasks.models import TaskManifest
 from app.tasks.registry import manifest_hash
-from tests.test_analytics_support import (  # noqa: F401  (fixtures)
-    MEAN,
-    VOLUME,
-    Synthetic,
-    mod_client,
-    ok,
-    syn,
-)
+from tests.test_analytics_support import MEAN, VOLUME, Synthetic, ok
+from tests.test_analytics_support import mod_client as mod_client
+from tests.test_analytics_support import syn as syn
 from tests.test_api_ingest import ctx_of
 from tests.test_contract import assert_problem
 from tests.test_tasks import API, ITEMS, finish

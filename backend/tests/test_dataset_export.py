@@ -13,7 +13,8 @@ import pyarrow.parquet as pq
 from fastapi.testclient import TestClient
 
 from tests.test_api_ingest import API
-from tests.test_curation_api import HDR, proj  # noqa: F401
+from tests.test_curation_api import HDR
+from tests.test_curation_api import proj as proj
 from tests.test_phase import Proj, other, scan_of, select
 
 
@@ -25,7 +26,7 @@ def export(c: TestClient, pid: str, **params: Any) -> Any:
 
 def test_jsonl_one_line_per_item_with_layers_and_effective_phase(
     client: TestClient,
-    proj: Proj,  # noqa: F811
+    proj: Proj,
 ) -> None:
     pid, items = proj
     case_id, scan_idx, before = scan_of(items)
@@ -53,7 +54,7 @@ def test_jsonl_one_line_per_item_with_layers_and_effective_phase(
 
 def test_sensitive_fields_only_on_request_in_every_format(
     client: TestClient,
-    proj: Proj,  # noqa: F811
+    proj: Proj,
 ) -> None:
     pid, items = proj
     assert any(i.get("patient_id") for i in items)
@@ -70,7 +71,7 @@ def test_sensitive_fields_only_on_request_in_every_format(
 
 def test_uids_paths_and_raw_tags_never_leak(
     client: TestClient,
-    proj: Proj,  # noqa: F811
+    proj: Proj,
 ) -> None:
     """AUD-A2-01, VAR-09 / NFR-17: UIDs and accession numbers only on request; absolute paths
     and the `raw_metadata` tag blob never, in any format."""

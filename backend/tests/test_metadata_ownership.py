@@ -17,7 +17,9 @@ from rw_dicom.pipeline import STUDY_FIELDS, STUDY_PREFIXES
 from app.tasks.workspace_runs import default_dataset_name
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_contract import assert_problem
-from tests.test_dicom import convert, dc, project, src  # noqa: F401  (fixtures)
+from tests.test_dicom import convert, project
+from tests.test_dicom import dc as dc
+from tests.test_dicom import src as src
 from tests.test_projects_v3 import neutral
 
 API = "/api/v1"
@@ -33,8 +35,8 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 def test_app_converter_rows_are_clean(
-    dc: TestClient,  # noqa: F811
-    src: tuple[Path, dict[str, Any]],  # noqa: F811
+    dc: TestClient,
+    src: tuple[Path, dict[str, Any]],
     tmp_path: Path,
 ) -> None:
     pid = project(dc, tmp_path)
@@ -50,7 +52,7 @@ def test_app_converter_rows_are_clean(
 
 
 def test_cli_writes_the_same_clean_rows_and_no_curation_csv(
-    src: tuple[Path, dict[str, Any]],  # noqa: F811
+    src: tuple[Path, dict[str, Any]],
     tmp_path: Path,
 ) -> None:
     out = tmp_path / "cli-out"
@@ -94,8 +96,8 @@ def test_legacy_fields_still_import(client: TestClient, data_root: Path) -> None
 
 
 def test_dataset_table_joins_active_layers(
-    dc: TestClient,  # noqa: F811
-    src: tuple[Path, dict[str, Any]],  # noqa: F811
+    dc: TestClient,
+    src: tuple[Path, dict[str, Any]],
     tmp_path: Path,
 ) -> None:
     pid = project(dc, tmp_path)
@@ -124,8 +126,8 @@ def test_dataset_table_joins_active_layers(
 
 
 def test_workspace_dataset_then_project(
-    dc: TestClient,  # noqa: F811
-    src: tuple[Path, dict[str, Any]],  # noqa: F811
+    dc: TestClient,
+    src: tuple[Path, dict[str, Any]],
     tmp_path: Path,
 ) -> None:
     """TSK-13: convert without a project into `_datasets/`, then import it into a neutral
@@ -205,7 +207,7 @@ def test_workspace_dataset_then_project(
     assert ds3.name == default_dataset_name() and src[0].name not in ds3.name
 
 
-def test_workspace_task_errors(dc: TestClient, src: tuple[Path, dict[str, Any]]) -> None:  # noqa: F811
+def test_workspace_task_errors(dc: TestClient, src: tuple[Path, dict[str, Any]]) -> None:
     body = {"task_id": "analyzer.phase", "selection": {"source": str(src[0])}}
     assert_problem(dc.post(f"{API}/task-runs", json=body), "validation")  # scope: project
     no_src = {"task_id": "dicom.convert", "selection": {}}

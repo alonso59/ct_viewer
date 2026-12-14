@@ -15,7 +15,8 @@ from app.ingest.codes import QcCode, Severity
 from app.ingest.models import QcWarning
 from tests.test_api_ingest import API, ctx_of, do_import
 from tests.test_contract import assert_problem
-from tests.test_curation_api import HDR, active_with_mask, proj  # noqa: F401
+from tests.test_curation_api import HDR, active_with_mask
+from tests.test_curation_api import proj as proj
 from tests.test_projects_v3 import neutral
 
 Proj = tuple[str, list[dict[str, Any]]]
@@ -35,7 +36,7 @@ def other(phase: str) -> str:
     return next(p for p in ("NC", "CMP", "NP", "EP") if p != phase)
 
 
-def test_select_replaces_the_effective_phase_everywhere(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_select_replaces_the_effective_phase_everywhere(client: TestClient, proj: Proj) -> None:
     pid, items = proj
     case_id, scan_idx, before = scan_of(items)
     new = other(before)
@@ -81,7 +82,7 @@ def test_select_replaces_the_effective_phase_everywhere(client: TestClient, proj
     assert len(header) == len(set(header))  # an input `phase` field does not shadow the column
 
 
-def test_latest_event_wins_with_history_and_state(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_latest_event_wins_with_history_and_state(client: TestClient, proj: Proj) -> None:
     pid, items = proj
     case_id, scan_idx, before = scan_of(items)
     scan = {"case_id": case_id, "scan_idx": scan_idx}
@@ -100,7 +101,7 @@ def test_latest_event_wins_with_history_and_state(client: TestClient, proj: Proj
 
 def test_live_warnings_follow_selected_phase_and_available_mask(
     client: TestClient,
-    proj: Proj,  # noqa: F811
+    proj: Proj,
 ) -> None:
     pid, items = proj
     case_id, scan_idx, _ = scan_of(items)
@@ -142,7 +143,7 @@ def test_live_warnings_follow_selected_phase_and_available_mask(
     assert [w.code for w in ctx.index.load_resolved(pid).warnings] == codes
 
 
-def test_validation(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_validation(client: TestClient, proj: Proj) -> None:
     pid, items = proj
     case_id, scan_idx, _ = scan_of(items)
     base = {"case_id": case_id, "scan_idx": scan_idx, "value": "NP"}
@@ -163,7 +164,7 @@ def test_validation(client: TestClient, proj: Proj) -> None:  # noqa: F811
     assert client.get(f"{API}/projects/{pid}/phase/events").json()["items"] == []
 
 
-def test_accept_analyzer_guess(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_accept_analyzer_guess(client: TestClient, proj: Proj) -> None:
     """PHS-04: accepting the active `analyzer.phase` run's guess is the same one-click event."""
     pid, items = proj
     case_id, scan_idx, _ = scan_of(items)
@@ -194,7 +195,7 @@ def test_accept_metadata_guess(client: TestClient, data_root: Path) -> None:
     assert r.json()["source"] == "guess_accept" and r.json()["accepted_run_id"] is None
 
 
-def test_export_phase_selections(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_export_phase_selections(client: TestClient, proj: Proj) -> None:
     pid, items = proj
     case_id, scan_idx, _ = scan_of(items)
     select(client, pid, {"case_id": case_id, "scan_idx": scan_idx, "value": "EP"})
@@ -208,7 +209,7 @@ def test_export_phase_selections(client: TestClient, proj: Proj) -> None:  # noq
     assert doc["phases"] == [{"case_id": case_id, "scan_idx": scan_idx, "phase": "NP"}]
 
 
-def test_index_writers_never_store_the_selection(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_index_writers_never_store_the_selection(client: TestClient, proj: Proj) -> None:
     pid, items = proj
     case_id, scan_idx, before = scan_of(items)
     select(client, pid, {"case_id": case_id, "scan_idx": scan_idx, "value": other(before)})
@@ -228,7 +229,7 @@ def test_index_writers_never_store_the_selection(client: TestClient, proj: Proj)
     assert ctx.index.load_resolved(pid).by_id[it.item_id].phase.canonical == before
 
 
-def test_v2_phase_issue_becomes_a_phase_event(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_v2_phase_issue_becomes_a_phase_event(client: TestClient, proj: Proj) -> None:
     """PHS-08: v2 `phase_issue` → native `v2_import` event (latest per scan), not curation."""
     pid, items = proj
     case_id, scan_idx, _ = scan_of(items)
@@ -258,7 +259,7 @@ def test_v2_phase_issue_becomes_a_phase_event(client: TestClient, proj: Proj) ->
     assert again["phase_events"] == 0  # one import per scan
 
 
-def test_import_never_overrides_a_reviewer_selection(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_import_never_overrides_a_reviewer_selection(client: TestClient, proj: Proj) -> None:
     pid, items = proj
     case_id, scan_idx, _ = scan_of(items)
     select(client, pid, {"case_id": case_id, "scan_idx": scan_idx, "value": "NC"})
@@ -271,7 +272,7 @@ def test_import_never_overrides_a_reviewer_selection(client: TestClient, proj: P
     assert item["phase"]["canonical"] == "NC"
 
 
-def test_legacy_curation_phase_events_are_ignored(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_legacy_curation_phase_events_are_ignored(client: TestClient, proj: Proj) -> None:
     """Pre-ADR-0026 `phase` target / `wrong_phase_suspected` events stay on disk, unread."""
     pid, items = proj
     it = active_with_mask(items)[0]
@@ -288,7 +289,7 @@ def test_legacy_curation_phase_events_are_ignored(client: TestClient, proj: Proj
     assert state["n_events"] == 0 and state["items"] == []
 
 
-def test_view_only_link_reads_phase(client: TestClient, proj: Proj) -> None:  # noqa: F811
+def test_view_only_link_reads_phase(client: TestClient, proj: Proj) -> None:
     pid, items = proj
     case_id, scan_idx, _ = scan_of(items)
     select(client, pid, {"case_id": case_id, "scan_idx": scan_idx, "value": "EP"})

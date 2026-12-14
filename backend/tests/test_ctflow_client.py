@@ -102,7 +102,8 @@ def test_detach_returns_at_once_and_attach_follows_later(
     live: tuple[str, str], tmp_path: Path
 ) -> None:
     url, pid = live
-    started = ctflow(tmp_path, url, "-p", pid, "--detach", "-c", "segment.threshold all -delay-s 1")
+    script = "segment.threshold all -delay-s 0.1"
+    started = ctflow(tmp_path, url, "-p", pid, "--detach", "-c", script)
     assert started.returncode == 0, started.stderr
     run_id = next(
         w for line in started.stdout.splitlines() if line.startswith("follow with:")

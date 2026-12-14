@@ -15,9 +15,9 @@ from app.ingest.models import Item, PhaseInfo, VolumeRef
 from app.ingest.store import IndexStore
 from app.jobs.types import JobInfo
 from app.projects.relink import evenly_spaced
+from tests.test_fs_api import assert_problem
 
 API = "/api/v1"
-PROBLEM = "application/problem+json"
 
 
 @pytest.fixture
@@ -26,12 +26,6 @@ def published(client: TestClient) -> list[tuple[str, str, dict[str, Any]]]:
     ctx = client.app.state.ctx  # type: ignore[attr-defined]
     ctx.bus.publish = lambda pid, event, data: calls.append((pid, event, data))
     return calls
-
-
-def assert_problem(res: Any, status: int, slug: str) -> None:
-    assert res.status_code == status, res.text
-    assert res.headers["content-type"].startswith(PROBLEM)
-    assert res.json()["type"] == f"/problems/{slug}"
 
 
 def create(client: TestClient, name: str = "Demo") -> dict[str, Any]:

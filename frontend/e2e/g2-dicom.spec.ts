@@ -1,5 +1,5 @@
 // Journey G2 (REL-02) on the real backend: Convert DICOM overlay → dry run lists the
-// skipped series with its reason → run → Create project → wizard → Explorer with phases and
+// skipped series with its reason → run → Create (neutral) project → wizard → Explorer with phases and
 // warnings → Problems opens the item → its DICOM tags are readable; the dataset is on the home.
 // UI-25, DCM-04/06/14, TSK-13, SRC-16, UI-09, VW-22; AUD-A2-04, A2-10, A2-13, A2-14, A1-15 (FB4).
 import { expect, test } from '@playwright/test'
@@ -25,6 +25,7 @@ test('G2: convert DICOM, make a project, review phases and problems, read the DI
   await folders.getByRole('option', { name: /^dicom$/ }).click()
   await dialog.getByRole('button', { name: 'Next' }).click()
   await dialog.getByLabel('Dataset name').fill(name)
+  await expect(dialog.getByRole('checkbox', { name: /phase analyzer/ })).toBeChecked()
   const estimate = page.waitForResponse((r) => r.url().endsWith('/source-operations') && r.request().method() === 'POST', { timeout: 30_000 })
   await dialog.getByRole('button', { name: 'Analysis' }).click()
   expect((await estimate).ok()).toBe(true)
@@ -44,8 +45,10 @@ test('G2: convert DICOM, make a project, review phases and problems, read the DI
   const phase = dialog.getByRole('region', { name: 'Phase analysis' })
   await expect(phase.getByText('Completed', { exact: true })).toBeVisible()
   await expect(phase.getByText(/rows analyzed/)).toBeVisible()
-  const runs = (await (await fetch(`${API}/task-runs`)).json()) as { name: string; dataset_dir: string }[]
-  const dataset = runs.find((r) => r.name === name)?.dataset_dir ?? ''
+  const runs = (await (await fetch(`${API}/task-runs`)).json()) as { name: string; dataset_dir: string; status: string }[]
+  const run = runs.find((r) => r.name === name)
+  expect(run?.status).toBe('completed')
+  const dataset = run?.dataset_dir ?? ''
   expect(dataset).toBe(`${process.env.E2E_DATASETS}/${name}`)
 
   // Create project → wizard on the dataset: the metadata table, in plain words (AUD-A1-15)
@@ -64,6 +67,9 @@ test('G2: convert DICOM, make a project, review phases and problems, read the DI
   await wizard.getByRole('button', { name: 'Import and index' }).click()
   await finishImportIndex(page)
   await expect(page.getByRole('status').filter({ hasText: 'Import finished' })).toBeVisible({ timeout: 30_000 })
+  const project = (await (await fetch(`${API}/projects/${pid}`)).json()) as { packs: string[]; annotation_sources: Record<string, string | null> }
+  expect(project.packs).toEqual([]) // neutral
+  expect(project.annotation_sources.phase).toBeTruthy() // the chained phase analyzer's layer
 
   // Explorer: the cases with their phases (the chained analyzer's layer) and warning badges
   const tree = page.getByRole('tree', { name: 'Explorer' })

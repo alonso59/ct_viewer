@@ -1,4 +1,3 @@
-# ruff: noqa: F811  (module-scoped fixtures imported from test_analytics_support)
 """TST-12: API-38 dashboard views over a synthetic run (DB-02/03/05/07)."""
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ from fastapi.testclient import TestClient
 from scipy import stats  # type: ignore[import-untyped]
 
 from app.curation import state as curation_state
-from tests.test_analytics_support import (  # noqa: F401  (fixtures)
+from tests.test_analytics_support import (
     CONTRAST,
     ENERGY,
     FAILED_ITEM,
@@ -23,11 +22,11 @@ from tests.test_analytics_support import (  # noqa: F401  (fixtures)
     SURFACE,
     VOLUME,
     Synthetic,
-    mod_client,
     ok,
-    syn,
     view,
 )
+from tests.test_analytics_support import mod_client as mod_client
+from tests.test_analytics_support import syn as syn
 from tests.test_contract import assert_problem
 
 OUTLIER_ITEM = f"{OUTLIER}.01.complete.-"

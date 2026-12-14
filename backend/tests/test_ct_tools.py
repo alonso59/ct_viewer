@@ -10,15 +10,17 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from tests.test_contract import assert_problem
-from tests.test_dicom import convert, dc, project, src  # noqa: F401  (fixtures)
+from tests.test_dicom import convert, project
+from tests.test_dicom import dc as dc
+from tests.test_dicom import src as src
 from tools.dicom_fixtures import write_series
 
 API = "/api/v1"
 
 
 def test_open_dicom_window_and_tags(
-    dc: TestClient,  # noqa: F811
-    src: tuple[Path, dict[str, Any]],  # noqa: F811
+    dc: TestClient,
+    src: tuple[Path, dict[str, Any]],
 ) -> None:
     root = src[0]
     window = {"WindowCenter": "40\\60", "WindowWidth": "400\\500"}
@@ -34,8 +36,8 @@ def test_open_dicom_window_and_tags(
 
 
 def test_converter_rows_carry_the_header_window(
-    dc: TestClient,  # noqa: F811
-    src: tuple[Path, dict[str, Any]],  # noqa: F811
+    dc: TestClient,
+    src: tuple[Path, dict[str, Any]],
     tmp_path: Path,
 ) -> None:
     root = src[0]
@@ -49,5 +51,5 @@ def test_converter_rows_carry_the_header_window(
     assert (p3["window_center"], p3["window_width"]) == ("40", "400")
 
 
-def test_open_tags_refused_for_nifti(dc: TestClient, tmp_path: Path) -> None:  # noqa: F811
+def test_open_tags_refused_for_nifti(dc: TestClient, tmp_path: Path) -> None:
     assert_problem(dc.get(f"{API}/open/01JAAAAAAAAAAAAAAAAAAAAAAA/items/0/dicom-tags"), "not-found")

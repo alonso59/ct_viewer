@@ -1,4 +1,3 @@
-# ruff: noqa: F811  (module-scoped fixtures imported from test_analytics_support)
 """TST-12: API-39 guided statistics vs SciPy on the same unit rows (ANA-01..10, REC-*).
 
 Unit rows come from the ANA-09 tidy export, so every check re-computes the statistic
@@ -18,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 from scipy import stats  # type: ignore[import-untyped]
 
-from tests.test_analytics_support import (  # noqa: F401  (fixtures)
+from tests.test_analytics_support import (
     API,
     CONTRAST,
     MEAN,
@@ -27,10 +26,10 @@ from tests.test_analytics_support import (  # noqa: F401  (fixtures)
     SKEW,
     Synthetic,
     analyze,
-    mod_client,
     ok,
-    syn,
 )
+from tests.test_analytics_support import mod_client as mod_client
+from tests.test_analytics_support import syn as syn
 from tests.test_contract import assert_problem
 
 TOL = 1e-12
