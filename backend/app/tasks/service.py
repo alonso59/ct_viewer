@@ -700,6 +700,14 @@ class TaskService(DriverBase):
         idx = self.store.load(pid)
         items = [idx.by_id[i] for i in rec.item_ids if i in idx.by_id]
         if m.resources.model_catalog and m.resources.gpu == "required":
+            repin = accept_changes and rec.identity.get("manifest_hash") not in (
+                None,
+                info.manifest_hash,
+            )
+            if repin:
+                # the accepted manifest becomes the pin the runner checks; model, inputs and
+                # committed outputs stay pinned
+                rec.identity = {**rec.identity, "manifest_hash": info.manifest_hash}
             try:
                 outputs = committed_outputs(rec.outputs, self.workspace.resolver(pid).resolve)
                 await asyncio.to_thread(
@@ -715,6 +723,11 @@ class TaskService(DriverBase):
                     "Cannot resume: pinned model, inputs or committed outputs changed or are "
                     "unavailable. Start a new run."
                 ) from exc
+            if repin:
+                async with self.locks(pid):
+                    current = self.runs.read(run_dir)
+                    current.identity = rec.identity
+                    self.runs.write(run_dir, current)
         ok = [k for k, v in item_outcomes(run_dir).items() if v["status"] == "ok"]
         retry_item_ids = None
         if failed_only:

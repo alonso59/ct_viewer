@@ -16,7 +16,7 @@ from tests.test_nnunet_catalog_api import advertise
 external_env = test_nnunet.external_env
 
 
-@pytest.mark.parametrize("drift", ["input", "profile", "manifest", "none"])
+@pytest.mark.parametrize("drift", ["input", "profile", "manifest", "accepted manifest", "none"])
 def test_resume_requires_the_original_run_identity(
     external_env: tuple[TestClient, str, Path, dict[str, str], Path],
     drift: str,
@@ -57,11 +57,18 @@ def test_resume_requires_the_original_run_identity(
         raw: dict[str, Any] = json.loads(heartbeat.read_text())
         raw["model_catalog"] = snapshot
         heartbeat.write_text(json.dumps(raw))
-    elif drift == "manifest":
+    elif drift in ("manifest", "accepted manifest"):
         info.manifest_hash = "sha256:replacement"
     prior = sorted((ctx.settings.workspace_root / "queue").glob("*/job.json"))
-    resumed = client.post(f"{base}/{rid}/resume")
-    if drift != "none":
+    accept = drift == "accepted manifest"
+    resumed = client.post(f"{base}/{rid}/resume", json={"accept_changes": accept})
+    if accept:
+        assert resumed.status_code == 202, resumed.text
+        detail = client.get(f"{base}/{rid}").json()
+        assert detail["identity"] == {**original["identity"], "manifest_hash": "sha256:replacement"}
+        job = ctx.settings.workspace_root / "queue" / resumed.json()["job_id"] / "job.json"
+        assert json.loads(job.read_text())["identity"] == detail["identity"]
+    elif drift != "none":
         assert resumed.status_code == 409, resumed.text
         assert sorted((ctx.settings.workspace_root / "queue").glob("*/job.json")) == prior
     else:
