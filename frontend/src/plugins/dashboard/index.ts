@@ -5,7 +5,7 @@ import { COHORT_WIDGETS } from '../../lib/cohortWidgets'
 import { api, fetchSettled, FINISHED, keys, queryClient, useFeatures, useRuns, type TableSummary } from '../../api'
 import { openEditor, registry, toast, useWorkbench, type EditorProps } from '../../shell'
 import { useViewerSync } from '../../state'
-import { codicon } from '../../theme'
+import { ct } from '../../theme'
 import { revealView, type FrontendPlugin } from '../host'
 import type { TableParams } from './DashboardEditor'
 import { DashboardsView } from './DashboardsView'
@@ -67,7 +67,7 @@ export function registerDashboard() {
   registry.widget(COHORT_WIDGETS.valueSummary, ValueSummary)
   registry.widget(COHORT_WIDGETS.contingency, ContingencyMap)
   registry.widget(COHORT_WIDGETS.timeline, EventTimeline)
-  registry.view({ id: 'dashboards', group: 'results', writes: true, title: 'view.dashboards', icon: codicon('graph'), order: 70, component: DashboardsView })
+  registry.view({ id: 'dashboards', group: 'results', writes: true, title: 'view.dashboards', icon: ct('results'), order: 70, component: DashboardsView })
   registry.command({ id: 'dashboard.openLatest', writes: true, title: 'cmd.openLatestDashboard', category: 'cat.navigate', keywords: ['kw.radiomics', 'kw.features'], menuGroup: 3, run: () => void openLatest() })
   registry.panelTab({ id: 'measurements', title: 'panel.measurements', order: 10, component: MeasurementsPanel, useHasContent: useMeasurementsContent })
   registry.editor<TableParams>({
@@ -76,7 +76,7 @@ export function registerDashboard() {
     component: DashboardEditor,
     id: (p) => `table:${p.tableId}`,
     title: (p) => tableTitle(p.tableId),
-    icon: () => codicon('graph'),
+    icon: () => ct('results'),
     path: (pid, p) => `/p/${pid}/table/${p.tableId}`,
     match: (path) => {
       const m = /^\/table\/([^/]+)$/.exec(path)
@@ -89,7 +89,7 @@ export function registerDashboard() {
     component: RunAlias,
     id: (p) => `table:${p.runId}`,
     title: (p) => tableTitle(p.runId),
-    icon: () => codicon('graph'),
+    icon: () => ct('results'),
     path: (pid, p) => `/p/${pid}/table/${p.runId}`,
     match: (path) => {
       const m = /^\/run\/([^/]+)$/.exec(path)

@@ -6,17 +6,17 @@ import { useTranslation } from 'react-i18next'
 
 import { Dialog, IconButton, NumberInput, itemName, modalityText, namedComponent, toolbarKeyDown } from '../../lib'
 import { useViewerSync, type ViewerDisplay, type ViewerTool } from '../../state'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct, type IconSpec } from '../../theme'
 import { tagRows } from './ImageSection'
 import { useViewerRuntime } from './local'
 import { dicomWindowOf } from './model/wl'
 import { LayoutMenu, OverlayToggles, ResetAndSnapshot, ToolGroup, WindowFields, WindowPresets, useEnabled, useShown } from './Tools'
 
 const SLABS: ViewerDisplay['slab']['mode'][] = ['none', 'mip', 'minip', 'avg']
-const MEASURE: { id: ViewerTool; icon: string }[] = [
-  { id: 'distance', icon: 'symbol-ruler' },
-  { id: 'angle', icon: 'triangle-up' },
-  { id: 'roi', icon: 'circle-large-outline' },
+const MEASURE: { id: ViewerTool; icon: IconSpec }[] = [
+  { id: 'distance', icon: ct('distance') },
+  { id: 'angle', icon: ct('angle') },
+  { id: 'roi', icon: ct('roi') },
 ]
 
 export function WindowInputs() {
@@ -54,7 +54,7 @@ export function SlabControls() {
       <Menu.Root>
         {/* the name holds the visible mode too (WCAG 2.5.3) */}
         <Menu.Trigger className="toolbar-select" disabled={!enabled} aria-label={t('ct.slabNamed', { mode: t(`ct.slabMode.${display.slab.mode}`) })} title={t('ct.slab')}>
-          <Icon spec={codicon('layers-active')} />
+          <Icon spec={ct('slab')} />
           {t(`ct.slabMode.${display.slab.mode}`)}
           <Icon spec={codicon('chevron-down')} />
         </Menu.Trigger>
@@ -75,7 +75,7 @@ export function SlabControls() {
           {t('ct.mm')}
         </label>
       ) : null}
-      <IconButton icon={codicon('color-mode')} label={t('ct.invert')} pressed={enabled && display.invert} disabled={!enabled} onClick={() => set({ invert: !display.invert })} />
+      <IconButton icon={ct('invert')} label={t('ct.invert')} pressed={enabled && display.invert} disabled={!enabled} onClick={() => set({ invert: !display.invert })} />
       <span className="toolbar-sep" />
     </>
   )
@@ -91,9 +91,9 @@ export function MeasureTools() {
   return (
     <>
       {MEASURE.map((m) => (
-        <IconButton key={m.id} icon={codicon(m.icon)} label={t(`ct.measure.${m.id}`)} pressed={enabled && tool === m.id} disabled={!enabled} onClick={() => useViewerSync.setState({ tool: m.id })} />
+        <IconButton key={m.id} icon={m.icon} label={t(`ct.measure.${m.id}`)} pressed={enabled && tool === m.id} disabled={!enabled} onClick={() => useViewerSync.setState({ tool: m.id })} />
       ))}
-      <IconButton icon={codicon('clear-all')} label={t('ct.clearMeasures')} disabled={!enabled} onClick={() => useViewerSync.setState((s) => ({ measureClear: s.measureClear + 1 }))} />
+      <IconButton icon={ct('clear-measures')} label={t('ct.clearMeasures')} disabled={!enabled} onClick={() => useViewerSync.setState((s) => ({ measureClear: s.measureClear + 1 }))} />
       <span className="toolbar-sep" />
     </>
   )
@@ -125,9 +125,9 @@ export function HeaderInfo() {
   if (!shown) return null
   return (
     <>
-      <IconButton icon={codicon('info')} label={t('ct.header')} disabled={!enabled || !info} onClick={() => { setTags(null); setOpen(true) }} />
+      <IconButton icon={ct('dicom-header')} label={t('ct.header')} disabled={!enabled || !info} onClick={() => { setTags(null); setOpen(true) }} />
       {open && info ? (
-        <Dialog open onOpenChange={setOpen} title={t('ct.headerTitle', { name: itemName(info.item.item_id, t, info.item.phase.canonical) })} icon={codicon('info')} size="lg">
+        <Dialog open onOpenChange={setOpen} title={t('ct.headerTitle', { name: itemName(info.item.item_id, t, info.item.phase.canonical) })} icon={ct('dicom-header')} size="lg">
           <table className="ct-header">
             <tbody>
               <Row k={t('ct.modality')} v={info.item.modality ? modalityText(t, info.item.modality, namedComponent(info.item)) : '—'} />

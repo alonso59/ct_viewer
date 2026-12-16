@@ -34,10 +34,10 @@ export const commandChord = (id: string) => {
 }
 
 const TOOLS: { id: ViewerTool; icon: IconSpec; cmd: string }[] = [
-  { id: 'pan', icon: codicon('move'), cmd: 'viewer.tool.pan' },
+  { id: 'pan', icon: ct('pan'), cmd: 'viewer.tool.pan' },
   { id: 'window', icon: ct('window-level'), cmd: 'viewer.tool.window' },
   { id: 'crosshair', icon: ct('crosshair'), cmd: 'viewer.tool.crosshair' },
-  { id: 'zoom', icon: codicon('zoom-in'), cmd: 'viewer.tool.zoom' },
+  { id: 'zoom', icon: ct('zoom'), cmd: 'viewer.tool.zoom' },
 ]
 
 export function ToolGroup() {
@@ -211,8 +211,8 @@ export function ResetAndSnapshot() {
   if (!shown) return null
   return (
     <>
-      <IconButton icon={codicon('discard')} label={t('viewer.reset')} shortcut={commandChord('viewer.reset')} disabled={!enabled} onClick={() => useViewerSync.getState().reset()} />
-      <IconButton icon={codicon('device-camera')} label={t('viewer.screenshot')} disabled={!enabled} onClick={() => void screenshot()} />
+      <IconButton icon={ct('reset-views')} label={t('viewer.reset')} shortcut={commandChord('viewer.reset')} disabled={!enabled} onClick={() => useViewerSync.getState().reset()} />
+      <IconButton icon={ct('snapshot')} label={t('viewer.screenshot')} disabled={!enabled} onClick={() => void screenshot()} />
       {/* the shortcuts dialog lists the mouse gestures first while a viewer is shown */}
       <IconButton icon={codicon('question')} label={t('viewer.help')} shortcut={commandChord('help.keyboard')} onClick={() => runCommand('help.keyboard')} />
     </>

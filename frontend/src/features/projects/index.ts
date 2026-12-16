@@ -3,7 +3,7 @@ import i18n from '../../i18n'
 import { api, keys, queryClient, type Project } from '../../api'
 import { openEditor, registry, useWorkbench } from '../../shell'
 import { lazyWithStrings } from '../../lib'
-import { codicon } from '../../theme'
+import { codicon, ct } from '../../theme'
 import { computeHashes, exportBundle } from './actions'
 import { ArchiveDialog, copyEditLink, copyViewLink, QuickOpenProjects } from './share'
 import { useProjectDialogs } from './store'
@@ -26,7 +26,7 @@ const withPid = (fn: (pid: string) => unknown) => () => {
 }
 
 export function registerProjects() {
-  registry.view({ id: 'labels', group: 'data', writes: true, title: 'view.labels', icon: codicon('tag'), order: 40, component: LabelsView })
+  registry.view({ id: 'labels', group: 'data', writes: true, title: 'view.labels', icon: ct('labels'), order: 40, component: LabelsView })
   registry.editor({
     type: 'welcome',
     component: WelcomeEditor,

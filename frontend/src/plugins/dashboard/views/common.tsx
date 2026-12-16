@@ -21,7 +21,7 @@ import {
 } from '../../../api'
 import { fmtInt, fmtValue, itemName, knownPhase, saveBlob, toCsv, useRowKeys, type CsvRows } from '../../../lib'
 import { toast, useWorkbench } from '../../../shell'
-import { Icon, codicon, token } from '../../../theme'
+import { Icon, codicon, ct, token } from '../../../theme'
 import { openInContext, openItem } from '../../../features/explorer'
 import { chartImage, palette, type ChartImageKind, type ChartInstance } from '../Chart'
 import { useDashboardStore, useTableDashboard } from '../store'
@@ -365,7 +365,7 @@ export function ItemMenu() {
             {t('dashboard.openInViewer')}
           </Menu.Item>
           <Menu.Item className="menu-item" onSelect={addToQueue}>
-            <Icon spec={codicon('checklist')} />
+            <Icon spec={ct('review')} />
             {t('dashboard.menu.addToQueue')}
           </Menu.Item>
           <Menu.Item className="menu-item" onSelect={copy}>

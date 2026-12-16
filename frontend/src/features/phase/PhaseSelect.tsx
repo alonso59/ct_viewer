@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ReviewerCancelled, useAppendPhase, usePhaseEvents, useProject, type ItemRecord, type NewPhaseEvent } from '../../api'
 import { Dialog, PhaseChip, ProblemCard, fmtAgo, phaseOptions } from '../../lib'
 import { registry, toast, toastProblem } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { guessAccept } from './model'
 import './phase.css'
 
@@ -77,10 +77,10 @@ export function PhaseHistoryButton({ pid, caseId, scanIdx }: { pid: string; case
   return (
     <>
       <button type="button" className="icon-btn" aria-label={t('phaseSel.history')} title={t('phaseSel.history')} onClick={() => setOpen(true)}>
-        <Icon spec={codicon('history')} />
+        <Icon spec={ct('history')} />
       </button>
       {open ? (
-        <Dialog open onOpenChange={(o) => !o && setOpen(false)} title={t('phaseSel.historyOf', { scan: `${caseId} · ${scanIdx}` })} icon={codicon('history')}>
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)} title={t('phaseSel.historyOf', { scan: `${caseId} · ${scanIdx}` })} icon={ct('history')}>
           {events.isLoading ? <p className="muted">{t('common.loading')}</p> : null}
           {events.isError ? <ProblemCard error={events.error} onRetry={() => void events.refetch()} /> : null}
           {events.data && !events.data.length ? <p className="muted">{t('phaseSel.noHistory')}</p> : null}

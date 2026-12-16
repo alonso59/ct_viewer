@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, FINISHED, ReviewerCancelled, useCombineRuns, useJobs, useProfiles, useRadiomicsSchema, useRunControl, useRunErrors, useRuns, type Job } from '../../api'
 import { ConfirmInline, Dialog, IconButton, ItemName, ProblemCard, Progress, RunStatusBadge, fmtAgo, fmtDuration, problemMessage, useRowKeys } from '../../lib'
 import { openEditor, toast, useWorkbench, toastProblem } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { openInContext } from '../../features/explorer'
 import { ACTIVE, RESUMABLE, runProgress } from './runs'
 import { fromWire } from './model/settings'
@@ -113,7 +113,7 @@ function RunRow({ pid, run, jobs, onErrors }: { pid: string; run: RunSummary; jo
   return (
     <li className="list-row list-row-2" data-status={run.status}>
       <div className="list-row-title">
-        <Icon spec={codicon('graph')} />
+        <Icon spec={ct('results')} />
         {done ? (
           <button type="button" className="link rad-run-name" title={run.name} onClick={() => openEditor('table', { tableId: run.run_id })}>{run.name}</button>
         ) : (
@@ -141,7 +141,7 @@ function RunRow({ pid, run, jobs, onErrors }: { pid: string; run: RunSummary; jo
         {RESUMABLE.includes(run.status) ? <IconButton label={t('rad.resume')} icon={codicon('debug-continue')} disabled={control.isPending} onClick={() => void act('resume')} /> : null}
         {done ? (
           <button type="button" className="btn btn-sm" onClick={() => openEditor('table', { tableId: run.run_id })}>
-            <Icon spec={codicon('graph')} />
+            <Icon spec={ct('results')} />
             {t('rad.openDashboard')}
           </button>
         ) : null}

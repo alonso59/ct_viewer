@@ -5,7 +5,7 @@ import i18n from '../../i18n'
 import { api, keys, queryClient, useProjectEvents, type CurationStateRow, type CurationStatus, type ServerEvent } from '../../api'
 import { registry, toast, useWorkbench, openEditor, toastProblem } from '../../shell'
 import { useViewerSync } from '../../state'
-import { codicon } from '../../theme'
+import { codicon, ct } from '../../theme'
 import { openItem } from '../../features/explorer'
 import { revealView, type FrontendPlugin } from '../host'
 import { activeSegOf, noteTheirs, submitDecision, trackActiveItem, useDraft } from './decision'
@@ -78,8 +78,8 @@ const hasItem = () => {
 
 function registerCuration() {
   registry.runtime({ id: 'curation', component: CurationRuntime })
-  registry.view({ id: 'curation', group: 'review', writes: true, title: 'view.curation', icon: codicon('checklist'), order: 30, component: CurationView })
-  registry.view({ id: 'history', group: 'review', title: 'view.history', icon: codicon('history'), order: 50, component: HistoryView })
+  registry.view({ id: 'curation', group: 'review', writes: true, title: 'view.curation', icon: ct('review'), order: 30, component: CurationView })
+  registry.view({ id: 'history', group: 'review', title: 'view.history', icon: ct('history'), order: 50, component: HistoryView })
   registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration, editors: ['case'] })
   registry.panelTab({ id: 'history', title: 'panel.history', order: 30, component: HistoryPanel })
   registry.editor({
@@ -88,7 +88,7 @@ function registerCuration() {
     component: QueueEditor,
     id: () => 'queue',
     title: () => i18n.t('queue.title'),
-    icon: () => codicon('checklist'),
+    icon: () => ct('review'),
     path: (pid) => `/p/${pid}/queue`,
     match: (path) => (path === '/queue' ? {} : null),
   })

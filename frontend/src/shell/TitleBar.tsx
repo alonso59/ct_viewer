@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
 import { useLayout } from '../state'
-import { Icon, codicon } from '../theme'
+import { Icon, codicon, ct } from '../theme'
 import { bindingOf, commandTitle, formatChord, runCommand } from './keybindings'
 import { MENUS, menuSections } from './menus'
 import { registry, type Command, type MenuId } from './registry'
@@ -67,7 +67,7 @@ function LayoutMenu() {
   return (
     <Menu.Root>
       <Menu.Trigger className="titlebar-menu titlebar-layout" aria-label={t('shell.layout.menu')}>
-        <Icon spec={codicon('layout')} />
+        <Icon spec={ct('shell-layout')} />
         {t('shell.layout.title')}
         <Icon spec={codicon('chevron-down')} />
       </Menu.Trigger>
@@ -110,7 +110,7 @@ export function TitleBar({ brand, share }: { brand: ReactNode; share?: ReactNode
         ))}
       </nav>
       <button type="button" className="titlebar-search" onClick={() => openPalette('quickopen')}>
-        <Icon spec={codicon('search')} />
+        <Icon spec={ct('find-case')} />
         <span>{t('shell.goToCase')}</span>
         <span className="kbd">{quickOpen ? formatChord(bindingOf(quickOpen)) : null}</span>
       </button>

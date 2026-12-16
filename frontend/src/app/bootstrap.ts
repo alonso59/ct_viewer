@@ -30,7 +30,7 @@ import {
   useWorkbench,
 } from '../shell'
 import { changeReviewer, useLayout, useSettings } from '../state'
-import { codicon } from '../theme'
+import { codicon, ct } from '../theme'
 import { useHelp } from './help'
 import { SettingsView } from './Settings'
 import { LiveStatus, ProjectStatus, ReviewerStatus } from './StatusItems'
@@ -87,11 +87,11 @@ export function bootstrap() {
   watchSession()
 
   // The activity bar's groups (UX audit 4.2); a view joins one with `group`
-  registry.viewGroup({ id: 'explorer', title: 'view.group.explorer', icon: codicon('files'), order: 10 })
-  registry.viewGroup({ id: 'review', title: 'view.group.review', icon: codicon('checklist'), order: 30 })
-  registry.viewGroup({ id: 'data', title: 'view.group.data', icon: codicon('table'), order: 40 })
-  registry.viewGroup({ id: 'results', title: 'view.group.results', icon: codicon('graph'), order: 60 })
-  registry.view({ id: 'settings', title: 'view.settings', icon: codicon('settings-gear'), order: 100, position: 'bottom', component: SettingsView })
+  registry.viewGroup({ id: 'explorer', title: 'view.group.explorer', icon: ct('cases'), order: 10 })
+  registry.viewGroup({ id: 'review', title: 'view.group.review', icon: ct('review'), order: 30 })
+  registry.viewGroup({ id: 'data', title: 'view.group.data', icon: ct('cohort'), order: 40 })
+  registry.viewGroup({ id: 'results', title: 'view.group.results', icon: ct('results'), order: 60 })
+  registry.view({ id: 'settings', title: 'view.settings', icon: ct('settings'), order: 100, position: 'bottom', component: SettingsView })
   registry.editor({ type: 'design', component: DesignReference, id: () => 'design', title: () => i18n.t('design.title'), icon: () => codicon('symbol-color') })
   registry.status({ id: 'core.project', align: 'left', order: 10, component: ProjectStatus })
   registry.status({ id: 'core.live', align: 'left', order: 20, component: LiveStatus })

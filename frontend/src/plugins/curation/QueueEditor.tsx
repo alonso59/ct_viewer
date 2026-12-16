@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, CURATION_STATUSES, QUEUE_STATUSES, ReviewerCancelled, useCurationExports, useImportV2, useProject, useQueue, useSegmentations, type CurationStatus, type QueueRow, type V2ImportReport } from '../../api'
 import { Dialog, ItemName, PhaseChip, ProblemCard, StatusBadge, fmtAgo, midEllipsis, saveBlob, useRowKeys } from '../../lib'
 import { toast, useWorkbench, toastProblem } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { openInContext } from '../../features/explorer'
 import { targetName } from './model'
 import '../../i18n/lazy'
@@ -156,7 +156,7 @@ export function QueueEditor() {
   return (
     <div className="page">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
-        <Icon spec={codicon('checklist')} />
+        <Icon spec={ct('review')} />
         <strong>{t('queue.title')}</strong>
         <span className="count">{rows.length}</span>
         <span className="muted panel-size">{t('queue.subtitle')}</span>

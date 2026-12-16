@@ -4,7 +4,7 @@ import { keys, queryClient, useTaskRuns, useTasks, type TaskList } from '../../a
 import i18n from '../../i18n'
 import { lazyWithStrings } from '../../lib'
 import { notify, registry, useWorkbench } from '../../shell'
-import { codicon } from '../../theme'
+import { ct } from '../../theme'
 import { openTask, syncTaskCommands } from './commands'
 import type { TaskParams } from './TaskEditor'
 
@@ -12,7 +12,7 @@ const View = lazyWithStrings(() => import('./TasksView'))
 const Editor = lazyWithStrings(() => import('./TaskEditor'))
 
 export function registerTasks() {
-  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: codicon('run-all'), order: 55, component: View })
+  registry.view({ id: 'tasks', writes: true, title: 'view.tasks', icon: ct('tasks'), order: 55, component: View })
   registry.editor<TaskParams>({
     type: 'task',
     writes: true,
@@ -20,7 +20,7 @@ export function registerTasks() {
     id: (p) => `task:${p.taskId}`,
     // the manifest title; the id until the task list has loaded (the editor renames the tab then)
     title: (p) => queryClient.getQueryData<TaskList>(keys.tasks())?.tasks.find((x) => x.manifest.id === p.taskId)?.manifest.title ?? p.taskId,
-    icon: () => codicon('run-all'),
+    icon: () => ct('tasks'),
     path: (pid, p) => `/p/${pid}/tasks/${encodeURIComponent(p.taskId)}${p.runId ? `?run=${encodeURIComponent(p.runId)}` : ''}`,
     match: (path, search) => {
       const m = /^\/tasks\/([^/]+)$/.exec(path)

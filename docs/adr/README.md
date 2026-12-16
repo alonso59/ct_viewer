@@ -13,9 +13,9 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0005 | Register data in place with path aliases | Accepted (amended by 0014) |
 | 0006 | Radiomics via engine adapter; PyRadiomics default; IBSI reference hidden from the GUI | Accepted (spike passed; pinned upstream commit; amended by 0016) |
 | 0007 | One OCI image for Docker and udocker | Superseded by 0051 |
-| 0008 | Drop MUI; Radix + tokens + codicons + dockview | Accepted |
+| 0008 | Drop MUI; Radix + tokens + codicons + dockview | Accepted (icons amended by 0079) |
 | 0009 | Analytics on Parquet + DuckDB; ECharts for charts | Accepted |
-| 0010 | QuPath-style layout in a VS Code shell, GitHub Dark theme | Accepted |
+| 0010 | QuPath-style layout in a VS Code shell, GitHub Dark theme | Accepted (icons amended by 0079) |
 | 0011 | Study-agnostic variable catalog | Accepted (extended by 0019; external table superseded by 0046) |
 | 0012 | Simple guided statistics in-app (supersedes QC-only dashboard) | Accepted |
 | 0013 | Source adapters with one internal contract; Open mode; identity policy | Accepted (§3 attach location superseded by 0027) |
@@ -84,4 +84,5 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0076 | A run may use every GPU of the server | Accepted (amends the GPU maximum of 0033 §3 and Wave 5 step 10) |
 | 0077 | Retire endpoints without a caller | Accepted (partially supersedes 0035 §8 and 0060 §5) |
 | 0078 | Islands identity | Accepted (supersedes 0028 §2–3 and the 0023 scope clause for shell surfaces) |
+| 0079 | Own icons for navigation and viewer tools | Accepted (amends the icon choice of 0008 and 0010; takes up the icon redraw 0023 deferred) |
 

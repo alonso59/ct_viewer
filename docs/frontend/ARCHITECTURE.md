@@ -14,7 +14,7 @@ Depends: backend/API.md, ADR-0001, ADR-0003, ADR-0008, ADR-0018.
 | Routing | React Router v7 (library mode) |
 | Docking layout | dockview (VS Code-like tabs, splits, drag-to-dock) |
 | Primitives | Radix UI (menu, dialog, select, tooltip, tabs), styled by our tokens; **no MUI** (ADR-0008) |
-| Icons | `@vscode/codicons` (bundled font/SVG) |
+| Icons | Own SVG set in `theme/icons/CtIcon.tsx`; `@vscode/codicons` (bundled font) for generic controls (UI-15) |
 | Fonts | `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono` (bundled woff2, OFL-1.1; ADR-0078) |
 | Command palette | cmdk |
 | i18n | i18next + react-i18next; English only in v3 |

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { FINISHED, useTables, type TableSummary } from '../../api'
 import { fmtAgo } from '../../lib'
 import { openEditor, useWorkbench } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, ct } from '../../theme'
 
 const KNOWN_KINDS = new Set(['radiomics', 'voi_lesions'])
 
@@ -19,7 +19,7 @@ function TableRow({ table }: { table: TableSummary }) {
   return (
     <button type="button" className="list-row" style={{ minHeight: 40, flexDirection: 'column', alignItems: 'stretch', gap: 2, padding: '4px 12px' }} onClick={() => openEditor('table', { tableId: table.table_id })}>
       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        <Icon spec={codicon('graph')} />
+        <Icon spec={ct('results')} />
         {table.title}
       </span>
       <span className="muted" style={{ fontSize: 'var(--fs-badge)' }}>
@@ -38,7 +38,7 @@ export function DashboardsView() {
       <div className="empty">
         <p>{t('dashboard.noRuns')}</p>
         <button type="button" className="btn btn-primary" onClick={() => openEditor('radiomics', {})}>
-          <Icon spec={codicon('beaker')} />
+          <Icon spec={ct('radiomics')} />
           {t('radiomics.newRun')}
         </button>
       </div>

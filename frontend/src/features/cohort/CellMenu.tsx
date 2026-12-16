@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import { ReviewerCancelled, useAppendEvent, useCurationState, useProject } from '../../api'
 import { openItem } from '../explorer'
 import { registry, toast, toastProblem, useWorkbench } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { allRows } from './allRows'
 import { pastedColumn, rowsOf, targetOf, useCellWriter, useClinicalColumns } from './clinical'
 import { useCohort } from './store'
@@ -140,7 +140,7 @@ export function CellMenu() {
           ) : null}
           {target.column ? (
             <Menu.Item className="menu-item" onSelect={() => setSummary(target.column)}>
-              <Icon spec={codicon('graph')} />
+              <Icon spec={ct('results')} />
               {t('cohort.menu.summary')}
             </Menu.Item>
           ) : null}
@@ -166,7 +166,7 @@ export function CellMenu() {
           ) : null}
           {target.itemId && registry.allowed({ writes: true }) ? (
             <Menu.Item className="menu-item" onSelect={addToQueue}>
-              <Icon spec={codicon('checklist')} />
+              <Icon spec={ct('review')} />
               {t('cohort.menu.queue')}
             </Menu.Item>
           ) : null}

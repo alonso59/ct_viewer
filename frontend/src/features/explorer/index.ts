@@ -3,7 +3,7 @@ import i18n from '../../i18n'
 import { lazyWithStrings } from '../../lib'
 import { openEditor, registry, toast, useWorkbench } from '../../shell'
 import { navPosition, useLayout, useNavContext, useViewerSync } from '../../state'
-import { codicon } from '../../theme'
+import { codicon, ct } from '../../theme'
 import { nextProblem, ProblemsPanel, useProblemsBadge } from './ProblemsPanel'
 import { openItem } from './navigate'
 import { ProjectView, ProjectViewActions } from './ProjectView'
@@ -99,7 +99,7 @@ export function registerExplorer() {
   registry.view({
     id: 'project', group: 'explorer',
     title: 'view.project',
-    icon: codicon('files'),
+    icon: ct('cases'),
     order: 10,
     component: ProjectView,
     actions: ProjectViewActions,

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { useViewerSync } from '../../state'
 import { useViewerLocal } from './local'
 import { Render3dPanel } from './Render3dPanel'
@@ -24,7 +24,7 @@ export function Render3dControls({ hasMask, canSurface, meshState, active = true
     <button type="button" className="btn btn-sm vp-mask-only" disabled={!hasMask} aria-pressed={maskOnly} title={t('vw.render.maskOnlyHelp')} onClick={() => set({ volume3d: maskOnly, mask3d: true })}>
       <Icon spec={codicon('symbol-structure')} />{t('vw.render.maskOnly')}
     </button>
-    <button ref={anchor} type="button" className="icon-btn vp-3d-controller" aria-label={t('vw.render.settings')} title={t('vw.render.settings')} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}><Icon spec={codicon('settings-gear')} /></button>
+    <button ref={anchor} type="button" className="icon-btn vp-3d-controller" aria-label={t('vw.render.settings')} title={t('vw.render.settings')} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}><Icon spec={ct('settings')} /></button>
     <Render3dPanel open={open && active} onClose={() => setOpen(false)} anchor={anchor}>
         <fieldset><legend>{t('vw.render.content')}</legend>
           <label><input type="checkbox" checked={!hasMask || state.volume3d} disabled={!hasMask} onChange={(e) => set({ volume3d: e.target.checked })} />{t('vw.render.volume')}</label>

@@ -1,5 +1,5 @@
 # ADR-0010 QuPath-style layout in a VS Code shell with the GitHub Dark theme
-Status: Accepted · Date: 2026-09-23 · Refines: ADR-0008
+Status: Accepted (icons amended by 0079) · Date: 2026-09-23 · Refines: ADR-0008
 
 **Context.** Users want a brand-new UI/UX: the project-first workflow of QuPath, the shell ergonomics of VS Code, the GitHub Dark look, and a CT 2×2 viewer that QuPath lacks.
 

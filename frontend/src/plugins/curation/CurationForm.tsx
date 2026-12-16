@@ -6,7 +6,7 @@ import { useCurationBinding, useCurationState, useItem, useProject, useSegmentat
 import { ItemName, ProblemCard, StatusBadge, StatusIcon, fmtAgo } from '../../lib'
 import { bindingOf, formatChord, registry, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { dropHeld, keepHeld, submitDecision, useConflict, useDraft } from './decision'
 import { decisionsFor, targetName, targetsFor } from './model'
 import { HistoryList } from './History'
@@ -142,7 +142,7 @@ export function CurationForm() {
               <StatusBadge status={s.status} />
               {earlier.has(s.event_id) ? <span className="badge" title={t('curation.earlierContentHelp')}>{t('curation.earlierContent')}</span> : null}
               {s.proposed_side ? <span className="muted">{t('history.proposedSide', { side: s.proposed_side })}</span> : null}
-              {s.add_to_queue ? <span className="muted" title={t('history.queued')}><Icon spec={codicon('checklist')} /></span> : null}
+              {s.add_to_queue ? <span className="muted" title={t('history.queued')}><Icon spec={ct('review')} /></span> : null}
               <span className="muted" style={{ marginLeft: 'auto', fontSize: 'var(--fs-badge)' }}>
                 {t('curation.byAt', { reviewer: s.reviewer, ago: fmtAgo(s.at) })}
               </span>

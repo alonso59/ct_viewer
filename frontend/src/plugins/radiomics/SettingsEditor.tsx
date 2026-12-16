@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ReviewerCancelled, useEstimate, useProfiles, useProject, useRadiomicsSchema, useStartRun, useTasks, useVariables } from '../../api'
 import { fmtDuration, problemMessage } from '../../lib'
 import { toast, useWorkbench, toastProblem } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { FeatureClassesForm, FiltersForm } from './GroupForms'
 import { useServerValidation } from './hooks'
 import { useIssueMessage } from './IssueText'
@@ -132,7 +132,7 @@ export function SettingsEditor() {
     <div className="rad">
       <div className="rad-top">
         <div className="rad-top-row row">
-          <Icon spec={codicon('beaker')} />
+          <Icon spec={ct('radiomics')} />
           <strong>{t('rad.title')}</strong>
           <span className="muted">{t('rad.engine', { name: s.engine.name, version: s.engine.version })}</span>
           {matching ? <span className="badge" data-tone="accent">{t('rad.matchesProfile', { name: matching.name })}</span> : null}

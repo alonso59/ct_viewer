@@ -9,7 +9,7 @@ import i18n from '../../i18n'
 import { api, useRun, useTable } from '../../api'
 import { RunStatusBadge, ProblemCard } from '../../lib'
 import { toast, useWorkbench, type EditorProps } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { showItemsInExplorer } from '../../features/explorer'
 import '../../i18n/lazy'
 import { FilterBar } from './FilterBar'
@@ -186,7 +186,7 @@ export function DashboardEditor({ params, panelId }: EditorProps<TableParams>) {
   return (
     <div className="page db">
       <div className="db-top">
-        <Icon spec={codicon('graph')} />
+        <Icon spec={ct('results')} />
         <strong>{tb.title}</strong>
         <RunStatusBadge status={tb.status} />
         {r?.engine ? (

@@ -1,7 +1,7 @@
 import i18n from '../../i18n'
 import { openEditor, registry, useWorkbench } from '../../shell'
 import { lazyWithStrings } from '../../lib'
-import { codicon } from '../../theme'
+import { ct } from '../../theme'
 import { useCohort } from './store'
 
 const CohortView = lazyWithStrings(async () => ({ default: (await import('./CohortView')).CohortView }))
@@ -15,7 +15,7 @@ export function registerCohort() {
   registry.view({
     id: 'cohort', group: 'data',
     title: 'view.cohort',
-    icon: codicon('table'),
+    icon: ct('cohort'),
     order: 15,
     component: CohortView,
   })
@@ -24,7 +24,7 @@ export function registerCohort() {
     component: CohortEditor,
     id: () => 'cohort',
     title: () => i18n.t('view.cohort'),
-    icon: () => codicon('table'),
+    icon: () => ct('cohort'),
     path: (pid) => `/p/${pid}/cohort`,
     match: (path) => (path === '/cohort' ? {} : null),
   })

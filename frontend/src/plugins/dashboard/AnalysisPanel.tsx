@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useAnalyses, useAnalysis, useCreateAnalysis, useProject, useTable, useVariables, type AnalysisSpec, type GlobalFilters } from '../../api'
 import { fmtAgo, ProblemCard } from '../../lib'
 import { useWorkbench } from '../../shell'
-import { Icon, codicon } from '../../theme'
+import { Icon, ct } from '../../theme'
 import { AnalysisForm, INITIAL_FORM, type FormState } from './analysis/AnalysisForm'
 import { AnalysisResult } from './analysis/AnalysisResult'
 import { needsVariable, suggestedConfounder } from './analysis/model'
@@ -64,7 +64,7 @@ export function AnalysisPanel({ tableId }: { tableId: string }) {
   return (
     <div className="an-panel">
       <div className="an-head">
-        <Icon spec={codicon('beaker')} />
+        <Icon spec={ct('radiomics')} />
         <strong>{t('analysis.title')}</strong>
         <span className="muted an-help">{t('analysis.subtitle')}</span>
       </div>

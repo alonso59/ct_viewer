@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { CURATION_STATUSES } from '../api'
 import { PhaseChip, phaseOptions, StatusBadge } from '../lib'
 import { useSettings } from '../state'
-import { CT_ICONS, CtIcon, Icon, codicon, type CtIconName } from '../theme'
+import { CT_ICONS, CtIcon, Icon, codicon, ct, type CtIconName } from '../theme'
 
 const TOKENS = [
   ['--bg-canvas', '--bg-editor', '--bg-sidebar', '--bg-overlay', '--bg-tab-active', '--bg-hover', '--bg-selected', '--bg-viewport'],
@@ -53,7 +53,7 @@ export function DesignReference() {
             <button type="button" aria-pressed="true">{t('item.full')}</button>
             <button type="button">{t('item.voi')}</button>
           </div>
-          <button type="button" className="icon-btn" aria-pressed="true" aria-label={t('design.pressed')}><Icon spec={codicon('move')} /></button>
+          <button type="button" className="icon-btn" aria-pressed="true" aria-label={t('design.pressed')}><Icon spec={ct('pan')} /></button>
         </div>
         <h2>{t('design.badges')}</h2>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

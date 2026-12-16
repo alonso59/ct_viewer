@@ -5,7 +5,7 @@ import { useCases, useImportHistory, useProject, useQueue, useRuns, useWarnings 
 import { Progress } from '../../lib'
 import { formatChord, openEditor, registry, bindingOf, useWorkbench } from '../../shell'
 import { useLayout } from '../../state'
-import { Icon, codicon, type IconSpec } from '../../theme'
+import { Icon, codicon, ct, type IconSpec } from '../../theme'
 import { useImportWizard } from '../import'
 import { computeHashes, exportBundle } from './actions'
 
@@ -81,11 +81,11 @@ export function WelcomeEditor() {
           {nextCase ? (
             <Action icon={codicon('play')} title={t('welcome.reviewNext', { id: nextCase.case_id })} detail={t('welcome.reviewNextHelp')} onClick={() => openEditor('case', { caseId: nextCase.case_id, itemId: null })} chord={chordOf('explorer.nextUnreviewed')} />
           ) : null}
-          <Action icon={codicon('search')} title={t('welcome.goTo')} detail={t('welcome.goToHelp')} onClick={() => useWorkbench.getState().openPalette('quickopen')} chord={chordOf('workbench.quickOpen')} />
+          <Action icon={ct('find-case')} title={t('welcome.goTo')} detail={t('welcome.goToHelp')} onClick={() => useWorkbench.getState().openPalette('quickopen')} chord={chordOf('workbench.quickOpen')} />
           {registry.readOnly ? null : (
             <>
-              <Action icon={codicon('beaker')} title={t('radiomics.newRun')} detail={t('welcome.radiomicsHelp')} onClick={() => openEditor('radiomics', {})} />
-              <Action icon={codicon('checklist')} title={t('curation.openQueue')} detail={t('welcome.queueHelp')} onClick={() => openEditor('queue', {})} />
+              <Action icon={ct('radiomics')} title={t('radiomics.newRun')} detail={t('welcome.radiomicsHelp')} onClick={() => openEditor('radiomics', {})} />
+              <Action icon={ct('review')} title={t('curation.openQueue')} detail={t('welcome.queueHelp')} onClick={() => openEditor('queue', {})} />
               <Action icon={codicon('settings')} title={t('psettings.open')} detail={t('welcome.settingsHelp')} onClick={() => openEditor('settings', {})} />
               <Action icon={codicon('shield')} title={t('projects.hash.compute')} detail={t('welcome.hashHelp')} onClick={() => void computeHashes(pid)} />
               <Action icon={codicon('package')} title={t('projects.bundle.export')} detail={t('welcome.bundleHelp')} onClick={() => void exportBundle(pid)} />

@@ -4,7 +4,7 @@ import { useCases, useQueue } from '../../api'
 import { Progress } from '../../lib'
 import { openEditor, useWorkbench } from '../../shell'
 import { useLayout } from '../../state'
-import { Icon, codicon } from '../../theme'
+import { Icon, codicon, ct } from '../../theme'
 import { AssignmentsBlock } from './Observers'
 import '../../i18n/lazy'
 
@@ -34,7 +34,7 @@ export function CurationView() {
       </button>
       <AssignmentsBlock pid={pid} />
       <button type="button" className="btn btn-sm" onClick={() => openEditor('queue', {})}>
-        <Icon spec={codicon('checklist')} />
+        <Icon spec={ct('review')} />
         {t('curation.openQueue')}
         <span className="count" style={{ marginLeft: 'auto' }}>{queue.length}</span>
       </button>
