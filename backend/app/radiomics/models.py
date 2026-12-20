@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.core.ids import Scope, Side
 from app.core.reviewer import Origin
+from app.projects.models import IMPORTED_SEG
 
 IbsiStatus = Literal["compliant", "deviates", "not_defined"]
 OptionType = Literal["bool", "int", "float", "str", "enum", "float_list", "int_list"]
@@ -110,6 +111,9 @@ class SettingsSchema(BaseModel):
     filters: list[FilterSpec]
     feature_classes: list[FeatureClassSpec]
     defaults: RadiomicsSettings
+
+
+MSG_NOTHING = "Nothing to extract"
 
 
 class Issue(BaseModel):
@@ -214,13 +218,13 @@ class RunSelection(BaseModel):
     labels: list[int]
     filter: str | None = None
     item_ids: list[str]
-    seg_id: str = "imported"  # older run.json files have none: imported
+    seg_id: str = IMPORTED_SEG  # older run.json files have none: imported
 
 
 class RunInput(BaseModel):
     item_id: str
     image_fp: str | None = None
-    seg_id: str = "imported"
+    seg_id: str = IMPORTED_SEG
     mask_fp: str | None = None
 
 

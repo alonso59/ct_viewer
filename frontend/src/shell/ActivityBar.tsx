@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { Tooltip } from '../lib'
-import { useLayout } from '../state'
+import { sidebarShown, useLayout } from '../state'
 import { Icon } from '../theme'
 import { registry, type ActivityEntry, type ViewContribution } from './registry'
 
@@ -12,7 +12,7 @@ function Item({ entry }: { entry: ActivityEntry }) {
   const views = entry.kind === 'view' ? [entry.view] : entry.views
   const { title, icon } = entry.kind === 'view' ? entry.view : entry.group
   const shown = useLayout((s) => views.find((v) => v.id === s.activeView))
-  const current = useLayout((s) => s.sidebarVisible) && !!shown
+  const current = useLayout(sidebarShown) && !!shown
   const badge = badgeOf(views)
   return (
     <Tooltip label={t(title)} side="right">
@@ -21,7 +21,12 @@ function Item({ entry }: { entry: ActivityEntry }) {
         className="activitybar-item"
         aria-label={t(title)}
         aria-current={current}
-        onClick={() => useLayout.getState().showView(shown ? shown.id : views[0]!.id)}
+        onClick={() => {
+          const s = useLayout.getState()
+          // a group opens the view last shown in it, while that view is still allowed
+          const last = entry.kind === 'group' ? views.find((v) => v.id === s.lastViewByGroup[entry.group.id]) : undefined
+          s.showView((shown ?? last ?? views[0]!).id)
+        }}
       >
         <Icon spec={icon} />
         {badge ? <span className="activitybar-badge">{badge}</span> : null}

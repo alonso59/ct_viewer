@@ -16,11 +16,11 @@ Support compatible nnU-Net v2 **single-channel NIfTI** models first. Multi-chann
 
 - Wave 0 verification foundations are implemented. Full backend/frontend units pass; full browser and image/CI gates remain distinct acceptance lanes.
 - Waves 1/2 have an owned user-service supervisor, effective Landlock/seccomp probe, generation-fenced cleanup acknowledgement, API restart reattachment, idempotent mask registration and a durable participating host allocation. Real process tests cover cancel/crash recovery and setsid descendants; synchronized allocator processes share one slot.
-- The original namespace-based host probe failed and remains recorded. The ADR-0034 capability backend now passes its effective GPU-free protections. Configured inference completed real one-GPU and two-GPU cases with official postprocessing; evidence is owned by `../ops/SEGMENTATION_JOB_TEST_PLAN.md`.
+- The original namespace-based host probe failed and remains recorded. The ADR-0034 capability backend now passes its effective GPU-free protections. Configured inference completed real one-GPU and two-GPU cases with official postprocessing; evidence is archived in `../archive/v3/SEGMENTATION_JOB_EVIDENCE.md`.
 - GPU cap/physical selection is exposed through generic task settings. The runner catalog and pinned resume identity are wired (`test_nnunet_catalog_api`, `test_nnunet_run_identity`).
 - Wave 4 lifecycle (2026-10-22): batch pause keeps committed cases and dispatches no remaining ones; publication never overwrites. API-46 pause/archive and supervised cancel record durable `control.json` requests; runs stay `pausing`/`cancelling` until the same attempt's verified cleanup, a stop without it is `cleanup_pending` (archive/resume/new runs 409), archived runs are hidden from API-45 unless `archived=true`. The runner never claims a paused job and answers with `control-ack.json` (`test_segmentation_controls`, `test_task_archive`, `test_runner_safety`).
 - Wave 5 UI (unit level): every lifecycle state is labelled and translated, Pause/Cancel/Resume/Retry failed/Archive follow the state, cleanup-pending text stays until confirmation, view-only shows no action (`features/tasks/model.test.ts`, `RunRow.test.tsx`). `reconciling` is typed but not emitted: an API restart reattaches straight to the observed state.
-- Wave 6 lifecycle host acceptance passed on 2026-10-22 (evidence in `../ops/SEGMENTATION_JOB_TEST_PLAN.md`). It found and fixed a real-host defect: plugin scripts run without `-I` let `plugins/nnunet/profile.py` shadow the stdlib `profile`, so the trainer check failed and the runner refused the model.
+- Wave 6 lifecycle host acceptance passed on 2026-10-22 (evidence in `../archive/v3/SEGMENTATION_JOB_EVIDENCE.md`). It found and fixed a real-host defect: plugin scripts run without `-I` let `plugins/nnunet/profile.py` shadow the stdlib `profile`, so the trainer check failed and the runner refused the model.
 - U1/J2 real API/supervisor browser acceptance now passes in Chromium and Firefox: tab reconnect, API restart preserving the same attempt, pause/resume/cancel/archive, verified cleanup and lease release. The fixture runs only CPU work with synthetic GPU telemetry; native nnU-Net acceptance stays separate.
 - Still open: final full Chromium/Firefox regression and CI product-image/Docker acceptance. No full P7g exit is claimed until those lanes pass.
 - Unconfigured GPU launches remain blocked. Production uses frozen releases with explicit health/asset/runner verification; deployment identity and remaining acceptance gates belong to `../ops/SEGMENTATION_JOB_TEST_PLAN.md`.
@@ -44,7 +44,7 @@ Support compatible nnU-Net v2 **single-channel NIfTI** models first. Multi-chann
 | Runtime policy is not a host guarantee | SEG-13 forbids network; wrapper does not isolate its subprocess network | Enforce denied network in strict mode and test it / high |
 | Access is shared by design | ADR-0004: anyone reaching the port can write; reviewer is advisory | Scope ownership to Unix identity/app instance; no claim of browser-user authorization / high |
 
-Test-pipeline findings, measured baseline and host capability evidence live in `../ops/SEGMENTATION_JOB_TEST_PLAN.md`.
+Test-pipeline findings, measured baseline and host capability evidence live in `../archive/v3/SEGMENTATION_JOB_EVIDENCE.md`.
 
 ## Accepted phase criteria
 

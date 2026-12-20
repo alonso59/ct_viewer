@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
 from app.core.errors import NotFound, ValidationProblem
 from app.core.fsio import atomic_write_json, read_json
@@ -13,9 +13,6 @@ from app.core.ids import utc_now
 from app.voi.catalog import load
 from app.voi.models import VoiProfile, VoiProfileSettings, VoiProfileSummary
 from app.voi.service import extension
-
-if TYPE_CHECKING:
-    pass
 
 PROFILES: Final = "profiles"
 RUN_PROFILE: Final = "sampling_profile.json"  # the one the run wrote, with its own settings

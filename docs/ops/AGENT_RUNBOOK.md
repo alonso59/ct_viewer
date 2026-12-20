@@ -51,7 +51,7 @@ LANE RULES
 - Implement against requirement IDs; cite IDs in commit messages.
 - Run the lane's checks before every commit. Never commit red.
 - Use sub-agents in parallel for independent modules within your lane.
-- Do not run npm/node outside a container on the remote server (AGENTS R4).
+- On the remote server, Node comes only from the rwnode conda environment (AGENTS R4).
 - Commits are local only. Never git push.
 - Dev servers: port 5173 is taken by VS Code on the dev Mac; use the port given in the lane prompt.
 - When the lane's exit criteria pass: tick the tasks in docs/product/ROADMAP.md
@@ -74,7 +74,7 @@ Read: docs/ops/DEPLOYMENT.md, docs/ops/TESTING.md, docs/product/NFR.md.
 Owns: scripts/**, docs/ops/DEPLOYMENT.md (§Native only).
 1. Prepare and deploy a native release (scripts/rw-native.py prepare, then deploy).
 2. Verify DEPLOYMENT.md §Native against what you ran and correct it.
-3. Import Dataset820 via the API; run TST-05, TST-09 and TST-10 against it.
+3. Import Dataset820 via the API; run TST-05 and TST-09 against it (TST-10 runs where Docker exists).
 Exit: all NFRs met or gaps listed with numbers. Commit and STOP.
 ```
 

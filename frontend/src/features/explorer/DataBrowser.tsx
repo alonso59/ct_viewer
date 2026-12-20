@@ -19,7 +19,7 @@ interface Study {
 }
 
 /** The studies of one case: its DICOM exams, else the whole case */
-export function studiesOf(caseId: string, items: ItemRecord[]): Study[] {
+function studiesOf(caseId: string, items: ItemRecord[]): Study[] {
   const exams = new Map<string, { day: number | null; series: ItemRecord[] }>()
   for (const scan of groupScans(items.filter((i) => i.scope === 'complete'))) {
     const exam = scan.groups.find((g) => g.kind === 'exam')

@@ -1432,7 +1432,7 @@ export interface paths {
         /**
          * List Events
          * @description History, newest first; every event is kept. Under blind review only the events the
-         *     reviewer may see (CUR-24).
+         *     reviewer may see.
          */
         get: operations["list_events_api_v1_projects__pid__curation_events_get"];
         put?: never;
@@ -1585,7 +1585,7 @@ export interface paths {
         };
         /**
          * List Threads
-         * @description The case's comment threads, oldest first (CUR-23).
+         * @description The case's comment threads, oldest first.
          */
         get: operations["list_threads_api_v1_projects__pid__curation_threads_get"];
         put?: never;
@@ -1648,7 +1648,7 @@ export interface paths {
         put?: never;
         /**
          * Assign Cases
-         * @description Assign or unassign cases to a reviewer (CUR-25).
+         * @description Assign or unassign cases to a reviewer.
          */
         post: operations["assign_cases_api_v1_projects__pid__curation_assignments_post"];
         delete?: never;
@@ -1666,7 +1666,7 @@ export interface paths {
         };
         /**
          * Get Agreement
-         * @description Agreement between reviewers on the targets they all decided (CUR-26).
+         * @description Agreement between reviewers on the targets they all decided.
          */
         get: operations["get_agreement_api_v1_projects__pid__curation_agreement_get"];
         put?: never;
@@ -2061,7 +2061,7 @@ export interface paths {
         put?: never;
         /**
          * Register Converted
-         * @description A DICOM run that ended `completed_with_errors`: import its converted series (DCM-34).
+         * @description A DICOM run that ended `completed_with_errors`: import its converted series.
          */
         post: operations["register_converted_api_v1_projects__pid__task_runs__rid__register_converted_post"];
         delete?: never;
@@ -5929,7 +5929,7 @@ export interface components {
         };
         /**
          * IncompleteDataset
-         * @description A converter dataset with series that failed or are still pending (DCM-34).
+         * @description A converter dataset with series that failed or are still pending.
          */
         IncompleteDataset: {
             /** Converted */
@@ -8399,7 +8399,7 @@ export interface components {
         };
         /**
          * ScriptRunStart
-         * @description A script's text, or a library script by name (CTF-17), with parameter values.
+         * @description A script's text, or a library script by name, with parameter values.
          */
         ScriptRunStart: {
             /** Script */
@@ -10579,7 +10579,7 @@ export interface components {
         };
         /**
          * WorkRef
-         * @description A run or source operation the client can follow (status, API-71 logs).
+         * @description A run or source operation the client can follow (status, logs).
          */
         WorkRef: {
             /**

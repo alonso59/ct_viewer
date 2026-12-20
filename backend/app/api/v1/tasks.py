@@ -43,9 +43,7 @@ ProgressId = Annotated[str | None, Query(max_length=64)]
 
 
 def svc(ctx: AppContext) -> TaskService:
-    return TaskService(
-        ctx.settings, ctx.registry, ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks
-    )
+    return ctx.source_operations.tasks
 
 
 @router.get("/tasks", response_model=TaskList)
@@ -98,7 +96,7 @@ async def get_run(ctx: Ctx, pid: str, rid: str) -> TaskRunDetail:
 
 @router.post("/projects/{pid}/task-runs/{rid}/register-converted", response_model=TaskRunDetail)
 async def register_converted(ctx: Ctx, pid: str, rid: str) -> TaskRunDetail:
-    """A DICOM run that ended `completed_with_errors`: import its converted series (DCM-34)."""
+    """A DICOM run that ended `completed_with_errors`: import its converted series."""
     return await svc(ctx).register_converted(pid, rid)
 
 

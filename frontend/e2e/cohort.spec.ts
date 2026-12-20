@@ -2,7 +2,7 @@
 // case's scans and open one in the viewer.
 import { expect, test } from '@playwright/test'
 
-import { api, importedProject, showView } from './helpers'
+import { api, importedProject, reviewerName, showView } from './helpers'
 
 test('cohort journey: group, filter, summary, compare, open in viewer', async ({ page }) => {
   test.setTimeout(120_000)
@@ -49,7 +49,7 @@ test('cohort clinical editing, balance check and timeline events', async ({ page
   await expect
     .poll(async () => (await api<{ variables: { name: string }[] }>('GET', `/projects/${pid}/variables`)).variables.some((v) => v.name.startsWith('lbl.')), { timeout: 30_000 })
     .toBe(true)
-  await page.addInitScript(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. E2E' }, version: 0 })))
+  await reviewerName(page, 'Dr. E2E')
   // The catalog rebuild after a table write is deferred, and a page that loads before it misses
   // the `project.updated` event sent before its stream opens; wait for the rebuilt catalog.
   await expect

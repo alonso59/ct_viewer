@@ -23,13 +23,14 @@ from app.core.errors import NotFound, ValidationProblem
 from app.events.bus import EventBus
 from app.imaging import mesh
 from app.imaging.fingerprint import quick_fingerprint
-from app.ingest.models import Item, PhaseInfo, VolumeRef
+from app.ingest.models import VolumeRef
 from app.jobs.manager import JobManager
 from app.jobs.types import JobInfo
 from app.main import create_app
 from app.projects.models import PathRoot
-from tests.conftest import make_settings
-from tests.test_imaging import NPY_MSK, SEG, forbid_source_writes
+from tests.conftest import forbid_source_writes, make_settings
+from tests.test_api_volumes import _item
+from tests.test_imaging import NPY_MSK, SEG
 from tools.make_fixtures import DATASET, generate
 
 NEG_AFFINE = np.array(
@@ -265,20 +266,6 @@ class Env:
         assert portal is not None
         info: JobInfo = portal.call(self.ctx.jobs.wait, job_id, 30.0)
         return info
-
-
-def _item(iid: str, **kw: Any) -> Item:
-    case_id, scan_idx, scope, side = iid.split(".")
-    return Item(
-        item_id=iid,
-        case_id=case_id,
-        scan_idx=scan_idx,
-        scope=scope,  # type: ignore[arg-type]
-        side=side,  # type: ignore[arg-type]
-        phase=PhaseInfo(canonical="NP"),
-        import_id="01JTESTIMPORT0000000000000",
-        **kw,
-    )
 
 
 @pytest.fixture

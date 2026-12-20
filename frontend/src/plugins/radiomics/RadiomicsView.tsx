@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, FINISHED, ReviewerCancelled, useCombineRuns, useJobs, useProfiles, useRadiomicsSchema, useRunControl, useRunErrors, useRuns, type Job } from '../../api'
-import { ConfirmInline, Dialog, IconButton, ItemName, ProblemCard, Progress, RunStatusBadge, fmtAgo, fmtDuration, problemMessage, useRowKeys } from '../../lib'
+import { ConfirmInline, Dialog, IconButton, ItemName, PaneSection, ProblemCard, Progress, RunStatusBadge, Skeleton, fmtAgo, fmtDuration, problemMessage, useRowKeys } from '../../lib'
 import { openEditor, toast, useWorkbench, toastProblem } from '../../shell'
 import { Icon, codicon, ct } from '../../theme'
 import { openInContext } from '../../features/explorer'
@@ -181,7 +181,7 @@ export function RadiomicsView() {
   const finished = list.filter((r) => FINISHED.includes(r.status))
   return (
     <div className="rad-view">
-      <div className="rad-view-pad">
+      <div className="pane-content">
         <button type="button" className="btn btn-primary rad-view-new" onClick={() => openEditor('radiomics', {})}>
           <Icon spec={codicon('add')} />
           {t('rad.newRun')}
@@ -191,20 +191,19 @@ export function RadiomicsView() {
           {t('rad.combineOpen')}
         </button>
       </div>
-      <div>
-        <div className="section-title">{t('rad.runs')}</div>
-        {runs.isLoading ? <div className="muted rad-view-pad">{t('common.loading')}</div> : null}
-        {runs.error ? <div className="field-error rad-view-pad">{problemMessage(runs.error, t('common.error'))}</div> : null}
-        {runs.isSuccess && list.length === 0 ? <div className="empty">{t('rad.noRuns')}</div> : null}
+      <PaneSection title={t('rad.runs')} collapsible={false}>
+        {runs.isLoading ? <Skeleton row="row2" /> : null}
+        {runs.error ? <div className="field-error pane-content">{problemMessage(runs.error, t('common.error'))}</div> : null}
+        {runs.isSuccess && list.length === 0 ? <p className="empty">{t('rad.noRuns')}</p> : null}
         <ul className="rad-runs" aria-label={t('rad.runs')}>
           {list.map((r) => (
             <RunRow key={r.run_id} pid={pid} run={r} jobs={jobs} onErrors={() => setErrorsOf(r)} />
           ))}
         </ul>
-      </div>
-      <div>
-        <div className="section-title">{t('rad.profiles')}</div>
-        {profiles.isSuccess && profiles.data.length === 0 ? <div className="empty">{t('rad.noProfiles')}</div> : null}
+      </PaneSection>
+      <PaneSection title={t('rad.profiles')} collapsible={false}>
+        {profiles.isLoading ? <Skeleton /> : null}
+        {profiles.isSuccess && profiles.data.length === 0 ? <p className="empty">{t('rad.noProfiles')}</p> : null}
         {(profiles.data ?? []).map((p) => (
           <button
             key={p.profile_hash}
@@ -223,7 +222,7 @@ export function RadiomicsView() {
             <span className="muted mono rad-hash">{p.profile_hash.replace(/^sha256:/, '').slice(0, 8)}</span>
           </button>
         ))}
-      </div>
+      </PaneSection>
       {errorsOf ? <ErrorsDialog pid={pid} run={errorsOf} onClose={() => setErrorsOf(null)} /> : null}
       {combining ? <CombineDialog pid={pid} runs={finished} onClose={() => setCombining(false)} /> : null}
     </div>

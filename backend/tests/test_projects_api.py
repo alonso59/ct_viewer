@@ -15,7 +15,7 @@ from app.ingest.models import Item, PhaseInfo, VolumeRef
 from app.ingest.relink import evenly_spaced
 from app.ingest.store import IndexStore
 from app.jobs.types import JobInfo
-from tests.test_fs_api import assert_problem
+from tests.test_contract import assert_problem
 
 API = "/api/v1"
 
@@ -60,20 +60,18 @@ def patch_project(c: TestClient, pid: str, body: dict[str, Any]) -> Any:
 
 
 def test_create_validation(client: TestClient) -> None:
-    assert_problem(client.post(f"{API}/projects", json={"name": ""}), 422, "validation")
-    assert_problem(client.post(f"{API}/projects", json={}), 422, "validation")
+    assert_problem(client.post(f"{API}/projects", json={"name": ""}), "validation")
+    assert_problem(client.post(f"{API}/projects", json={}), "validation")
 
 
 def test_not_found(client: TestClient) -> None:
     for pid in (new_ulid(), "not-a-ulid"):
-        assert_problem(client.get(f"{API}/projects/{pid}"), 404, "not-found")
+        assert_problem(client.get(f"{API}/projects/{pid}"), "not-found")
         assert_problem(
-            client.patch(f"{API}/projects/{pid}", json={}, headers={"If-Match": "*"}),
-            404,
-            "not-found",
+            client.patch(f"{API}/projects/{pid}", json={}, headers={"If-Match": "*"}), "not-found"
         )
-        assert_problem(client.post(f"{API}/projects/{pid}/archive"), 404, "not-found")
-        assert_problem(client.get(f"{API}/projects/{pid}/roots"), 404, "not-found")
+        assert_problem(client.post(f"{API}/projects/{pid}/archive"), "not-found")
+        assert_problem(client.get(f"{API}/projects/{pid}/roots"), "not-found")
 
 
 def test_no_delete_endpoint(client: TestClient) -> None:
@@ -94,7 +92,7 @@ def test_patch_publishes_changed_fields(
     assert published == [(pid, "project.updated", {"fields": ["display", "name"]})]
     assert client.get(f"{API}/projects").json()[0]["name"] == "Renamed"
     bad = patch_project(client, pid, {"label_map": [{"value": 1}]})
-    assert_problem(bad, 422, "validation")
+    assert_problem(bad, "validation")
 
 
 def test_archive_unarchive(client: TestClient) -> None:
@@ -104,10 +102,10 @@ def test_archive_unarchive(client: TestClient) -> None:
     assert client.get(f"{API}/projects").json() == []
     archived = client.get(f"{API}/projects", params={"archived": "true"}).json()
     assert [r["project_id"] for r in archived] == [pid] and archived[0]["archived"] is True
-    assert_problem(client.get(f"{API}/projects/{pid}"), 404, "not-found")
+    assert_problem(client.get(f"{API}/projects/{pid}"), "not-found")
     res = client.post(f"{API}/projects/{pid}/unarchive")
     assert res.status_code == 200 and res.json()["project_id"] == pid
-    assert_problem(client.post(f"{API}/projects/{pid}/unarchive"), 404, "not-found")
+    assert_problem(client.post(f"{API}/projects/{pid}/unarchive"), "not-found")
 
 
 def test_archive_refused_while_a_job_runs(
@@ -120,7 +118,7 @@ def test_archive_refused_while_a_job_runs(
         job_id="J1", kind="radiomics", project_id=pid, status="running", total=1, created_at="t"
     )
     monkeypatch.setattr(ctx.jobs, "busy", lambda p: live if p == pid else None)
-    assert_problem(client.post(f"{API}/projects/{pid}/archive"), 409, "job-conflict")
+    assert_problem(client.post(f"{API}/projects/{pid}/archive"), "job-conflict")
     assert client.get(f"{API}/projects/{pid}").status_code == 200
     monkeypatch.setattr(ctx.jobs, "busy", lambda p: None)
     assert client.post(f"{API}/projects/{pid}/archive").status_code == 200
@@ -132,7 +130,7 @@ def test_format_version_problem(client: TestClient) -> None:
     path = ctx.workspace.project_dir(pid) / "project.json"
     atomic_write_json(path, {**read_json(path), "format_version": 99})
     ctx.workspace.invalidate(pid)
-    assert_problem(client.get(f"{API}/projects/{pid}"), 409, "format-version-unsupported")
+    assert_problem(client.get(f"{API}/projects/{pid}"), "format-version-unsupported")
 
 
 def test_roots_put_and_errors(client: TestClient, data_root: Path, fixtures_copy: Path) -> None:
@@ -147,15 +145,14 @@ def test_roots_put_and_errors(client: TestClient, data_root: Path, fixtures_copy
     rows = client.get(f"{API}/projects/{pid}/roots").json()
     assert rows == [expected]
     outside = fixtures_copy / "outside"
-    assert_problem(client.put(url, json={"path": str(outside)}), 403, "path-outside-root")
-    assert_problem(client.put(url, json={"path": "rel/path"}), 422, "validation")
+    assert_problem(client.put(url, json={"path": str(outside)}), "path-outside-root")
+    assert_problem(client.put(url, json={"path": "rel/path"}), "validation")
     missing = str(data_root / "nope")
-    assert_problem(client.put(url, json={"path": missing}), 422, "validation")
+    assert_problem(client.put(url, json={"path": missing}), "validation")
     bad_alias = f"{API}/projects/{pid}/roots/lower"
-    assert_problem(client.put(bad_alias, json={"path": str(data_root)}), 422, "validation")
+    assert_problem(client.put(bad_alias, json={"path": str(data_root)}), "validation")
     assert_problem(
         client.put(f"{API}/projects/{new_ulid()}/roots/DATA", json={"path": str(data_root)}),
-        404,
         "not-found",
     )
 

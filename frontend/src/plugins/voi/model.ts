@@ -1,5 +1,7 @@
 // VOI extractor: how the task tab's draft settings (`voi.extract` settings) are read and changed —
 // labels, the box preset and the reviewer's per-scan decisions (`overrides`).
+import type { TFunction } from 'i18next'
+
 import type { LabelDef, SegmentationSet, VoiCandidate, VoiCandidates, VoiRegion, VoiRequest } from '../../api'
 
 export type Values = Record<string, unknown>
@@ -184,7 +186,7 @@ export function reviewCounts(values: Values, items: readonly { itemId: string; c
 }
 
 /** `x × y × z mm`, axes right–left, anterior–posterior, superior–inferior */
-// Lesions and the training profile (ADR-0061): defaults as the task applies them
+// Lesions and the training profile: defaults as the task applies them
 export const measureLesionsOf = (values: Values) => values.measure_lesions !== false
 export const minLesionVoxelsOf = (values: Values) => num(values.min_lesion_voxels) ?? 10
 /** Lesion labels: the chosen ones, else the region's protected labels (kidney: tumor) */
@@ -230,3 +232,6 @@ export const WARNING_CODES = [
   'oblique_grid',
   'protected_component_merged',
 ] as const
+const KNOWN = new Set<string>(WARNING_CODES)
+
+export const warningText = (code: string, t: TFunction): string => (KNOWN.has(code) ? t(`voi.warn.${code}`) : code)

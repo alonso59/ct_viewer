@@ -68,7 +68,7 @@ export function AnalysisPanel({ tableId }: { tableId: string }) {
         <strong>{t('analysis.title')}</strong>
         <span className="muted an-help">{t('analysis.subtitle')}</span>
       </div>
-      <label className="field an-saved">
+      <label className="field">
         <span className="field-label">{t('analysis.saved')}</span>
         <select className="select input-sm" aria-label={t('analysis.saved')} value={aid ?? ''} onChange={(e) => setAid(e.target.value || null)} disabled={!list.length && !aid}>
           <option value="">{list.length ? t('analysis.newAnalysis') : t('analysis.savedEmpty')}</option>

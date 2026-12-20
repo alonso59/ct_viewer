@@ -1,6 +1,6 @@
 """Record the item recycle exchanges against a disposable dataset; leave the existing demo intact.
 
-cd backend && .venv/bin/python -m tools.record_recycle
+cd backend && PYTHONPATH=.. .venv/bin/python -m tools.record_recycle
 """
 
 from __future__ import annotations

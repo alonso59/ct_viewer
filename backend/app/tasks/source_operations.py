@@ -120,7 +120,7 @@ class SourceOperations:
             variables=VariableService(workspace, tasks.store, locks, tasks.bus),
         )
         self.root = settings.workspace_root / "plugins" / "dicom" / "operations"
-        self._slots = asyncio.Semaphore(min(settings.job_workers, 12))
+        self._slots = asyncio.Semaphore(settings.job_workers)
         self._invalid_records: set[str] = set()
         self._discovery_rates: dict[str, tuple[int, DiscoveryRate]] = {}
 

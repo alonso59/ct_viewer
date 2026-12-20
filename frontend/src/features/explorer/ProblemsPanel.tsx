@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useWarnings, type QCWarning } from '../../api'
-import { SeverityIcon, itemName, knownPhase } from '../../lib'
+import { SeverityIcon, Skeleton, itemName, knownPhase } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import i18n from '../../i18n'
@@ -68,7 +68,7 @@ export function ProblemsPanel() {
     estimateSize: () => 24,
     overscan: 8,
   })
-  if (isLoading) return <div className="empty">{t('common.loading')}</div>
+  if (isLoading) return <Skeleton />
   if (!data?.length) return <div className="empty">{t('problems.none')}</div>
   const toggle = (cid: string) =>
     setClosed((s) => {

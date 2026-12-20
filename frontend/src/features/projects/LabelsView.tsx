@@ -99,12 +99,12 @@ export function LabelsView() {
     void project.refetch()
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 8px 12px' }}>
-      <div className="muted" style={{ fontSize: 'var(--fs-badge)', padding: '0 4px 6px' }}>{t('labels.help')}</div>
+    <div className="pane-content labels-view">
+      <p className="labels-note muted small">{t('labels.help')}</p>
       {conflict ? (
         <div className="error-card" role="alert">
           <strong>{t('labels.conflict')}</strong>
-          <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+          <div className="row mt-2">
             <button type="button" className="btn btn-sm btn-primary" onClick={() => void reapply()}>{t('labels.reapply')}</button>
             <button type="button" className="btn btn-sm" onClick={discard}>{t('labels.discard')}</button>
           </div>
@@ -115,7 +115,7 @@ export function LabelsView() {
       {labels.map((l, i) => (
         <LabelRow key={l.value} l={l} index={i} draft={drafts[l.value]} onDraft={(p) => setDrafts({ ...draftsRef.current, [l.value]: { ...draftsRef.current[l.value], ...p } })} onCommit={() => save()} />
       ))}
-      <div className="muted" style={{ fontSize: 'var(--fs-badge)', padding: '8px 4px 0' }}>{t('labels.defaultsNote')}</div>
+      <p className="labels-note muted small">{t('labels.defaultsNote')}</p>
     </div>
   )
 }

@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.main import create_app
+from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_contract import assert_problem
 from tests.test_projects_api import patch_project
@@ -22,16 +23,6 @@ from tools.make_fixtures import DATASET
 
 API = "/api/v1"
 ITEM = "case_00001.01.complete.-"
-
-
-def derived_settings(tmp_path: Path, data: Path, derived: Path | None) -> Settings:
-    return Settings(
-        workspace_root=tmp_path / "workspace",
-        allowed_data_roots=str(data.resolve()),
-        allowed_derived_roots=str(derived.resolve()) if derived else "",
-        job_workers=2,
-        _env_file=None,  # type: ignore[call-arg]
-    )
 
 
 @pytest.fixture
@@ -43,7 +34,7 @@ def derived_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def dclient(tmp_path: Path, fixtures_copy: Path, derived_dir: Path) -> Iterator[TestClient]:
-    s = derived_settings(tmp_path, fixtures_copy / DATASET, derived_dir)
+    s = make_settings(tmp_path, [fixtures_copy / DATASET], derived_dir)
     with TestClient(create_app(s, inline_jobs=True)) as c:
         yield c
 
@@ -536,7 +527,7 @@ def test_import_binary_mask_folder(dclient: TestClient, data_root: Path) -> None
     assert seg["label_mapping"] == {"1": 1, "2": 2}
 
 
-def test_problem_actions_in_body(client: TestClient) -> None:
+def test_problem_actions_in_body() -> None:
     from app.core.errors import problem_body
 
     body: dict[str, Any] = problem_body("unsupported-format", "x", "/i", None, ["import_as:a"])

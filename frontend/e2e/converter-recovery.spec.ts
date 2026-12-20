@@ -9,7 +9,7 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
 import type { SourceOperation } from '../src/api/types'
 import { startRecoveryServer } from './dicomRecovery'
 import { converterDestination, showView } from './helpers'
-import { continueImportInspection, continueImportPreview, finishImportIndex } from './importMode'
+import { continueImportInspection, finishImportIndex } from './importMode'
 import { openViaHistoryState } from './openMode'
 import { stopProcess } from './processes'
 import { fixtureHashes } from './tst07'
@@ -381,7 +381,7 @@ for (const destination of ['open', 'existing project']) {
       await dialog.getByRole('button', { name: 'Add to project', exact: true }).click()
       const wizard = await continueImportInspection(page)
       await wizard.getByRole('button', { name: 'Next', exact: true }).click()
-      await continueImportPreview(page)
+      await continueImportInspection(page)
       await wizard.getByRole('button', { name: 'Import and index', exact: true }).click()
       await finishImportIndex(page)
       expect((await server.request<{ total: number }>('GET', `/projects/${pid}/items?limit=1`)).total).toBe(2)

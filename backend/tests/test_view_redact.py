@@ -18,8 +18,8 @@ from app.api.v1.view import _Forward
 from app.core.redact import Redactor
 from app.main import create_app
 from app.tasks.registry import manifest_hash
+from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of, do_import, wait
-from tests.test_format_v2 import derived_settings
 from tests.test_tasks import ITEMS, builtin_threshold, run_body
 from tools.make_fixtures import DATASET
 
@@ -88,7 +88,7 @@ def test_forward_redacts_streams_and_buffered_bodies() -> None:
 def env(tmp_path: Path, fixtures_copy: Path) -> Iterator[TestClient]:
     derived = tmp_path / "derived"
     derived.mkdir()
-    s = derived_settings(tmp_path, fixtures_copy / DATASET, derived)
+    s = make_settings(tmp_path, [fixtures_copy / DATASET], derived)
     with TestClient(create_app(s, inline_jobs=True)) as c:
         reg = ctx_of(c).registry
         reg.tasks.pop("segment.threshold", None)

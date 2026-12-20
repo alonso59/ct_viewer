@@ -89,8 +89,8 @@ function ImportDialog({ pid, itemId, initial, taken, close }: { pid: string; ite
             <input className="input mono" disabled={!!selected} value={template} onChange={(event) => setTemplate(event.target.value)} />
           </label>
           <span className="muted panel-size">{t(selected ? 'layers.singleFileHelp' : 'layers.maskTemplateHelp')}</span>
-          {selected && !itemId ? <div className="error-inline" role="alert">{t('layers.noActiveItem')}</div> : null}
-          {error ? <div className="error-inline" role="alert">{error}</div> : null}
+          {selected && !itemId ? <div className="field-error" role="alert">{t('layers.noActiveItem')}</div> : null}
+          {error ? <div className="field-error" role="alert">{error}</div> : null}
         </div>
       </div>
     </Dialog>

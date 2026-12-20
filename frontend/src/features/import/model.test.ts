@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest'
 
 import type { DetectCandidate, ImportPreview } from '../../api'
-import { aliasProblem, autoOptions, canNext, cleanAlias, nextBlocker, firstAdapter, imageStems, initialState, jobFailed, nextAction, previewCounts, type NextInput } from './model'
+import { aliasProblem, autoOptions, cleanAlias, nextBlocker, firstAdapter, imageStems, initialState, jobFailed, nextAction, previewCounts, type NextInput } from './model'
 import { FOLDER_PATTERN } from './patternSuggest'
 
 const cand = (adapter: string, available = true): DetectCandidate => ({ adapter, available, reason: '', counts: { nifti: 0, dicom: 0, npy: 0, ignored: 0 }, confidence: 'high', options: {}, unavailable_reason: null }) as DetectCandidate
@@ -65,21 +65,21 @@ test('Next: a disabled step says why (UI-18)', () => {
 })
 
 test('Next: enabled per step, and what it does', () => {
-  expect(canNext(base)).toBe(true)
-  expect(canNext({ ...base, path: null })).toBe(false)
-  expect(canNext({ ...base, aliasOk: false })).toBe(false)
-  expect(canNext({ ...base, upload: true })).toBe(false) // upload without metadata.jsonl
-  expect(canNext({ ...base, upload: true, hasUploadedMetadata: true })).toBe(true)
+  expect(nextBlocker(base)).toBeNull()
+  expect(nextBlocker({ ...base, path: null })).not.toBeNull()
+  expect(nextBlocker({ ...base, aliasOk: false })).not.toBeNull()
+  expect(nextBlocker({ ...base, upload: true })).not.toBeNull() // upload without metadata.jsonl
+  expect(nextBlocker({ ...base, upload: true, hasUploadedMetadata: true })).toBeNull()
   const detect = { ...base, step: 'detect' as const }
-  expect(canNext({ ...detect, adapter: null })).toBe(false)
-  for (const a of ['open', 'dicom.convert', 'nifti-files', 'metadata-v1']) expect(canNext({ ...detect, adapter: a })).toBe(true)
-  expect(canNext({ ...detect, adapter: 'numpy' })).toBe(false)
-  expect(canNext({ ...detect, adapter: 'nifti-files', previewPending: true })).toBe(false)
+  expect(nextBlocker({ ...detect, adapter: null })).not.toBeNull()
+  for (const a of ['open', 'dicom.convert', 'nifti-files', 'metadata-v1']) expect(nextBlocker({ ...detect, adapter: a })).toBeNull()
+  expect(nextBlocker({ ...detect, adapter: 'numpy' })).not.toBeNull()
+  expect(nextBlocker({ ...detect, adapter: 'nifti-files', previewPending: true })).not.toBeNull()
   const prev = { ...base, step: 'preview' as const }
-  expect(canNext({ ...prev, preview: preview(['phase']) })).toBe(false) // IMP-04: no metadata, no commit
-  expect(canNext({ ...prev, preview: preview(['metadata']) })).toBe(true)
-  expect(canNext({ ...prev, preview: preview(['metadata']), commitPending: true })).toBe(false)
-  expect(canNext({ ...base, step: 'index' })).toBe(false)
+  expect(nextBlocker({ ...prev, preview: preview(['phase']) })).not.toBeNull() // IMP-04: no metadata, no commit
+  expect(nextBlocker({ ...prev, preview: preview(['metadata']) })).toBeNull()
+  expect(nextBlocker({ ...prev, preview: preview(['metadata']), commitPending: true })).not.toBeNull()
+  expect(nextBlocker({ ...base, step: 'index' })).not.toBeNull()
   expect(nextAction('root', null, true)).toBe('upload-preview')
   expect(nextAction('root', null, false)).toBe('detect')
   expect(nextAction('detect', 'open', false)).toBe('open')

@@ -22,7 +22,7 @@ from plugins.nnunet.profile import load_profile
 from app.config import Settings
 from app.main import create_app
 from tests.test_api_ingest import ctx_of, do_import, wait
-from tools.make_fixtures import DATASET
+from tools.make_fixtures import DATASET, tree_hashes
 
 API = "/api/v1"
 REPO = Path(__file__).resolve().parents[2]
@@ -36,14 +36,6 @@ def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     digest.update(path.read_bytes())
     return digest.hexdigest()
-
-
-def tree_hashes(root: Path) -> dict[str, str]:
-    return {
-        path.relative_to(root).as_posix(): sha256(path)
-        for path in sorted(root.rglob("*"))
-        if path.is_file()
-    }
 
 
 def make_model(tmp_path: Path) -> tuple[Path, Path]:

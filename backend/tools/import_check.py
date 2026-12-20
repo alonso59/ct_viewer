@@ -5,7 +5,7 @@ Uses worker processes (not inline), a throwaway workspace unless `--workspace` i
 before and after. With `--expected` (a fixture `expected.json`) it asserts that
 every listed defect is reported. Exit code 0 = pass.
 
-    cd backend && .venv/bin/python -m tools.import_check --root /data/Dataset820 --sha256
+    cd backend && PYTHONPATH=.. .venv/bin/python -m tools.import_check --root <dataset> --sha256
 """
 
 from __future__ import annotations
@@ -23,23 +23,8 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from tools.nnunet_acceptance import sha_tree
-
-API = "/api/v1"
-
-
-def wait_job(c: TestClient, job_id: str, timeout: float) -> dict[str, Any]:
-    deadline = time.monotonic() + timeout
-    last = -1
-    while time.monotonic() < deadline:
-        job: dict[str, Any] = c.get(f"{API}/jobs/{job_id}").json()
-        if job["done"] != last:
-            last = job["done"]
-            print(f"  {job['kind']}: {job['done']}/{job['total']}", file=sys.stderr)
-        if job["status"] in ("succeeded", "failed", "cancelled", "interrupted"):
-            return job
-        time.sleep(0.5)
-    raise SystemExit(f"job {job_id} timed out after {timeout}s")
+from tools.make_fixtures import tree_hashes
+from tools.nnunet_acceptance import API, wait_job
 
 
 def pages(c: TestClient, url: str) -> list[dict[str, Any]]:
@@ -57,7 +42,7 @@ def pages(c: TestClient, url: str) -> list[dict[str, Any]]:
 def run(args: argparse.Namespace) -> int:
     root: Path = args.root.resolve()
     workspace = args.workspace or Path(tempfile.mkdtemp(prefix="rw-import-check-"))
-    before = sha_tree(root) if args.sha256 else None
+    before = tree_hashes(root) if args.sha256 else None
     settings = Settings(
         workspace_root=workspace,
         allowed_data_roots=str(root),
@@ -101,7 +86,7 @@ def run(args: argparse.Namespace) -> int:
             summary["expected_missing"] = missing
             ok &= not missing
     if before is not None:
-        after = sha_tree(root)
+        after = tree_hashes(root)
         changed = sorted(k for k, v in after.items() if before.get(k) != v)
         summary["sources_hashed"] = len(before)
         summary["sources_changed"] = changed
@@ -120,7 +105,10 @@ def main() -> None:
     ap.add_argument("--sha256", action="store_true", help="hash all source files before/after")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=3600)
-    raise SystemExit(run(ap.parse_args()))
+    try:
+        raise SystemExit(run(ap.parse_args()))
+    except TimeoutError as exc:
+        raise SystemExit(str(exc)) from None
 
 
 if __name__ == "__main__":

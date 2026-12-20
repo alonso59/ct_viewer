@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { api, importedProject, showView } from './helpers'
+import { api, importedProject, reviewerName, showView } from './helpers'
 
 interface CaseRow { case_id: string; review_state: string; excluded?: boolean }
 const events = async (pid: string, caseId: string) =>
@@ -35,7 +35,7 @@ test('G3: review loop with the keyboard, review order and history', async ({ pag
   const [first, second] = cases
   expect(first && second).toBeTruthy()
 
-  await page.addInitScript(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. G3' }, version: 0 })))
+  await reviewerName(page, 'Dr. G3')
   await page.goto(`/p/${pid}`)
 
   // First case from the Explorer; A records a decision
@@ -150,7 +150,7 @@ test('G3: review loop with the keyboard, review order and history', async ({ pag
 test('a draft stays with its case; Undo restores the previous decision', async ({ page }) => {
   const pid = await importedProject(`G3 undo ${Date.now()}`)
   const [first, second] = (await api<{ items: CaseRow[] }>('GET', `/projects/${pid}/cases?limit=500`)).items
-  await page.addInitScript(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. G3' }, version: 0 })))
+  await reviewerName(page, 'Dr. G3')
   await page.goto(`/p/${pid}`)
   await page.getByRole('tree', { name: 'Explorer' }).getByRole('treeitem', { name: new RegExp(first!.case_id) }).dblclick()
   await onCase(page, pid, first!.case_id)

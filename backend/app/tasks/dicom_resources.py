@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from app.config import Settings
+from app.config import CPU_BUDGET, Settings
 from app.core.errors import ValidationProblem
 
 
@@ -31,7 +31,7 @@ def initialize(settings: Settings) -> None:
 
     atomic_write_json(
         settings.workspace_root / RESOURCE_POLICY,
-        {"policy": 1, "pool": Pool(settings.allocation_root).identity(), "cpu_cap": 12},
+        {"policy": 1, "pool": Pool(settings.allocation_root).identity(), "cpu_cap": CPU_BUDGET},
     )
 
 

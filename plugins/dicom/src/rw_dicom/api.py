@@ -3,7 +3,7 @@
     from rw_dicom import api
     summary = api.convert("/data/dicom", "/data/out", settings={"anonymize": "basic"}, workers=4)
 
-An output folder is one dataset (ct_viewer's workspace-dataset layout, DCM-14/28). Running the
+An output folder is one dataset (ct_viewer's workspace-dataset layout). Running the
 same conversion again resumes it: verified series are kept, the rest is converted. Private run
 state (inventory with cached headers, pins, journal, outcomes) lives in `.rw-runs/` (0700); the
 inventory can live elsewhere (`state_dir`).
@@ -129,7 +129,7 @@ def _outcomes(path: Path, attempt: int) -> tuple[dict[str, str], int]:
 
 
 def _phase(state: Path, result: pipeline.Result, stop: Callable[[], bool]) -> dict[str, Any]:
-    """The phase layer with an open vocabulary, as a workspace dataset gets it (DCM-14)."""
+    """The phase layer with an open vocabulary, as a workspace dataset gets it."""
     try:
         analysis = checkpoint.analyze_phase(state, result.analyzer_rows, {"phase_vocabulary": []}, cancelled=stop)
     except Exception as exc:  # noqa: BLE001 - optional analysis cannot fail committed conversion
@@ -429,7 +429,7 @@ def convert_batches(
     stop: Callable[[], bool] = lambda: False,
     **options: Any,
 ) -> dict[str, Any]:
-    """One dataset per `batch_size` top-level patient folders, `OUTPUT/b01` … (cf. ADR-0040).
+    """One dataset per `batch_size` top-level patient folders, `OUTPUT/b01` ….
 
     The partition is frozen on the first run (folder names stay in a private 0600 file); a run
     again resumes every unfinished batch and skips complete ones. Folders added later are counted,

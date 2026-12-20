@@ -8,14 +8,13 @@ is how DNS rebinding reaches a loopback server. Clients that are not browsers se
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.errors import PROBLEM_MEDIA_TYPE, SLUGS
+from app.core.errors import problem_body, problem_response
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Everything the app loads is its own: no inline or remote scripts. Inline styles are allowed:
@@ -74,24 +73,6 @@ def _cross_origin(headers: Headers) -> bool:
     return origin is not None and urlsplit(origin).netloc.lower() != headers.get("host", "").lower()
 
 
-async def _problem(send: Send, slug: str, detail: str) -> None:
-    status, title = SLUGS[slug]
-    body = json.dumps(
-        {"type": f"/problems/{slug}", "title": title, "status": status, "detail": detail}
-    ).encode()
-    await send(
-        {
-            "type": "http.response.start",
-            "status": status,
-            "headers": [
-                (b"content-type", PROBLEM_MEDIA_TYPE.encode()),
-                (b"content-length", str(len(body)).encode()),
-            ],
-        }
-    )
-    await send({"type": "http.response.body", "body": body})
-
-
 class SameOriginGuard:
     def __init__(self, app: ASGIApp, hosts: frozenset[str]) -> None:
         self.app = app
@@ -103,18 +84,22 @@ class SameOriginGuard:
             return
         headers = Headers(scope=scope)
         if hostname(headers.get("host", "")) not in self.hosts:
-            await _problem(
-                send,
-                "host-not-allowed",
-                "Open the app through a configured address (PUBLIC_BASE_URL or ALLOWED_HOSTS)",
-            )
+            await problem_response(
+                problem_body(
+                    "host-not-allowed",
+                    "Open the app through a configured address (PUBLIC_BASE_URL or ALLOWED_HOSTS)",
+                    scope["path"],
+                )
+            )(scope, receive, send)
             return
         if scope["method"] not in SAFE_METHODS and _cross_origin(headers):
-            await _problem(
-                send,
-                "cross-origin-request",
-                "Changes are accepted only from pages served by this app",
-            )
+            await problem_response(
+                problem_body(
+                    "cross-origin-request",
+                    "Changes are accepted only from pages served by this app",
+                    scope["path"],
+                )
+            )(scope, receive, send)
             return
 
         async def send_with_headers(message: Message) -> None:

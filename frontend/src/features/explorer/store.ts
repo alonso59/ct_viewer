@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import type { CaseFilter, CaseSummary } from '../../api'
+import { perProject } from '../../state'
 
 interface ProjectState {
   filter: CaseFilter
@@ -30,6 +31,8 @@ interface ExplorerState extends ProjectState {
   setOrder: (ids: string[]) => void
 }
 
+const kept = perProject<ProjectState, Pick<ExplorerState, 'order'>>({ filter: {}, expanded: {}, collapsed: {} }, { order: [] })
+
 export const useExplorer = create<ExplorerState>()(persist((set) => ({
   pid: null,
   byProject: {},
@@ -37,7 +40,7 @@ export const useExplorer = create<ExplorerState>()(persist((set) => ({
   expanded: {},
   collapsed: {},
   order: [],
-  openProject: (pid) => set((s) => ({ pid, filter: s.byProject[pid]?.filter ?? {}, expanded: s.byProject[pid]?.expanded ?? {}, collapsed: s.byProject[pid]?.collapsed ?? {}, order: [] })),
+  openProject: (pid) => set((s) => kept.open(s.byProject, pid)),
   setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
   setVarFilter: (name, value) =>
     set((s) => {
@@ -67,11 +70,7 @@ export const useExplorer = create<ExplorerState>()(persist((set) => ({
   setOrder: (order) => set({ order }),
 }), { name: 'rw.explorer.state', partialize: ({ byProject }) => ({ byProject }) }))
 
-// Every change of the filter, the expanded cases or the folded groups is the open project's to keep
-useExplorer.subscribe((s, prev) => {
-  if (s.pid && (s.filter !== prev.filter || s.expanded !== prev.expanded || s.collapsed !== prev.collapsed))
-    useExplorer.setState({ byProject: { ...s.byProject, [s.pid]: { filter: s.filter, expanded: s.expanded, collapsed: s.collapsed } } })
-})
+kept.keep(useExplorer)
 
 export const activeFilterCount = (f: CaseFilter) =>
   [f.phase, f.status, f.warning, f.voi, f.showExcluded, f.itemIds].filter(Boolean).length +

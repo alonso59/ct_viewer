@@ -4,7 +4,7 @@ import { create } from 'zustand'
 
 import { ReviewerCancelled, useAppendEvent, useCurationState, useProject } from '../../api'
 import { openItem } from '../explorer'
-import { registry, toast, toastProblem, useWorkbench } from '../../shell'
+import { registry, copyText, toast, toastProblem, useWorkbench } from '../../shell'
 import { Icon, codicon, ct } from '../../theme'
 import { allRows } from './allRows'
 import { pastedColumn, rowsOf, targetOf, useCellWriter, useClinicalColumns } from './clinical'
@@ -83,9 +83,7 @@ export function CellMenu() {
   const hasValue = target.value !== null && target.value !== undefined && String(target.value) !== ''
   const copy = () => {
     const text = String(target.value)
-    const done = () => toast({ message: t('cohort.menu.copied', { value: text }), tone: 'ok' })
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => toast({ message: text }))
-    else toast({ message: text })
+    copyText(text, t('cohort.menu.copied', { value: text }))
   }
   const addToQueue = () => {
     if (!target.itemId) return

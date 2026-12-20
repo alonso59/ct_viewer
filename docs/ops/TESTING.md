@@ -37,7 +37,7 @@ Depends: all domain docs.
 | TST-29 | Session characterization | pytest | AP-04, AP-13: one scripted review session on the synthetic dataset (curation decisions with a correction, a scan and a case target; two phase selections on one scan; a label table created, edited, deleted and restored; one VOI recycled and restored) freezes the normalized event files of every namespace, the derived state, which a next app instance on the same workspace must derive again, and the status and body of every GET route the session can fill (`test_session_characterization.py`, golden `backend/tests/data/session_dataset900.json`). Ids, times, host paths and host-dependent values are normalized; a route the session cannot fill is listed as skipped, so a new route changes the golden. An intended change regenerates it with `RW_WRITE_GOLDEN=1` |
 | TST-30 | Radiomics characterization | pytest | NFR-15: the default profile's feature table on three synthetic items and two labels (`test_radiomics_characterization.py`, golden `backend/tests/data/radiomics/features_dataset900.json`): profile hash, IBSI map version and feature keys exact, values within rtol 1e-6 (another host may round the last bits differently; one host is bitwise, NFR-15). A new engine or lock regenerates it with `RW_WRITE_GOLDEN=1` after review |
 
-TST-21 commands: `cd backend && .venv/bin/pytest -q tests/test_nnunet.py`; real host acceptance: `.venv/bin/python -m tools.nnunet_acceptance --items 1 --gpus 0 --gpu-cap 1 --backend server`, then `--items 2 --gpus 0,6 --gpu-cap 2 --backend local`. Authorized idle devices only; full source/model hashes and geometry/index checks are required. Current evidence is owned by SEGMENTATION_JOB_TEST_PLAN.md.
+TST-21 commands: `cd backend && .venv/bin/pytest -q tests/test_nnunet.py`; real host acceptance: `PYTHONPATH=.. .venv/bin/python -m tools.nnunet_acceptance --results-root <nnUNet_results> --runner-python <nnU-Net env>/bin/python --items 1 --gpus 0 --backend server`, then the same with `--items 2 --gpus 0,6 --backend local`. Authorized idle devices only; full source/model hashes and geometry/index checks are required. Current evidence is owned by SEGMENTATION_JOB_TEST_PLAN.md.
 
 ADR-0025/0026 (2026-09-25): `tests/test_phase.py` (PHS-*), `tests/test_dataset_export.py` (`dataset.jsonl` one line per item with the effective phase and layers; VAR-09 sensitive fields only on request, CSV and JSONL); `tests/test_labeling.py::test_reference_column_mirrors_a_comparable_variable` (LBL-09 / VAR-13) and `tests/test_api_variables.py` (`phase.effective` comparable); `tests/test_sidecars.py` (IMP-15: tag mapping, partial marker, derived root only, off by default); Vitest `features/phase/{model,PhaseSelect}.test.ts(x)`, `plugins/labeling/TableEditor.test.tsx` (LBL-09 read-only reference); Playwright `p7c-exit` (view-only refuses a phase write).
 
@@ -50,11 +50,12 @@ IMP-16: `tests/test_voi_paths.py` covers legacy field aliases, dataset/catalog-r
 - Backend tests are parallel-safe: no shared writable path outside `tmp_path`, except the module-scoped repo fixture of `test_e2e_import.py` (one worker per module keeps it single).
 - Dead code: `make deadcode` (knip: entries beyond the Vite / Vitest / Playwright plugins are listed in `frontend/knip.json`, exports used only in their own file are allowed; vulture ≥ 80 over `app tools tests scripts plugins` with `backend/vulture_allowlist.py` for verified false positives).
 - Coverage: `make coverage` (a report, not a gate).
+- Backend tools run from `backend/` with the repo root on the path (the app imports `plugins.protocol`): `cd backend && PYTHONPATH=.. .venv/bin/python -m tools.<name>`. The Makefile sets it for its targets.
 - Which test covers which ID: `make trace`.
 
 ## Mock API (TST-04)
 
-`VITE_API_MODE=mock` (Vitest and the standalone prototype) binds the HTTP binding (`api/http.ts`) to a replay of `frontend/src/api/mock/recorded.json` (`api/mock/replay.ts`): real responses of one demo scenario on the fixtures, recorded by `make record-mock` (`backend/tools/record_mock.py`: in-process app, inline jobs, a temporary workspace). A request is answered by the recording with the same method, path, query (paging dropped) and JSON body, else the same request with any body, else (GET) the same path without its query; anything else is a `not-recorded` problem (501). The mock computes nothing and a write changes no later answer, so component tests assert the request they send and leave the effect to the backend's tests. Re-record after an API change or a fixture change (`make record-mock` also records CUR-16 on a disposable dataset; `cd backend && .venv/bin/python -m tools.record_recycle` refreshes only those exchanges); the recording redacts the project id and every host path (`/data`, `/workspace`, `/derived`), and fails if a host path is left. Vitest runs in `node` by default; files that need a DOM start with `// @vitest-environment jsdom`; the replay has no latency under Vitest.
+`VITE_API_MODE=mock` (Vitest and the standalone prototype) binds the HTTP binding (`api/http.ts`) to a replay of `frontend/src/api/mock/recorded.json` (`api/mock/replay.ts`): real responses of one demo scenario on the fixtures, recorded by `make record-mock` (`backend/tools/record_mock.py`: in-process app, inline jobs, a temporary workspace). A request is answered by the recording with the same method, path, query (paging dropped) and JSON body, else the same request with any body, else (GET) the same path without its query; anything else is a `not-recorded` problem (501). The mock computes nothing and a write changes no later answer, so component tests assert the request they send and leave the effect to the backend's tests. Re-record after an API change or a fixture change (`make record-mock` also records CUR-16 on a disposable dataset; `cd backend && PYTHONPATH=.. .venv/bin/python -m tools.record_recycle` refreshes only those exchanges); the recording redacts the project id and every host path (`/data`, `/workspace`, `/derived`), and fails if a host path is left. Vitest runs in `node` by default; files that need a DOM start with `// @vitest-environment jsdom`; the replay has no latency under Vitest.
 
 Requirement IDs in tests (AUD-A4-01): a new or touched test names the IDs it covers in its docstring, `describe`/`test` title or header comment; `make trace` writes the ID → test citation report into `build/trace/` (a report, not a gate).
 
@@ -68,7 +69,7 @@ Test constraints: external-runtime tests and the E2E backend point `PLUGINS_ROOT
 
 ## Dataset820 import check (P1, real data)
 
-`cd backend && .venv/bin/python -m tools.import_check --root /ABS/PATH/TO/Dataset820 --sha256 --workers 4` prints preview counts, index time, case count, warnings per code and `sources_changed` (must be `[]`); exit 0 = pass. It sets `ALLOWED_DATA_ROOTS` to the root and uses a throwaway workspace (`--workspace DIR` keeps it). `--sha256` reads every byte before and after; drop it for a quick run. On the remote server run `make setup-backend VENV=$CONDA_PREFIX` first and use `$CONDA_PREFIX/bin/python`.
+`cd backend && PYTHONPATH=.. .venv/bin/python -m tools.import_check --root /ABS/PATH/TO/Dataset820 --sha256 --workers 4` prints preview counts, index time, case count, warnings per code and `sources_changed` (must be `[]`); exit 0 = pass. It sets `ALLOWED_DATA_ROOTS` to the root and uses a throwaway workspace (`--workspace DIR` keeps it). `--sha256` reads every byte before and after; drop it for a quick run. On the remote server run `make setup-backend VENV=$CONDA_PREFIX` first and use `$CONDA_PREFIX/bin/python`.
 
 ## Synthetic fixture dataset (TST-11)
 
@@ -95,7 +96,7 @@ All in `frontend/e2e/`, real backend on the fixtures (TST-05, TST-07 hook). Port
 | `p7c-exit` | The P7c exit criterion in one journey (`docs/archive/v3/ROADMAP-done.md` §P7c) |
 | `tst08-multiuser` · `labeling` · `view-only` | TST-08 · TST-19 · TST-18 |
 | `open-mode` · `tasks-dicom` · `converter` · `runner` | SRC-09..14 (TST-15) · DCM + UI-20 · UI-25 / TSK-13 · TST-14 external runner |
-| `segmentation-lifecycle` | SRC-20 / PRJ-07/15 / VW-19 / UI-13: dedicated segmentation editor, individual label and whole-set Remove/Restore/Reimport, reindex, separate catalog edits, default inspector and persistent keyboard/mouse section toggles. |
+| `segmentation-lifecycle` | SRC-20 / PRJ-07/15 / VW-19 / UI-13: dedicated segmentation editor, individual label and whole-set Remove/Restore/Reimport, reindex, separate catalog edits, default inspector and the persistent active Inspector section, picked from the rail by keyboard or mouse. |
 | `converter-recovery` | TST-24 / B04–B06/B08: private real API and native writer callback, cancel/API SIGKILL, same-run resume, fresh browser context, two tabs, theme and keyboard minimize/restore. `e2e/dicomRecovery.ts` proxies the UI to `backend/tests/dicom_browser_server.py`; shared E2E services stay alive. |
 | `variables` · `projects-bundle` | API-16..18 · IMP-09 hash job, PRJ-08/09 export → import, archive / restore |
 | `ct-tools` · `viewer-fov` | VW-17/22/23, UI-24 · VW-03/05/06/15/26: zoom, slice and fit by pointer and by key; a project item's view kept across a reload |
@@ -103,6 +104,11 @@ All in `frontend/e2e/`, real backend on the fixtures (TST-05, TST-07 hook). Port
 | `errors` | UI-18 / FE-09: a project that cannot load (no server, a server error) is a card with Try again and Workspace home, and Try again recovers; without WebGL2 the viewer offers a reload |
 | `output-panel` | UI-29 / FE-09: Activity follows a running job in the shared log view; text filter, copy count, Download |
 | `settings` | UI-12 / UI-27: theme and size apply at once; a rebinding that takes a key in use asks first (Cancel, Replace) |
+| `cohort` | COH-01..07: group, filter, summary, compare and open in the viewer; clinical editing, balance check and timeline events |
+| `console` | CTF-19 / TST-26: commands in one session, refusals |
+| `import-background` · `open-background` · `open-paging` | SRC-19 / UI-28: import inspection reload, cancel and resume · SRC-18 / UI-28: a minimized source opening reloads, cancels and resumes · SRC-18: later files, attach and save with bounded pages and unchanged sources |
+| `task-selection` | TSK-03 / API-68 / UI-08 / UI-28: select all across pages, filters that keep the selection, only checked items submitted; no task id shown as text |
+| `viewer-slicebar` | VW-03: the slice bar shows the mask's extent and the hovered slice in mm |
 
 ## Verification gates and CI wiring
 
@@ -117,7 +123,7 @@ Manual screen-reader smoke (FE-08, before a release; not automated): with Orca (
 
 The verification image installs `xauth` and checks `xvfb-run -a true` during its build, so missing display-startup dependencies fail before the test suite.
 
-P7f/P7g: `SEGMENTATION_JOB_TEST_PLAN.md` owns the measured baseline, implementation evidence, remaining cases, environment gates and failure-investigation policy. Use `make test-env FULL_TESTS=1` to fail before collection on missing full dependencies; `make test-runner PYTEST_WORKERS=0 FULL_TESTS=1` exercises safety serially. Full pytest coverage also refuses skipped tests (`--require-full` or `RW_TEST_REQUIRE_FULL=1`).
+P7f/P7g: `SEGMENTATION_JOB_TEST_PLAN.md` owns the remaining cases, environment gates and failure-investigation policy; the measured baseline and implementation evidence are archived in `docs/archive/v3/SEGMENTATION_JOB_EVIDENCE.md`. Use `make test-env FULL_TESTS=1` to fail before collection on missing full dependencies; `make test-runner PYTEST_WORKERS=0 FULL_TESTS=1` exercises safety serially. Full pytest coverage also refuses skipped tests (`--require-full` or `RW_TEST_REQUIRE_FULL=1`).
 
 PRJ-19 / API-67: `tests/test_dataset_projects.py` verifies local state/output layout, archive/restore, reopening a moved dataset, managed-path guards, independent bundles and legacy compatibility; Vitest `features/import/NewProjectDialog.test.tsx` and `features/projects/OpenDatasetDialog.test.tsx` cover folder selection using responses from `tools.record_dataset_projects` on disposable data.
 

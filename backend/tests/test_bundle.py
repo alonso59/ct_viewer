@@ -14,10 +14,10 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from tests.conftest import make_settings
+from tests.conftest import forbid_source_writes, make_settings
 from tests.test_contract import assert_problem
-from tests.test_e2e_import import import_root, sha_tree, wait_hashed
-from tests.test_imaging import forbid_source_writes
+from tests.test_e2e_import import import_root, wait_hashed
+from tools.make_fixtures import tree_hashes
 
 API = "/api/v1"
 
@@ -47,7 +47,7 @@ def exported(
     client: TestClient, data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[str, bytes, dict[str, str]]:
     """A project with an index, hashes, a curation event and junk that must stay out."""
-    before = sha_tree(data_root)
+    before = tree_hashes(data_root)
     pid = client.post(
         f"{API}/projects", json={"name": "Bundle me / ccRCC", "packs": ["ccrcc"]}
     ).json()["project_id"]
@@ -64,7 +64,7 @@ def exported(
     zf = zipfile.ZipFile(io.BytesIO(data))
     staging = client.app.state.ctx.workspace.staging_dir  # type: ignore[attr-defined]
     assert not list(staging.iterdir())  # the temp zip is removed once sent
-    assert sha_tree(data_root) == before  # R1
+    assert tree_hashes(data_root) == before  # R1
     return pid, data, {n: zf.read(n).decode() for n in zf.namelist() if n.endswith(".json")}
 
 
@@ -244,12 +244,12 @@ def test_export_scrubs_unanonymized_dicom_rows(tmp_path: Path) -> None:
     for rel, text in files.items():
         (folder / rel).parent.mkdir(parents=True, exist_ok=True)
         (folder / rel).write_text(text)
-    before = sha_tree(folder)
+    before = tree_hashes(folder)
 
     out = tmp_path / "b.zip"
     write_bundle(folder, pid, out)
 
-    assert sha_tree(folder) == before  # the project itself is untouched
+    assert tree_hashes(folder) == before  # the project itself is untouched
     with zipfile.ZipFile(out) as zf:
         blob = b"".join(zf.read(n) for n in zf.namelist())
         rows = [

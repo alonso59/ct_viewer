@@ -25,6 +25,7 @@ from app.radiomics import ibsi
 from app.radiomics import settings as st
 from app.radiomics.engine import ExtractionResult, FeatureValue
 from app.radiomics.models import (
+    MSG_NOTHING,
     Constraints,
     EngineInfo,
     FeatureClassSpec,
@@ -180,7 +181,6 @@ MSG_2D = "Enable 2D mode for this option"
 MSG_SPACING = "Spacing must be positive"
 MSG_RESEG_ORDER = "Minimum must be less than maximum"
 MSG_RESEG_SIGMA = "Sigma mode needs one positive value"
-MSG_NOTHING = "Nothing to extract"
 MSG_NORMALIZE_HU = "HU range will be applied after normalization"
 MESSAGES: dict[str, str] = {"resampledPixelSpacing": MSG_SPACING, "sigma": MSG_SIGMA}
 

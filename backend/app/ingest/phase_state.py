@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any, Final
 
 from app.core.fsio import iter_jsonl
-from app.eventstore.store import latest, namespace_path
+from app.eventstore.store import namespace_path
 from app.ingest.models import CaseSummary, Item, PhaseInfo
+from app.ingest.normalize import order_phases
 
 NAMESPACE: Final = "phase"
 MANUAL: Final = "manual"  # `phase.source` of a natively selected phase
@@ -50,8 +51,7 @@ def selections(project_dir: Path) -> dict[ScanKey, dict[str, Any]]:
 
 def by_scan(evs: list[dict[str, Any]]) -> dict[ScanKey, dict[str, Any]]:
     """Latest event per `(case_id, scan_idx)`, in append order."""
-    out = latest(evs, lambda e: (e["case_id"], e["scan_idx"]))
-    return {(str(k[0]), str(k[1])): v for k, v in out.items() if isinstance(k, tuple)}
+    return {(str(e["case_id"]), str(e["scan_idx"])): e for e in evs}
 
 
 def effective(info: PhaseInfo, value: str) -> PhaseInfo:
@@ -85,18 +85,12 @@ def apply(
         if it.case_id in touched and it.status != "excluded_upstream":
             by_case.setdefault(it.case_id, set()).add(it.phase.canonical)
     out_cases = [
-        c.model_copy(update={"phases": _order(by_case.get(c.case_id, set()), vocabulary)})
+        c.model_copy(update={"phases": order_phases(by_case.get(c.case_id, set()), vocabulary)})
         if c.case_id in touched
         else c
         for c in cases
     ]
     return out_items, out_cases
-
-
-def _order(phases: set[str], vocabulary: Sequence[str]) -> list[str]:
-    """As `PhaseRules.order`: vocabulary order first, then other values sorted."""
-    known = [p for p in vocabulary if p in phases]
-    return known + sorted(phases - set(known))
 
 
 def at_read(

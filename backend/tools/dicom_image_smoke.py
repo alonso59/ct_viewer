@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import fcntl
-import hashlib
 import json
 import os
 import signal
@@ -26,17 +25,6 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 API = "/api/v1"
-
-
-def hashes(root: Path) -> dict[str, str]:
-    result = {}
-    for path in sorted(root.rglob("*")):
-        if path.is_file():
-            with path.open("rb") as stream:
-                result[str(path.relative_to(root))] = hashlib.file_digest(
-                    stream, "sha256"
-                ).hexdigest()
-    return result
 
 
 def check_images(images: list[Path]) -> None:
@@ -76,6 +64,7 @@ def run(evidence: Path) -> dict[str, Any]:
     }
     os.environ.update(threads)
     from tools.dicom_fixtures import write_series
+    from tools.make_fixtures import tree_hashes
 
     data, workspace, derived, plugins, allocation = (
         evidence / name for name in ("data", "workspace", "derived", "plugins", "allocation")
@@ -87,7 +76,7 @@ def run(evidence: Path) -> dict[str, Any]:
     for path in sorted(data.rglob("*"), reverse=True):
         path.chmod(0o555 if path.is_dir() else 0o444)
     data.chmod(0o555)
-    before = hashes(data)
+    before = tree_hashes(data)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -272,7 +261,7 @@ def run(evidence: Path) -> dict[str, Any]:
             if not any(part.startswith(".") for part in path.relative_to(derived).parts)
         )
         check_images(images)
-        outputs = hashes(derived)
+        outputs = tree_hashes(derived)
         opened = call(
             API + "/source-operations",
             {
@@ -297,7 +286,7 @@ def run(evidence: Path) -> dict[str, Any]:
         assert call(f"{API}/open/{sid}/items/0/image") == image_bytes
         assert len(call(API + "/task-runs")) == 1
         assert call(API + "/projects") == []
-        assert hashes(data) == before and hashes(derived) == outputs
+        assert tree_hashes(data) == before and tree_hashes(derived) == outputs
         report = {
             "uid": os.getuid(),
             "images": len(images),

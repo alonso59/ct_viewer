@@ -37,7 +37,7 @@ frontend/src/
 │   ├── tasks/      # Tasks view + task tab: schema form, selection, preflight, estimate, runs, annotations (TSK-*, ANZ-*)
 │   ├── explorer/   # case tree, filters, quick open, navigation context
 │   ├── viewer/     # NiiVue wrapper, layouts, tools, overlays, 3D (VW-*)
-│   ├── phase/      # native phase buttons, history, export (PHS-*, ADR-0026)
+│   ├── phase/      # native phase drop-down, history, export (PHS-*, ADR-0026)
 │   ├── variables/  # Variables view: catalog, overrides, derived + external variables (VAR-*)
 │   ├── library/    # Plugin Library view (UI-22, PLG-05)
 │   ├── cohort/     # cohort dashboard: metadata, clinical and labels columns, panels (COH-*)
@@ -52,6 +52,7 @@ frontend/src/
 │   ├── dicom/      # converter command and overlay (DCM-*)
 │   ├── nnunet/     # nnU-Net segmentation task tab
 │   ├── voi/        # VOI extractor review and crop (VOI-*)
+│   ├── regions/    # derived tumor regions task, opens the task tab (ADR-0059)
 │   ├── analyzers/  # opens the analyzer task tabs
 │   └── packs/      # study packs: Library entry → Project settings › Plugins (PRJ-16)
 ├── api/          # generated schema.d.ts, client, query keys, useProjectEvents (SSE)
@@ -72,13 +73,7 @@ Editor tabs contribute `path()` / `match()` to the registry (`registry.editor`);
 |---|---|
 | `/` | Workspace home (projects) |
 | `/p/:pid` | Workbench shell for the project |
-| `/p/:pid/case/:cid?item=&layout=` | Workbench + case editor tab |
-| `/p/:pid/run/:rid` | Workbench + dashboard tab |
-| `/p/:pid/radiomics` | Workbench + radiomics settings tab |
-| `/p/:pid/tasks/:tid` | Workbench + task tab (UI-17) |
-| `/p/:pid/queue` | Workbench + correction queue tab (CUR-09) |
-| `/p/:pid/settings` | Workbench + project settings tab (UI-23) |
-| `/p/:pid/labeling/:tid` | Workbench + label table tab (LBL-03) |
+| `/p/:pid/...` | Workbench + that editor tab; the project editor paths are the UI-31 URL contract |
 | `/v/:token/*` | View-only workbench (UI-26, API-60); a deep path opens that tab |
 | `/open/:sid` | Open mode viewer (no project); `/open` with a path in the history state opens it and replaces itself with `/open/{sid}` (`lib/openNavigate.ts`, SOURCES §Open mode) |
 

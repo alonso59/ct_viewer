@@ -105,7 +105,7 @@ class PhaseOverrides:
 FALSY = frozenset({"false", "0", "no", "n", "f"})
 
 
-# Converter rows of an incomplete dataset: the series has no committed image (DCM-34).
+# Converter rows of an incomplete dataset: the series has no committed image.
 CONVERSION_INCOMPLETE = frozenset({"failed", "pending", "waiting_for_resources"})
 
 

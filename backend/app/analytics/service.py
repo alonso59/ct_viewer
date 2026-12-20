@@ -49,7 +49,9 @@ from app.events.bus import EventBus
 from app.ingest import phase_state
 from app.ingest.store import IndexStore
 from app.projects.service import Workspace
+from app.radiomics.service import ERRORS
 from app.review.curation import state as curation_state
+from app.review.curation.models import NOT_REVIEWED
 from app.tables.service import RUN_JSON, Source, source
 from app.tasks.records import item_outcomes
 from app.variables.service import VariableService
@@ -68,7 +70,6 @@ EXPORT_NAMES: dict[str, tuple[str, str]] = {
     "spec": ("spec.json", "application/json"),
 }
 SAFE = re.compile(r"[^A-Za-z0-9_.-]+")
-ERRORS = "errors.jsonl"  # a radiomics run's failed and skipped (item, label) pairs
 
 
 @dataclass
@@ -136,7 +137,7 @@ def _selected_items(
             continue
         if f.side is not None and it.side not in f.side:
             continue
-        if f.status is not None and statuses.get(it.item_id, dt.NOT_REVIEWED) not in f.status:
+        if f.status is not None and statuses.get(it.item_id, NOT_REVIEWED) not in f.status:
             continue
         if var_items is not None and it.item_id not in var_items:
             continue

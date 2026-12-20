@@ -7,9 +7,9 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, isTaskRunPending, keys, useVoiRunResults, type TaskRunStatus, type VoiResult, type VoiResultsQuery, type VoiScanRow, type VoiSummary } from '../../api'
-import { Button, ItemName, ProblemCard, RadioSeg, fmt1, parseItemId, useDebounced } from '../../lib'
-import { toast } from '../../shell'
-import { boxMode, effectiveBox, fmtSize, regionOf, resampleOf, WARNING_CODES } from './model'
+import { Button, ItemName, ProblemCard, RadioSeg, fmt1, fmtInt, parseItemId, useDebounced } from '../../lib'
+import { copyText } from '../../shell'
+import { boxMode, effectiveBox, fmtSize, regionOf, resampleOf, warningText, WARNING_CODES } from './model'
 import ProfilePanel from './Profile'
 import { SideConfidence } from './ScanCard'
 import './voi.css'
@@ -17,7 +17,6 @@ import './voi.css'
 const PAGE = 50
 /** A run with this many scans per case or more is browsed by case first */
 const SCANS_PER_CASE = 5
-const KNOWN = new Set<string>(WARNING_CODES)
 type Confidence = NonNullable<VoiResultsQuery['confidence']>
 const CONFIDENCES: Confidence[] = ['verified', 'probable', 'uncertain', 'reviewer']
 
@@ -35,7 +34,6 @@ interface Nav {
 const START: Nav = { view: null, q: '', confidence: null, review: false, warning: '', case: null, offset: 0 }
 
 const autoView = (s: VoiSummary | undefined): 'scans' | 'cases' => (s && s.n_cases > 0 && s.n_scans / s.n_cases >= SCANS_PER_CASE ? 'cases' : 'scans')
-const n0 = (n: number) => n.toLocaleString()
 
 function Crop({ pid, runId, r }: { pid: string; runId: string; r: VoiResult }) {
   const { t } = useTranslation()
@@ -74,7 +72,7 @@ function Crop({ pid, runId, r }: { pid: string; runId: string; r: VoiResult }) {
             {r.warnings.map((w) => (
               <li key={w} className="voi-warn">
                 <span className="codicon codicon-warning" aria-hidden />
-                {KNOWN.has(w) ? t(`voi.warn.${w}`) : w}
+                {warningText(w, t)}
               </li>
             ))}
           </ul>
@@ -150,16 +148,13 @@ function Inner({ pid, runId }: { pid: string; runId: string }) {
     // the run list's counts are read once; refresh them when the shown run ends
     if (status && !isTaskRunPending(status as TaskRunStatus)) void qc.invalidateQueries({ queryKey: keys.taskRuns(pid) })
   }, [status, pid, qc])
-  const copy = (text: string) => {
-    const ok = () => toast({ message: t('voi.copied'), tone: 'ok' })
-    if (navigator.clipboard) void navigator.clipboard.writeText(text).then(ok, () => undefined)
-  }
+  const copy = (text: string) => copyText(text, t('voi.copied'))
   const go = (patch: Partial<Nav>) => setNav((s) => ({ ...s, offset: 0, ...patch }))
   const filtered = !!(nav.confidence || nav.review || nav.warning || nav.q.trim())
   const chip = (id: string, label: string, count: number | undefined, on: boolean, patch: Partial<Nav>) => (
     <button key={id} type="button" className="voi-chip" aria-pressed={on} onClick={() => go(patch)}>
       {label}
-      {count !== undefined ? <span className="muted">{n0(count)}</span> : null}
+      {count !== undefined ? <span className="muted">{fmtInt(count)}</span> : null}
     </button>
   )
   const settings = data?.settings ?? {}
@@ -172,7 +167,7 @@ function Inner({ pid, runId }: { pid: string; runId: string }) {
   const pager =
     total > PAGE ? (
       <div className="row">
-        <span className="muted">{t('voi.res.range', { from: n0(from), to: n0(to), total: n0(total) })}</span>
+        <span className="muted">{t('voi.res.range', { from: fmtInt(from), to: fmtInt(to), total: fmtInt(total) })}</span>
         <Button className="btn btn-sm" disabled={nav.offset === 0} onClick={() => setNav((s) => ({ ...s, offset: Math.max(0, s.offset - PAGE) }))}>
           {t('voi.prev')}
         </Button>
@@ -214,9 +209,9 @@ function Inner({ pid, runId }: { pid: string; runId: string }) {
           <p className="voi-summary">
             <span>
               {[
-                t('voi.res.nCases', { count: summary.n_cases, num: n0(summary.n_cases) }),
-                t('voi.res.nScans', { count: summary.n_scans, num: n0(summary.n_scans) }),
-                t('voi.res.nVois', { count: summary.n_vois, num: n0(summary.n_vois) }),
+                t('voi.res.nCases', { count: summary.n_cases, num: fmtInt(summary.n_cases) }),
+                t('voi.res.nScans', { count: summary.n_scans, num: fmtInt(summary.n_scans) }),
+                t('voi.res.nVois', { count: summary.n_vois, num: fmtInt(summary.n_vois) }),
                 ...(summary.n_lesions ? [t('voi.lesions.count', { count: summary.n_lesions })] : []),
               ].join(' · ')}
             </span>
@@ -286,7 +281,7 @@ function Inner({ pid, runId }: { pid: string; runId: string }) {
                   <button type="button" className="voi-row-head" onClick={() => go({ case: c.case_id, view: 'scans' })}>
                     <span className="codicon codicon-chevron-right" aria-hidden />
                     <strong className="truncate">{c.case_id}</strong>
-                    <span className="muted">{[t('voi.res.nScans', { count: c.n_scans, num: n0(c.n_scans) }), t('voi.res.nVois', { count: c.n_vois, num: n0(c.n_vois) })].join(' · ')}</span>
+                    <span className="muted">{[t('voi.res.nScans', { count: c.n_scans, num: fmtInt(c.n_scans) }), t('voi.res.nVois', { count: c.n_vois, num: fmtInt(c.n_vois) })].join(' · ')}</span>
                     {c.n_review ? <span className="voi-warn">{t('voi.res.needReview', { count: c.n_review })}</span> : null}
                   </button>
                 </li>

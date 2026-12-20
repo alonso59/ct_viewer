@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { useProject, useTaskRuns, useTasks } from '../../api'
-import { ProblemCard } from '../../lib'
+import { PaneSection, ProblemCard, Skeleton } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { listedTasks, openTask, RADIOMICS_TASK } from './commands'
@@ -14,18 +14,19 @@ const ICON: Record<(typeof KINDS)[number], string> = { conversion: 'file-binary'
 export default function TasksView() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const { data, error, refetch } = useTasks()
-  const runs = useTaskRuns(pid).data ?? []
+  const { data, error, isLoading, refetch } = useTasks()
+  const taskRuns = useTaskRuns(pid)
+  const runs = taskRuns.data ?? []
   const off = useProject(pid).data?.disabled_plugins ?? []
   const visible = listedTasks(data?.tasks ?? []).filter((x) => !off.includes(x.plugin ?? ''))
   const byKind = (k: string) => visible.filter((x) => x.manifest.kind === k)
   return (
     <div className="tasks-view">
       {error ? <ProblemCard error={error} onRetry={() => void refetch()} /> : null}
+      {isLoading ? <Skeleton header /> : null}
       {KINDS.map((k) =>
         byKind(k).length ? (
-          <section key={k}>
-            <h3 className="tasks-kind">{t(`tasks.kind.${k}`)}</h3>
+          <PaneSection key={k} title={t(`tasks.kind.${k}`)} collapsible={false}>
             <ul className="tasks-list">
               {byKind(k).map((x) => (
                 <li key={x.manifest.id}>
@@ -38,12 +39,19 @@ export default function TasksView() {
                 </li>
               ))}
             </ul>
-          </section>
+          </PaneSection>
         ) : null,
       )}
-      {data?.invalid.length ? <p className="muted">{t('tasks.invalid', { count: data.invalid.length })}</p> : null}
-      <h3 className="tasks-kind">{t('tasks.recent')}</h3>
-      {runs.length ? <ul className="task-runs">{runs.slice(0, 20).map((r) => <RunRow key={r.run_id} pid={pid} run={r} />)}</ul> : <p className="muted">{t('tasks.noRuns')}</p>}
+      {data?.invalid.length ? <p className="muted pane-content">{t('tasks.invalid', { count: data.invalid.length })}</p> : null}
+      <PaneSection title={t('tasks.recent')} collapsible={false}>
+        {taskRuns.isLoading ? (
+          <div className="pane-content"><Skeleton variant="block" /></div>
+        ) : runs.length ? (
+          <div className="pane-content"><ul className="task-runs">{runs.slice(0, 20).map((r) => <RunRow key={r.run_id} pid={pid} run={r} />)}</ul></div>
+        ) : (
+          <p className="empty">{t('tasks.noRuns')}</p>
+        )}
+      </PaneSection>
     </div>
   )
 }

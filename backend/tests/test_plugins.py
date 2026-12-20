@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.plugins.registry import PluginRegistry, StatusInputs, parse_plugin, status_of
+from tests.conftest import make_settings
 from tests.test_api_ingest import do_import
 from tests.test_contract import assert_problem
-from tests.test_format_v2 import derived_settings
 from tools.make_fixtures import DATASET
 
 API = "/api/v1"
@@ -99,7 +99,7 @@ def test_status_reasons(tmp_path: Path) -> None:
 
 
 def test_library_api(tmp_path: Path, fixtures_copy: Path) -> None:
-    s = derived_settings(tmp_path, fixtures_copy / DATASET, None)  # no derived root
+    s = make_settings(tmp_path, [fixtures_copy / DATASET])  # no derived root
     with TestClient(create_app(s, inline_jobs=True)) as c:
         body = c.get(f"{API}/plugins").json()
         rows = {p["manifest"]["id"]: p for p in body["plugins"]}
@@ -134,7 +134,7 @@ def test_plugins_root_accepts_first_party_tasks_only(tmp_path: Path) -> None:
     raw = json.loads((REPO / "plugins" / "threshold" / "task.json").read_text())
     (root / "foreign").mkdir()
     (root / "foreign" / "task.json").write_text(json.dumps({**raw, "id": "third.party"}))
-    s = derived_settings(tmp_path, tmp_path / "data", None)
+    s = make_settings(tmp_path, [tmp_path / "data"])
     s.plugins_root = root
     with TestClient(create_app(s, inline_jobs=True)) as c:
         body = c.get(f"{API}/tasks").json()

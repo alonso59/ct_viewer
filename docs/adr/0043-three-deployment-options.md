@@ -1,5 +1,5 @@
 # ADR-0043 Three deployment options: native, container, HPC
-Status: Accepted · Date: 2026-11-04 (owner decision, same date)
+Status: Accepted (superseded in part by ADR-0051) · Date: 2026-11-04 (owner decision, same date)
 Supersedes: ADR-0007 only for its rejection of native server installs and for the image being the only way to deploy; the image contract itself stands. Extends: ADR-0034 (the SLURM adapter stays deferred). Does not change ADR-0002, ADR-0004 or ADR-0014.
 
 **Context.** ADR-0007 rejected native installs because of dependency drift. Since then the lock (`backend/requirements-ci.lock`) and frozen releases answer that risk, and udocker's cost was measured on `john` (same code and data, `PROOT_NO_SECCOMP=1` as in production, medians):

@@ -10,10 +10,11 @@ import socket
 import stat
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
+
+from tests.conftest import poll
 
 TOOL = Path(__file__).resolve().parents[2] / "scripts" / "rw-native.py"
 TEMPLATE = TOOL.with_name("rw-app.sbatch")
@@ -98,13 +99,6 @@ def tool(site: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def wait_for(path: Path) -> None:
-    deadline = time.monotonic() + 30
-    while not path.exists():
-        assert time.monotonic() < deadline, f"{path} never appeared"
-        time.sleep(0.05)
-
-
 def mode(path: Path) -> int:
     return stat.S_IMODE(path.stat().st_mode)
 
@@ -114,7 +108,7 @@ def test_run_in_a_job_announces_itself_and_cleans_up_on_sigterm(site: Path) -> N
     env = {**os.environ, "SLURM_JOB_ID": "41", "SLURM_JOB_END_TIME": "1800000000"}
     process = subprocess.Popen(command(site, "run"), env=env)
     try:
-        wait_for(job / "app-job.json")
+        poll((job / "app-job.json").exists)
         record = json.loads((job / "app-job.json").read_text())
         credential = (job / "app-job.credential").read_text().strip()
         seen = json.loads((site / "seen.json").read_text())
@@ -272,7 +266,7 @@ def test_run_in_a_job_signs_in_with_the_code_of_the_settings_file(site: Path) ->
     env = {**os.environ, "SLURM_JOB_ID": "41"}
     process = subprocess.Popen(command(site, "run"), env=env)
     try:
-        wait_for(job / "app-job.json")
+        poll((job / "app-job.json").exists)
         assert (job / "app-job.credential").read_text().strip() == code
         seen = json.loads((site / "seen.json").read_text())
         assert code not in json.dumps(seen) and "TIME" not in seen

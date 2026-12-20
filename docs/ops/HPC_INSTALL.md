@@ -7,7 +7,7 @@ Depends: DEPLOYMENT.md (OPS-22, OPS-23, OPS-24, §Native), STORAGE_SETUP.md, HPC
 Radiology Workbench is a private, single-user research application. It runs inside your own allocation and is reached through a private forward.
 It has no public URL, domain, reverse proxy, user registration or external identity provider, and needs none.
 
-Status: app and CPU-profile submission are implemented in source. Automated CPU integration on Marvin passed; HPC_ACCEPTANCE.md records its evidence and remaining owner/site acceptance. A native snapshot candidate was built for isolated manual testing on 2026-11-15. The normal Git-based release and promotion remain pending while Git operations are suspended.
+Acceptance status and evidence: HPC_ACCEPTANCE.md.
 
 Every site value below is a placeholder in `<…>`: account, partition, limits, module names and paths differ per site and are never built into the application.
 
@@ -78,6 +78,8 @@ The site's limits and filesystems are recorded in HPC_ACCEPTANCE.md.
 
 All commands run on a login node and only talk to the scheduler.
 
+GPU segmentation from an app job submits its own job with `sbatch` from the compute node; whether a site permits that is site-specific (ADR-0063 §9).
+
 | Command | Does |
 |---|---|
 | `scripts/rw-app.sbatch start` | Submits the app job, waits for a node and for the app, prints how to connect. Refuses if a job is already queued or running |
@@ -121,15 +123,3 @@ Choose `BIND=node` explicitly, and only knowing what it exposes; no TLS is provi
 | Node failure or kill | The files may remain; they match no running job | `status` or `start` removes them |
 | After any of these | Projects, registry and settings are in HOME and the workspace; nothing was on the node | `start` and connect again; the node and the port may be new, the code is the same |
 | Work running inside the app | In-app tasks (conversion, analyzers, radiomics) end with the job and resume or restart per their own rules | Reopen the task; for long conversions prefer a separate job (DEPLOYMENT.md §HPC, OPS-24) |
-
-## Implementation and open acceptance
-
-| Item | State |
-|---|---|
-| GPU segmentation from an app job | The SLURM adapter ran one GPU segmentation on the reference site (HPC_ACCEPTANCE.md M20, M21, M23). Whether another site permits `sbatch` from a compute node remains site-specific and unverified; see ADR-0063 §9 |
-| CPU-profile task execution | Implemented, with automated source integration on Marvin for radiomics, VOI and project/workspace DICOM. Owner/site acceptance remains open; see HPC_ACCEPTANCE.md |
-| Native release with the current changes | An isolated snapshot candidate was built for manual testing; the normal committed release and promotion remain pending. See HPC_ACCEPTANCE.md |
-| Storage locations, workspace expiry, project-state backup | Implemented (STORAGE_SETUP.md); site evidence and outstanding workspace/owner checks are recorded in HPC_ACCEPTANCE.md |
-| Encrypted path for `BIND=node` | Pending; the session code and authenticated requests cross that segment unencrypted. See ADR-0063 §5 |
-
-`dev_viewer.sh` at the repository root remains the tested reference for the app-as-job pattern while the current native release is pending and `rw-app.sbatch` completes real-site acceptance. Its prior reference-site evidence does not establish encrypted transport; encrypted access remains pending.

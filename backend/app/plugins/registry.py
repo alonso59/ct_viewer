@@ -11,24 +11,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pydantic import ValidationError
-
 from app.plugins.models import InvalidPlugin, PluginInfo, PluginManifest, PluginStatus
 from app.projects.presets import Pack, parse_pack
+from app.tasks.registry import load_manifest
 
 
 def parse_plugin(path: Path) -> PluginManifest:
     """Raise ValueError with a readable reason for any invalid `plugin.json`."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"not JSON: {exc}") from None
-    try:
-        m = PluginManifest.model_validate(raw)
-    except ValidationError as exc:
-        e = exc.errors()[0]
-        loc = ".".join(str(x) for x in e["loc"]) or "manifest"
-        raise ValueError(f"{loc}: {e['msg']}") from None
+    m = load_manifest(path.read_bytes(), PluginManifest)
     if m.id != path.parent.name:
         raise ValueError(f"id {m.id!r} must match its folder {path.parent.name!r}")
     return m

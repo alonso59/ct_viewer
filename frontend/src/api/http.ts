@@ -114,7 +114,7 @@ const normalizeItem = (i: paths['/api/v1/projects/{pid}/cases/{cid}']['get']['re
 
 type Schemas = import('./schema').components['schemas']
 
-export const DEFAULT_DISPLAY: Project['display'] = {
+const DEFAULT_DISPLAY: Project['display'] = {
   layout: 'four-up',
   wl: { CT: { ww: 400, wl: 50 }, MR: 'percentile' },
   use_dicom_window: false,

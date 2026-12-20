@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { OVERRIDE_TYPES, VARIABLE_TAGS, useBrokenDerived, useDeleteDerived, usePatchVariable, useVariables, type BrokenDerived, type OverrideType, type Variable, type VariablePatch, type VariableTag } from '../../api'
-import { ConfirmInline, fmt1, ProblemCard } from '../../lib'
+import { ConfirmInline, fmt1, PaneSection, ProblemCard, Skeleton } from '../../lib'
 import { useWorkbench, toastProblem } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { useVariablesUi } from './store'
@@ -51,7 +51,7 @@ function Detail({ pid, v }: { pid: string; v: Variable }) {
           </span>
         </div>
       ) : null}
-      <dl className="props" style={{ padding: 0 }}>
+      <dl className="props">
         <dt>{t('variables.type')}</dt>
         <dd>
           <select
@@ -187,7 +187,8 @@ export function VariablesView() {
   const pid = useWorkbench((s) => s.pid) ?? ''
   const vars = useVariables(pid)
   const broken = useBrokenDerived(pid).data ?? []
-  const [q, setQ] = useState('')
+  const q = useVariablesUi((s) => s.q)
+  const setQ = useVariablesUi((s) => s.setQ)
   const [open, setOpen] = useState<string | null>(null)
   const collapsed = useVariablesUi((s) => s.collapsed)
   const toggleSection = useVariablesUi((s) => s.toggleSection)
@@ -196,16 +197,14 @@ export function VariablesView() {
   if (vars.isError) return <ProblemCard error={vars.error} onRetry={() => void vars.refetch()} />
   return (
     <div className="fill">
-      <div style={{ padding: '0 8px 6px' }}>
-        <input className="input input-sm" style={{ width: '100%' }} value={q} placeholder={t('variables.filter')} aria-label={t('variables.filter')} onChange={(e) => setQ(e.target.value)} />
+      <div className="pane-search">
+        <input className="input input-sm" value={q} placeholder={t('variables.filter')} aria-label={t('variables.filter')} onChange={(e) => setQ(e.target.value)} />
       </div>
-      {vars.data ? (
-        <div className="muted var-summary">
-          {t('variables.summary', { count: vars.data.length })}
-          {review ? <span className="badge" data-tone="warn">{t('variables.toReview', { count: review })}</span> : null}
-        </div>
-      ) : null}
-      {vars.isLoading ? <div className="empty">{t('common.loading')}</div> : null}
+      <div className="muted var-summary">
+        {vars.data ? t('variables.summary', { count: vars.data.length }) : null}
+        {review ? <span className="badge" data-tone="warn">{t('variables.toReview', { count: review })}</span> : null}
+      </div>
+      {vars.isLoading ? <Skeleton row="action" header /> : null}
       {vars.data?.length === 0 ? <div className="empty">{t('variables.none')}</div> : null}
       <div className="var-list" role="list">
         {SECTIONS.map((s) => {
@@ -214,15 +213,12 @@ export function VariablesView() {
           if (!rows.length && !bad.length) return null
           const shut = collapsed[s] ?? s === 'acquisition'
           return (
-            <section key={s} role="listitem" aria-label={t(`variables.section.${s}`)}>
-              <button type="button" className="var-section" aria-expanded={!shut} onClick={() => toggleSection(s, !shut)}>
-                <Icon spec={codicon(shut ? 'chevron-right' : 'chevron-down')} />
-                {t(`variables.section.${s}`)}
-                <span className="count">{rows.length + bad.length}</span>
-              </button>
-              {!shut ? rows.map((v) => <Row key={v.name} pid={pid} v={v} open={open === v.name} onToggle={() => setOpen(open === v.name ? null : v.name)} />) : null}
-              {!shut ? bad.map((b) => <BrokenRow key={b.name} pid={pid} b={b} />) : null}
-            </section>
+            <div key={s} role="listitem" aria-label={t(`variables.section.${s}`)}>
+              <PaneSection title={t(`variables.section.${s}`)} count={rows.length + bad.length} open={!shut} onOpenChange={(o) => toggleSection(s, !o)}>
+                {rows.map((v) => <Row key={v.name} pid={pid} v={v} open={open === v.name} onToggle={() => setOpen(open === v.name ? null : v.name)} />)}
+                {bad.map((b) => <BrokenRow key={b.name} pid={pid} b={b} />)}
+              </PaneSection>
+            </div>
           )
         })}
       </div>

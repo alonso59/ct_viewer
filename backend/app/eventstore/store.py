@@ -8,7 +8,7 @@ payload. The derived state is last-writer-wins per key in append (= server) orde
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, cast, get_args
 
@@ -87,13 +87,3 @@ class EventStore:
         async with self.locks(project_id):
             self.append_locked(project_id, namespace, events)
         self.publish(project_id, namespace, events, {"fields": [namespace]})
-
-
-def latest(
-    events: Iterable[dict[str, Any]], key: Callable[[dict[str, Any]], Hashable]
-) -> dict[Hashable, dict[str, Any]]:
-    """Last-writer-wins state per key, in append order."""
-    out: dict[Hashable, dict[str, Any]] = {}
-    for e in events:
-        out[key(e)] = e
-    return out

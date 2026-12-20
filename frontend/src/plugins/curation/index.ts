@@ -2,7 +2,7 @@ import { lazy, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import i18n from '../../i18n'
-import { api, keys, queryClient, useProjectEvents, type CurationStateRow, type CurationStatus, type ServerEvent } from '../../api'
+import { api, keys, queryClient, useProjectEvents, useThreads, type CurationStateRow, type CurationStatus, type ServerEvent } from '../../api'
 import { registry, toast, useWorkbench, openEditor, toastProblem } from '../../shell'
 import { useViewerSync } from '../../state'
 import { codicon, ct } from '../../theme'
@@ -45,6 +45,21 @@ function CurationRuntime({ pid }: { pid: string }) {
   return null
 }
 
+/** Mounted once per project: the pinned slices of the case's open threads mark the slice bars, whichever Inspector section is shown.
+ *  A view-only link shows no comments, so it gets no marks either */
+function CommentMarks({ pid }: { pid: string }) {
+  const caseId = useViewerSync((s) => s.activeCaseId)
+  const threads = useThreads(pid, registry.readOnly ? null : caseId).data
+  useEffect(() => {
+    const marks = (threads ?? []).filter((th) => !th.resolved && th.root.anchor?.plane === 'axial').map((th) => th.root.anchor!.slice)
+    useViewerSync.setState({ sliceMarks: { axial: [...new Set(marks)] } })
+    return () => {
+      useViewerSync.setState({ sliceMarks: {} })
+    }
+  }, [threads])
+  return null
+}
+
 function currentStatus() {
   const pid = useWorkbench.getState().pid ?? ''
   const { activeItemId, activeCaseId } = useViewerSync.getState()
@@ -78,9 +93,10 @@ const hasItem = () => {
 
 function registerCuration() {
   registry.runtime({ id: 'curation', component: CurationRuntime })
+  registry.runtime({ id: 'curation.marks', component: CommentMarks })
   registry.view({ id: 'curation', group: 'review', writes: true, title: 'view.curation', icon: ct('review'), order: 30, component: CurationView })
   registry.view({ id: 'history', group: 'review', title: 'view.history', icon: ct('history'), order: 50, component: HistoryView })
-  registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', order: 10, component: InspectorCuration, editors: ['case'] })
+  registry.inspector({ id: 'curation.form', writes: true, title: 'inspector.curation', icon: ct('review'), order: 10, component: InspectorCuration, editors: ['case'] })
   registry.panelTab({ id: 'history', title: 'panel.history', order: 30, component: HistoryPanel })
   registry.editor({
     type: 'queue',
@@ -127,7 +143,7 @@ function registerCuration() {
     run: () => void submitDecision(currentStatus(), { addToQueue: true }),
   })
   registry.command({ id: 'curation.openQueue', writes: true, title: 'curation.openQueue', category: 'cat.navigate', menuGroup: 3, run: () => openEditor('queue', {}) })
-  registry.inspector({ id: 'curation.comments', writes: true, title: 'inspector.comments', order: 12, component: InspectorComments, editors: ['case'] })
+  registry.inspector({ id: 'curation.comments', writes: true, title: 'inspector.comments', icon: codicon('comment'), order: 12, component: InspectorComments, editors: ['case'] })
   registry.editor({ type: 'agreement', component: AgreementEditor, id: () => 'agreement', title: () => i18n.t('inspector.agreement'), icon: () => codicon('git-compare') })
   registry.command({ id: 'curation.agreement', title: 'inspector.agreement', category: 'cat.navigate', menuGroup: 3, run: () => openEditor('agreement', {}) })
   registry.command({

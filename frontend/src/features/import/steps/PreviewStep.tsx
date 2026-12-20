@@ -79,12 +79,12 @@ function NiftiNotices({ p }: { p: ImportPreview }) {
   )
 }
 
-/** DCM-34: a converter dataset with failed or pending series imports only once acknowledged. */
+/** A converter dataset with failed or pending series imports only once acknowledged. */
 function IncompleteNotice({ p, acknowledged, onAcknowledge }: { p: ImportPreview; acknowledged: boolean; onAcknowledge: (v: boolean) => void }) {
   const { t } = useTranslation()
   if (!p.incomplete) return null
   return (
-    <div className="error-card mb-3" role="alert">
+    <div className="error-card" role="alert">
       <strong>{t('import.incompleteTitle')}</strong>
       <p>{t('import.incompleteBody', { converted: p.incomplete.converted, failed: p.incomplete.failed, pending: p.incomplete.pending })}</p>
       <label className="check">

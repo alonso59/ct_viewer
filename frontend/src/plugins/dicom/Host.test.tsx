@@ -22,7 +22,7 @@ async function mount(selected = false) {
     useConverter.getState().attach(record.operation_id, true)
     useConverter.setState({ open: false })
   }
-  plugin.activate({ registry, revealView: () => undefined })
+  plugin.activate({ registry })
   const Host = registry.overlays.find((entry) => entry.id === 'dicom.converter')?.component
   if (!Host) throw new Error('Missing converter host')
   const view = render(<QueryClientProvider client={qc}><Host /></QueryClientProvider>)

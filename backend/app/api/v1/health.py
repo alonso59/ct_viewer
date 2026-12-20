@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from app import __version__
-from app.config import get_settings
+from app.config import Settings
 
 router = APIRouter(tags=["health"])
 
@@ -21,8 +21,8 @@ class Health(BaseModel):
 
 
 @router.get("/health", response_model=Health)
-def health() -> Health:
-    settings = get_settings()
+def health(request: Request) -> Health:
+    settings: Settings = request.app.state.settings
     return Health(
         status="ok",
         version=__version__,

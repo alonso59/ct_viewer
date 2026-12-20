@@ -499,7 +499,7 @@ export default function ConverterOverlay() {
       saveOperation(await api.convertSourceOperation(operation.operation_id, { expected_revision: operation.revision, expected_attempt: operation.attempt, inventory_generation: generation, plan_attempt: operation.plan_attempt, name: settings.name.trim() || null, ...(operation.project_id ? {} : { destination: destination || null }), ...(operation.project_id && allowMixedVersions ? { allow_mixed_versions: true } : {}) }))
       patch({ step: 'run' })
     })
-  // DCM-34: the committed series of a project conversion with failures, only on request
+  // The committed series of a project conversion with failures, only on request
   const registerConverted = (projectId: string, runId: string) => guard(async () => {
     await api.registerConvertedRun(projectId, runId)
     void qc.invalidateQueries({ queryKey: keys.taskRuns(projectId) })

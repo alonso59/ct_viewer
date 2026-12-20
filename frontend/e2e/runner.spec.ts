@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
-import { api, importedProject } from './helpers'
+import { api, importedProject, reviewerName } from './helpers'
 import { stopProcess } from './processes'
 
 const REPO = resolve(import.meta.dirname, '../..')
@@ -51,11 +51,16 @@ test('the fake segmentation plugin adds a set through the host runner', async ({
   const segId = sets.find((s) => s.kind === 'task')?.seg_id ?? ''
 
   // VW-19 / ADR-0015 (AUD-A5-05, A5-06): decisions name the set on screen, per project
-  await page.evaluate(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. S' }, version: 0 })))
+  await reviewerName(page, 'Dr. S')
   await page.goto(`/p/${pid}/case/case_00001?item=${encodeURIComponent(ITEM)}`)
-  await expect(page.locator('.inspector')).toBeVisible()
   const inspector = page.locator('.inspector')
+  await expect(inspector).toBeVisible()
+  // the set is chosen in Layers, the decision made in Curation
+  const layersTab = inspector.getByRole('tab', { name: 'Layers', exact: true })
+  const curationTab = inspector.getByRole('tab', { name: 'Curation', exact: true })
+  await layersTab.click()
   await inspector.getByLabel('Segmentation set').selectOption(segId)
+  await curationTab.click()
   await inspector.getByRole('button', { name: /^Accept/ }).first().click()
   const seg = async (item: string) => {
     const st = await api<{ items: { item_id: string; targets: { target: string; seg_id: string | null; status: string }[] }[] }>('GET', `/projects/${pid}/curation/state`)
@@ -64,9 +69,14 @@ test('the fake segmentation plugin adds a set through the host runner', async ({
   await expect.poll(() => seg(ITEM)).toEqual([`${segId}:accepted`])
   await expect(inspector.getByRole('list', { name: 'Current decisions' })).toContainText('Accepted')
   // the default set's decision is its own row: the task set's one does not show for `imported`
+  await layersTab.click()
   await inspector.getByLabel('Segmentation set').selectOption('imported')
+  await curationTab.click()
+  await expect(curationTab).toHaveAttribute('aria-selected', 'true')
   await expect(inspector.getByRole('list', { name: 'Current decisions' })).toHaveCount(0)
+  await layersTab.click()
   await inspector.getByLabel('Segmentation set').selectOption(segId)
+  await curationTab.click()
   // an item without a mask in the chosen set shows the default one with a notice; its decision is
   // about the mask on screen (no 422)
   // (the choice lives in the page, so move within the app)

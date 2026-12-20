@@ -48,7 +48,7 @@ function HelpDialogs() {
 /** An app that runs as a scheduler job asks for a session; when it ends (sign-out by a restart or a
  *  new job) every request answers `session-required`. One prompt says so and leads to sign-in. */
 function watchSession() {
-  const ended = (e: unknown) => e instanceof ProblemError && e.type.endsWith('/session-required')
+  const ended = (e: unknown) => e instanceof ProblemError && e.type === 'session-required'
   const prompt = () =>
     toast({
       message: i18n.t('session.ended'),
@@ -86,7 +86,7 @@ export function bootstrap() {
   registerSetup()
   watchSession()
 
-  // The activity bar's groups (UX audit 4.2); a view joins one with `group`
+  // The activity bar's groups; a view joins one with `group`
   registry.viewGroup({ id: 'explorer', title: 'view.group.explorer', icon: ct('cases'), order: 10 })
   registry.viewGroup({ id: 'review', title: 'view.group.review', icon: ct('review'), order: 30 })
   registry.viewGroup({ id: 'data', title: 'view.group.data', icon: ct('cohort'), order: 40 })

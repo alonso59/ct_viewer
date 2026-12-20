@@ -102,6 +102,7 @@ export function registerExplorer() {
     icon: ct('cases'),
     order: 10,
     component: ProjectView,
+    scroll: 'self',
     actions: ProjectViewActions,
   })
   registry.panelTab({ id: 'problems', title: 'panel.problems', order: 20, component: ProblemsPanel, useBadge: useProblemsBadge, useHasContent: useProblemsContent })

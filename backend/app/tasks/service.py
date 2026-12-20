@@ -448,7 +448,7 @@ class TaskService(DriverBase):
         return rad.runs.run_dir(pid, rid) if rad.has_run(pid, rid) else self.runs.run_dir(pid, rid)
 
     async def register_converted(self, pid: str, rid: str) -> TaskRunDetail:
-        """Import the committed series of a DICOM run that ended with failures (DCM-34).
+        """Import the committed series of a DICOM run that ended with failures.
 
         The run keeps `completed_with_errors`; its failed series import as excluded items with
         their reasons, and Retry failed can register the full snapshot later."""

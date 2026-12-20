@@ -26,6 +26,8 @@ export interface ViewContribution {
   writes?: boolean
   /** The activity-bar group it is a tab of (e.g. `review`); alone, it has its own icon */
   group?: string
+  /** 'self': the view scrolls its own long or virtualized list, so the side bar body does not */
+  scroll?: 'self'
 }
 
 /** One activity-bar icon for several views, shown as tabs at the top of the side bar */
@@ -91,7 +93,7 @@ export interface PanelTabContribution {
   useBadge?: () => number | null
   /** True when the tab has something for the active item (a case tab opens the panel then) */
   useHasContent?: () => boolean
-  /** Hidden on view-only links (UI-26) */
+  /** Hidden on view-only links */
   writes?: boolean
 }
 
@@ -144,6 +146,8 @@ interface StatusItemContribution extends ItemContribution {
 
 export interface InspectorSectionContribution extends ItemContribution {
   title: string
+  /** Its tab in the Inspector's section rail */
+  icon: IconSpec
   writes?: boolean
   /** Editor types it belongs to (e.g. `case`); absent: every editor */
   editors?: string[]
@@ -177,11 +181,11 @@ interface QuickOpenProvider {
   component: ComponentType<{ query: string; close: () => void }>
 }
 
-/** Replace the entry with the same id (or append), then keep the list ordered by `order` (stable) */
 /** The plugin that registered a contribution (set while its `activate` runs) */
 const owners = new WeakMap<object, string>()
 let activating: string | null = null
 
+/** Replace the entry with the same id (or append), then keep the list ordered by `order` (stable) */
 function upsert<T extends { id: string; order?: number }>(list: T[], item: T) {
   if (activating) owners.set(item, activating)
   const i = list.findIndex((x) => x.id === item.id)
@@ -229,9 +233,6 @@ class Registry {
     } finally {
       activating = null
     }
-  }
-  ownerOf(c: object): string | undefined {
-    return owners.get(c)
   }
   setReadOnly(on: boolean) {
     this.readOnly = on

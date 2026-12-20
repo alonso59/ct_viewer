@@ -32,6 +32,8 @@ Depends: ADR-0042, ADR-0035, ADR-0040, DICOM_CONVERTER.md, DICOM_JOB_PLAN.md, ..
 
 ## Verified starting point
 
+History: the code before S2. Since S4 the core is the `rw_dicom` package (`plugins/dicom/src/rw_dicom/`).
+
 | Area | Current behavior |
 |---|---|
 | Core | `plugins/dicom` (with `plugins/analyzers` and `plugins/text.py`) never imports `app`; the backend, Open mode (`sources/dicom_stage.py`) and the CLI call it. There is one pixel path, `convert.write_nifti`. |
@@ -55,7 +57,7 @@ Depends: ADR-0042, ADR-0035, ADR-0040, DICOM_CONVERTER.md, DICOM_JOB_PLAN.md, ..
 | `files`, `scan`, `rows`, `sidecar`, `convert`, `commits`, `identity`, `resources`, `pipeline`, `cli` | `plugins/dicom/{plugin.json,task.json,task.py}`: job glue; `task.json` stays byte-identical |
 | `plugins/analyzers/{__init__,target,readiness,phase,checkpoint}.py` → `rw_dicom.analyzers`; `plugins/text.py` → `rw_dicom.text` | `plugins/analyzers/{task.py,*.json}`, now importing `rw_dicom.analyzers` |
 | One durable-write helper, replacing `commits._write`, `cli._write` and `pipeline.write_jsonl` | `plugins/protocol.py`, unchanged for the other plugins |
-| The settings normalizer (S2) and the generated `settings.schema.json` | A shim at `plugins/dicom/cli.py` for `python -m plugins.dicom.cli` |
+| The settings normalizer (S2) and the generated `task_settings.json` | A shim at `plugins/dicom/cli.py` for `python -m plugins.dicom.cli` |
 
 - **Distribution:** `rw-dicom`, `requires-python = ">=3.12,<3.13"`, dependencies `pydicom>=3.0`, `SimpleITK>=2.3`, `isal>=1.8,<2`, optional extra `yaml`. Console script `rw-dicom` with `convert`, `status` and `--version`. The name follows the repository's `rw` prefix (`rw`, `rw-runner`, `.rw-runs`).
 - **Imports:** backend, tests and tools switch to `rw_dicom` in the same change. No `sys.modules` aliases (mypy can't follow them) and no star-import shims (`dicom_resources` assigns module attributes).
@@ -131,7 +133,7 @@ Unchanged: the per-unit `flock`, owned staging, prepared and committed records, 
 
 ## Configuration (S2, S4)
 
-- **Source of truth:** `task.json` `settings_schema`, edited by hand. `make gen-dicom-schema` writes `rw_dicom/settings.schema.json`, and `make check` fails if the two differ. Generation runs in this direction because the manifest hash covers the raw, hand-formatted `task.json` bytes, so generating `task.json` would change every pin.
+- **Source of truth:** `task.json` `settings_schema`, edited by hand. `make gen-dicom-schema` writes `rw_dicom/task_settings.json`, and a test (`test_dicom_settings.py`) fails if the two differ. Generation runs in this direction because the manifest hash covers the raw, hand-formatted `task.json` bytes, so generating `task.json` would change every pin.
 - **One normalizer**, moved from `app/tasks/schema.py`, which re-exports it. `Settings` reads its defaults from the schema and refuses unknown keys; a test compares its field set with the schema.
 - **Execution parameters:** `workers`, `memory_mb`, `max_failures`, `allow_mixed_versions`. Never in the settings hash, the commit identity or the CLI journal's `request`.
 - **Optional config file** (YAML or JSON): `{source, output, settings, execution}`. Legacy keys are mapped into it (DCM-09).

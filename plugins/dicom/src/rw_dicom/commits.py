@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from rw_dicom import convert, files, sidecar
+from rw_dicom.durable import sync_dir
 from rw_dicom.scan import Series
 
 CHUNK = 1024 * 1024
@@ -28,14 +29,6 @@ class CommitConflict(ValueError):
     """Preserve existing output and require a new operation or explicit recovery."""
 
 
-def _sync(directory: Path) -> None:
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
 def _write(path: Path, record: dict[str, Any]) -> None:
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
@@ -45,7 +38,7 @@ def _write(path: Path, record: dict[str, Any]) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(tmp, path)
-        _sync(path.parent)
+        sync_dir(path.parent)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -91,7 +84,7 @@ def versions_differ(recorded: dict[str, Any], current: dict[str, Any]) -> bool:
 def stat_digest(paths: list[Path]) -> str:
     """Size, mtime and ctime of a unit's members: change detection between analysis and conversion.
 
-    Not an integrity check (DCM-30): committed units are always verified by SHA-256.
+    Not an integrity check: committed units are always verified by SHA-256.
     """
     digest = hashlib.sha256()
     for path in sorted(paths):
@@ -177,7 +170,7 @@ def _publish(record: dict[str, Any], out: Path, side: Path, stage: Path, *, imag
             _verify(candidate, expected)
             target.parent.mkdir(parents=True, exist_ok=True)
             os.link(candidate, target)
-        _sync(target.parent)
+        sync_dir(target.parent)
     if image_verified:
         # The publish hash proves these bytes match the stream already validated in this attempt.
         _geometry(out, record["geometry"])
@@ -299,7 +292,7 @@ def _commit(
             "geometry": geometry,
             "artifacts": artifacts,
         }
-        _sync(stage)
+        sync_dir(stage)
         _write(path, record)  # recovery can finish a crash between the individual publications
         _publish(record, out, side, stage, image_verified=True)
     if not reused:
@@ -311,7 +304,7 @@ def _commit(
             with contextlib.suppress(FileNotFoundError):
                 entry.unlink()
         stage.rmdir()
-        _sync(state)
+        sync_dir(state)
     geometry = record["geometry"]
     converted = convert.Converted(
         tuple(geometry["size"]),

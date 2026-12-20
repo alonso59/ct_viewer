@@ -18,7 +18,7 @@ function fmtValue(v: Value): string {
 const same = (a: Value, b: Value) => JSON.stringify(a) === JSON.stringify(b)
 
 /** List input keeps the typed text; the parsed value is pushed on every change */
-function ListInput({ o, value, onChange, id, invalid, disabled }: { o: OptionSpec; value: Value; onChange: (v: Value) => void; id: string; invalid: boolean; disabled?: boolean }) {
+function ListInput({ o, value, onChange, id, invalid }: { o: OptionSpec; value: Value; onChange: (v: Value) => void; id: string; invalid: boolean }) {
   const { t } = useTranslation()
   const [text, setText] = useState(() => fmtValue(value))
   const [pushed, setPushed] = useState<Value>(value)
@@ -33,7 +33,6 @@ function ListInput({ o, value, onChange, id, invalid, disabled }: { o: OptionSpe
       className="input input-sm"
       type="text"
       inputMode="decimal"
-      disabled={disabled}
       aria-invalid={invalid || undefined}
       value={text}
       placeholder={o.nullable ? t('rad.none') : t('rad.listPlaceholder')}
@@ -49,17 +48,16 @@ function ListInput({ o, value, onChange, id, invalid, disabled }: { o: OptionSpe
 }
 
 /** Accepts `,` or `.` as the decimal point; typed text that is not a number → NaN (validation) */
-function NumberField({ o, value, onChange, id, invalid, disabled }: { o: OptionSpec; value: Value; onChange: (v: Value) => void; id: string; invalid: boolean; disabled?: boolean }) {
+function NumberField({ o, value, onChange, id, invalid }: { o: OptionSpec; value: Value; onChange: (v: Value) => void; id: string; invalid: boolean }) {
   const { t } = useTranslation()
   const c = o.constraints
   return (
     <NumberInput
       id={id}
-      className="input input-sm rad-num"
+      className="input input-sm"
       step={o.type === 'int' ? 1 : 0.1}
       min={c?.min ?? undefined}
       max={c?.max ?? undefined}
-      disabled={disabled}
       aria-invalid={invalid || undefined}
       value={typeof value === 'number' ? value : null}
       placeholder={o.nullable ? t('rad.none') : undefined}
@@ -68,14 +66,14 @@ function NumberField({ o, value, onChange, id, invalid, disabled }: { o: OptionS
   )
 }
 
-export function OptionField({ o, value, onChange, issues, disabled }: { o: OptionSpec; value: Value; onChange: (v: Value) => void; issues: Issue[]; disabled?: boolean }) {
+export function OptionField({ o, value, onChange, issues }: { o: OptionSpec; value: Value; onChange: (v: Value) => void; issues: Issue[] }) {
   const { t } = useTranslation()
   const id = `rad-opt-${o.group}-${o.name}`
   const invalid = issues.some((i) => i.severity === 'error')
   const def = (o.default ?? null) as Value
   const changed = !same(value, def)
   const reset = changed ? (
-    <IconButton label={t('rad.resetOption', { value: fmtValue(def) || t('rad.none') })} icon={codicon('discard')} onClick={() => onChange(def)} disabled={disabled} />
+    <IconButton label={t('rad.resetOption', { value: fmtValue(def) || t('rad.none') })} icon={codicon('discard')} onClick={() => onChange(def)} />
   ) : null
   const meta = (
     <>
@@ -93,7 +91,7 @@ export function OptionField({ o, value, onChange, issues, disabled }: { o: Optio
         <span className="rad-label mono">{o.name}</span>
         <div className="field">
           <label className="check" htmlFor={id}>
-            <input id={id} type="checkbox" checked={value === true} disabled={disabled} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.checked)} />
+            <input id={id} type="checkbox" checked={value === true} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.checked)} />
             <span>{value === true ? t('rad.on') : t('rad.off')}</span>
             {reset}
           </label>
@@ -108,7 +106,6 @@ export function OptionField({ o, value, onChange, issues, disabled }: { o: Optio
       <select
         id={id}
         className="select input-sm"
-        disabled={disabled}
         aria-invalid={invalid || undefined}
         value={value === null ? '' : String(value)}
         onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
@@ -119,11 +116,11 @@ export function OptionField({ o, value, onChange, issues, disabled }: { o: Optio
         ))}
       </select>
     )
-  else if (o.type === 'int' || o.type === 'float') input = <NumberField o={o} value={value} onChange={onChange} id={id} invalid={invalid} disabled={disabled} />
-  else if (isList(o)) input = <ListInput o={o} value={value} onChange={onChange} id={id} invalid={invalid} disabled={disabled} />
+  else if (o.type === 'int' || o.type === 'float') input = <NumberField o={o} value={value} onChange={onChange} id={id} invalid={invalid} />
+  else if (isList(o)) input = <ListInput o={o} value={value} onChange={onChange} id={id} invalid={invalid} />
   else
     input = (
-      <input id={id} className="input input-sm" type="text" disabled={disabled} aria-invalid={invalid || undefined} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} />
+      <input id={id} className="input input-sm" type="text" aria-invalid={invalid || undefined} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} />
     )
 
   return (

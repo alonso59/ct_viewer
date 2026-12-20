@@ -198,7 +198,7 @@
     "meta": "{{engine}} · {{hash}}",
     "download": "CSV",
     "downloadHint": "Download the table: one row per item, label and instance, one column per value",
-    "instanceMeta": "{{count}} × {{name}} in {{items}} items",
+    "editorInstanceMeta": "{{count}} × {{name}} in {{items}} items",
     "severalInstances_one": "{{count}} case has more than one row of a label (e.g. several lesions); its rows are not independent. The analysis unit takes each case's first ({{name}} 1, the largest) unless it keeps every row.",
     "severalInstances_other": "{{count}} cases have more than one row of a label (e.g. several lesions); their rows are not independent. The analysis unit takes each case's first ({{name}} 1, the largest) unless it keeps every row.",
     "missing": {
@@ -349,6 +349,8 @@
     "proposedSide": "Proposed side: {{side}}",
     "queued": "Added to correction queue",
     "scope": "History scope",
+    "showAll": "Show all ({{count}})",
+    "showFewer": "Show fewer",
     "v2Import": "v2 import",
     "actor": {
       "agent": "Agent",
@@ -686,10 +688,6 @@
       "file": "File",
       "scan": "Scan",
       "empty": "No files match these filters.",
-      "elapsed": "{{s}} s · work continues while this window is minimized",
-      "backgroundTitle": "Open file or folder",
-      "openPrepared": "Open in viewer",
-      "prepared": "Source headers are ready. No image conversion outputs were created.",
       "pageCount": "{{count}} of {{total}} matching files on this page",
       "previous": "Previous page",
       "next": "Next page",
@@ -732,7 +730,7 @@
     "est": {
       "units": "{{n}} to run, {{skipped}} skipped",
       "time": "about {{t}}",
-      "size": "about {{mb}} MB of output"
+      "size": "about {{size}} of output"
     },
     "out": {
       "volumes_one": "{{count}} volume written",
@@ -1742,7 +1740,7 @@
     "deleteColumnTitle": "Delete column {{name}}?",
     "deleteColumnHelp": "The column is hidden and stops being a study variable. Its values are kept; restore it from Edit table.",
     "deletedColumns": "Deleted columns",
-    "deletedTables": "Deleted tables ({{n}})",
+    "deletedTables": "Deleted tables",
     "restore": "Restore",
     "tableGone": "This table was deleted. Restore it from Deleted tables in the Labeling view.",
     "saving": "Saving…",

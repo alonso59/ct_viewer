@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from app.core.ids import Scope, Side
 from app.imaging.header import VolumeFormat
 from app.ingest.codes import QcCode, Severity
+from app.projects.models import IMPORTED_SEG
 from app.review.curation.models import ReviewState, RollupStatus
 
 Phase = str  # a code from the project's phase vocabulary, or a raw value (`none`)
@@ -86,7 +87,7 @@ class Item(BaseModel):
 
     def model_post_init(self, _context: Any, /) -> None:
         if self.mask is not None and "masks" not in self.model_fields_set:
-            self.masks = {"imported": self.mask}
+            self.masks = {IMPORTED_SEG: self.mask}
         self.modality = modality_code(self.modality)
         if self.image_component is None:  # index rows written before the field existed
             self.image_component = mr_component(

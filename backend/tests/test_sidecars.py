@@ -13,9 +13,9 @@ from fastapi.testclient import TestClient
 
 from app.ingest.sidecars import json_model
 from app.main import create_app
+from tests.conftest import make_settings
 from tests.test_api_ingest import wait
 from tests.test_contract import assert_problem
-from tests.test_format_v2 import derived_settings
 from tools.make_fixtures import DATASET
 
 API = "/api/v1"
@@ -24,7 +24,7 @@ API = "/api/v1"
 @pytest.fixture
 def env(tmp_path: Path, fixtures_copy: Path) -> Iterator[TestClient]:
     (tmp_path / "derived").mkdir()
-    s = derived_settings(tmp_path, fixtures_copy / DATASET, tmp_path / "derived")
+    s = make_settings(tmp_path, [fixtures_copy / DATASET], tmp_path / "derived")
     with TestClient(create_app(s, inline_jobs=True)) as c:
         yield c
 

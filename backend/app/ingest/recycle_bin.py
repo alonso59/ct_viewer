@@ -29,13 +29,10 @@ from app.ingest.recycle import (
     metadata_scans,
     prune_rows,
 )
+from app.ingest.service import IMPORTS, SOURCES
+from app.ingest.store import CASES, ITEMS, STATUS, WARNINGS
 
-INDEX_FILES = (
-    "index/items.jsonl",
-    "index/cases.jsonl",
-    "index/qc_warnings.jsonl",
-    "index/status.json",
-)
+INDEX_FILES = tuple(f"index/{name}" for name in (ITEMS, CASES, WARNINGS, STATUS))
 
 
 class RecycleBinEntry(BaseModel):
@@ -130,7 +127,7 @@ class RecycleBinService(RecycleService):
         """The bin folder of `rid`, searched under the project's import roots."""
         pdir = self.workspace.project_dir(pid)
         candidates: list[Path] = []
-        for rec in iter_jsonl(pdir / "sources/imports.jsonl"):
+        for rec in iter_jsonl(pdir / SOURCES / IMPORTS):
             root = Path(rec["root"])
             candidates.append(root / RECYCLE / rid)
             # conversion datasets live in `{derived root}/{project}/{task}/dataset/`
@@ -260,7 +257,7 @@ class RecycleBinService(RecycleService):
             pdir = pdirs[other]
             warnings = list(current.warnings)
             seen = {_key(w.model_dump(mode="json")) for w in warnings}
-            old = by_original.get(realpath(pdir / "index/qc_warnings.jsonl"))
+            old = by_original.get(realpath(pdir / "index" / WARNINGS))
             # The recycle dropped the scan's warnings, and its case's once no scan was left
             case_gone = case not in current.cases_by_id
             for row in iter_jsonl(old) if old else []:

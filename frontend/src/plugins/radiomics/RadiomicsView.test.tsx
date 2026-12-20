@@ -99,6 +99,14 @@ function setup() {
   )
 }
 
+test('runs and profiles load behind skeletons that the data replaces', async () => {
+  setup()
+  expect(screen.getAllByRole('status', { name: 'Loading…' })).toHaveLength(2)
+  await screen.findByText('Running one')
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull())
+  expect(screen.getByText(RAD_EN.noProfiles as string)).toBeInTheDocument()
+})
+
 const row = (name: string) => screen.getByText(name).closest('li') as HTMLElement
 
 test('runs show status, live job progress with ETA, and the matching controls', async () => {

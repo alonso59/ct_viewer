@@ -1,15 +1,14 @@
 // Shared E2E helpers (TST-05, AUD-A6-17): the API through the web server's proxy (the `baseURL`
 // the pages use), the fixture paths, and one imported project on the synthetic dataset.
-import { resolve } from 'node:path'
-
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 
 import { copyDataset } from './fixtures'
+import { fixtures, WEB_PORT } from './servers'
 
 /** The app origin (Vite dev server or a reused one, playwright.config.ts) */
-export const WEB = `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 5174}`
+export const WEB = `http://127.0.0.1:${WEB_PORT}`
 export const API = `${WEB}/api/v1`
-export const FIXTURES = resolve(import.meta.dirname, '../../.fixtures/synthetic')
+export const FIXTURES = fixtures
 export const DATASET = `${FIXTURES}/Dataset900`
 
 export const managedDataset = (name: string): string => copyDataset(DATASET, process.env.E2E_DATASETS!, name)
@@ -45,7 +44,6 @@ export async function importWhileOpen(page: Page, name: string): Promise<string>
   return pid
 }
 
-// The overlay suggests the last destination used in this browser, else the folder holding the source.
 // UI-02: views that share an activity-bar icon (UX audit 4.2), by the icon's name
 const VIEW_GROUP: Record<string, string> = {
   Curation: 'Review', History: 'Review', Cohort: 'Data', Variables: 'Data', Labeling: 'Data',
@@ -71,6 +69,15 @@ export async function showView(page: Page, name: string): Promise<void> {
   }).toPass({ timeout: 30_000 })
 }
 
+/** A data cell of the label grid, by row (rows with a header) and column */
+export const cell = (page: Page, row: number, col: number) => page.getByRole('row').filter({ has: page.getByRole('rowheader') }).nth(row).getByRole('gridcell').nth(col)
+
+/** Seeds the reviewer name the app stamps on writes, in the reviewer store's persisted shape */
+export async function reviewerName(target: Page | BrowserContext, name: string): Promise<void> {
+  await target.addInitScript((n) => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: n }, version: 0 })), name)
+}
+
+// The overlay suggests the last destination used in this browser, else the folder holding the source.
 export async function converterDestination(target: Page | BrowserContext, folder = process.env.E2E_DATASETS!): Promise<void> {
   await target.addInitScript((path) => localStorage.setItem('rw.converter.destination', path), folder)
 }

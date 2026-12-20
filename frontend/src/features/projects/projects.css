@@ -136,13 +136,25 @@
   font-size: var(--fs-panel);
 }
 
+/* Labels view: the notes line up with the rows' content */
+.labels-view {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.labels-note {
+  margin: 0;
+  padding: var(--sp-1) 0;
+}
 .label-row {
   display: grid;
   grid-template-columns: auto 22px 1fr auto auto;
   align-items: center;
   gap: var(--sp-2);
   height: 30px;
-  padding: 0 4px;
+  /* the hover background reaches past the pane padding; the content stays aligned with it */
+  margin: 0 calc(-1 * var(--sp-1));
+  padding: 0 var(--sp-1);
   border-radius: var(--radius-sm);
 }
 .label-row:hover {

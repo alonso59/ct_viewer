@@ -1,4 +1,4 @@
-// One plugin's details tab (ADR-0071): what it adds, its status, whether this project uses it, and
+// One plugin's details tab: what it adds, its status, whether this project uses it, and
 // its settings for this project, rendered from the `configuration` block of its manifest.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,7 +28,7 @@ export function ExtensionDetails({ params }: EditorProps<ExtensionParams>) {
   const off = project.disabled_plugins.includes(m.id)
   const patch = (p: Parameters<typeof update.mutate>[0]['patch']) => update.mutate({ patch: p }, { onSuccess: () => setDraft(null), onError: (e) => toastProblem(e) })
   return (
-    <div className="extension-details">
+    <div>
       <header className="plugin-card-head">
         <Icon spec={codicon(m.icon)} size={24} />
         <h2>{m.title}</h2>

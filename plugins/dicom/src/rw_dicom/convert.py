@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from rw_dicom import files as source_files
+from rw_dicom.durable import sync_dir
 from rw_dicom.scan import Series
 
 
@@ -94,11 +95,7 @@ def write_nifti(series: Series, out: Path, *, before_publish: Callable[[], None]
         if before_publish is not None:
             before_publish()
         os.link(tmp, out)  # atomic no-clobber on the same filesystem; never check-then-replace
-        directory = os.open(out.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        sync_dir(out.parent)
     finally:
         tmp.unlink(missing_ok=True)
         plain.unlink(missing_ok=True)

@@ -20,13 +20,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.core.errors import NotFound
+from app.radiomics.service import MANIFEST as RADIOMICS_MANIFEST
 from app.tasks.models import InvalidManifest, RunnerInfo, TaskInfo, TaskManifest
 from app.tasks.schema import check_schema
 
-RADIOMICS_MANIFEST = Path(__file__).resolve().parents[1] / "radiomics" / "task.json"
 RADIOMICS_TASK = "radiomics.pyradiomics"
 RUNNER_FRESH_S = 30.0  # 3 missed 10 s heartbeats
 
@@ -42,19 +42,24 @@ def manifest_hash(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def parse_manifest(path: Path) -> tuple[TaskManifest, str]:
-    """Raise ValueError with a readable reason for any invalid manifest."""
-    data = path.read_bytes()
+def load_manifest[M: BaseModel](data: bytes, model: type[M]) -> M:
+    """Raise ValueError with a readable reason for a manifest that is not valid JSON or `model`."""
     try:
         raw = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"not JSON: {exc}") from None
     try:
-        m = TaskManifest.model_validate(raw)
+        return model.model_validate(raw)
     except ValidationError as exc:
         e = exc.errors()[0]
         loc = ".".join(str(x) for x in e["loc"]) or "manifest"
         raise ValueError(f"{loc}: {e['msg']}") from None
+
+
+def parse_manifest(path: Path) -> tuple[TaskManifest, str]:
+    """Raise ValueError with a readable reason for any invalid manifest."""
+    data = path.read_bytes()
+    m = load_manifest(data, TaskManifest)
     check_schema(m.settings_schema)
     return m, manifest_hash(data)
 

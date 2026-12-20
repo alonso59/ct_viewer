@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +11,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 from tools.dicom_fixtures import write_series
-from tools.make_fixtures import _write_nifti
+from tools.make_fixtures import _write_nifti, tree_hashes
 from tools.recording import (
     API,
     Recorder,
@@ -78,9 +77,7 @@ def main() -> None:
             pixels[2:4, 2:5, 1:3] = n
             _write_nifti(path, pixels, affine)
             masks.append(path)
-        before = {
-            p: hashlib.sha256(p.read_bytes()).hexdigest() for p in data.rglob("*") if p.is_file()
-        }
+        before = tree_hashes(data)
         with app_client(s, job_workers=2) as client:
             rec = Recorder(client, preserve_paging=True)
             opened = rec.call("POST", f"{API}/open", {"path": str(first.parent)})
@@ -179,9 +176,7 @@ def main() -> None:
                                 "expected_attempt": current["attempt"],
                             },
                         )
-        after = {
-            p: hashlib.sha256(p.read_bytes()).hexdigest() for p in data.rglob("*") if p.is_file()
-        }
+        after = tree_hashes(data)
         if before != after:
             raise SystemExit("record-open: sources changed")
         text = (

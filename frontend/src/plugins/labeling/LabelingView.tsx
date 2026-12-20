@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { useDeletedLabelTables, useLabelTables, useProject, type LabelTableInfo } from '../../api'
-import { ProblemCard, Progress } from '../../lib'
+import { ProblemCard, Progress, Skeleton } from '../../lib'
 import { openEditor, registry, useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { NewTableDialog } from './NewTableDialog'
@@ -19,7 +19,7 @@ function TableCard({ pid, t }: { pid: string; t: LabelTableInfo }) {
   const total = t.n_rows * cols.length
   return (
     <li className="lbl-card-wrap">
-      <button type="button" className="lbl-card" onClick={() => openEditor('labeling', { tableId: t.table_id })}>
+      <button type="button" className="card lbl-card" onClick={() => openEditor('labeling', { tableId: t.table_id })}>
         <span className="lbl-card-head">
           <Icon spec={codicon('table')} />
           <strong>{t.name}</strong>
@@ -53,15 +53,18 @@ export default function LabelingView() {
   const setCreating = useNewTable((s) => s.set)
   return (
     <div className="lbl-view">
-      {registry.readOnly ? null : (
-        <button type="button" className="btn btn-sm" onClick={() => setCreating(true)}>
-          <Icon spec={codicon('add')} />
-          {t('lbl.newTable')}
-        </button>
-      )}
-      {tables.error ? <ProblemCard error={tables.error} onRetry={() => void tables.refetch()} /> : null}
-      {tables.data && !tables.data.length ? <p className="muted">{t('lbl.empty')}</p> : null}
-      <ul className="lbl-list">{(tables.data ?? []).map((x) => <TableCard key={x.table_id} pid={pid} t={x} />)}</ul>
+      <div className="pane-content lbl-tables">
+        {registry.readOnly ? null : (
+          <button type="button" className="btn btn-sm" onClick={() => setCreating(true)}>
+            <Icon spec={codicon('add')} />
+            {t('lbl.newTable')}
+          </button>
+        )}
+        {tables.isLoading ? <Skeleton variant="block" /> : null}
+        {tables.error ? <ProblemCard error={tables.error} onRetry={() => void tables.refetch()} /> : null}
+        {tables.data && !tables.data.length ? <p className="empty">{t('lbl.empty')}</p> : null}
+        <ul className="lbl-list">{(tables.data ?? []).map((x) => <TableCard key={x.table_id} pid={pid} t={x} />)}</ul>
+      </div>
       {registry.readOnly ? null : <DeletedTables pid={pid} tables={deleted} />}
       {creating ? <NewTableDialog pid={pid} labels={labels.map((l) => l.name)} onClose={() => setCreating(false)} /> : null}
     </div>

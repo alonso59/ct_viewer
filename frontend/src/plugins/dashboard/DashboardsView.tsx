@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { FINISHED, useTables, type TableSummary } from '../../api'
-import { fmtAgo } from '../../lib'
+import { PaneSection, Skeleton, fmtAgo } from '../../lib'
 import { openEditor, useWorkbench } from '../../shell'
 import { Icon, ct } from '../../theme'
 
@@ -17,14 +17,12 @@ function TableRow({ table }: { table: TableSummary }) {
       ? t('dashboard.instanceMeta', { count: counts.observations ?? 0, name: table.instance_name ?? '', items: counts.items, columns: counts.columns, ago })
       : t('dashboard.tableMeta', { items: counts.items, columns: counts.columns, ago })
   return (
-    <button type="button" className="list-row" style={{ minHeight: 40, flexDirection: 'column', alignItems: 'stretch', gap: 2, padding: '4px 12px' }} onClick={() => openEditor('table', { tableId: table.table_id })}>
-      <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+    <button type="button" className="list-row list-row-2" onClick={() => openEditor('table', { tableId: table.table_id })}>
+      <span className="list-row-title">
         <Icon spec={ct('results')} />
         {table.title}
       </span>
-      <span className="muted" style={{ fontSize: 'var(--fs-badge)' }}>
-        {meta}
-      </span>
+      <span className="list-row-meta">{meta}</span>
     </button>
   )
 }
@@ -32,7 +30,9 @@ function TableRow({ table }: { table: TableSummary }) {
 export function DashboardsView() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const tables = (useTables(pid).data ?? []).filter((r) => FINISHED.includes(r.status))
+  const query = useTables(pid)
+  const tables = (query.data ?? []).filter((r) => FINISHED.includes(r.status))
+  if (query.isLoading) return <Skeleton row="row2" header />
   if (!tables.length)
     return (
       <div className="empty">
@@ -46,16 +46,15 @@ export function DashboardsView() {
   const kinds = [...new Set(tables.map((r) => r.kind))]
   return (
     <div>
-      {kinds.map((kind) => (
-        <section key={kind} aria-label={KNOWN_KINDS.has(kind) ? t(`dashboard.kind.${kind}`) : kind}>
-          {kinds.length > 1 ? <div className="section-title muted" style={{ padding: '6px 12px 2px' }}>{KNOWN_KINDS.has(kind) ? t(`dashboard.kind.${kind}`) : kind}</div> : null}
-          {tables
-            .filter((r) => r.kind === kind)
-            .map((r) => (
-              <TableRow key={r.table_id} table={r} />
-            ))}
-        </section>
-      ))}
+      {kinds.map((kind) => {
+        const name = KNOWN_KINDS.has(kind) ? t(`dashboard.kind.${kind}`) : kind
+        const rows = tables.filter((r) => r.kind === kind).map((r) => <TableRow key={r.table_id} table={r} />)
+        return (
+          <section key={kind} aria-label={name}>
+            {kinds.length > 1 ? <PaneSection title={name} collapsible={false}>{rows}</PaneSection> : rows}
+          </section>
+        )
+      })}
     </div>
   )
 }

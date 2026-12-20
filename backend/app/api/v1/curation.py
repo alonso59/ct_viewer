@@ -61,7 +61,7 @@ def list_events(
     x_reviewer: Reviewer = None,
 ) -> Page[CurationEvent]:
     """History, newest first; every event is kept. Under blind review only the events the
-    reviewer may see (CUR-24)."""
+    reviewer may see."""
     events = curation_service(ctx).history(
         pid, item_id=item_id, case_id=case_id, viewer=optional(x_reviewer)
     )
@@ -185,7 +185,7 @@ def discussion(ctx: Ctx) -> Discussion:
 
 @router.get("/projects/{pid}/curation/threads", response_model=list[Thread])
 def list_threads(pid: str, ctx: Ctx, case_id: str, x_reviewer: Reviewer = None) -> list[Thread]:
-    """The case's comment threads, oldest first (CUR-23)."""
+    """The case's comment threads, oldest first."""
     return discussion(ctx).threads(pid, case_id, optional(x_reviewer))
 
 
@@ -220,7 +220,7 @@ def get_assignments(pid: str, ctx: Ctx) -> Assignments:
 async def assign_cases(
     pid: str, body: AssignmentIn, ctx: Ctx, x_reviewer: Reviewer = None
 ) -> Assignments:
-    """Assign or unassign cases to a reviewer (CUR-25)."""
+    """Assign or unassign cases to a reviewer."""
     return await discussion(ctx).assign(pid, body, require(x_reviewer))
 
 
@@ -228,5 +228,5 @@ async def assign_cases(
 def get_agreement(
     pid: str, ctx: Ctx, reviewers: Annotated[list[str] | None, Query()] = None
 ) -> AgreementReport:
-    """Agreement between reviewers on the targets they all decided (CUR-26)."""
+    """Agreement between reviewers on the targets they all decided."""
     return discussion(ctx).agreement(pid, reviewers)

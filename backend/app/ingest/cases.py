@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from app.core.ids import scan_order
 from app.ingest.models import CaseSummary, Item, Phase, QcWarning
-from app.ingest.normalize import PhaseRules
+from app.ingest.normalize import PhaseRules, order_phases
 
 
 def _thumb_item(items: Sequence[Item], priority: Sequence[str]) -> str | None:
@@ -34,7 +34,7 @@ def build_cases(
             CaseSummary(
                 case_id=case_id,
                 patient_id=next((i.patient_id for i in all_items if i.patient_id), None),
-                phases=rules.order(phases),
+                phases=order_phases(phases, rules.vocabulary),
                 n_scans=len({i.scan_idx for i in live}),
                 n_items=len(live),
                 has_seg=any(i.scope == "complete" and bool(i.masks) for i in live),

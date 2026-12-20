@@ -1,4 +1,4 @@
-"""Durable script runs (CTF-10..14): a script that runs on the server, not in a client.
+"""Durable script runs: a script that runs on the server, not in a client.
 
 `WORKSPACE_ROOT/plugins/ctflow/runs/{run_id}/`: `run.json` (the record), `journal.jsonl` (every
 CTFlow command the script called, in order, with what it returned and the run it started) and
@@ -7,7 +7,7 @@ the execution record; children stay ordinary runs and operations.
 
 A run is a job driven here. After a server restart it is `interrupted`; resume runs the script
 again from the beginning and answers every journaled call from the journal, so nothing it already
-did happens twice. A start refused because the task is busy (TSK-12) waits a bounded time, then
+did happens twice. A start refused because the task is busy waits a bounded time, then
 the run moves to `attention` until it is resumed. Nothing is retried on its own.
 """
 
@@ -48,12 +48,12 @@ ScriptRunStatus = Literal[
 ACTIVE: Final = {"queued", "running", "waiting", "pausing", "cancelling"}
 RESUMABLE: Final = {"paused", "attention", "interrupted", "failed"}
 LIMITS = Limits(steps=500_000, starts=2_000)
-BUSY_WAIT_S = 3600.0  # a busy task (TSK-12) is waited for this long, then `attention`
+BUSY_WAIT_S = 3600.0  # a busy task is waited for this long, then `attention`
 POLL_S = 1.0
 
 
 class ScriptRunStart(BaseModel):
-    """A script's text, or a library script by name (CTF-17), with parameter values."""
+    """A script's text, or a library script by name, with parameter values."""
 
     script: str | None = Field(default=None, min_length=1, max_length=SCRIPT_MAX)
     library: str | None = None
@@ -270,7 +270,7 @@ class ScriptRuns:
             return self._submit(run)
 
     async def recover_all(self) -> None:
-        """Startup: no script run survives a restart; resume replays it (CTF-12)."""
+        """Startup: no script run survives a restart; resume replays it."""
         for run in self.all():
             if run.status in ACTIVE:
                 run.status = "cancelled" if run.status == "cancelling" else "interrupted"
@@ -397,7 +397,7 @@ class ScriptRuns:
         handle: JobHandle,
         pending: JournalEntry | None,
     ) -> CommandResult:
-        """One journaled call; a busy task start waits (CTF-13); `wait` follows a child."""
+        """One journaled call; a busy task start waits; `wait` follows a child."""
         line = options_of(words)
         if pending is not None and line.name in by_name:
             # The server stopped between this start and its journal line: the child, if it was

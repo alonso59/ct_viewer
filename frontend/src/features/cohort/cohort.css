@@ -4,28 +4,8 @@
   overflow: auto;
 }
 
-.cohort-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  height: 22px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--fg-muted);
-  font-size: var(--fs-badge);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-
-.cohort-group .count {
-  margin-left: auto;
-}
-
 .cohort-var {
   gap: 2px;
-  padding-left: 12px;
 }
 
 .cohort-var-name {

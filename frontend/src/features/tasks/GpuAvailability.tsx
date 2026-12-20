@@ -52,7 +52,7 @@ export function GpuAvailability({ info }: { info: TaskInfo }) {
   }
   const scheduler = schedulerCapOf(info)
   if (scheduler) return <QueueCheck gpus={scheduler.gpus} />
-  return <div className="task-gpu-availability">
+  return <div>
     <div className="task-run-actions">
       <button type="button" className="btn btn-sm" disabled={checking} onClick={() => void check()}>{t(checking ? 'tasks.gpu.checking' : 'tasks.gpu.check')}</button>
       <span className="muted task-help" role="status">{inventory?.at && !inventory.error ? t('tasks.gpu.snapshot', { available, total: inventory.devices?.length ?? 0, age: fmtAgo(inventory.at) }) : t('tasks.gpu.unknown')}</span>
@@ -71,7 +71,7 @@ function QueueCheck({ gpus }: { gpus: number | null }) {
   const check = useComputeCheck()
   const valid = compute?.profiles.filter((p) => p.status === 'valid') ?? []
   return (
-    <div className="task-gpu-availability">
+    <div>
       <p className="muted task-help">{t(gpus == null ? 'tasks.gpu.scheduler' : 'tasks.gpu.schedulerCap', { gpus })}</p>
       <div className="task-run-actions">
         <button type="button" className="btn btn-sm" disabled={check.checking} onClick={() => void check.check()}>{t(check.checking ? 'tasks.queue.checking' : 'tasks.queue.check')}</button>

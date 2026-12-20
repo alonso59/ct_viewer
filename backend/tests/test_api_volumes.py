@@ -18,7 +18,8 @@ from app.imaging.fingerprint import quick_fingerprint
 from app.imaging.header import VolumeFormat
 from app.ingest.models import Geometry, Item, PhaseInfo, VolumeRef
 from app.projects.models import PathRoot
-from tests.test_imaging import CT, NPY_IMG, NPY_MSK, SEG, forbid_source_writes
+from tests.conftest import forbid_source_writes
+from tests.test_imaging import CT, NPY_IMG, NPY_MSK, SEG
 
 BASE = "/api/v1/projects/{pid}/items/{iid}"
 CT_ITEM = "case_00001.01.complete.-"

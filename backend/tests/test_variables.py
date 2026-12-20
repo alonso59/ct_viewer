@@ -21,7 +21,7 @@ from app.variables.models import (
     VariableOverride,
 )
 from app.variables.profile import as_date, as_text, infer_type, parse_age_years
-from app.variables.schema import CATEGORY_BY_FIELD, CONVERTER_FIELDS, RAW_ALLOWLIST
+from app.variables.schema import CATEGORY_BY_FIELD
 from app.variables.table import matching_ids, parse_var_params, to_arrow
 from tests.packs import PACKS
 
@@ -185,10 +185,7 @@ def test_old_catalog_without_origin_and_category_still_loads() -> None:
     assert all(v.category is None for v in cat.variables)
 
 
-def test_category_map_covers_every_converter_field() -> None:
-    assert set(CONVERTER_FIELDS) <= set(CATEGORY_BY_FIELD)
-    allowed = set(CONVERTER_FIELDS) | set(RAW_ALLOWLIST.values())
-    assert set(CATEGORY_BY_FIELD) <= allowed
+def test_raw_allowlist_fields_are_patient_variables() -> None:
     assert CATEGORY_BY_FIELD["patient_sex"] == "patient"
     assert CATEGORY_BY_FIELD["patient_age"] == "patient"
 

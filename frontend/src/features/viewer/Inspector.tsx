@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
 import { useProject, useSegmentations } from '../../api'
+import { Skeleton } from '../../lib'
 import { openEditor, useWorkbench } from '../../shell'
 import { shownSegId, useViewerSync } from '../../state'
 import { shownLabels, shownSet } from './model/labels'
@@ -19,7 +20,7 @@ function AllLabels({ checked, mixed, onChange, label }: { checked: boolean; mixe
 /** Layers and Window/level act on a viewer; on other tabs they are one line saying so */
 function NeedsViewer() {
   const { t } = useTranslation()
-  return <div className="muted panel-size">{t('inspector.needsViewer')}</div>
+  return <p className="empty">{t('inspector.needsViewer')}</p>
 }
 
 export function LayersSection() {
@@ -29,8 +30,10 @@ export function LayersSection() {
 function Layers() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const project = useProject(pid).data
-  const sets = useSegmentations(pid).data ?? []
+  const projectQ = useProject(pid)
+  const setsQ = useSegmentations(pid)
+  const project = projectQ.data
+  const sets = setsQ.data ?? []
   const v = useViewerSync(useShallow(({ shownSeg, segChoice, activeItemScope, labelVisibility, labelOpacity, overlay, overlayOpacity, set, chooseSeg, toggleLabel }) => ({ shownSeg, segChoice, activeItemScope, labelVisibility, labelOpacity, overlay, overlayOpacity, set, chooseSeg, toggleLabel })))
   const segmentation = shownSet(sets, shownSegId(v, pid, project?.default_seg))
   const active = segmentation?.seg_id ?? ''
@@ -42,8 +45,9 @@ function Layers() {
       ...Object.fromEntries(labels.map((label) => [label.value, show])),
     },
   })
+  if (projectQ.isLoading || setsQ.isLoading) return <Skeleton variant="lines" />
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 'var(--fs-panel)' }}>
+    <div className="stack panel-size">
       {sets.length ? (
         <label className="field">
           <span className="field-label">{t('layers.segSet')}</span>
@@ -75,7 +79,7 @@ function Layers() {
         // stored on the label map's scale, where 0.5 draws fully opaque
         const pct = Math.round(Math.min(1, (v.labelOpacity[l.value] ?? l.opacity) * 2) * 100)
         return (
-          <div key={l.value} style={{ display: 'grid', gridTemplateColumns: 'auto auto 1fr 80px 4ch', gap: 6, alignItems: 'center' }}>
+          <div key={l.value} className="layer-row">
             <input type="checkbox" aria-label={l.name} checked={visible} onChange={() => v.toggleLabel(l.value, l.visible)} />
             <span className="dot" style={{ background: l.color }} />
             <span>
@@ -110,11 +114,11 @@ function WindowLevel() {
   const { t } = useTranslation()
   const choices = usePresetChoices()
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
+    <div className="stack">
+      <div className="wl-fields">
         <WindowFields />
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      <div className="row-1 wrap">
         {choices.map((c) => (
           <button key={c.key} type="button" className="badge" title={c.title} aria-pressed={c.on} data-tone={c.on ? 'accent' : undefined} onClick={c.apply}>
             {c.label}

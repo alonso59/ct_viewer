@@ -1,11 +1,12 @@
-import { Suspense, useEffect, useRef, type KeyboardEvent } from 'react'
+import { Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IconButton } from '../lib'
-import { panelAutoHeight, useLayout } from '../state'
+import { IconButton, Skeleton } from '../lib'
+import { PANE_LIMITS, panelAutoHeight, panelMaxHeight, useLayout } from '../state'
 import { codicon } from '../theme'
 import { registry, type PanelTabContribution } from './registry'
 import { Sash } from './Sash'
+import { tablistKey } from './tablistKeys'
 
 function Tab({ p, selected, onSelect }: { p: PanelTabContribution; selected: boolean; onSelect: () => void }) {
   const { t } = useTranslation()
@@ -40,42 +41,45 @@ function ContentProbe({ p }: { p: PanelTabContribution }) {
 export function Panel() {
   const { t } = useTranslation()
   const visible = useLayout((s) => s.panelVisible)
-  const height = useLayout((s) => s.panelHeight) ?? panelAutoHeight()
+  const viewportHeight = useLayout((s) => s.viewport.height)
+  const max = panelMaxHeight(viewportHeight)
+  const height = Math.min(useLayout((s) => s.panelHeight) ?? panelAutoHeight(viewportHeight), max)
   const activePanelTab = useLayout((s) => s.activePanelTab)
-  const start = useRef(height)
   if (!visible) return null
-  const { set, showPanelTab } = useLayout.getState()
+  const { set, showPanelTab, setSize, persist, resetSize } = useLayout.getState()
   const tabs = registry.panelTabs.filter((p) => registry.allowed(p))
   const active = tabs.find((p) => p.id === activePanelTab) ?? tabs[0]
   const Body = active?.component
-  const maxed = height > window.innerHeight * 0.6
-  // one Tab stop on the selected tab; the arrows select the next one (WAI-ARIA tabs)
-  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const at = tabs.findIndex((p) => p.id === active?.id)
-    const to = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null
-    const next = to === null ? undefined : tabs[(to + tabs.length) % tabs.length]
-    if (!next) return
-    e.preventDefault()
-    showPanelTab(next.id)
-    document.getElementById(`panel-tab-${next.id}`)?.focus()
-  }
+  const maxed = height > viewportHeight * 0.6
   return (
     <>
       <Sash
         direction="h"
         label={t('shell.resizePanel')}
         value={height}
-        min={100}
-        max={window.innerHeight - 200}
-        onStart={() => (start.current = height)}
-        onDrag={(d) => useLayout.setState({ panelHeight: Math.min(window.innerHeight - 200, Math.max(100, start.current - d)) })}
-        onEnd={() => useLayout.getState().persist()}
-        onReset={() => useLayout.getState().resetSize('panelHeight')}
+        min={PANE_LIMITS.panelHeight.min}
+        max={max}
+        grow={-1}
+        onResize={(px) => setSize('panelHeight', px)}
+        onCommit={persist}
+        onReset={() => resetSize('panelHeight')}
       />
       <section className="panel" style={{ height }} aria-label={t('shell.panel')}>
         <div className="panel-tabs">
           {/* the tablist holds only tabs; the panel's own buttons sit beside it */}
-          <div className="panel-tablist" role="tablist" aria-label={t('shell.panel')} onKeyDown={onTabKey}>
+          <div
+            className="panel-tablist"
+            role="tablist"
+            aria-label={t('shell.panel')}
+            onKeyDown={(e) => {
+              // one Tab stop on the selected tab; the arrows select the next one
+              const next = tablistKey(e, tabs.map((p) => p.id), active?.id)
+              if (!next) return
+              e.preventDefault()
+              showPanelTab(next)
+              document.getElementById(`panel-tab-${next}`)?.focus()
+            }}
+          >
             {tabs.map((p) => (
               <Tab key={p.id} p={p} selected={p.id === active?.id} onSelect={() => showPanelTab(p.id)} />
             ))}
@@ -84,13 +88,13 @@ export function Panel() {
             <IconButton
               icon={codicon(maxed ? 'chevron-down' : 'chevron-up')}
               label={t(maxed ? 'shell.restorePanel' : 'shell.maximizePanel')}
-              onClick={() => set({ panelHeight: maxed ? null : window.innerHeight - 240 })}
+              onClick={() => set({ panelHeight: maxed ? null : max })}
             />
             <IconButton icon={codicon('close')} label={t('shell.closePanel')} onClick={() => set({ panelVisible: false })} />
           </div>
         </div>
         {/* focusable, so the keyboard can scroll a tab with nothing focusable in it */}
-        <div className="panel-body" id="panel-body" role="tabpanel" tabIndex={0} aria-labelledby={active ? `panel-tab-${active.id}` : undefined}>{Body ? <Suspense fallback={null}><Body /></Suspense> : null}</div>
+        <div className="panel-body" id="panel-body" role="tabpanel" tabIndex={0} aria-labelledby={active ? `panel-tab-${active.id}` : undefined}>{Body ? <Suspense fallback={<Skeleton />}><Body /></Suspense> : null}</div>
       </section>
     </>
   )

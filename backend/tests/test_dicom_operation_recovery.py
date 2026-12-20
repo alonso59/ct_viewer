@@ -521,7 +521,7 @@ def test_prepared_commit_requires_staging_directory_sync_after_sidecar_creation(
     write_series(source)
     original_side, original_sync, original_record = (
         sidecar.write_sidecar,
-        commits._sync,
+        commits.sync_dir,
         commits._write,
     )
     side_written = False
@@ -545,7 +545,7 @@ def test_prepared_commit_requires_staging_directory_sync_after_sidecar_creation(
         original_record(path, value)
 
     monkeypatch.setattr(sidecar, "write_sidecar", side)
-    monkeypatch.setattr(commits, "_sync", sync)
+    monkeypatch.setattr(commits, "sync_dir", sync)
     monkeypatch.setattr(commits, "_write", record)
     result = run_conversion(source, output)
     assert result.counts["failed"] == 0
@@ -559,7 +559,7 @@ def test_recovery_syncs_adopted_publications_before_committing(
     for n in range(2):
         write_series(source / f"P{n}", patient_id=f"P{n}")
     kill_at_publication(source, output, "sidecar_publication")
-    original_sync, original_record = commits._sync, commits._write
+    original_sync, original_record = commits.sync_dir, commits._write
     synced = set()
 
     def sync(path: Path) -> None:
@@ -573,7 +573,7 @@ def test_recovery_syncs_adopted_publications_before_committing(
             )
         original_record(path, value)
 
-    monkeypatch.setattr(commits, "_sync", sync)
+    monkeypatch.setattr(commits, "sync_dir", sync)
     monkeypatch.setattr(commits, "_write", record)
     result = run_conversion(source, output, checkpoint=output / "run/pin.json")
     assert result.counts["failed"] == 0 and result.counts["already_converted"] == 1

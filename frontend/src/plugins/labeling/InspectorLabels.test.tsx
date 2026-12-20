@@ -40,6 +40,7 @@ test('fills a case-level and a scan-level cell of the case on screen', async () 
     </QueryClientProvider>,
   )
   const patient = await screen.findByRole('group', { name: 'Review' })
+  expect(within(patient).getByRole('heading', { name: 'Review' })).toBeInTheDocument()
   await waitFor(() => expect(within(patient).getByRole('button', { name: 'Edit Size' })).toHaveTextContent('42')) // the recorded value
   fireEvent.click(await within(patient).findByRole('checkbox', { name: 'Smoker' }))
   await waitFor(() => expect(write).toHaveBeenCalledWith(DEMO_PID, review.table_id, [{ column_id: col(review, 'Smoker'), target: item.case_id, value: true }], 'Dr. T'))
@@ -51,4 +52,33 @@ test('fills a case-level and a scan-level cell of the case on screen', async () 
   fireEvent.keyDown(input, { key: 'Enter' })
   const target = `${item.case_id}.${item.scan_idx}`
   await waitFor(() => expect(write).toHaveBeenCalledWith(DEMO_PID, scanT.table_id, [{ column_id: col(scanT, 'Mine'), target, value: 'motion' }], 'Dr. T'))
+})
+
+// UI-13 (ADR-0080): a kept section renders hidden after its case tab has gone
+test('with no case on screen the section says what it needs', () => {
+  useWorkbench.setState({ pid: DEMO_PID })
+  useViewerSync.setState({ activeCaseId: null, activeItemId: null })
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><InspectorLabels /></QueryClientProvider>)
+  expect(screen.getByText('Open a case to fill its label tables.')).toBeInTheDocument()
+})
+
+// UI-13: the tables load behind a skeleton, never behind "no tables"
+test('the first load shows a skeleton that the tables replace', async () => {
+  useWorkbench.setState({ pid: DEMO_PID })
+  const item = (await api.getCase(DEMO_PID, 'case_00001')).items.find((i) => i.status === 'active')!
+  const tables = await api.listLabelTables(DEMO_PID)
+  let resolve!: (t: typeof tables) => void
+  vi.spyOn(api, 'listLabelTables').mockReturnValue(new Promise((r) => { resolve = r }))
+  useViewerSync.setState({ activeCaseId: item.case_id, activeItemId: item.item_id })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <InspectorLabels />
+    </QueryClientProvider>,
+  )
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument()
+  expect(screen.queryByText('No label tables yet. Create one in the Labeling view.')).toBeNull()
+  resolve(tables)
+  const review = await screen.findByRole('group', { name: 'Review' })
+  await waitFor(() => expect(within(review).getByRole('button', { name: 'Edit Size' })).toHaveTextContent('42'))
+  expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
 })

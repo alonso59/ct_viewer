@@ -15,6 +15,6 @@ Extends: ADR-0015 (segmentation sets), ADR-0022 (event store), ADR-0029/0058 (re
 7. Resume across a code or environment change is refused by default. An explicit, recorded exception policy may allow it per run (owner decision; replaces the assessment's "record and continue" default, its D11).
 8. Write-once runs and sealed formats remain out of scope until their own ADR.
 
-**Consequences.** Wave 1 implements this (PLATFORM.md §Wave 1 plan). New persisted keys live in free-form `context` or new sidecars so the previous release round-trips them; each data-writing step ships only after the previous release opens its files.
+**Consequences.** Wave 1 implements this (`../archive/platform/WAVE-PLANS.md` §Wave 1 plan). New persisted keys live in free-form `context` or new sidecars so the previous release round-trips them; each data-writing step ships only after the previous release opens its files.
 
 **Rejected alternatives.** New id spine (expensive, irreversible). Graph-first store (no demonstrated need; adds a second source of truth). Rewriting existing events (append-only history is the audit).

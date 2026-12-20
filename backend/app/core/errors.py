@@ -174,14 +174,14 @@ def problem_body(
     return body
 
 
-def _response(body: dict[str, Any]) -> JSONResponse:
+def problem_response(body: dict[str, Any]) -> JSONResponse:
     return JSONResponse(body, status_code=body["status"], media_type=PROBLEM_MEDIA_TYPE)
 
 
 def install_handlers(app: FastAPI) -> None:
     async def on_problem(request: Request, exc: Exception) -> JSONResponse:
         assert isinstance(exc, Problem)
-        return _response(
+        return problem_response(
             problem_body(exc.slug, exc.detail, request.url.path, exc.errors, exc.actions)
         )
 
@@ -191,7 +191,7 @@ def install_handlers(app: FastAPI) -> None:
             {"loc": list(e.get("loc", ())), "msg": str(e.get("msg", "")), "type": e.get("type")}
             for e in exc.errors()
         ]
-        return _response(
+        return problem_response(
             problem_body("validation", "Request validation failed", request.url.path, errors)
         )
 

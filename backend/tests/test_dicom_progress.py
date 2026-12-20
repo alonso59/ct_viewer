@@ -11,6 +11,7 @@ from rw_dicom import commits, pipeline, scan
 
 from app.tasks.dicom_bytes import progress_fields
 from app.tasks.records import Live
+from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of, wait
 from tests.test_dicom_resume import run_conversion
 from tests.test_source_operation_conversion import native_run, prepared_operation
@@ -219,15 +220,12 @@ def test_discovery_progress_reports_totals_and_rejected_before_the_walk_ends(
 ) -> None:
     from fastapi.testclient import TestClient
 
-    from app.config import Settings
     from app.main import create_app
 
     source = tmp_path / "source"
     write_series(source / "a", patient_id="P001", shape=(3, 3, 3), marker=(1, 1, 2))
     write_series(source / "b", patient_id="P002", shape=(3, 3, 2), marker=(1, 1, 1))
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         response = client.post(
             API, json={"path": str(source), "purpose": "discover", "idempotency_key": "totals-key"}

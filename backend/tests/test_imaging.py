@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import builtins
-import io
 import os
-import pathlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -24,55 +21,13 @@ from starlette.routing import Route
 from app.core.errors import ValidationProblem
 from app.imaging import npy_convert, streaming, thumbnails
 from app.imaging.fingerprint import quick_fingerprint
+from tests.conftest import forbid_source_writes
 
 CT = "nifti/01_case_00001_0000.nii.gz"
 SEG = "seg/01_case_00001.nii.gz"
 NPY_IMG = "voi/images/A/NP/01_case_00023_L.npy"
 NPY_MSK = "voi/mask/A/NP/01_case_00023_L.npy"
 COLORS = {1: (0, 255, 255), 2: (255, 255, 0), 3: (255, 0, 255)}
-
-_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
-
-
-def forbid_source_writes(monkeypatch: pytest.MonkeyPatch, root: Path) -> list[str]:
-    """Fail any write-mode open of a path under `root` (BE-03, R1); returns seen read paths."""
-    real_root = Path(os.path.realpath(root))
-    seen: list[str] = []
-
-    def under(p: Any) -> bool:
-        if isinstance(p, int):
-            return False
-        rp = Path(os.path.realpath(os.fspath(p)))
-        return rp == real_root or real_root in rp.parents
-
-    def check_mode(p: Any, mode: str) -> None:
-        if under(p):
-            if any(c in mode for c in "wax+"):
-                raise AssertionError(f"write-mode open of source file: {p} ({mode})")
-            seen.append(os.fspath(p))
-
-    orig_open = builtins.open
-    orig_path_open = pathlib.Path.open
-    orig_os_open = os.open
-
-    def g_open(file: Any, mode: str = "r", *a: Any, **k: Any) -> Any:
-        check_mode(file, mode)
-        return orig_open(file, mode, *a, **k)
-
-    def g_path_open(self: Path, mode: str = "r", *a: Any, **k: Any) -> Any:
-        check_mode(self, mode)
-        return orig_path_open(self, mode, *a, **k)
-
-    def g_os_open(path: Any, flags: int, *a: Any, **k: Any) -> int:
-        if under(path) and flags & _WRITE_FLAGS:
-            raise AssertionError(f"write-mode os.open of source file: {path}")
-        return orig_os_open(path, flags, *a, **k)
-
-    monkeypatch.setattr(builtins, "open", g_open)
-    monkeypatch.setattr(io, "open", g_open)
-    monkeypatch.setattr(pathlib.Path, "open", g_path_open)
-    monkeypatch.setattr(os, "open", g_os_open)
-    return seen
 
 
 @pytest.fixture

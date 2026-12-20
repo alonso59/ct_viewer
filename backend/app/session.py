@@ -15,10 +15,10 @@ from urllib.parse import parse_qs
 
 from starlette.datastructures import Headers
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.core.errors import PROBLEM_MEDIA_TYPE, problem_body
+from app.core.errors import problem_body, problem_response
 
 COOKIE = "rw_session"
 SIGN_IN = "/sign-in"
@@ -97,7 +97,7 @@ class SessionGate:
             response = await self._sign_in(request)
         elif not authorized and path not in OPEN_PATHS:
             if path == "/api" or path.startswith("/api/"):
-                response = _problem("session-required", path)
+                response = problem_response(problem_body("session-required", "", path))
             else:
                 response = RedirectResponse(SIGN_IN, status_code=303)
         if response is None:
@@ -141,8 +141,3 @@ def _page(error: str, status: int = 200) -> HTMLResponse:
     return HTMLResponse(
         PAGE.format(error=block), status_code=status, headers={"Cache-Control": "no-store"}
     )
-
-
-def _problem(slug: str, path: str) -> JSONResponse:
-    body = problem_body(slug, "", path)
-    return JSONResponse(body, status_code=body["status"], media_type=PROBLEM_MEDIA_TYPE)

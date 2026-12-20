@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import gzip
-import hashlib
 import os
 from pathlib import Path
 
@@ -12,14 +11,12 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from tests.conftest import make_settings
 from tests.test_sources import ct, lab, nii
 from tools.dicom_fixtures import write_series
+from tools.make_fixtures import tree_hashes
 
 API = "/api/v1/open"
-
-
-def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def test_later_page_selection_retains_its_overlay_without_changing_default_preview(
@@ -31,7 +28,7 @@ def test_later_page_selection_retains_its_overlay_without_changing_default_previ
     for i in range(1, 503):
         os.link(first, images / f"{i:04}.nii.gz")
     mask = nii(source / "masks" / "mask.nii.gz", lab())
-    before = {p: digest(p) for p in source.rglob("*") if p.is_file()}
+    before = tree_hashes(source)
     derived.mkdir()
     config = Settings(
         workspace_root=tmp_path / "workspace",
@@ -66,14 +63,14 @@ def test_later_page_selection_retains_its_overlay_without_changing_default_previ
         assert Path(response.json()["path"]).read_bytes() == first.read_bytes()
         assert client.get(f"{API}/{sid}", params={"item": 999}).status_code == 404
         assert client.get(f"{API}/{sid}", params={"item": -1}).status_code == 422
-        assert before == {p: digest(p) for p in source.rglob("*") if p.is_file()}
+        assert before == tree_hashes(source)
 
 
 def test_a_dicom_series_after_500_other_series_keeps_every_slice(tmp_path: Path) -> None:
     source = tmp_path / "source"
     for i in range(503):
         write_series(source / f"{i:04}", patient_id=f"P{i}", shape=(3, 3, 3), marker=(1, 1, 2))
-    before = {p: digest(p) for p in source.rglob("*") if p.is_file()}
+    before = tree_hashes(source)
     config = Settings(
         workspace_root=tmp_path / "workspace",
         allowed_data_roots=str(source),
@@ -96,7 +93,7 @@ def test_a_dicom_series_after_500_other_series_keeps_every_slice(tmp_path: Path)
         assert volume.status_code == 200, volume.text[:100] if volume.status_code != 200 else ""
         image = nib.Nifti1Image.from_bytes(gzip.decompress(volume.content))
         assert image.shape == (3, 3, 3)
-        assert before == {p: digest(p) for p in source.rglob("*") if p.is_file()}
+        assert before == tree_hashes(source)
 
 
 def test_dicom_presence_survives_a_nifti_only_initial_preview(tmp_path: Path) -> None:
@@ -105,9 +102,7 @@ def test_dicom_presence_survives_a_nifti_only_initial_preview(tmp_path: Path) ->
     for i in range(1, 501):
         os.link(first, source / f"{i:04}.nii.gz")
     write_series(source / "dicom", shape=(3, 3, 3), marker=(1, 1, 2))
-    config = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    config = make_settings(tmp_path, [source])
     with TestClient(create_app(config, inline_jobs=True)) as client:
         session = client.post(API, json={"path": str(source)}).json()
         assert len(session["items"]) == 500 and all(

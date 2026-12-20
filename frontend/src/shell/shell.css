@@ -20,14 +20,20 @@
   grid-row: 4;
 }
 /* Islands on the canvas: the activity bar is the left margin, a sash is the gutter between two */
+/* min-width 0: the editor shrinks to its budget instead of the page scrolling sideways */
 .wb-main {
   display: flex;
+  min-width: 0;
   min-height: 0;
   padding-right: var(--gap-region);
 }
+/* the Inspector's rail is the right margin */
+.wb-main:has(> .inspector:not([hidden])) {
+  padding-right: 0;
+}
 .sidebar,
 .panel,
-.inspector,
+.inspector-pane,
 .statusbar {
   border: var(--border-width) solid var(--border-muted);
   border-radius: var(--radius-region);
@@ -195,7 +201,8 @@
 }
 
 /* Activity bar */
-.activitybar {
+.activitybar,
+.inspector-rail {
   display: flex;
   flex-direction: column;
   width: var(--w-activitybar);
@@ -233,13 +240,15 @@
   isolation: isolate;
 }
 .activitybar-item:hover,
-.activitybar-item[aria-current='true'] {
+.activitybar-item[aria-current='true'],
+.inspector[data-state='open'] .activitybar-item[aria-selected='true'] {
   color: var(--fg);
 }
 .activitybar-item:hover::before {
   background: var(--bg-hover);
 }
-.activitybar-item[aria-current='true']::before {
+.activitybar-item[aria-current='true']::before,
+.inspector[data-state='open'] .activitybar-item[aria-selected='true']::before {
   background: var(--bg-selected);
 }
 .activitybar-badge {
@@ -268,15 +277,24 @@
   min-width: 0;
   background: var(--bg-sidebar);
 }
-.sidebar-header {
+.sidebar[hidden] {
+  display: none;
+}
+.sidebar-header,
+.inspector-header {
   display: flex;
   align-items: center;
   height: var(--h-tab);
-  padding: 0 var(--sp-2) 0 var(--sp-4);
+  padding: 0 var(--sp-2) 0 var(--pad-pane-x);
   font-size: var(--fs-badge);
   font-weight: var(--fw-semibold);
   color: var(--fg-muted);
   flex: none;
+}
+/* the pane's heading: the level its static sections nest under */
+.pane-title {
+  margin: 0;
+  font: inherit;
 }
 /* A grouped view: its group's views as tabs in the header */
 .sidebar-tabs {
@@ -294,19 +312,9 @@
   min-height: 0;
   overflow: auto;
 }
-.sidebar-section-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  width: 100%;
-  height: var(--h-row-compact);
-  padding: 0 var(--sp-1);
-  border: 0;
-  background: transparent;
-  font-size: var(--fs-badge);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-muted);
-  cursor: pointer;
+/* a view that owns its scrolling (a long or virtualized list): one scroll container, not two */
+.sidebar-body[data-scroll='self'] {
+  overflow: hidden;
 }
 
 /* Sash (resize handle): the gutter itself, with a line down its middle */
@@ -385,29 +393,29 @@
   overflow: auto;
 }
 
-/* Inspector (right) */
-.inspector {
+/* Inspector (right): the active section's island, then the section rail on the canvas */
+.inspector,
+.inspector-pane {
   display: flex;
-  flex-direction: column;
   flex: none;
+  min-height: 0;
+}
+.inspector[hidden],
+.inspector-pane[hidden] {
+  display: none;
+}
+.inspector-pane {
+  flex-direction: column;
   background: var(--bg-sidebar);
-  overflow: auto;
 }
-.inspector-section + .inspector-section {
-  border-top: var(--border-width) solid var(--border-muted);
-}
+/* each section is its own scroll container, so it keeps its own position */
 .inspector-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   padding: var(--sp-2) var(--sp-3) var(--sp-3);
-}
-.inspector-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
+  /* the body pads; sections and content inside it add none */
+  --pad-pane-x: 0px;
 }
 
 /* Status bar */
@@ -593,7 +601,7 @@ button.statusbar-item:hover {
   gap: var(--sp-2);
   width: 100%;
   min-height: var(--h-row-compact);
-  padding: 0 var(--sp-2) 0 var(--sp-3);
+  padding: 0 var(--pad-pane-x);
   border: 0;
   background: transparent;
   color: var(--fg);
@@ -621,9 +629,9 @@ button.statusbar-item:hover {
 .list-row-2 {
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
-  min-height: 40px;
-  padding: 4px var(--sp-3);
+  gap: var(--row2-gap);
+  min-height: var(--row2-min-h);
+  padding: var(--row2-pad-y) var(--pad-pane-x);
   cursor: default;
 }
 button.list-row-2 {
@@ -675,7 +683,7 @@ button.list-row-2 {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  padding: 0 var(--sp-3) var(--sp-4);
+  padding: 0 var(--pad-pane-x) var(--sp-4);
   font-size: var(--fs-panel);
 }
 .settings-view td.wrap-cell {

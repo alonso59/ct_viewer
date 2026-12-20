@@ -1,7 +1,7 @@
 # Radiomics Dashboard
 
 Scope: QC-oriented visual analytics over a radiomics run (or any task run with `features` output, TSK-09); click-through to the viewer.
-Read when: working on `features/dashboard` or `analytics/`.
+Read when: working on `plugins/dashboard` or `analytics/`.
 Depends: domain/RADIOMICS.md, domain/ANALYSIS.md, domain/VARIABLES.md, API-38/39, ADR-0009, ADR-0012.
 
 ## Purpose
@@ -46,12 +46,9 @@ Find **bad data** (segmentation errors, wrong phase, outliers), understand featu
 - The outlier table and scatter show the curation status badge per item.
 - The context menu on an item (right click, or Shift+F10 on a focused row) offers "Open in viewer", "Add to correction queue" (writes a CUR event) and "Copy item_id".
 
-## Decisions
-
-
 ## Implementation notes
 
-- Views are dockview sub-panels per run (layout in localStorage); the Analysis panel is one of them. Mock mode serves only the QC views.
+- Views are dockview sub-panels per table (layout in localStorage); the Analysis panel is one of them. Mock mode serves only the QC views.
 - "Send to Explorer" sets the Explorer item-id filter (a clearable "N items" chip, combined with the other Explorer filters) and shows the Explorer.
 - Phase (DB-02, DB-07; AUD-A5-04, owner 2026-09-26): every view and analysis uses the **effective** phase (PHS-03), joined at read time (`IndexStore.effective_phases` → `analytics/data.join_phase`); the run's own value is `phase_at_run` (overview details, tidy and feature exports).
 - Keyboard rows (DB-03): `lib/rowKeys.ts` (`useRowKeys`) holds the roving Tab stop and the keys; a row keeps one click and one context-menu handler, which Enter and Shift+F10 reuse. The correction queue and the radiomics failures list use the same rows.

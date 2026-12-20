@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, keys, useArchivedTaskRuns, useCase, useJobs, useStaleLive, useProject, useSegmentations, useTaskRuns, useTasks, type TaskEstimate, type TaskInfo, type TaskRunOutput, type TaskRunSummary } from '../../api'
-import { Button, ConfirmInline, Progress, ProblemCard, RadioSeg, RunStatusBadge, SchedulerLine, fmtAgo, fmtDuration, schedulerOf, useDebounced } from '../../lib'
+import { Button, ConfirmInline, Progress, ProblemCard, RadioSeg, RunStatusBadge, SchedulerLine, fmtAgo, fmtBytes, fmtDuration, schedulerOf, useDebounced } from '../../lib'
 import { openEditor, registry, toast, useWorkbench, type EditorProps, toastProblem } from '../../shell'
 import { useLayout, useReviewer, useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
@@ -68,7 +68,7 @@ export function RunRow({ pid, run }: { pid: string; run: TaskRunSummary }) {
   const scheduler = schedulerOf(run.execution)
   const hasResults = !!registry.taskExtensions.get(run.task.id)?.results && !ACTIVE_RUN.includes(run.status)
   return (
-    <li className="task-run" data-status={run.status}>
+    <li className="card task-run" data-status={run.status}>
       <div className="row">
         <RunStatusBadge status={run.status} />
         <span className="task-run-name" title={run.run_id}>{run.name}</span>
@@ -254,7 +254,7 @@ function EstimateView({ est }: { est: TaskEstimate }) {
     <div className="task-estimate">
       <span>{t('tasks.est.units', { n: est.n_units, skipped: est.n_skipped })}</span>
       {est.estimated_total_s != null ? <span>{t('tasks.est.time', { t: fmtDuration(est.estimated_total_s) })}</span> : null}
-      {est.output_bytes ? <span>{t('tasks.est.size', { mb: (est.output_bytes / 1048576).toFixed(1) })}</span> : null}
+      {est.output_bytes ? <span>{t('tasks.est.size', { size: fmtBytes(est.output_bytes) })}</span> : null}
       {est.sample_errors?.length ? <span className="field-error">{est.sample_errors.join('; ')}</span> : null}
     </div>
   )
@@ -276,7 +276,7 @@ function Body({ pid, info, hidden }: { pid: string; info: TaskInfo; hidden?: boo
   const [segId, setSegId] = useState<string | null>(null)
   const [source, setSource] = useState<string | null>(null)
   const [browse, setBrowse] = useState<string | null>(null)
-  // A setting the plugin's project settings name starts from the project's value (ADR-0071)
+  // A setting the plugin's project settings name starts from the project's value
   const [values, setValues] = useState<Record<string, unknown>>(() => {
     const fields = Object.keys((m.settings_schema as { properties?: object } | null)?.properties ?? {})
     return Object.fromEntries(Object.entries(project?.plugin_settings[info.plugin ?? ''] ?? {}).filter(([k]) => fields.includes(k)))

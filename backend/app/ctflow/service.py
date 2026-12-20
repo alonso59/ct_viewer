@@ -1,8 +1,8 @@
-"""A console line or script → the same service calls the GUI makes (CTF-02).
+"""A console line or script → the same service calls the GUI makes.
 
 The script language (`lang`) evaluates the text; every CTFlow command it reaches comes here. Task
-commands come from the loaded task manifests (CTF-03); targets go through the shared resolver
-(CTF-04..06). Nothing here writes run files, submits jobs or picks output paths."""
+commands come from the loaded task manifests; targets go through the shared resolver.
+Nothing here writes run files, submits jobs or picks output paths."""
 
 from __future__ import annotations
 
@@ -349,7 +349,7 @@ class Console:
             result.text = [f"plan {line.name}: {verdict}{ready}"]
             return result
         if m.id == DICOM_CONVERT:
-            # As the converter window: a durable analysis first, then `convert` (API-69).
+            # As the converter window: a durable analysis first, then `convert`.
             script = call.origin.script_run_id
             # in a script run the key is the journaled call, so a replay finds the same operation
             key = f"ctflow-{script}-{call.origin.step}" if script else f"ctflow-{new_ulid()}"

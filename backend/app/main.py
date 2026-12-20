@@ -23,14 +23,12 @@ from app.context import build_context
 from app.core.errors import install_handlers
 from app.core.logs import configure
 from app.core.same_origin import SameOriginGuard, allowed_hosts
-from app.ctflow.service import Console
 from app.imaging import thumbnails
 from app.ingest import hashing
 from app.ingest.recycle import RecycleService
 from app.session import SessionGate, read_credential
 from app.tasks import source_recovery
 from app.tasks.dicom_resources import initialize as initialize_dicom_resources
-from app.tasks.service import TaskService
 
 log = logging.getLogger("app.main")
 CACHE_WRITERS = frozenset({"mesh", "thumbnail", "open-convert"})
@@ -38,17 +36,17 @@ CACHE_WRITERS = frozenset({"mesh", "thumbnail", "open-convert"})
 
 def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -> FastAPI:
     """`inline_jobs=True` (tests) runs job units in threads instead of worker processes."""
+    cfg = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        s = settings or get_settings()
-        configure(s.log_level)
-        ctx = build_context(s, inline_jobs=inline_jobs)
-        s.workspace_root.mkdir(parents=True, exist_ok=True)
+        configure(cfg.log_level)
+        ctx = build_context(cfg, inline_jobs=inline_jobs)
+        cfg.workspace_root.mkdir(parents=True, exist_ok=True)
         ctx.server_lock.acquire()  # refuses to start if another server holds it
         try:
             ctx.workspace.open()
-            initialize_dicom_resources(s)
+            initialize_dicom_resources(cfg)
             RecycleService(ctx.workspace, ctx.index, ctx.jobs, ctx.bus).recover()
             ctx.after_index.append(thumbnails.after_index_hook(ctx.workspace, ctx.index, ctx.jobs))
             ctx.after_index.append(
@@ -61,13 +59,9 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             await ctx.jobs.start()
             ctx.cache_budget.start()
             app.state.ctx = ctx
-            await TaskService(
-                s, ctx.registry, ctx.workspace, ctx.index, ctx.jobs, ctx.bus, ctx.locks
-            ).recover_all()
+            await ctx.source_operations.tasks.recover_all()
             ctx.source_operations.workspace_tasks.recover_all()
             await source_recovery.recover_all(ctx.source_operations)
-            # script runs execute through the console
-            Console(ctx.source_operations, ctx.ctflow_runs, ctx.source_batches)
             await ctx.ctflow_runs.recover_all()
             ctx.jobs.on_finished.append(lambda _info: ctx.source_batches.nudge())
             ctx.source_batches.nudge()
@@ -82,7 +76,7 @@ def create_app(settings: Settings | None = None, *, inline_jobs: bool = False) -
             ctx.server_lock.release()
 
     app = FastAPI(title="Radiology Workbench", version=__version__, lifespan=lifespan)
-    cfg = settings or get_settings()
+    app.state.settings = cfg  # health reads these; it needs no lifespan context
     if cfg.session_credential_file is not None:
         app.add_middleware(SessionGate, credential=read_credential(cfg.session_credential_file))
     # Added last so it runs first: sign-in is refused to other origins too.

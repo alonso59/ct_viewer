@@ -25,6 +25,7 @@ from app.events.bus import EventBus
 from app.eventstore.store import EventStore, stamp
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
+from app.layers.table import row_key
 from app.projects.service import Workspace
 from app.review.labeling import state
 from app.review.labeling.models import (
@@ -122,12 +123,7 @@ def targets(
         return [(tg, cid, first[cid]) for tg, cid in rows if cid in first]
     out: dict[str, tuple[str, str, str | None]] = {}
     for i in live:
-        if table.level == "case":
-            key = i.case_id
-        elif table.level == "scan":
-            key = f"{i.case_id}.{i.scan_idx}"
-        else:
-            key = i.item_id
+        key = row_key(table.level, i.item_id, i.case_id, i.scan_idx)
         cur = out.get(key)
         # prefer the complete-scope item to open in the viewer
         better = i.scope == "complete" and not ((cur and cur[2]) or "").endswith(".complete.-")
@@ -240,9 +236,7 @@ class LabelingService:
             return out
         names = [n for n in {str(c.ref) for c in refs} if n in table.column_names]
         for row in table.select(["item_id", "case_id", "scan_idx", *names]).to_pylist():
-            key = {"case": row["case_id"], "scan": f"{row['case_id']}.{row['scan_idx']}"}.get(
-                t.level, row["item_id"]
-            )
+            key = row_key(t.level, row["item_id"], row["case_id"], row["scan_idx"])
             for c in refs:
                 v = row.get(str(c.ref))
                 if v is not None:

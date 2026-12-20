@@ -80,7 +80,7 @@ class ParsedFile(BaseModel):
 
 
 class IncompleteDataset(BaseModel):
-    """A converter dataset with series that failed or are still pending (DCM-34)."""
+    """A converter dataset with series that failed or are still pending."""
 
     converted: int
     failed: int

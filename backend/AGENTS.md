@@ -7,8 +7,8 @@ Python 3.12 · FastAPI · Pydantic v2. Package `app/`, dev tools `tools/`, tests
 - `core/`: every path resolution and file write (`paths`, `fsio`), problem+json errors, locks, redaction of host paths.
 - Data in: `projects`, `sources` (adapters, Open mode), `ingest` (imports, indexing, manual segmentation manifests; SRC-20), `layers`.
 - Review state: `eventstore` → `review` (records the core reads) → `curation`, `labeling`, `phase` (services).
-- Compute: `tasks` (with `plugins` loader, `selection` and the `scheduled_dicom.py` scheduler adapter), `jobs`, `radiomics`, `imaging`, `voi` (VOI candidates, previews and sampling profiles over `plugins/voi/`), `events` (SSE).
-- Analysis: `variables`, `analytics`.
+- Compute: `tasks` (with `plugins` loader, `selection` and the `scheduled_dicom.py` scheduler adapter), `jobs`, `radiomics`, `imaging`, `voi` (VOI candidates, previews and sampling profiles over `plugins/voi/`), `events` (SSE), `ctflow` (the command console and durable script runs).
+- Analysis: `variables`, `analytics`, `cohort` (read-only cohort rows and summaries), `tables` (analysis tables read in place).
 - `tools/`: OpenAPI snapshot, mock recorder, fixture generator, acceptance and environment checks, the read-only run verifier (`verify_run`, TSK-22).
 
 **Entry points:** `app/main.py` (factory, lifespan), `app/context.py` (service container), `app/config.py` (env settings, OPS-03), `app/session.py` (sign-in gate, on only with `SESSION_CREDENTIAL_FILE`).

@@ -1,15 +1,17 @@
-// The case's discussion (CUR-23): threads with an optional pin on a slice, replies, resolve and
+// The case's discussion: threads with an optional pin on a slice, replies, resolve and
 // reopen. Pins show as marks on the slice bar; Go to shows the pinned slice.
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useDiscussion, useThreads, type Anchor, type Thread } from '../../api'
-import { fmtAgo } from '../../lib'
+import { RadioSeg, Skeleton, fmtAgo } from '../../lib'
 import { toastProblem, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 import '../../i18n/lazy'
+import './curation.css'
 
 type Show = 'open' | 'resolved' | 'all'
+const SHOW: readonly Show[] = ['open', 'resolved', 'all']
 
 function Pin({ anchor }: { anchor: Anchor }) {
   const { t } = useTranslation()
@@ -26,10 +28,10 @@ function ThreadView({ thread, onReply, onState }: { thread: Thread; onReply: (te
   const [reply, setReply] = useState('')
   const all = [thread.root, ...(thread.replies ?? [])]
   return (
-    <li className="comment-thread" data-resolved={thread.resolved}>
+    <li data-resolved={thread.resolved}>
       {all.map((c) => (
         <div key={c.comment_id} className="comment">
-          <div className="comment-head">
+          <div>
             <strong>{c.reviewer}</strong>
             {c.actor === 'agent' ? <span className="badge" data-tone="accent">{t('history.actor.agent')}</span> : null}
             <span className="muted ml-auto">{fmtAgo(c.at)}</span>
@@ -53,20 +55,12 @@ export function CommentsSection() {
   const caseId = useViewerSync((s) => s.activeCaseId)
   const itemId = useViewerSync((s) => s.activeItemId)
   const position = useViewerSync((s) => s.position)
-  const data = useThreads(pid, caseId).data
-  const threads = useMemo(() => data ?? [], [data])
+  const threadsQ = useThreads(pid, caseId)
+  const threads = threadsQ.data ?? []
   const { comment, state } = useDiscussion(pid, caseId ?? '')
   const [show, setShow] = useState<Show>('open')
   const [text, setText] = useState('')
   const [pin, setPin] = useState(false)
-  // pinned slices of the open threads mark the slice bars
-  useEffect(() => {
-    const marks = threads.filter((th) => !th.resolved && th.root.anchor?.plane === 'axial').map((th) => th.root.anchor!.slice)
-    useViewerSync.setState({ sliceMarks: { axial: [...new Set(marks)] } })
-    return () => {
-      useViewerSync.setState({ sliceMarks: {} })
-    }
-  }, [threads])
   if (!caseId) return <div className="empty">{t('curation.noActive')}</div>
   const shown = threads.filter((th) => show === 'all' || th.resolved === (show === 'resolved'))
   const add = () => {
@@ -75,12 +69,10 @@ export function CommentsSection() {
   }
   return (
     <div className="comments">
-      <div className="seg" role="group" aria-label={t('comments.show')}>
-        {(['open', 'resolved', 'all'] as const).map((k) => (
-          <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>{t(`comments.${k}`)}</button>
-        ))}
-      </div>
-      {shown.length ? (
+      <RadioSeg label={t('comments.show')} value={show} options={SHOW.map((k) => ({ value: k, label: t(`comments.${k}`) }))} onChange={setShow} />
+      {threadsQ.isLoading ? (
+        <Skeleton variant="lines" />
+      ) : shown.length ? (
         <ul className="comment-list" aria-label={t('comments.list')}>
           {shown.map((th) => (
             <ThreadView

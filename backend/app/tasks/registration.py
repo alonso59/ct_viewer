@@ -17,6 +17,7 @@ from app.core.fsio import append_jsonl, atomic_write_json, iter_jsonl, read_json
 from app.core.ids import utc_now
 from app.core.paths import is_within, realpath
 from app.imaging.fingerprint import full_sha256, quick_fingerprint
+from app.jobs.runs import ANNOTATIONS
 from app.jobs.types import JobInfo
 from app.projects.labels import match_labels
 from app.projects.models import LabelEntry, SegmentationSet, SegProducer
@@ -27,7 +28,7 @@ from app.tasks.dicom_timings import record_stage
 from app.tasks.dry_run import DICOM_CONVERT
 from app.tasks.estimate import EstimateBase
 from app.tasks.models import TaskRunOutput, TaskRunRecord
-from app.tasks.records import ANNOTATIONS, LEDGER, Live
+from app.tasks.records import LEDGER, Live
 from app.variables.service import VariableService
 
 

@@ -17,12 +17,13 @@ from typing import Any, Final
 import pyarrow as pa
 
 from app.core.errors import NotFound, ValidationProblem
-from app.core.fsio import atomic_write_bytes, atomic_write_json, iter_jsonl, read_json
+from app.core.fsio import atomic_write_bytes, atomic_write_json, read_json
 from app.core.ids import new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.events.bus import EventBus
 from app.ingest.models import Item
 from app.ingest.store import IndexStore
+from app.jobs.runs import ANNOTATIONS, annotation_rows
 from app.projects.counting import visible_cases
 from app.projects.service import Workspace
 from app.review.labeling import state as labeling_state
@@ -117,16 +118,9 @@ class VariableService:
             eff.by_scan.setdefault((it.case_id, it.scan_idx), it.phase.canonical)
         out = [eff]
         run = self.workspace.get(project_id).annotation_sources.get("phase")
-        path = (
-            self.workspace.project_dir(project_id)
-            / "tasks"
-            / "runs"
-            / str(run)
-            / "annotations.jsonl"
-        )
-        if run and path.is_file():
-            guess = {str(a.get("item_id")): a.get("value") for a in iter_jsonl(path)
-                     if a.get("field") == "phase"}  # fmt: skip
+        run_dir = self.workspace.project_dir(project_id) / "tasks" / "runs" / str(run)
+        if run and (run_dir / ANNOTATIONS).is_file():
+            guess = {iid: a.get("value") for iid, a in annotation_rows(run_dir, "phase").items()}
             ld = builder.LayerData(PHASE_ANALYZER, "scan", "categorical")
             for it in live:
                 if ld.by_scan.get((it.case_id, it.scan_idx)) is None:

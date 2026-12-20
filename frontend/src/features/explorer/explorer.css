@@ -9,7 +9,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  padding: 0 12px 6px;
+  padding: 0 var(--pad-pane-x) var(--sp-2);
   font-size: var(--fs-badge);
 }
 .color-legend-item {
@@ -34,7 +34,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--sp-1);
-  padding: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--pad-pane-x) var(--sp-2);
 }
 .pv-filter {
   position: relative;
@@ -55,7 +55,7 @@
   pointer-events: none;
 }
 .pv-active-filters {
-  padding: 0 var(--sp-3) var(--sp-2);
+  padding: 0 var(--pad-pane-x) var(--sp-2);
   font-size: var(--fs-panel);
 }
 .pv-tree {
@@ -150,12 +150,12 @@
   color: var(--warn);
 }
 .pv-footer {
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--sp-1) var(--pad-pane-x);
   border-top: var(--border-width) solid var(--border-muted);
   font-size: var(--fs-badge);
 }
 .pv-chip-row {
-  padding: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--pad-pane-x) var(--sp-2);
 }
 .pv-chip-close {
   flex: none;
@@ -175,7 +175,7 @@
   white-space: nowrap;
 }
 .pv-phase-filter {
-  padding: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--pad-pane-x) var(--sp-2);
 }
 .pv-phase-filter .field {
   flex-direction: row;
@@ -185,6 +185,7 @@
   flex: 1;
   min-width: 0;
 }
+/* the filter panel and chips scroll inside a cap, so the case tree below always keeps room */
 .pv-filter-panel {
   display: flex;
   flex-direction: column;
@@ -192,7 +193,7 @@
   gap: var(--sp-3);
   max-height: 45%;
   overflow: auto;
-  padding: var(--sp-2);
+  padding: var(--sp-2) var(--pad-pane-x);
   margin-bottom: var(--sp-2);
   border-block: var(--border-width) solid var(--border-muted);
 }
@@ -200,7 +201,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-1);
-  padding: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--pad-pane-x) var(--sp-2);
   max-height: 25%;
   overflow: auto;
 }

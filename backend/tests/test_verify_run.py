@@ -14,8 +14,8 @@ from fastapi.testclient import TestClient
 from tests import test_radiomics_api
 from tests.test_api_ingest import ctx_of
 from tests.test_radiomics_api import run_dir, sel, start
-from tests.test_tasks import tree_hashes
 from tools import verify_run
+from tools.make_fixtures import tree_hashes
 
 proj = test_radiomics_api.proj  # its project fixture, reused
 

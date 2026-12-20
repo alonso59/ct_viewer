@@ -8,7 +8,7 @@
 
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
-import { api, API, importedProject, showView } from './helpers'
+import { api, API, importedProject, reviewerName, showView } from './helpers'
 
 const CASE = 'case_00002'
 const ITEM = 'case_00002.01.complete.-'
@@ -25,9 +25,7 @@ async function newProject() {
 /** A browser context with a preset reviewer name (CUR-01 stamp in localStorage) on the case */
 async function reviewer(browser: Browser, name: string): Promise<Page> {
   const ctx = await browser.newContext()
-  await ctx.addInitScript((n) => {
-    localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: n }, version: 0 }))
-  }, name)
+  await reviewerName(ctx, name)
   const page = await ctx.newPage()
   await page.goto(`/p/${pid}/case/${CASE}?item=${encodeURIComponent(ITEM)}`)
   await showView(page, 'Curation')
@@ -98,7 +96,7 @@ test('partial rollup, Explorer status filter and queue CSV with seg_id', async (
   expect(multi).toBeTruthy()
   const caseId = multi?.case_id ?? ''
   const ctx = await browser.newContext()
-  await ctx.addInitScript(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. A' }, version: 0 })))
+  await reviewerName(ctx, 'Dr. A')
   const page = await ctx.newPage()
   await page.goto(`/p/${pid}/case/${caseId}`)
   await showView(page, 'Curation')

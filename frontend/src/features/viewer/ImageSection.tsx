@@ -1,10 +1,9 @@
-// QuPath "Image" section under the left pane: properties of the active item
+// Inspector Info section: properties of the active item
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { api, keys, useItem } from '../../api'
-import { ItemName, PhaseChip, ProblemCard } from '../../lib'
+import { api, keys, useCase, useItem } from '../../api'
+import { ItemName, PaneSection, PhaseChip, ProblemCard, Skeleton } from '../../lib'
 import { runCommand, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 
@@ -24,7 +23,7 @@ export function DicomTags({ pid, iid, search = '' }: { pid: string; iid: string;
   const { t } = useTranslation()
   const q = useQuery({ queryKey: keys.dicomTags(pid, iid), queryFn: () => api.dicomTags(pid, iid), retry: false })
   if (q.error) return <ProblemCard error={q.error} onRetry={() => void q.refetch()} />
-  if (!q.data) return <span className="muted">{t('common.loading')}</span>
+  if (!q.data) return <Skeleton variant="lines" />
   const needle = search.trim().toLowerCase()
   const rows = tagRows(q.data)
     .map(([name, vr, text]) => [name, vr, text.slice(0, 120)] as const)
@@ -34,7 +33,7 @@ export function DicomTags({ pid, iid, search = '' }: { pid: string; iid: string;
   return (
     <>
       {partial ? (
-        <div className="badge" data-tone="warn" role="note" style={{ marginBottom: 4 }} title={t('image.tagsPartialHelp')}>
+        <div className="badge dicom-partial" data-tone="warn" role="note" title={t('image.tagsPartialHelp')}>
           {t('image.tagsPartial')}
         </div>
       ) : null}
@@ -56,63 +55,56 @@ export function DicomTags({ pid, iid, search = '' }: { pid: string; iid: string;
 export function ImageSection() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
+  const caseId = useViewerSync((s) => s.activeCaseId)
   const iid = useViewerSync((s) => s.activeItemId)
-  const { data: it } = useItem(pid, iid)
-  const [advanced, setAdvanced] = useState(false)
-  const [tags, setTags] = useState(false)
-  if (!iid || !it) return <div className="muted" style={{ padding: '4px 16px 8px', fontSize: 'var(--fs-panel)' }}>{t('image.none')}</div>
+  const { data: it, isLoading, error, refetch } = useItem(pid, iid)
+  const caseQ = useCase(pid, caseId)
+  if (error) return <ProblemCard error={error} onRetry={() => void refetch()} />
+  if (caseQ.error) return <ProblemCard error={caseQ.error} onRetry={() => void caseQ.refetch()} />
+  // a case tab picks its item only once it has loaded the case; a case with no item never gets one
+  const picking = caseQ.isLoading || (!iid && !!caseQ.data?.items.length)
+  if (!it) return isLoading || picking ? <Skeleton variant="props" count={7} /> : <p className="empty">{t(caseQ.data ? 'viewer.caseEmpty' : 'image.none')}</p>
   const g = it.geometry
   const adv = it.advanced
   return (
-    <dl className="props">
-      <dt>{t('image.item')}</dt>
-      <dd><ItemName id={it.item_id} phase={it.phase.canonical} /></dd>
-      <dt>{t('image.phase')}</dt>
-      <dd style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-        <PhaseChip phase={it.phase.canonical} />
-        <span className="muted">{t('image.phaseRaw', { raw: it.phase.raw || '—', source: it.phase.source })}</span>
-      </dd>
-      <dt>{t('image.size')}</dt>
-      <dd className="num">{g ? g.shape.join(' × ') : '—'}</dd>
-      <dt>{t('image.spacing')}</dt>
-      <dd className="num">{g ? t('image.mm', { v: g.spacing.join(' × ') }) : '—'}</dd>
-      <dt>{t('image.type')}</dt>
-      <dd>{g ? `${g.dtype} · ${g.orientation}` : '—'}</dd>
-      <dt>{t('image.mask')}</dt>
-      <dd>{it.mask ? t('image.labels', { labels: it.labels_present.join(', ') || '—' }) : t('image.noMask')}</dd>
-      {advanced ? (
-        <>
+    <>
+      <dl className="props">
+        <dt>{t('image.item')}</dt>
+        <dd><ItemName id={it.item_id} phase={it.phase.canonical} /></dd>
+        <dt>{t('image.phase')}</dt>
+        <dd className="row-1">
+          <PhaseChip phase={it.phase.canonical} />
+          <span className="muted">{t('image.phaseRaw', { raw: it.phase.raw || '—', source: it.phase.source })}</span>
+        </dd>
+        <dt>{t('image.size')}</dt>
+        <dd className="num">{g ? g.shape.join(' × ') : '—'}</dd>
+        <dt>{t('image.spacing')}</dt>
+        <dd className="num">{g ? t('image.mm', { v: g.spacing.join(' × ') }) : '—'}</dd>
+        <dt>{t('image.type')}</dt>
+        <dd>{g ? `${g.dtype} · ${g.orientation}` : '—'}</dd>
+        <dt>{t('image.mask')}</dt>
+        <dd>{it.mask ? t('image.labels', { labels: it.labels_present.join(', ') || '—' }) : t('image.noMask')}</dd>
+        <dd className="props-wide">
+          <button type="button" className="link small" onClick={() => runCommand('cohort.showCase', it.case_id)}>
+            {t('image.showInCohort')}
+          </button>
+        </dd>
+      </dl>
+      <PaneSection title={t('image.paths')} defaultOpen={false}>
+        <dl className="props">
           <dt>{t('image.imageRef')}</dt>
           <dd className="mono" title={adv.image_path ?? ''}>{it.image?.ref ?? '—'}</dd>
           <dt>{t('image.maskRef')}</dt>
           <dd className="mono" title={adv.mask_path ?? ''}>{it.mask?.ref ?? '—'}</dd>
           <dt>{t('image.absolute')}</dt>
           <dd className="mono" title={adv.image_path ?? ''}>{adv.image_path ?? '—'}</dd>
-        </>
-      ) : null}
-      <dt />
-      <dd style={{ display: 'flex', gap: 12 }}>
-        <button type="button" className="link small" onClick={() => setAdvanced(!advanced)}>
-          {t(advanced ? 'image.hidePaths' : 'image.showPaths')}
-        </button>
-        <button type="button" className="link small" onClick={() => runCommand('cohort.showCase', it.case_id)}>
-          {t('image.showInCohort')}
-        </button>
-      </dd>
+        </dl>
+      </PaneSection>
       {it.extra?.dicom_sidecar ? (
-        <>
-          <dd className="props-wide">
-            <button type="button" className="link small" onClick={() => setTags(!tags)}>
-              {t(tags ? 'image.hideTags' : 'image.showTags')}
-            </button>
-          </dd>
-          {tags ? (
-            <dd style={{ gridColumn: '1 / -1' }}>
-              <DicomTags pid={pid} iid={it.item_id} />
-            </dd>
-          ) : null}
-        </>
+        <PaneSection title={t('image.tags')} defaultOpen={false}>
+          <DicomTags pid={pid} iid={it.item_id} />
+        </PaneSection>
       ) : null}
-    </dl>
+    </>
   )
 }

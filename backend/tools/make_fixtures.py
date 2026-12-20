@@ -404,6 +404,16 @@ def tree_digest(path: Path) -> str:
     return h.hexdigest()
 
 
+def tree_hashes(root: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        with path.open("rb") as stream:
+            out[path.relative_to(root).as_posix()] = hashlib.file_digest(
+                stream, "sha256"
+            ).hexdigest()
+    return out
+
+
 def generate(out: Path) -> Plan:
     if out.exists():
         shutil.rmtree(out)

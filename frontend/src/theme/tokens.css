@@ -30,6 +30,7 @@
   --sp-4: 16px;
   --sp-5: 24px;
   --sp-6: 32px;
+  --pad-pane-x: var(--sp-3); /* side-pane content and rows; the Inspector body pads instead */
 
   --radius-sm: 4px;
   --radius: 6px;
@@ -52,6 +53,10 @@
   --h-row-compact: 24px;
   --h-row-thumb: 60px;
   --thumb-row: 46px; /* Explorer thumbnail in a --h-row-thumb row */
+  /* .list-row-2 (title over meta), shared with its skeleton */
+  --row2-gap: 2px;
+  --row2-pad-y: var(--sp-1);
+  --row2-min-h: 40px;
 
   --dur-fast: 100ms;
   --dur-base: 150ms;

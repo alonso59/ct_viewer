@@ -12,6 +12,7 @@ from typing import Any, Final, Literal, Protocol
 
 from app.ingest.codes import QcCode
 from app.ingest.models import Item
+from app.projects.models import IMPORTED_SEG
 from app.variables.service import VariableService
 
 # QC codes that make an item's imported mask unusable
@@ -133,7 +134,7 @@ def not_ready(
         return None
     if seg_id not in it.masks:
         return NotReady("no_mask", {"seg_id": seg_id})
-    if seg_id != "imported":
+    if seg_id != IMPORTED_SEG:
         return None
     names = list(labels)
     if names and it.labels_present:

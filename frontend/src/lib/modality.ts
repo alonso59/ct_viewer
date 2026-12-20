@@ -1,4 +1,4 @@
-// The imaging modality of an item as the GUI shows it (VW-05): a DICOM code, known or assumed.
+// The imaging modality of an item as the GUI shows it: a DICOM code, known or assumed.
 import type { TFunction } from 'i18next'
 
 import type { ItemRecord } from '../api'

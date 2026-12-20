@@ -157,17 +157,17 @@ footer { color: var(--muted); font-size: 12.5px; }
   </section>
 
   <section>
-    <h2>Wave 3 acceptance <small>from PLATFORM.md §Wave 3 plan</small></h2>
+    <h2>Wave 3 acceptance <small>from archive/platform/WAVE-PLANS.md §Wave 3 plan</small></h2>
     <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc"></tbody></table></div>
   </section>
 
   <section>
-    <h2>Wave 2 acceptance <small>from PLATFORM.md §Wave 2 plan</small></h2>
+    <h2>Wave 2 acceptance <small>from archive/platform/WAVE-PLANS.md §Wave 2 plan</small></h2>
     <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc2"></tbody></table></div>
   </section>
 
   <section>
-    <h2>Wave 1 acceptance <small>from PLATFORM.md §Wave 1 plan</small></h2>
+    <h2>Wave 1 acceptance <small>from archive/platform/WAVE-PLANS.md §Wave 1 plan</small></h2>
     <div class="tbl"><table><thead><tr><th>#</th><th>Criterion</th><th>Status</th></tr></thead><tbody id="acc1"></tbody></table></div>
   </section>
 
@@ -236,21 +236,21 @@ const DATA = {
   exit: [
     ["Approved product direction is in the architecture documentation", "PASS", "PLATFORM.md §Direction, VISION.md pointer, ADR-0067 (commit 6bbedde)"],
     ["C1–C6 reconciled with existing ADRs", "PASS", "ADR-0067 (C1, C3), 0068 (C2, C6), 0069 (C4), 0070 (C5); 0004 amended, 0018 extended; owner overrides of assessment defaults recorded"],
-    ["Consistent decision register and revised roadmap", "PASS", "PLATFORM.md §Decision register, §Waves; ROADMAP phase PX; make reqs: 0 errors"],
+    ["Consistent decision register and revised roadmap", "PASS", "PLATFORM.md §Decision register, archive/platform/WAVE-PLANS.md §Waves; ROADMAP phase PX; make reqs: 0 errors"],
     ["Baseline verification report", "PASS", "Pristine d091ebd and branch head 73b2729: make -k check FULL_TESTS=1 PASS with the CI lock. Local only, not CI"],
     ["Release-critical CI weaknesses addressed or named as blockers", "PASS", "Branch green in CI including both browsers (https://github.com/alonso59/ct_viewer/actions/runs/46266260031); main still has no branch protection (admin, O-6)"],
     ["Architecture-critical workflows have characterization tests", "PASS", "Manifest hashes, zero-plugin import, integrity tests, id golden and URL snapshot (Wave 3); session golden of event files, derived state and every GET body, and the radiomics table golden (TST-29, TST-30, pull request 45)"],
     ["Source-operations defect: regression test and verified fix", "PASS", "test_source_operations_stale_project.py failed (404) before, passes after; dev UI polling 200"],
     ["Critical security findings: fix, containment or explicit blocking status", "PASS", "RB2 fixed (NFR-19), RB3 empty roots fixed, S6 discovery fixed; RB9 and S6 environment disclosed as open with their milestone"],
     ["Existing project compatibility evaluated", "PASS", "Wave 1: stored format corpus v3.1.4 to v3.7.1 opened by HEAD (TST-27); was FAIL at the end of Wave 0"],
-    ["HPC branch preserved, verification requirements documented", "PASS", "Both refs untouched; trial merge (13 conflicts) recorded; runner gate 155 and backend 1600 passed; cluster needs in PLATFORM.md §HPC branch"],
+    ["HPC branch preserved, verification requirements documented", "PASS", "Both refs untouched; trial merge (13 conflicts) recorded; runner gate 155 and backend 1600 passed; cluster needs in archive/platform/WAVE-PLANS.md §HPC branch"],
     ["Scientific integrity defects: reproducible evidence and priorities", "PASS", "test_integrity_characterization.py: 4 strict xfails fail on the asserted property (--runxfail)"],
     ["No unapproved destructive migration or production change", "PASS", "Worktree only; production :5180 and its config only read; no data migration"],
-    ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "PLATFORM.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
+    ["Wave 1 has an actionable plan with acceptance criteria", "PASS", "archive/platform/WAVE-PLANS.md §Wave 1 plan (11 steps, alternatives, acceptance)"],
   ],
   wps: [
     { id: "W5.0", t: "Wave 5: deployment portability, security completion, HPC validation", s: "IN-PROGRESS", items: [
-      ["DONE", "Plan in PLATFORM.md §Wave 5 plan; owner decisions taken 2026-11-30"],
+      ["DONE", "Plan in archive/platform/WAVE-PLANS.md §Wave 5 plan; owner decisions taken 2026-11-30"],
       ["DONE", "1 HPC integration: main merged in again, radiomics scheduler fixes, CI green; approved and merged (pull request 13, 0f877bd)"],
       ["DONE", "2 Roots: a root exposing the app's folders is refused at start; hidden paths refused except .workbench; deploy refuses roots that leave a project out (pull request 25, OPS-04)"],
       ["DONE", "3 SEC2: reading a project writes nothing; the app reports the open (pull request 26, API-03)"],
@@ -424,7 +424,7 @@ const DATA = {
       ["DONE", "Task identity ignores task code (strict xfail)"],
     ]},
     { id: "W0.8", t: "Wave 0 report and Wave 1 proposal", s: "DONE", items: [
-      ["DONE", "Wave 1 plan in PLATFORM.md"],
+      ["DONE", "Wave 1 plan in archive/platform/WAVE-PLANS.md"],
       ["DONE", "Branch full gate PASS (1591 + 5 xfail backend, 666 frontend, runner 143); e2e Chromium 72 passed; report in docs/archive/platform/WAVE0-REPORT.md"],
     ]},
   ],

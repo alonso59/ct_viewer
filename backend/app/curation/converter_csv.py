@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from app.core.ids import new_ulid, utc_now
+from app.core.ids import item_id, new_ulid, utc_now
 from app.curation.v2 import Converted, item_context, parse_rows
 from app.ingest.models import Item
 from app.phase.service import import_record
@@ -74,7 +74,7 @@ def convert(rows: Sequence[tuple[int, dict[str, str]]], ctx: ConverterContext) -
         if key in seen:
             skipped.append(V2Skipped(line=line, review_id=key, reason="already imported"))
             continue
-        iid = f"{row['case_id']}.{row['scan_idx']}.complete.-"
+        iid = item_id(row["case_id"], row["scan_idx"], "complete", "-")
         item = ctx.items.get(iid)
         if item is None:
             skipped.append(V2Skipped(line=line, review_id=key, reason="item not in index"))

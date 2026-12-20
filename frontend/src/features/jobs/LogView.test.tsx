@@ -117,6 +117,7 @@ test('loading, a failed fetch with Try again, and the end of the log are shown',
   const retry = vi.fn()
   const view = render(<LogView lines={[]} name="run" loading />)
   expect(screen.getByRole('log')).toHaveTextContent('Loading')
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument()
   view.rerender(<LogView lines={[]} name="run" error={new Error('The server did not answer')} onRetry={retry} />)
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(retry).toHaveBeenCalled()

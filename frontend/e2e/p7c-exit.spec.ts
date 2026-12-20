@@ -2,19 +2,17 @@
 // without a project (overlay) → open the dataset with the CT tools → create a neutral project from
 // it → apply the ccRCC pack → label in a patient-level and a CT-level table → curate an item →
 // share a view-only link that cannot write; every plugin opens from the Library.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { continueImportInspection, continueImportPreview, finishImportIndex } from './importMode'
+import { continueImportInspection, finishImportIndex } from './importMode'
 
-import { API, converterDestination, showView } from './helpers'
+import { API, cell, converterDestination, reviewerName, showView } from './helpers'
 
 const json = async <T,>(r: Response) => (await r.json()) as T
 
-const cell = (page: Page, row: number, col: number) => page.getByRole('row').filter({ has: page.getByRole('rowheader') }).nth(row).getByRole('gridcell').nth(col)
-
 test('the P7c journey', async ({ page, browserName }) => {
   test.setTimeout(180_000)
-  await page.addInitScript(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. Exit' }, version: 0 })))
+  await reviewerName(page, 'Dr. Exit')
   await converterDestination(page)
   const name = `exit-${browserName}-${Date.now()}`
 
@@ -52,7 +50,7 @@ test('the P7c journey', async ({ page, browserName }) => {
   const wizard = await continueImportInspection(page)
   await expect(wizard.getByRole('radio', { name: /Metadata table/ })).toBeChecked()
   await wizard.getByRole('button', { name: 'Next' }).click()
-  await continueImportPreview(page)
+  await continueImportInspection(page)
   await wizard.getByRole('button', { name: 'Import and index' }).click()
   await finishImportIndex(page)
   await expect(page.getByRole('status').filter({ hasText: 'Import finished' })).toBeVisible({ timeout: 30_000 })

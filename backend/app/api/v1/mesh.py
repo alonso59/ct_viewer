@@ -13,6 +13,7 @@ from app.core.errors import NotFound, SourceMissing
 from app.imaging import mesh, streaming
 from app.imaging.fingerprint import quick_fingerprint
 from app.jobs.types import JobInfo
+from app.projects.models import IMPORTED_SEG
 
 router = APIRouter(tags=["volumes"])
 
@@ -53,7 +54,7 @@ async def get_mesh(
     vol = item.masks.get(seg_id)
     if vol is None:
         raise NotFound(f"item has no mask in segmentation set {seg_id!r}")
-    if seg_id == "imported" and item.labels_present and label not in item.labels_present:
+    if seg_id == IMPORTED_SEG and item.labels_present and label not in item.labels_present:
         raise NotFound(f"label {label} is not present in the mask")
     path = ctx.workspace.resolver(pid).resolve(vol.ref)
     fmt = vol.format

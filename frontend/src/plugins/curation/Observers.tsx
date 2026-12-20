@@ -1,4 +1,4 @@
-// Several observers (CUR-25, CUR-26): who is assigned which cases and how far they are, and how
+// Several observers: who is assigned which cases and how far they are, and how
 // much the reviewers agree on the targets they all decided.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'

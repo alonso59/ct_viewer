@@ -2,11 +2,11 @@
 // UI-08 / UI-09: the Problems tree is one Tab stop; ↑ ↓ Home End move its cursor, ←/→ and Enter
 // fold a case, Enter on a warning opens its item.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useMemo } from 'react'
 
 import '../../i18n'
-import { api, type QCWarning } from '../../api'
+import { api, keys, type QCWarning } from '../../api'
 import { DEMO_PID } from '../../api/mock/server'
 import { useWorkbench } from '../../shell'
 import * as navigate from './navigate'
@@ -75,4 +75,23 @@ test('keyboard moves the active row, folds a case and opens a warning', async ()
   fireEvent.click(items()[3]!)
   expect(current()).toHaveTextContent('case_00002')
   expect(items()[3]).toHaveAttribute('aria-expanded', 'false')
+})
+
+// UI-13: a skeleton only on the first load; a refetch keeps the rows on screen
+test('the first load shows a skeleton, the rows replace it and a refetch keeps them', async () => {
+  let resolve!: (w: QCWarning[]) => void
+  const list = vi.spyOn(api, 'listWarnings').mockReturnValue(new Promise((r) => { resolve = r }))
+  useWorkbench.setState({ pid: DEMO_PID })
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={qc}><ProblemsPanel /></QueryClientProvider>)
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument()
+  resolve([warning('case_00001', 'case_00001.01.complete.-', 'missing_path')])
+  expect(await screen.findByRole('tree')).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
+  const calls = list.mock.calls.length
+  list.mockReturnValue(new Promise(() => {}))
+  void qc.invalidateQueries({ queryKey: keys.warnings(DEMO_PID) })
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(calls + 1))
+  expect(screen.getByRole('tree')).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
 })

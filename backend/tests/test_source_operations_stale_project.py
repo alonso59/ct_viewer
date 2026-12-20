@@ -12,6 +12,7 @@ from app.config import Settings
 from app.core.errors import NotFound
 from app.main import create_app
 from app.tasks.source_operations import SourceOperations
+from tests.conftest import make_settings
 from tests.test_source_import_context import import_command, import_source
 from tests.test_source_operations_api import wait_operation
 from tests.test_sources import ct, nii
@@ -51,9 +52,7 @@ def remove(settings: Settings, pid: str, gone: str) -> None:
 def test_listing_keeps_operations_whose_project_is_gone(tmp_path: Path, gone: str) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         pid, stale = committed_import(client, source)
         valid = discover(client, source, "stale-project-valid").json()
@@ -77,9 +76,7 @@ def test_prune_on_start_skips_an_expired_operation_whose_project_is_archived(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         pid, stale = committed_import(client, source)
         record_path = client.app.state.ctx.source_operations.root / stale / "operation.json"
@@ -101,9 +98,7 @@ def test_one_unreadable_row_never_hides_the_others(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         first = discover(client, source, "unreadable-row-first").json()["operation_id"]
         second = discover(client, source, "unreadable-row-second").json()["operation_id"]

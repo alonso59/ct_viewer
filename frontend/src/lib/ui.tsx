@@ -19,7 +19,7 @@ export function Tooltip({ label, shortcut, children, side = 'bottom' }: {
   side?: 'top' | 'bottom' | 'left' | 'right'
 }) {
   return (
-    <RTooltip.Root delayDuration={450}>
+    <RTooltip.Root>
       <RTooltip.Trigger asChild>{children}</RTooltip.Trigger>
       <RTooltip.Portal>
         <RTooltip.Content className="overlay tooltip" side={side} sideOffset={6}>
@@ -139,7 +139,7 @@ export function Dialog({ open, onOpenChange, title, description, icon, children,
 export function RadioSeg<V extends string>({ label, value, options, onChange, className }: {
   label: string
   value: V
-  options: readonly { value: V; label: ReactNode }[]
+  options: readonly { value: V; label: ReactNode; disabled?: boolean }[]
   onChange: (v: V) => void
   className?: string
 }) {
@@ -148,9 +148,12 @@ export function RadioSeg<V extends string>({ label, value, options, onChange, cl
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    const next = (i + step + options.length) % options.length
+    // disabled options are skipped
+    const wrap = (k: number) => (k + step + options.length) % options.length
+    let next = wrap(i)
+    while (next !== i && options[next]?.disabled) next = wrap(next)
     const option = options[next]
-    if (!option) return
+    if (!option || next === i) return
     onChange(option.value)
     const buttons = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
     buttons?.[next]?.focus()
@@ -158,7 +161,7 @@ export function RadioSeg<V extends string>({ label, value, options, onChange, cl
   return (
     <div className={className ? `seg ${className}` : 'seg'} role="radiogroup" aria-label={label}>
       {options.map((o, i) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} tabIndex={i === at ? 0 : -1} onClick={() => onChange(o.value)} onKeyDown={(e) => move(e, i)}>
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} disabled={o.disabled} tabIndex={i === at ? 0 : -1} onClick={() => onChange(o.value)} onKeyDown={(e) => move(e, i)}>
           {o.label}
         </button>
       ))}

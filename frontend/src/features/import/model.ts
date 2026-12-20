@@ -85,9 +85,6 @@ export function nextBlocker(s: NextInput): string | null {
   return 'reason.working'
 }
 
-/** Whether the footer's primary button is enabled */
-export const canNext = (s: NextInput): boolean => nextBlocker(s) === null
-
 export type NextAction = 'upload-preview' | 'detect' | 'open' | 'convert' | 'preview' | 'commit' | null
 
 /** What the primary button does in this step */

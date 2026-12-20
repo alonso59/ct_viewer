@@ -51,3 +51,28 @@ test('scores the active item against the population of its label', async () => {
   expect(population).toHaveBeenCalledWith(DEMO_PID, 'run1', 2)
   expect(features.mock.calls.every(([, , itemId]) => itemId === ITEM)).toBe(true)
 })
+
+// UI-13: the runs and then the item's features load behind a skeleton, never behind "no runs"
+test('the first loads show a skeleton that the runs and the features replace', async () => {
+  let runsDone!: (runs: RunSummary[]) => void
+  let featuresDone!: (rows: FeatureRow[]) => void
+  vi.spyOn(api, 'listRuns').mockReturnValue(new Promise((r) => { runsDone = r }))
+  vi.spyOn(api, 'getProject').mockResolvedValue({ label_map: [{ value: 2, name: 'tumor' }] } as unknown as Project)
+  vi.spyOn(api, 'runFeatures').mockReturnValue(new Promise((r) => { featuresDone = r }))
+  vi.spyOn(api, 'runPopulation').mockResolvedValue({})
+  useWorkbench.setState({ pid: DEMO_PID })
+  useViewerSync.setState({ activeItemId: ITEM })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MeasurementsPanel />
+    </QueryClientProvider>,
+  )
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument()
+  expect(screen.queryByText('No completed radiomics run yet')).toBeNull()
+  runsDone([{ run_id: 'run1', name: 'NP tumor', status: 'completed', selection: { labels: [2] } }] as unknown as RunSummary[])
+  expect(await screen.findByRole('combobox', { name: 'Run' })).toBeInTheDocument()
+  expect(screen.getByRole('status', { name: 'Loading…' })).toHaveAttribute('data-row', 'table')
+  featuresDone([row('original_firstorder_Mean', 10)])
+  expect(await screen.findByRole('table')).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
+})

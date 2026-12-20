@@ -10,9 +10,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ingest.hashing import HASHES
+from tests.conftest import forbid_source_writes
 from tests.test_contract import assert_problem
-from tests.test_e2e_import import import_root, sha_tree, wait_hashed, wait_job
-from tests.test_imaging import forbid_source_writes
+from tests.test_e2e_import import import_root, wait_hashed, wait_job
+from tools.make_fixtures import tree_hashes
 
 API = "/api/v1"
 ITEM = "case_00001.01.complete.-"
@@ -31,7 +32,7 @@ def _project(client: TestClient, data_root: Path) -> str:
 def test_hash_job_hashes_every_source_file_read_only(
     client: TestClient, data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    before = sha_tree(data_root)
+    before = tree_hashes(data_root)
     forbid_source_writes(monkeypatch, data_root)  # BE-03: any write-mode open fails the job
     pid = _project(client, data_root)
     pdir = client.app.state.ctx.workspace.project_dir(pid)  # type: ignore[attr-defined]
@@ -68,7 +69,7 @@ def test_hash_job_hashes_every_source_file_read_only(
     assert (again["n_files"], again["n_skipped"]) == (0, started["n_files"])
     assert wait_job(client, again["job_id"])["status"] == "succeeded"
 
-    assert sha_tree(data_root) == before  # R1 / TST-07
+    assert tree_hashes(data_root) == before  # R1 / TST-07
 
 
 def test_changed_file_loses_its_hash_until_reindexed(client: TestClient, data_root: Path) -> None:

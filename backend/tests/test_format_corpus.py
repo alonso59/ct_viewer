@@ -1,4 +1,5 @@
-"""AP-13: HEAD opens projects written by earlier releases (PLATFORM.md §Wave 1 plan, step 9).
+"""AP-13: HEAD opens projects written by earlier releases
+(archive/platform/WAVE-PLANS.md §Wave 1 plan, step 9).
 
 `tests/corpus/<tag>/` holds a workspace each release wrote with `tools/format_corpus.py write`
 on the synthetic fixtures (an import, one mask decision, one builtin task run), images left out

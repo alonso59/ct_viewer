@@ -6,32 +6,27 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import Any
 
 from app.sources import open_service as sources
 
 
-class FakeJobs:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    async def run_in_worker(self, fn: Any, root: str, files: list[str], dst: str) -> str | None:
-        self.calls += 1
-        await asyncio.sleep(0.05)
-        Path(dst).write_bytes(b"nii")
-        return None
-
-
 def test_concurrent_callers_share_one_conversion(tmp_path: Path) -> None:
-    jobs = FakeJobs()
+    calls = 0
     dst = tmp_path / "volume.nii.gz"
 
+    async def convert(root: str, files: list[str], out: Path, fp: str | None) -> str | None:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.05)
+        out.write_bytes(b"nii")
+        return None
+
     async def both() -> list[str | None]:
-        calls = (sources.convert_once(jobs, "/r", ["a.dcm"], dst) for _ in range(3))
-        return list(await asyncio.gather(*calls))
+        runs = (sources.convert_once("/r", ["a.dcm"], dst, convert=convert) for _ in range(3))
+        return list(await asyncio.gather(*runs))
 
     assert asyncio.run(both()) == [None, None, None]
-    assert jobs.calls == 1 and dst.read_bytes() == b"nii"
+    assert calls == 1 and dst.read_bytes() == b"nii"
     assert sources._converting == {}  # nothing left in flight
 
 

@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from app.review.labeling import state as labeling_state
 from app.variables import rebuild
 from app.variables.rebuild import rebuild_pending
+from tests.conftest import poll
 from tests.test_api_ingest import ctx_of, do_import
 from tests.test_contract import assert_problem
 from tests.test_projects_v3 import neutral
@@ -166,7 +167,8 @@ def test_delete_table_hides_it_keeps_events_and_restores(client: TestClient, pid
                    "target": CASE, "value": 1}]}, headers=HDR), "not-found")  # fmt: skip
     layers = {x["field"] for x in client.get(f"{API}/projects/{pid}/layers").json()}
     assert "lbl.clinical_review.size" not in layers
-    wait_rebuilt(pid)  # AUD-A6-19: the rebuild after the hide has run, so absence means something
+    # AUD-A6-19: the rebuild after the hide has run, so absence means something
+    poll(lambda: not rebuild_pending(pid), 10)
     names = {v["name"] for v in client.get(f"{API}/projects/{pid}/variables").json()["variables"]}
     assert "lbl.clinical_review.size" not in names
     # a new table with the same name gets another slug: the deleted one keeps its variable names
@@ -215,14 +217,6 @@ def test_deleted_table_leaves_derived_variables_listed_and_deletable(
     assert [b["name"] for b in r.json()["broken"]] == ["size_grp"]
     r = client.delete(f"{derived}/size_grp")
     assert r.status_code == 200 and r.json()["broken"] == []
-
-
-def wait_rebuilt(pid: str) -> None:
-    """Until the coalesced variable rebuild of the project has run (TST-19, AUD-A6-19)."""
-    end = time.monotonic() + 10
-    while rebuild_pending(pid):
-        assert time.monotonic() < end, "variable rebuild never ran"
-        time.sleep(0.02)
 
 
 def wait_var(c: TestClient, pid: str, name: str) -> dict[str, Any]:
@@ -426,7 +420,7 @@ def test_events_become_time_to_event_variables(client: TestClient, pid: str) -> 
     add_event(client, pid, t, "case_00001", "Death", 300)
     add_event(client, pid, t, "case_00001", "Death", 250)  # the first one counts
     add_event(client, pid, t, "case_00002", "Surgery", 5)
-    wait_rebuilt(pid)
+    poll(lambda: not rebuild_pending(pid), 10)
     wait_var(client, pid, "lbl.events.death_days")
     names = {
         v["name"]: v for v in client.get(f"{API}/projects/{pid}/variables").json()["variables"]

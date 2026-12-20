@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useStorage, useStorageEdit, type LocationTest, type StorageLocation, type StorageState } from '../../api'
 import { Button, ConfirmInline, Dialog, ProblemCard, RadioSeg, fmtAgo } from '../../lib'
-import { toast } from '../../shell'
+import { copyText } from '../../shell'
 import { codicon } from '../../theme'
 import { FolderBrowser } from '../import'
 import './setup.css'
@@ -16,17 +16,12 @@ const DAY = 86_400
 const WARN_DAYS = 14
 const EXTEND_DAYS = 30
 
-function copy(text: string, done: string) {
-  if (navigator.clipboard) void navigator.clipboard.writeText(text).then(() => toast({ message: done, tone: 'ok' }), () => toast({ message: text }))
-  else toast({ message: text, sticky: true })
-}
-
 function Command({ text }: { text: string }) {
   const { t } = useTranslation()
   return (
     <div className="setup-command">
       <code className="mono">{text}</code>
-      <button type="button" className="btn btn-sm" onClick={() => copy(text, t('setup.copied'))}>{t('setup.copy')}</button>
+      <button type="button" className="btn btn-sm" onClick={() => copyText(text, t('setup.copied'))}>{t('setup.copy')}</button>
     </div>
   )
 }

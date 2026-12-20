@@ -24,6 +24,7 @@ from app.ingest.normalize import Draft, build_drafts
 from app.ingest.parsers import ParsedInputs, parse_inputs
 from app.ingest.service import IngestService
 from app.ingest.validator import finalize, probes_for
+from tests.conftest import forbid_source_writes
 from tests.packs import CCRCC_RULES
 
 IMPORT = "01JIMPORT0000000000000000A"
@@ -329,19 +330,8 @@ def test_fingerprint_changed(data_root: Path, fixtures_copy: Path) -> None:
 
 def test_workers_open_sources_read_only(data_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """BE-03: probing never opens a source path for writing."""
-    import builtins
-
-    real_open = builtins.open
-    root = str(data_root.resolve())
     bad: list[str] = []
-
-    def guarded(file: Any, mode: str = "r", *a: Any, **k: Any) -> Any:
-        under = isinstance(file, (str, Path)) and str(Path(file).resolve()).startswith(root)
-        if under and any(c in mode for c in "wax+"):
-            bad.append(str(file))
-        return real_open(file, mode, *a, **k)
-
-    monkeypatch.setattr(builtins, "open", guarded)
+    forbid_source_writes(monkeypatch, data_root, bad)
     run_index(build_drafts(load_inputs(data_root), resolver_for(data_root), "DATA", CCRCC_RULES))
     assert bad == []
 

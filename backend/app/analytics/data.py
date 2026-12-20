@@ -22,11 +22,11 @@ from numpy.typing import NDArray
 from app.analytics.models import ColorBy, GlobalFilters, UnitSpec
 from app.analytics.stats import F64, quiet
 from app.core.errors import ValidationProblem
+from app.review.curation.models import NOT_REVIEWED
 from app.tables.models import VOLUME
 from app.tables.service import Source, read_long
 from app.variables.models import Catalog, Variable
 
-NOT_REVIEWED = "not_reviewed"
 # Types usable as groups. `numeric-discrete` must be confirmed first, except as a
 # color/confounder level where no test depends on the type.
 GROUP_TYPES = frozenset({"categorical"})

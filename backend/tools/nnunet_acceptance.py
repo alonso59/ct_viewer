@@ -25,23 +25,10 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.context import AppContext
 from app.main import create_app
-from tools.make_fixtures import DATASET, generate
+from tools.make_fixtures import DATASET, generate, tree_hashes
 
 API = "/api/v1"
 TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
-
-
-def sha_tree(root: Path) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        digest = hashlib.sha256()
-        with path.open("rb") as handle:
-            for block in iter(lambda: handle.read(1 << 20), b""):
-                digest.update(block)
-        out[path.relative_to(root).as_posix()] = digest.hexdigest()
-    return out
 
 
 def wait_job(client: TestClient, job_id: str, timeout: float) -> dict[str, Any]:
@@ -236,8 +223,8 @@ def run(args: argparse.Namespace) -> int:
         root = args.root.resolve()
     derived = workspace / "derived"
     derived.mkdir(exist_ok=True)
-    before = sha_tree(root)
-    models_before = sha_tree(args.results_root.resolve())
+    before = tree_hashes(root)
+    models_before = tree_hashes(args.results_root.resolve())
     gpu_ids = [value.strip() for value in args.gpus.split(",") if value.strip()]
     if (
         not 1 <= len(gpu_ids) <= 8
@@ -322,8 +309,8 @@ def run(args: argparse.Namespace) -> int:
                 )
             if args.lifecycle:
                 result = lifecycle(client, project_id, item_ids, args)
-                source_after = sha_tree(root)
-                models_after = sha_tree(args.results_root.resolve())
+                source_after = tree_hashes(root)
+                models_after = tree_hashes(args.results_root.resolve())
                 ok = (
                     bool(result["pass"])
                     and before == source_after
@@ -387,8 +374,8 @@ def run(args: argparse.Namespace) -> int:
                         and np.allclose(image.affine, mask.affine, rtol=0, atol=1e-4)
                         and set(np.unique(np.asanyarray(mask.dataobj))).issubset({0, 1, 2, 3})
                     )
-                source_after = sha_tree(root)
-                models_after = sha_tree(args.results_root.resolve())
+                source_after = tree_hashes(root)
+                models_after = tree_hashes(args.results_root.resolve())
                 ok = (
                     job["status"] == "succeeded"
                     and run_detail["status"] == "completed"
@@ -453,11 +440,9 @@ def main() -> None:
         help="Pause after one committed case, resume, then cancel and archive",
     )
     parser.add_argument("--backend", choices=("local", "server"), default="server")
+    parser.add_argument("--results-root", type=Path, required=True, help="nnUNet_results folder")
     parser.add_argument(
-        "--results-root", type=Path, default=Path("/home/alonso/nnUNet_models/nnUNet_results")
-    )
-    parser.add_argument(
-        "--runner-python", type=Path, default=Path("/home/alonso/miniconda3/envs/torch/bin/python")
+        "--runner-python", type=Path, required=True, help="Python of the nnU-Net environment"
     )
     parser.add_argument("--runner", type=Path, default=repository / "scripts" / "rw-runner.py")
     parser.add_argument("--plugins", type=Path, default=repository / "plugins")

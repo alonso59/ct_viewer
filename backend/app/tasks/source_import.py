@@ -1,4 +1,4 @@
-"""Shared import orchestration for durable and legacy entry points (SRC-19)."""
+"""Shared import orchestration for durable and legacy entry points."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from app.core.fsio import atomic_write_json, read_json, read_jsonl
 from app.core.ids import new_ulid
 from app.ingest.schemas import CommitResult, ImportPreview
 from app.ingest.service import SOURCES
+from app.jobs.runs import ANNOTATIONS
 from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import workspace_runs
 from app.tasks.dicom_phase import PhaseRuns
@@ -85,8 +86,8 @@ async def commit_with_annotations(
                 if not (run_dir / "run.json").is_file():
                     workspace_runs.write_imported_run(run_dir, layer_meta, layer_rows)
                 elif (
-                    not (run_dir / workspace_runs.ANNOTATIONS).is_file()
-                    or read_jsonl(run_dir / workspace_runs.ANNOTATIONS) != layer_rows
+                    not (run_dir / ANNOTATIONS).is_file()
+                    or read_jsonl(run_dir / ANNOTATIONS) != layer_rows
                 ):
                     raise JobConflict(
                         "An imported annotation snapshot changed; restore it before resuming"

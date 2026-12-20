@@ -103,7 +103,7 @@ function NiftiOptionsForm({ value, onChange, stems, prefilled, dir }: { value: N
 function Candidates({ cands, value, onPick }: { cands: DetectCandidate[]; value: string | null; onPick: (a: string) => void }) {
   const { t } = useTranslation()
   return (
-    <fieldset className="field preset-list bare">
+    <fieldset className="field bare">
       <legend className="field-label">{t('import.adapterTitle')}</legend>
       {cands.map((c) => {
         const key = c.adapter.replace('.', '_')

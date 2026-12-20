@@ -2,7 +2,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useQueries, type UseQueryResult } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -19,7 +19,7 @@ import {
   type ItemRecord,
   type Variable,
 } from '../../api'
-import { effectiveModality, groupScans, itemLabel, ModalityTag, modalityKey, modalityText, namedComponent, PhaseChip, rollupTitle, scanGroupLabel, SliceThumb, StatusIcon, ProblemCard, useAnnounce, type ScanGroup } from '../../lib'
+import { effectiveModality, groupScans, itemLabel, ModalityTag, modalityKey, modalityText, namedComponent, PhaseChip, rollupTitle, scanGroupLabel, SliceThumb, Skeleton, StatusIcon, ProblemCard, problemMessage, useAnnounce, type ScanGroup } from '../../lib'
 import { registry, runCommand, useWorkbench } from '../../shell'
 import { useSettings, useViewerSync } from '../../state'
 import { Icon, codicon, tokenPx } from '../../theme'
@@ -55,15 +55,12 @@ type Row =
   | { kind: 'group'; group: ScanGroup; caseId: string; path: string; level: number }
   | { kind: 'item'; item: ItemRecord; caseId: string; level: number; part: string | null; inSeries: boolean; underScan: boolean }
   | { kind: 'loading'; caseId: string }
+  | { kind: 'error'; caseId: string; error: Error; retry: () => void }
 /** The row's element id, for the tree's aria-activedescendant (ids stay valid IDREFs) */
 const rowDomId = (r: Row) =>
-  (r.kind === 'item' ? `pv-item-${r.item.item_id}` : r.kind === 'group' ? `pv-group-${r.path}` : `pv-case-${r.kind === 'case' ? r.c.case_id : r.caseId}`).replace(/[^\w.-]/g, '_')
+  (r.kind === 'item' ? `pv-item-${r.item.item_id}` : r.kind === 'group' ? `pv-group-${r.path}` : r.kind === 'case' ? `pv-case-${r.c.case_id}` : `pv-${r.kind}-${r.caseId}`).replace(/[^\w.-]/g, '_')
 /** Indent of a row below a case, as a CSS variable */
 const depth = (level: number) => ({ '--pv-depth': level - 2 }) as CSSProperties
-
-/** The items of each expanded case whose detail has loaded; module level, so the result stays stable */
-const itemsByCase = (results: UseQueryResult<CaseDetail>[]) =>
-  Object.fromEntries(results.flatMap((r) => (r.data ? [[r.data.summary.case_id, r.data.items] as const] : [])))
 
 /** The scan's modality, as the viewer shows it: known, or the project default marked as assumed */
 function ItemModality({ item, fallback }: { item: ItemRecord; fallback: string | undefined }) {
@@ -99,9 +96,11 @@ export function ProjectView() {
   const columns = prefs.columns.map((n) => byName.get(n)).filter((v): v is Variable => v !== undefined && v.visible)
   const colorVar = prefs.colorBy ? byName.get(prefs.colorBy) : undefined
   const colors = useMemo(() => (colorVar ? levelColors(colorVar) : null), [colorVar])
-  const expandedItems = useQueries({
-    queries: Object.keys(expanded).filter((cid) => expanded[cid]).map((cid) => ({ queryKey: keys.case(pid, cid), queryFn: () => api.getCase(pid, cid), enabled: !!pid })),
-    combine: itemsByCase,
+  const openIds = useMemo(() => Object.keys(expanded).filter((cid) => expanded[cid]), [expanded])
+  const byCase = useCallback((results: UseQueryResult<CaseDetail>[]) => Object.fromEntries(results.map((r, i) => [openIds[i], r])), [openIds])
+  const expandedCases = useQueries({
+    queries: openIds.map((cid) => ({ queryKey: keys.case(pid, cid), queryFn: () => api.getCase(pid, cid), enabled: !!pid })),
+    combine: byCase,
   })
   const [cursor, setCursor] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -119,11 +118,12 @@ export function ProjectView() {
     for (const c of visibleCases ?? []) {
       out.push({ kind: 'case', c })
       if (expanded[c.case_id]) {
-        const items = expandedItems[c.case_id]
-        if (!items) {
-          out.push({ kind: 'loading', caseId: c.case_id })
+        const detail = expandedCases[c.case_id]
+        if (!detail?.data) {
+          out.push(detail?.error ? { kind: 'error', caseId: c.case_id, error: detail.error, retry: () => void detail.refetch() } : { kind: 'loading', caseId: c.case_id })
           continue
         }
+        const items = detail.data.items
         // Exam and series rows come only before a scan that is shown, so a filter hides empty groups
         let shown: string[] = []
         for (const s of groupScans(items)) {
@@ -150,7 +150,7 @@ export function ProjectView() {
       }
     }
     return out
-  }, [visibleCases, expanded, collapsed, expandedItems, itemIds, phase, showExcluded])
+  }, [visibleCases, expanded, collapsed, expandedCases, itemIds, phase, showExcluded])
 
   // Row heights come from the interface-size tokens, read on every render; the fallback, for a
   // document without the tokens, follows the size too
@@ -189,6 +189,7 @@ export function ProjectView() {
     if (!r) return
     if (r.kind === 'case') openFromExplorer(r.c.case_id, null, preview)
     if (r.kind === 'item') openFromExplorer(r.caseId, r.item.item_id, preview)
+    if (r.kind === 'error') r.retry()
   }
 
   const onKey = (e: KeyboardEvent) => {
@@ -258,6 +259,8 @@ export function ProjectView() {
         </div>
       ) : null}
       {/* one Tab stop: the cursor row is the active descendant, not a focused child */}
+      {/* outside the tree, which holds only tree items */}
+      {cases.isLoading ? <Skeleton row={density === 'thumbnails' ? 'thumb' : 'row'} /> : null}
       <div
         ref={scrollRef}
         role="tree"
@@ -265,9 +268,9 @@ export function ProjectView() {
         aria-activedescendant={rows[cursor] ? rowDomId(rows[cursor]) : undefined}
         tabIndex={0}
         onKeyDown={onKey}
+        aria-busy={rows.some((r) => r.kind === 'loading') || undefined}
         className="pv-tree"
       >
-        {cases.isLoading ? <div className="empty">{t('common.loading')}</div> : null}
         <div style={{ height: virt.getTotalSize(), position: 'relative' }}>
           {virt.getVirtualItems().map((v) => {
             const r = rows[v.index]
@@ -276,8 +279,25 @@ export function ProjectView() {
             const focused = v.index === cursor
             if (r.kind === 'loading')
               return (
-                <div key={`l-${r.caseId}`} style={style} className="muted pv-loading">
-                  {t('common.loading')}
+                <div key={`l-${r.caseId}`} style={style} className="pv-loading">
+                  <Skeleton count={1} decorative />
+                </div>
+              )
+            if (r.kind === 'error')
+              return (
+                <div
+                  key={`e-${r.caseId}`}
+                  id={rowDomId(r)}
+                  role="treeitem"
+                  aria-level={2}
+                  className="list-row pv-loading"
+                  data-focused={focused}
+                  style={style}
+                  onClick={() => { setCursor(v.index); r.retry() }}
+                >
+                  <span className="text-error"><Icon spec={codicon('error')} /></span>
+                  <span className="item-label">{problemMessage(r.error, t('common.error'))}</span>
+                  <span className="link">{t('problemAction.retry')}</span>
                 </div>
               )
             if (r.kind === 'group') {
