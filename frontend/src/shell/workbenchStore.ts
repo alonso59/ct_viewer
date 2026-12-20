@@ -173,6 +173,12 @@ export function updateActiveParams(panelId: string, patch: Record<string, unknow
 export const refreshUrl = () => useWorkbench.setState((s) => ({ urlToken: s.urlToken + 1 }))
 
 export const toast = (t: Omit<Toast, 'id' | 'count'>) => useWorkbench.getState().toast(t)
+/** Copy to the clipboard and say `done`. Plain-http hosts have no clipboard API and a browser may
+ *  refuse the write: then `manual` (default: the text itself) shows so it can be copied by hand. */
+export function copyText(text: string, done: string, manual = text) {
+  if (navigator.clipboard) void navigator.clipboard.writeText(text).then(() => toast({ message: done, tone: 'ok' }), () => toast({ message: manual }))
+  else toast({ message: manual, sticky: true })
+}
 /** One event, one primary channel: when the active tab shows the object (`shownBy`), its own
  *  inline state says it and no toast repeats it; otherwise a toast. The Activity log keeps its line
  *  either way. */

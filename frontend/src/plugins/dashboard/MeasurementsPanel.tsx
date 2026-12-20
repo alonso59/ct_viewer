@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, FINISHED, keys, useFeatures, useProject, useRuns } from '../../api'
-import { ItemName, featureUnit, fmt1, fmtValue } from '../../lib'
+import { ItemName, Skeleton, featureUnit, fmt1, fmtValue } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
@@ -16,7 +16,8 @@ export function MeasurementsPanel() {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
   const iid = useViewerSync((s) => s.activeItemId)
-  const runs = (useRuns(pid).data ?? []).filter((r) => FINISHED.includes(r.status))
+  const runsQ = useRuns(pid)
+  const runs = (runsQ.data ?? []).filter((r) => FINISHED.includes(r.status))
   const [runId, setRunId] = useState<string | null>(null)
   const run = runs.find((r) => r.run_id === runId) ?? runs[0]
   const rid = run?.run_id ?? null
@@ -44,6 +45,7 @@ export function MeasurementsPanel() {
     .map((f) => ({ ...f, z: f.value === null ? null : zOf(f.feature, f.value) }))
     .sort((a, b) => a.feature.localeCompare(b.feature))
 
+  if (runsQ.isLoading) return <Skeleton row="table" />
   if (!runs.length) return <div className="empty">{t('measurements.noRuns')}</div>
   const nOut = rows.filter((r) => r.z !== null && Math.abs(r.z) >= OUTLIER_Z).length
   return (
@@ -65,7 +67,7 @@ export function MeasurementsPanel() {
         {iid ? <ItemName id={iid} pid={pid} className="muted ml-auto" /> : null}
       </div>
       {!iid ? <div className="empty">{t('measurements.noItem')}</div> : null}
-      {iid && mine.isLoading ? <div className="empty">{t('common.loading')}</div> : null}
+      {iid && mine.isLoading ? <Skeleton row="table" /> : null}
       {iid && mine.error ? <div className="error-card">{t('common.error')}</div> : null}
       {iid && itemRows && rows.length === 0 ? <div className="empty">{t('measurements.none')}</div> : null}
       {rows.length ? (

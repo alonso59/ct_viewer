@@ -8,6 +8,7 @@ import { api, keys, useItem, useLabelCells, useLabelTables, type ItemRecord, typ
 import { openEditor, registry, useWorkbench, toastProblem } from '../../shell'
 import { requireReviewer, useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
+import { PaneSection, Skeleton } from '../../lib'
 import { CellEditor } from '../../lib/CellEditor'
 import { display } from './model'
 import './labeling.css'
@@ -55,24 +56,32 @@ function TableCells({ pid, table, target }: { pid: string; table: LabelTableInfo
   const row = target ? cells.data?.items.find((r) => r.target === target) : undefined
   const cols = (table.columns ?? []).filter((c) => !c.hidden)
   return (
-    <div className="lbl-isection" role="group" aria-label={table.name}>
-      <div className="lbl-card-head">
-        <strong>{table.name}</strong>
-        <span className="badge">{t(`lbl.level.${table.level}`)}</span>
-        <button type="button" className="icon-btn" aria-label={t('lbl.openTable', { name: table.name })} title={t('lbl.openTable', { name: table.name })} onClick={() => openEditor('labeling', { tableId: table.table_id })}>
-          <Icon spec={codicon('table')} />
-        </button>
-      </div>
-      {cells.isLoading ? <span className="muted lbl-small">{t('common.loading')}</span> : !row ? (
-        <span className="muted lbl-small">{t('lbl.notARow')}</span>
-      ) : (
-        cols.map((c) => (
-          <div key={c.column_id} className="lbl-irow">
-            <span className="muted" title={c.description ?? undefined}>{c.name}</span>
-            <Cell pid={pid} tid={table.table_id} target={row.target} col={c} value={row.values?.[c.column_id]} />
+    <div role="group" aria-label={table.name} aria-busy={cells.isLoading || undefined}>
+      <PaneSection
+        collapsible={false}
+        title={table.name}
+        actions={
+          <>
+            <span className="badge">{t(`lbl.level.${table.level}`)}</span>
+            <button type="button" className="icon-btn" aria-label={t('lbl.openTable', { name: table.name })} title={t('lbl.openTable', { name: table.name })} onClick={() => openEditor('labeling', { tableId: table.table_id })}>
+              <Icon spec={codicon('table')} />
+            </button>
+          </>
+        }
+      >
+        {cells.isLoading ? <Skeleton variant="lines" count={cols.length} decorative /> : !row ? (
+          <p className="empty">{t('lbl.notARow')}</p>
+        ) : (
+          <div className="lbl-irows">
+            {cols.map((c) => (
+              <div key={c.column_id} className="lbl-irow">
+                <span className="muted" title={c.description ?? undefined}>{c.name}</span>
+                <Cell pid={pid} tid={table.table_id} target={row.target} col={c} value={row.values?.[c.column_id]} />
+              </div>
+            ))}
           </div>
-        ))
-      )}
+        )}
+      </PaneSection>
     </div>
   )
 }
@@ -82,10 +91,14 @@ export default function InspectorLabels() {
   const pid = useWorkbench((s) => s.pid) ?? ''
   const caseId = useViewerSync((s) => s.activeCaseId)
   const itemId = useViewerSync((s) => s.activeItemId)
-  const item = useItem(pid, itemId).data
-  const tables = useLabelTables(pid).data ?? []
-  if (!caseId) return <div className="muted lbl-small">{t('lbl.inspectorNoCase')}</div>
-  if (!tables.length) return <div className="muted lbl-small">{t('lbl.inspectorNoTables')}</div>
+  const itemQ = useItem(pid, itemId)
+  const item = itemQ.data
+  const tablesQ = useLabelTables(pid)
+  const tables = tablesQ.data ?? []
+  if (!caseId) return <p className="empty">{t('lbl.inspectorNoCase')}</p>
+  // without the item, a scan or item table would say the scan has no row
+  if (tablesQ.isLoading || itemQ.isLoading) return <Skeleton variant="lines" />
+  if (!tables.length) return <p className="empty">{t('lbl.inspectorNoTables')}</p>
   return (
     <div className="lbl-inspector">
       {tables.map((tb) => (

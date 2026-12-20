@@ -29,7 +29,7 @@ export interface Draft {
   source: string | null
   target: Target
   settings: ConvSettings
-  /** Into a project: add series converted by the current readers next to series from other reader versions (DCM-31) */
+  /** Into a project: add series converted by the current readers next to series from other reader versions */
   allowMixedVersions: boolean
   error: unknown
   /** "Convert in batches" in the settings step, with the batch size and the plan previewed for these exact inputs */

@@ -13,6 +13,7 @@ export {
   closeOtherEditors,
   splitActiveEditor,
   toast,
+  copyText,
   toastProblem,
   notify,
   updateActiveParams,

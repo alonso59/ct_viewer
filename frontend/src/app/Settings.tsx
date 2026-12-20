@@ -78,7 +78,7 @@ export function SettingsView() {
           <button type="button" aria-pressed={s.rowDensity === 'compact'} onClick={() => s.set({ rowDensity: 'compact' })}>{t('explorer.compactRows')}</button>
         </div>
       </div>
-      {/* developers only; Help › Open design reference stays for everyone */}
+      {/* developers only; the design reference stays in the command palette */}
       {import.meta.env.DEV ? (
         <div className="field">
           <span className="field-label">{t('settings.prototype')}</span>

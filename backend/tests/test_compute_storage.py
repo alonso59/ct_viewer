@@ -107,7 +107,7 @@ def test_the_browser_cannot_store_flags_or_more_than_two_gpus(
     assert client.put(f"{API}/compute/profiles/Bad_Id", json=PROFILE).status_code == 422
 
 
-def test_the_task_form_offers_only_valid_profiles(tmp_path: Path) -> None:
+def test_the_task_form_offers_only_valid_profiles() -> None:
     schema = {
         "type": "object",
         "required": ["profile"],

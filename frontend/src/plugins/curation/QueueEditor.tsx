@@ -3,21 +3,11 @@ import { useTranslation } from 'react-i18next'
 
 import { api, CURATION_STATUSES, QUEUE_STATUSES, ReviewerCancelled, useCurationExports, useImportV2, useProject, useQueue, useSegmentations, type CurationStatus, type QueueRow, type V2ImportReport } from '../../api'
 import { Dialog, ItemName, PhaseChip, ProblemCard, StatusBadge, fmtAgo, midEllipsis, saveBlob, useRowKeys } from '../../lib'
-import { toast, useWorkbench, toastProblem } from '../../shell'
+import { copyText, toast, useWorkbench, toastProblem } from '../../shell'
 import { Icon, codicon, ct } from '../../theme'
 import { openInContext } from '../../features/explorer'
 import { targetName } from './model'
 import '../../i18n/lazy'
-
-/** Copy to the clipboard; plain-http hosts have no clipboard API, so show the text instead */
-async function copy(text: string, t: (k: string, o?: Record<string, unknown>) => string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast({ message: t('queue.copied'), tone: 'ok' })
-  } catch {
-    toast({ message: t('queue.copyManual', { text }) })
-  }
-}
 
 function PathCell({ path }: { path: string | null }) {
   const { t } = useTranslation()
@@ -35,7 +25,7 @@ function PathCell({ path }: { path: string | null }) {
         title={t('queue.copyPath')}
         onClick={(e) => {
           e.stopPropagation()
-          void copy(path, t)
+          copyText(path, t('queue.copied'), t('queue.copyManual', { text: path }))
         }}
       >
         <Icon spec={codicon('copy')} />

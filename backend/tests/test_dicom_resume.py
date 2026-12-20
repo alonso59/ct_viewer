@@ -132,9 +132,7 @@ def test_resume_preserves_completed_hashes_and_restarts_pending_series(tmp_path:
         assert digest(path) == digest(tmp_path / "other-derived" / "nifti" / path.name)
 
 
-def test_resume_does_not_trust_an_unjournaled_existing_image(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_resume_does_not_trust_an_unjournaled_existing_image(tmp_path: Path) -> None:
     source, output = tmp_path / "source", tmp_path / "derived"
     write_series(source / "series", shape=(3, 3, 3), marker=(1, 1, 2))
     plan = run_conversion(source, output)

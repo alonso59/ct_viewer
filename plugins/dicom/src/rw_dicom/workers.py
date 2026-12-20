@@ -1,4 +1,4 @@
-"""Bounded worker processes that convert one series each at a time (ADR-0042 §7).
+"""Bounded worker processes that convert one series each at a time.
 
 The coordinator keeps the plan and every record; a worker receives one pickled job, runs
 `pipeline.convert_unit` and returns its plain-data result. Workers are direct children (Linux:

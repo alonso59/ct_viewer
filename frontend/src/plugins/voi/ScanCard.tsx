@@ -6,9 +6,7 @@ import { api, type VoiCandidate, type VoiCandidates } from '../../api'
 import { openItem } from '../../features/explorer'
 import { Button, IconButton, ItemName, ProblemCard, fmt1, parseItemId } from '../../lib'
 import { codicon } from '../../theme'
-import { fmtSize, isExcluded, isSwapped, needsReview, shownSide, sideConfidence, sideSource, toggleExclude, toggleSwap, WARNING_CODES, type Values } from './model'
-
-const KNOWN = new Set<string>(WARNING_CODES)
+import { fmtSize, isExcluded, isSwapped, needsReview, shownSide, sideConfidence, sideSource, toggleExclude, toggleSwap, warningText, type Values } from './model'
 
 /** How sure the side is: verified, probable, uncertain or corrected by the reviewer */
 export function SideConfidence({ level }: { level: string }) {
@@ -88,7 +86,7 @@ function Candidate({ pid, itemId, c, values, onChange, labels, full }: { pid: st
             {c.warnings.map((w) => (
               <li key={w} className="voi-warn">
                 <span className="codicon codicon-warning" aria-hidden />
-                {KNOWN.has(w) ? t(`voi.warn.${w}`) : w}
+                {warningText(w, t)}
               </li>
             ))}
           </ul>

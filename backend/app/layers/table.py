@@ -22,6 +22,20 @@ BASE = ("item_id", "case_id", "patient_id", "scan_idx", "scope", "side", "modali
         "phase", "phase_raw", "phase_source", "status", "image")  # fmt: skip
 
 
+def _base(i: Item) -> dict[str, Any]:
+    return {
+        "item_id": i.item_id, "case_id": i.case_id, "patient_id": i.patient_id,
+        "scan_idx": i.scan_idx, "scope": i.scope, "side": i.side, "modality": i.modality,
+        "phase": i.phase.canonical, "phase_raw": i.phase.raw, "phase_source": i.phase.source,
+        "status": i.status, "image": i.image.ref if i.image else None,
+    }  # fmt: skip
+
+
+def row_key(level: str, item_id: str, case_id: str, scan_idx: str) -> str:
+    """The key a value of `level` is stored under: the case id, `case.scan`, else the item id."""
+    return {"case": case_id, "scan": f"{case_id}.{scan_idx}"}.get(level, item_id)
+
+
 def _cell(v: Any) -> Any:
     if v is None or isinstance(v, (str, int, float, bool)):
         return v
@@ -40,18 +54,11 @@ def rows(
     header = [*(b for b in BASE if b not in drop), *extra_keys, *(layer.column for layer in layers)]
     out: list[dict[str, Any]] = []
     for i in items:
-        r: dict[str, Any] = {
-            "item_id": i.item_id, "case_id": i.case_id, "patient_id": i.patient_id,
-            "scan_idx": i.scan_idx, "scope": i.scope, "side": i.side, "modality": i.modality,
-            "phase": i.phase.canonical, "phase_raw": i.phase.raw, "phase_source": i.phase.source,
-            "status": i.status, "image": i.image.ref if i.image else None,
-        }  # fmt: skip
+        r = _base(i)
         for k in extra_keys:
             r[k] = _cell(i.extra.get(k))
         for layer in layers:
-            key = {"case": i.case_id, "scan": f"{i.case_id}.{i.scan_idx}"}.get(
-                layer.level, i.item_id
-            )
+            key = row_key(layer.level, i.item_id, i.case_id, i.scan_idx)
             r[layer.column] = _cell(layer.values.get(key))
         out.append(r)
     return header, out
@@ -76,12 +83,7 @@ def to_jsonl(
     skip = {layer.field for layer in layers} | set(BASE) | set(REF_FIELDS) | drop
     lines: list[str] = []
     for i in items:
-        rec: dict[str, Any] = {
-            "item_id": i.item_id, "case_id": i.case_id, "patient_id": i.patient_id,
-            "scan_idx": i.scan_idx, "scope": i.scope, "side": i.side, "modality": i.modality,
-            "phase": i.phase.canonical, "phase_raw": i.phase.raw, "phase_source": i.phase.source,
-            "status": i.status, "image": i.image.ref if i.image else None,
-        }  # fmt: skip
+        rec = _base(i)
         for k in drop:
             rec.pop(k, None)
         if i.phase.resolved is not None:  # a selection keeps the value it replaced
@@ -94,10 +96,9 @@ def to_jsonl(
             if k not in skip:
                 rec[k] = i.extra[k]
         for layer in layers:
-            key = {"case": i.case_id, "scan": f"{i.case_id}.{i.scan_idx}"}.get(
-                layer.level, i.item_id
+            rec[layer.column] = layer.values.get(
+                row_key(layer.level, i.item_id, i.case_id, i.scan_idx)
             )
-            rec[layer.column] = layer.values.get(key)
         refs = {k: i.extra[k] for k in REF_FIELDS if i.extra.get(k) and k not in drop}
         refs.update({f"annotations:{f}": ref for f, ref in sorted(annotation_refs.items())})
         rec["refs"] = refs

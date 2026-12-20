@@ -275,13 +275,17 @@ def not_socket(folder: str, names: list[str]) -> set[str]:
     return {n for n in names if stat.S_ISSOCK(os.lstat(os.path.join(folder, n)).st_mode)}
 
 
-def write_native_env(state: Path, release: Path, pool: Path) -> None:
-    values = {
+def native_env(release: Path, pool: Path) -> dict[str, str]:
+    return {
         **release_env(release),
         "CONTAINER_MODE": "0",
         "STATIC_ROOT": str(release / "static"),
         "HOST_ALLOCATION_ROOT": str(pool),
     }
+
+
+def write_native_env(state: Path, release: Path, pool: Path) -> None:
+    values = native_env(release, pool)
     (state / "config/native.env").write_text("".join(f"{k}={v}\n" for k, v in values.items()))
 
 
@@ -561,10 +565,7 @@ def run_release(args: argparse.Namespace) -> int:
     env = {
         **os.environ,
         **runtime,
-        **release_env(release),
-        "CONTAINER_MODE": "0",
-        "STATIC_ROOT": str(release / "static"),
-        "HOST_ALLOCATION_ROOT": str(args.allocation.resolve()),
+        **native_env(release, args.allocation.resolve()),
         "HOST": host,
         "PATH": f"{prefix / 'bin'}:/usr/local/bin:/usr/bin:/bin",
     }

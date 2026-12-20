@@ -15,7 +15,7 @@ const stop = (e: SyntheticEvent) => e.stopPropagation()
 
 /** The project's phases in one drop-down: choosing one writes the scan's phase at once; the toast
  *  offers Undo */
-export function PhaseSelect({ pid, scan, className }: { pid: string; scan: Scan; className?: string }) {
+export function PhaseSelect({ pid, scan }: { pid: string; scan: Scan }) {
   const { t } = useTranslation()
   const project = useProject(pid).data
   const append = useAppendPhase(pid)
@@ -45,7 +45,7 @@ export function PhaseSelect({ pid, scan, className }: { pid: string; scan: Scan;
   // a value outside the vocabulary (raw metadata) stays visible as the current choice
   const options = vocabulary.includes(cur.canonical) ? vocabulary : [cur.canonical, ...vocabulary]
   return (
-    <span className={`phase-select ${className ?? ''}`} onClick={stop} onDoubleClick={stop} onKeyDown={stop}>
+    <span className="phase-select" onClick={stop} onDoubleClick={stop} onKeyDown={stop}>
       <select
         className="select input-sm"
         aria-label={t('phaseSel.group', { scan: name })}

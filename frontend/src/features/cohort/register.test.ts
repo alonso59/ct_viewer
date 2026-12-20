@@ -11,6 +11,8 @@ test('Cohort registers its navigator view, editor and open command', () => {
   // The cohort itself reads; the queue action in its cell menu carries the write gate
   expect(view?.writes).toBeUndefined()
   expect(registry.commands.get('view.show.cohort')).toBeDefined()
+  // The navigator scrolls its own group list
+  expect(view?.scroll).toBe('self')
 
   const editor = registry.getEditor('cohort')
   expect(editor).toBeDefined()

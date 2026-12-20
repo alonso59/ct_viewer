@@ -3,6 +3,8 @@ export { Tooltip, IconButton, Button, Dialog, ConfirmInline, Progress, Indetermi
 export { CaseRollupBadge, rollupTitle, StatusBadge, StatusIcon, PhaseChip, ModalityTag, SeverityIcon, RunStatusBadge, runStatusKey } from './badges'
 export { fmtNum, fmt1, fmtInt, fmtDate, fmtAgo, fmtDuration, fmtEtaRange, fmtBytes, fmtValue, fmtColumn, featureUnit, midEllipsis } from './format'
 export { SliceThumb } from './SliceThumb'
+export { PaneSection } from './PaneSection'
+export { Skeleton } from './Skeleton'
 export { ProblemCard, type ActionHandlers } from './ProblemCard'
 export { ErrorBoundary } from './ErrorBoundary'
 export { problemMessage, problemToastText } from './problem'

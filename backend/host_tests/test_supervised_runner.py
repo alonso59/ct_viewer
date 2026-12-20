@@ -114,17 +114,21 @@ esac
             assert service.stop(record), "test-owned service cleanup could not be verified"
 
 
+def run_deployment(deployment: dict[str, Any], timeout: float) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        deployment["argv"],
+        env=deployment["env"],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
 def test_configured_gpu_task_runs_in_a_bounded_service_without_real_gpu_work(
     deployment: dict[str, Any],
 ) -> None:
-    result = subprocess.run(
-        deployment["argv"],
-        env=deployment["env"],
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    result = run_deployment(deployment, 30)
     assert result.returncode == 0, result.stderr
     assert (deployment["output"] / "launched").exists(), result.stdout + result.stderr
     assert not deployment["marker"].exists()
@@ -132,58 +136,35 @@ def test_configured_gpu_task_runs_in_a_bounded_service_without_real_gpu_work(
     assert not (deployment["root"] / "host-state/lease.json").exists()
 
 
-def test_manager_ipc_survives_deep_project_paths(deployment: dict[str, Any]) -> None:
-    manifest_path = deployment["manifest"]
-    manifest = json.loads(manifest_path.read_text())
-    manifest["runtime"]["command"] = [
-        "{python}",
-        "-c",
-        (
+@pytest.mark.parametrize(
+    ("script", "marker"),
+    [
+        pytest.param(
             "import multiprocessing,sys; from pathlib import Path; "
             "manager=multiprocessing.Manager(); data=manager.dict(); data['ok']=True; "
-            "assert data['ok']; manager.shutdown(); Path(sys.argv[1]).touch()"
+            "assert data['ok']; manager.shutdown(); Path(sys.argv[1]).touch()",
+            "ipc-ok",
+            id="manager-ipc-deep-paths",
         ),
-        str(deployment["output"] / "ipc-ok"),
-    ]
-    manifest_path.write_text(json.dumps(manifest))
-    result = subprocess.run(
-        deployment["argv"],
-        env=deployment["env"],
-        capture_output=True,
-        text=True,
-        timeout=25,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert (deployment["output"] / "ipc-ok").exists(), (deployment["job"] / "task.log").read_text()
-
-
-def test_native_image_workers_use_one_itk_thread(deployment: dict[str, Any]) -> None:
-    manifest_path = deployment["manifest"]
-    manifest = json.loads(manifest_path.read_text())
-    manifest["runtime"]["command"] = [
-        "{python}",
-        "-c",
-        (
+        pytest.param(
             "import SimpleITK as itk,sys; from pathlib import Path; "
             "assert itk.ProcessObject.GetGlobalDefaultNumberOfThreads()==1; "
-            "Path(sys.argv[1]).touch()"
+            "Path(sys.argv[1]).touch()",
+            "thread-ok",
+            id="itk-one-thread",
         ),
-        str(deployment["output"] / "thread-ok"),
-    ]
+    ],
+)
+def test_inline_task_script_runs_in_the_service(
+    deployment: dict[str, Any], script: str, marker: str
+) -> None:
+    manifest_path = deployment["manifest"]
+    manifest = json.loads(manifest_path.read_text())
+    manifest["runtime"]["command"] = ["{python}", "-c", script, str(deployment["output"] / marker)]
     manifest_path.write_text(json.dumps(manifest))
-    result = subprocess.run(
-        deployment["argv"],
-        env=deployment["env"],
-        capture_output=True,
-        text=True,
-        timeout=25,
-        check=False,
-    )
+    result = run_deployment(deployment, 25)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert (deployment["output"] / "thread-ok").exists(), (
-        deployment["job"] / "task.log"
-    ).read_text()
+    assert (deployment["output"] / marker).exists(), (deployment["job"] / "task.log").read_text()
 
 
 def native_command(deployment: dict[str, Any], script: str, arguments: list[str]) -> None:
@@ -238,14 +219,7 @@ def test_official_command_gets_own_proc_metadata_and_inherited_source_protection
         "output.touch()\n"
     )
     native_command(deployment, script, [str(source), str(deployment["output"] / "native-ok")])
-    result = subprocess.run(
-        deployment["argv"],
-        env=deployment["env"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    result = run_deployment(deployment, 30)
     assert result.returncode == 0, result.stdout + result.stderr
     assert (deployment["output"] / "native-ok").exists(), (job / "task.log").read_text()
     assert source.read_bytes() == b"synthetic"

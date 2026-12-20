@@ -8,6 +8,10 @@ const VariablesView = lazyWithStrings(async () => ({ default: (await import('./V
 const VariablesActions = lazyWithStrings(async () => ({ default: (await import('./VariablesView')).VariablesActions }))
 
 export function registerVariables() {
+  // Opening a project shows its own filter and sections
+  useWorkbench.subscribe((s, prev) => {
+    if (s.pid && s.pid !== prev.pid) useVariablesUi.getState().openProject(s.pid)
+  })
   registry.view({
     id: 'variables', group: 'data',
     writes: true,
@@ -15,6 +19,7 @@ export function registerVariables() {
     icon: codicon('symbol-variable'),
     order: 85,
     component: VariablesView,
+    scroll: 'self',
     actions: VariablesActions,
   })
   const hasProject = () => useWorkbench.getState().pid !== null

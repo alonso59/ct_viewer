@@ -14,28 +14,17 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
 from app.core.errors import JobConflict
 from app.main import create_app
 from app.tasks import source_operations
 from app.tasks.source_inventory import SourceInventory
+from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of
 from tests.test_source_operations_api import API, wait_operation
 from tools.dicom_fixtures import write_series
 
 PLANS = "/api/v1/source-batches"
 SHAPE: dict[str, Any] = {}
-
-
-def make_settings(tmp_path: Path) -> Settings:
-    (tmp_path / "derived").mkdir(exist_ok=True)
-    return Settings(
-        workspace_root=tmp_path / "workspace",
-        allowed_data_roots=str(tmp_path / "source"),
-        allowed_derived_roots=str(tmp_path / "derived"),
-        dicom_memory_mb=1024,
-        _env_file=None,
-    )  # type: ignore[call-arg]
 
 
 def patients(source: Path, names: list[str]) -> None:
@@ -45,7 +34,11 @@ def patients(source: Path, names: list[str]) -> None:
 
 @contextmanager
 def app_client(tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(make_settings(tmp_path), inline_jobs=True)) as client:
+    (tmp_path / "derived").mkdir(exist_ok=True)
+    settings = make_settings(
+        tmp_path, [tmp_path / "source"], tmp_path / "derived", dicom_memory_mb=1024
+    )
+    with TestClient(create_app(settings, inline_jobs=True)) as client:
         yield client
 
 

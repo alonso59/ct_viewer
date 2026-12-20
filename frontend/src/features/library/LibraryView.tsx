@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { usePlugins, type PluginInfo } from '../../api'
-import { Button, ProblemCard } from '../../lib'
+import { Button, ProblemCard, Skeleton } from '../../lib'
 import { openerOf } from '../../plugins/host'
 import { openEditor, useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
@@ -22,14 +22,14 @@ export function PluginCard({ info }: { info: PluginInfo }) {
   const open = info.status === 'pending' ? null : openerOf(m.id)
   const adds = POINTS.filter((k) => (m.contributes?.[k] ?? []).length > 0).map((k) => t(`library.point.${k}`, { count: (m.contributes?.[k] ?? []).length }))
   return (
-    <li className="plugin-card" data-plugin={m.id} data-status={info.status}>
+    <li className="card plugin-card" data-plugin={m.id} data-status={info.status}>
       <div className="plugin-card-head">
         <Icon spec={codicon(m.icon)} size={20} />
         <strong>{m.title}</strong>
         <span className="muted num">{m.version}</span>
         <span className="badge" data-tone={TONE[info.status]}>{t(`library.status.${info.status}`)}</span>
       </div>
-      <p className="plugin-card-desc">{m.description}</p>
+      <p>{m.description}</p>
       {/* what it registers and the server's reason (names of settings) are for administrators */}
       {adds.length || info.reason ? (
         <details className="plugin-card-details">
@@ -55,9 +55,9 @@ export default function LibraryView() {
   const pid = useWorkbench((s) => s.pid)
   const { data, error, isLoading, refetch } = usePlugins(pid)
   return (
-    <div className="library-view">
+    <div className="pane-content library-view">
       {error ? <ProblemCard error={error} onRetry={() => void refetch()} /> : null}
-      {isLoading ? <p className="muted">{t('common.loading')}</p> : null}
+      {isLoading ? <Skeleton variant="block" /> : null}
       <ul className="plugin-list">{(data?.plugins ?? []).map((p) => <PluginCard key={p.manifest.id} info={p} />)}</ul>
       {data?.invalid.length ? <p className="muted">{t('library.invalid', { count: data.invalid.length })}</p> : null}
     </div>

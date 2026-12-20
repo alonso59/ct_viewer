@@ -11,8 +11,9 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from tests.conftest import poll
 from tests.test_api_ingest import ctx_of, do_import, wait
-from tests.test_runner import API, ITEMS, REPO, poll
+from tests.test_runner import API, ITEMS, REPO
 from tools.make_fixtures import DATASET
 
 

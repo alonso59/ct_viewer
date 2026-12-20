@@ -17,6 +17,7 @@ from app.config import Settings
 from app.main import create_app
 from app.tasks import source_open_session, source_operations
 from app.tasks.source_inventory import SourceInventory
+from tests.conftest import make_settings
 from tools.dicom_fixtures import write_series
 
 API = "/api/v1/source-operations"
@@ -38,9 +39,7 @@ def test_background_open_prepares_a_durable_complete_session_without_conversion(
     before = {
         p: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.rglob("*") if p.is_file()
     }
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         response = client.post(
             API,
@@ -153,9 +152,7 @@ def test_restored_open_refuses_changed_prepared_inputs(tmp_path: Path, change: s
             (source / "array.npy.json").write_text(
                 json.dumps({"axis_order": "xyz", "reference_ref": "image.nii.gz"})
             )
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         created = client.post(
             API,
@@ -223,9 +220,7 @@ def test_background_plan_without_dicom_preserves_the_refusal_and_next_actions(
     source = tmp_path / "nifti"
     source.mkdir()
     nib.save(nib.Nifti1Image(np.zeros((3, 3, 3)), np.eye(4)), source / "image.nii.gz")
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         response = client.post(
             API,
@@ -260,9 +255,7 @@ def test_api_schema_imports_before_builtin_plugin_path_setup() -> None:
 def test_prepare_plan_intent_chains_discovery_to_estimate_without_a_browser(tmp_path: Path) -> None:
     source = tmp_path / "source"
     write_series(source)
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         response = client.post(
             API,
@@ -289,9 +282,7 @@ def test_folder_scope_belongs_to_conversion_operations_and_keeps_old_request_has
 
     source = tmp_path / "source"
     write_series(source / "a", shape=(3, 3, 3), marker=(1, 1, 2))
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         opened = client.post(
             API,
@@ -534,9 +525,7 @@ def scanned(settings: Settings, operation: str, attempt: int) -> bool:
 def test_chained_and_resumed_dry_runs_plan_from_the_fresh_inventory(tmp_path: Path) -> None:
     source = tmp_path / "source"
     write_series(source)
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         started = client.post(
             API, json={"path": str(source), "prepare_plan": True, "idempotency_key": "reuse-123"}

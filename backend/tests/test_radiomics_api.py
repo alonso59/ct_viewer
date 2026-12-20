@@ -5,14 +5,12 @@ API-43..47 for `radiomics.pyradiomics` (RAD-13, AUD-A4-09), which attach the RAD
 
 from __future__ import annotations
 
-import builtins
 import io
 import json
 import os
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,6 +24,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from app.core.ids import new_ulid
+from tests.conftest import forbid_source_writes, poll
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_contract import assert_problem
 
@@ -280,30 +279,14 @@ def test_estimate(client: TestClient, proj: str) -> None:
     assert r.json()["errors"][0]["loc"] == ["body", "selection", "item_ids", 0]
 
 
-def _write_guard(root: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Fail any write-mode open under the data root (BE-03, R1)."""
-    bad: list[str] = []
-    real = builtins.open
-    root_s = str(root.resolve())
-
-    def guarded(file: Any, mode: str = "r", *a: Any, **k: Any) -> Any:
-        writing = isinstance(file, str | os.PathLike) and any(ch in mode for ch in "wax+")
-        if writing and os.path.realpath(os.fspath(file)).startswith(root_s):
-            bad.append(os.fspath(file))
-        return real(file, mode, *a, **k)
-
-    monkeypatch.setattr(builtins, "open", guarded)
-    monkeypatch.setattr(io, "open", guarded)
-    return bad
-
-
 def test_run_end_to_end_outputs(
     client: TestClient, proj: str, data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     url = runs_url(proj)
     r = post_run(client, proj, {"selection": sel()}, headers=None)
     assert_problem(r, "reviewer-required")
-    bad = _write_guard(data_root, monkeypatch)
+    bad: list[str] = []
+    forbid_source_writes(monkeypatch, data_root, bad)
     run = start(client, proj, {"name": "baseline", "selection": sel()})
     assert bad == []
     rid = run["run_id"]
@@ -434,10 +417,7 @@ def test_a_run_with_a_compute_profile_is_one_queue_job_with_the_same_features(
     run = start(client, proj, body, finish=False)
     assert run["compute_profile"] == "cpu" and run["status"] == "queued"
     job = ctx_of(client).settings.workspace_root / "queue" / run["job_id"]
-    deadline = time.monotonic() + 20
-    while not (job / "job.json").is_file():
-        assert time.monotonic() < deadline, "the job was never published"
-        time.sleep(0.05)
+    poll((job / "job.json").is_file, 20)
     spec = json.loads((job / "job.json").read_text())
     assert spec["settings"] == {"compute_profile": "cpu"} and spec["run_id"] == run["run_id"]
     # The compute node stages output under its queue job; the API publishes it after cleanup.
@@ -484,10 +464,7 @@ def test_label_missing_at_extraction_is_skipped_without_failing_the_run(
     def finish(run: dict[str, Any]) -> dict[str, Any]:
         if scheduled:
             job = ctx_of(client).settings.workspace_root / "queue" / run["job_id"]
-            deadline = time.monotonic() + 20
-            while not (job / "job.json").is_file():
-                assert time.monotonic() < deadline, "the job was never published"
-                time.sleep(0.05)
+            poll((job / "job.json").is_file, 20)
             monkeypatch.setenv("RW_CPU_WORKERS", "2")
             assert worker.run(str(job)) == 0
             (job / "exit.json").write_text(json.dumps({"code": 0}))
@@ -549,10 +526,7 @@ def test_cancelled_compute_profile_is_retained_on_resume(
     resumed = client.post(f"{url}/resume")
     assert resumed.status_code == 202, resumed.text
     job = ctx_of(client).settings.workspace_root / "queue" / resumed.json()["job_id"]
-    deadline = time.monotonic() + 20
-    while not (job / "job.json").is_file():
-        assert time.monotonic() < deadline, "the resumed job was never published"
-        time.sleep(0.05)
+    poll((job / "job.json").is_file, 20)
     spec = json.loads((job / "job.json").read_text())
     assert spec["settings"] == {"compute_profile": "cpu"}
     monkeypatch.setenv("RW_CPU_WORKERS", "2")

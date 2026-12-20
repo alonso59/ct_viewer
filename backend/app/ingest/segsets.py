@@ -8,7 +8,7 @@ from typing import Any
 
 from app.core.fsio import append_jsonl, iter_jsonl
 from app.ingest.models import Item, VolumeRef
-from app.projects.models import ProjectConfig
+from app.projects.models import IMPORTED_SEG, ProjectConfig
 
 MASKS = "masks.jsonl"
 IMPORTS = Path("segmentations") / "imports"
@@ -55,5 +55,5 @@ def apply_registered_masks(items: Sequence[Item], project_dir: Path, cfg: Projec
                 fp=row.get("fp"),
                 labels=row.get("labels") if fmt == "nifti_dir" else None,
             )
-            if seg.seg_id == "imported":
+            if seg.seg_id == IMPORTED_SEG:
                 item.labels_present = list(row.get("labels_present", []))

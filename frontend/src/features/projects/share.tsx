@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router'
 import i18n from '../../i18n'
 import { api, keys, queryClient, useArchiveProject, useProject, useProjects, type Project } from '../../api'
 import { Dialog, ProblemCard, fmtAgo } from '../../lib'
-import { registry, toast, useWorkbench, toastProblem } from '../../shell'
+import { registry, copyText, toast, useWorkbench, toastProblem } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { useProjectDialogs } from './store'
 
@@ -17,13 +17,7 @@ export function deepLink(base: string, loc: Pick<Location, 'pathname' | 'search'
   return base.replace(/\/$/, '') + loc.pathname.replace(/^\/p\/[^/]+/, '') + loc.search
 }
 
-/** Clipboard API needs a secure context; plain-http remote hosts fall back to the toast text */
-export function copyAndTell(url: string, done: string) {
-  const ok = () => toast({ message: i18n.t(done, { url }), tone: 'ok' })
-  const manual = () => toast({ message: i18n.t('shell.shareLinkManual', { url }), tone: 'info' })
-  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, manual)
-  else manual()
-}
+export const copyAndTell = (url: string, done: string) => copyText(url, i18n.t(done, { url }), i18n.t('shell.shareLinkManual', { url }))
 
 const cached = (pid: string) => queryClient.getQueryData<Project>(keys.project(pid))
 

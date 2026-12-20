@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // CUR-14: the curation panel shows previous and current comments from every reviewer of the case.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 
 import '../../i18n'
 import '../../i18n/lazy'
@@ -10,6 +10,7 @@ import { DEMO_PID } from '../../api/mock/server'
 import { useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 import { CurationForm } from './CurationForm'
+import { useDraft } from './decision'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -57,4 +58,18 @@ test('D9 (CUR-19): a decision made on earlier content carries a badge and still 
   const list = await screen.findByRole('list', { name: 'Current decisions' })
   expect(await within(list).findByText('Earlier content')).toBeVisible()
   expect(within(list).getAllByText('Earlier content')).toHaveLength(1)
+  expect(screen.getByRole('heading', { name: 'Current decisions' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Reviewer comments/ })).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('the priority is one choice of a radio group', async () => {
+  useWorkbench.setState({ pid: DEMO_PID })
+  useViewerSync.setState({ activeCaseId: 'case_00001', activeItemId: null })
+  render(<QueryClientProvider client={new QueryClient()}><CurationForm /></QueryClientProvider>)
+  const priority = await screen.findByRole('radiogroup', { name: 'Priority' })
+  expect(within(priority).getByRole('radio', { name: 'Medium' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(within(priority).getByRole('radio', { name: 'High' }))
+  expect(useDraft.getState().priority).toBe('high')
+  expect(within(priority).getByRole('radio', { name: 'High' })).toHaveAttribute('aria-checked', 'true')
+  act(() => useDraft.getState().set({ priority: 'medium' }))
 })

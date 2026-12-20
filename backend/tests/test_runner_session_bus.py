@@ -11,10 +11,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from plugins.runner import service
+from plugins.runner import probe, service
 
 from tests.test_runner_host_probe import CHECKS
-from tools import runner_host_probe as probe
 
 
 def test_session_sockets_include_the_configured_bus_address(

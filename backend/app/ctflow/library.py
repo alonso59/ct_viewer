@@ -1,4 +1,4 @@
-"""The CTFlow script library (CTF-17): saved scripts and procedures, the only files `source`
+"""The CTFlow script library: saved scripts and procedures, the only files `source`
 reads and the only ones a script run starts from by name.
 
 Lookup order: the project (`{project}/plugins/ctflow/scripts/`), the workspace

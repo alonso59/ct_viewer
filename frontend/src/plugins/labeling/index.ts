@@ -2,7 +2,7 @@ import i18n from '../../i18n'
 import { keys, queryClient, type LabelTableInfo } from '../../api'
 import { lazyWithStrings } from '../../lib'
 import { useWorkbench } from '../../shell'
-import { codicon } from '../../theme'
+import { codicon, ct } from '../../theme'
 import { revealView, type FrontendPlugin } from '../host'
 import { useNewTable } from './store'
 import type { TableParams } from './TableEditor'
@@ -21,7 +21,7 @@ export const plugin: FrontendPlugin = {
   activate: ({ registry }) => {
     registry.view({ id: 'labeling', group: 'data', title: 'view.labeling', icon: codicon('table'), order: 35, component: View })
     // fill the case's / scan's cells next to the images
-    registry.inspector({ id: 'labeling.cells', title: 'inspector.labels', order: 15, component: Section, editors: ['case'] })
+    registry.inspector({ id: 'labeling.cells', title: 'inspector.labels', icon: ct('labels'), order: 15, component: Section, editors: ['case'] })
     registry.editor<TableParams>({
       type: 'labeling',
       component: Editor,

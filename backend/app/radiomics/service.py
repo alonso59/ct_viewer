@@ -46,12 +46,13 @@ from app.jobs import provenance
 from app.jobs.manager import JobManager
 from app.jobs.runs import RunStore
 from app.jobs.types import JobInfo, JobSpec, WorkUnit
-from app.projects.models import SegmentationSet
+from app.projects.models import IMPORTED_SEG, SegmentationSet
 from app.projects.service import Workspace
 from app.radiomics import causes, ibsi, worker
 from app.radiomics import settings as st
 from app.radiomics.engine import RadiomicsEngine, get_engine
 from app.radiomics.models import (
+    MSG_NOTHING,
     RESUMABLE_RUN,
     TERMINAL_RUN,
     Cell,
@@ -94,7 +95,6 @@ FEATURES = "features.parquet"
 DIAGNOSTICS = "diagnostics.parquet"
 FINISHED: Final = frozenset({"completed", "completed_with_errors"})
 SAMPLE_ITEMS: Final = 3
-MSG_NOTHING: Final = "Nothing to extract"
 HASH_RE = re.compile(r"^(?:sha256:)?([0-9a-f]{64})$")
 ID_COLS: Final = (
     "run_id",
@@ -149,7 +149,7 @@ def _not_ready(it: Item, seg_id: str) -> str | None:
     if r is None:
         return None
     if r.code == "no_mask":
-        return "missing_seg" if seg_id == "imported" else "no_mask"
+        return "missing_seg" if seg_id == IMPORTED_SEG else "no_mask"
     return r.params["qc"] if r.code == "blocked" else r.code
 
 
@@ -535,10 +535,10 @@ class RadiomicsService:
                 if mask_label in seg.removed_labels:
                     skips.append(_row(it.item_id, lab, "skipped", "label_not_in_set"))
                     continue
-                if seg_id != "imported" and inverse and lab not in inverse:
+                if seg_id != IMPORTED_SEG and inverse and lab not in inverse:
                     skips.append(_row(it.item_id, lab, "skipped", "label_not_in_set"))
                     continue
-                present = it.labels_present if seg_id == "imported" else []
+                present = it.labels_present if seg_id == IMPORTED_SEG else []
                 if present and lab not in present:
                     skips.append(_row(it.item_id, lab, "skipped", "label_absent"))
                     continue

@@ -174,7 +174,7 @@ export function WorkspaceHome() {
         </header>
         <main className="home-cols">
           <section>
-            {/* UI-17's entry levels: files without a project, then projects */}
+            {/* Entry levels: files without a project, then projects */}
             <h2>{t('home.viewFiles')}</h2>
             <div className="home-actions">
               <button type="button" className="home-action" onClick={() => useOpenDialog.getState().show()}>

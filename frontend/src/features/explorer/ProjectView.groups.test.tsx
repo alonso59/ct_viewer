@@ -3,11 +3,12 @@
 // series rows, which fold with the mouse and ←/→; a phase filter hides a group with no match.
 import * as RTooltip from '@radix-ui/react-tooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useMemo } from 'react'
 
 import '../../i18n'
-import { api, type ItemRecord } from '../../api'
+import { api, keys, type CaseDetail, type CaseSummary, type ItemRecord } from '../../api'
+import { useSettings } from '../../state'
 import { DEMO_PID } from '../../api/mock/server'
 import { useWorkbench } from '../../shell'
 import { ProjectView } from './ProjectView'
@@ -58,6 +59,87 @@ async function mountMr(withVois = false) {
     </QueryClientProvider>,
   )
 }
+
+test('a first load shows case-row placeholders, an opening case a one-row placeholder; a refetch keeps the rows', async () => {
+  const real = await api.getCase(DEMO_PID, 'case_00001')
+  let listed: (c: CaseSummary[]) => void = () => {}
+  let opened: (c: CaseDetail) => void = () => {}
+  const list = vi.spyOn(api, 'listCases').mockImplementation(() => new Promise((r) => { listed = r }))
+  vi.spyOn(api, 'getCase').mockImplementation(() => new Promise((r) => { opened = r }))
+  useWorkbench.setState({ pid: DEMO_PID })
+  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {}, order: [] })
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={qc}>
+      <RTooltip.Provider>
+        <ProjectView />
+      </RTooltip.Provider>
+    </QueryClientProvider>,
+  )
+  const loading = () => screen.queryAllByRole('status', { name: 'Loading…' })
+  expect(loading().map((s) => s.dataset.row)).toEqual([useSettings.getState().rowDensity === 'thumbnails' ? 'thumb' : 'row'])
+  // a tree holds only tree items: the status sits outside it
+  expect(within(screen.getByRole('tree')).queryByRole('status')).toBeNull()
+  // no count while the cases load
+  expect(screen.queryByText(/^\d+ cases?$/)).not.toBeInTheDocument()
+
+  act(() => listed([real.summary]))
+  expect(await screen.findByText('1 case')).toBeInTheDocument()
+  expect(screen.getAllByRole('treeitem')).toHaveLength(1)
+  // the opening case's placeholder row is silent; the tree is busy instead
+  expect(loading()).toHaveLength(0)
+  expect(screen.getByRole('tree')).toHaveAttribute('aria-busy', 'true')
+
+  act(() => opened(real))
+  await waitFor(() => expect(screen.getByRole('tree')).not.toHaveAttribute('aria-busy'))
+  const rows = screen.getAllByRole('treeitem').length
+  expect(rows).toBeGreaterThan(1)
+
+  act(() => void qc.invalidateQueries({ queryKey: keys.cases(DEMO_PID, {}) }))
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(screen.getAllByRole('treeitem')).toHaveLength(rows)
+  expect(loading()).toHaveLength(0)
+})
+
+test('switching project is a first load: the previous project\'s cases never stand in', async () => {
+  const real = await api.getCase(DEMO_PID, 'case_00001')
+  vi.spyOn(api, 'listCases').mockImplementation((pid) => (pid === DEMO_PID ? Promise.resolve([real.summary]) : new Promise(() => {})))
+  useWorkbench.setState({ pid: DEMO_PID })
+  useExplorer.setState({ filter: {}, expanded: {}, collapsed: {}, order: [] })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RTooltip.Provider>
+        <ProjectView />
+      </RTooltip.Provider>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('1 case')).toBeInTheDocument()
+  act(() => useWorkbench.setState({ pid: 'other_project' }))
+  expect(screen.queryAllByRole('treeitem')).toHaveLength(0)
+  expect(screen.queryByText('1 case')).toBeNull()
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument()
+})
+
+test('an expanded case that fails to load shows an error row that retries, not an endless placeholder', async () => {
+  const real = await api.getCase(DEMO_PID, 'case_00001')
+  vi.spyOn(api, 'listCases').mockResolvedValue([real.summary])
+  const get = vi.spyOn(api, 'getCase').mockRejectedValueOnce(new Error('gone')).mockResolvedValue(real)
+  useWorkbench.setState({ pid: DEMO_PID })
+  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {}, order: [] })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RTooltip.Provider>
+        <ProjectView />
+      </RTooltip.Provider>
+    </QueryClientProvider>,
+  )
+  const failed = await screen.findByRole('treeitem', { name: /Something went wrong/ })
+  expect(screen.getByRole('tree')).not.toHaveAttribute('aria-busy')
+  fireEvent.click(failed)
+  await waitFor(() => expect(screen.getAllByRole('treeitem').length).toBeGreaterThan(2))
+  expect(screen.queryByRole('treeitem', { name: /Something went wrong/ })).toBeNull()
+  expect(get).toHaveBeenCalledTimes(2)
+})
 
 test('exam, series and part rows, in reading order; UIDs only in the tooltip', async () => {
   await mountMr()

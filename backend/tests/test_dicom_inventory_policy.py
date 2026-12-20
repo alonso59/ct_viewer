@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 from app.tasks.source_retention import prune_inventories
+from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of
 from tests.test_source_operations_api import wait_operation
 from tests.test_sources import ct, nii
@@ -73,9 +74,7 @@ def test_retention_protects_open_sessions_import_drafts_and_interrupted_work(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     root = settings.workspace_root / "plugins/dicom/operations"
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         finished = start(client, source, "retention-finished")
@@ -115,9 +114,7 @@ def test_corrupt_history_does_not_prevent_startup_or_other_operations(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         original = start(client, source, "damaged-history")
     record = (

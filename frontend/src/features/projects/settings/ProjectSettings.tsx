@@ -25,7 +25,7 @@ import {
   type ProjectPatch,
 } from '../../../api'
 import { Button, ConfirmInline, NumberInput, ProblemCard, fmtBytes, fmtDate } from '../../../lib'
-import { type EditorProps, openEditor, runCommand, toast, toastProblem, useWorkbench } from '../../../shell'
+import { type EditorProps, openEditor, runCommand, copyText, toast, toastProblem, useWorkbench } from '../../../shell'
 import { useLayout } from '../../../state'
 import { Icon, autoLabelColor, codicon } from '../../../theme'
 import { useImportWizard } from '../../import'
@@ -104,20 +104,13 @@ function SaveBar({ pid, dirty, patch, etag, onSaved, onDiscard }: { pid: string;
   )
 }
 
-function Field({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="field">
       <span className="field-label">{label}</span>
       {children}
-      {help ? <span className="muted psettings-help">{help}</span> : null}
     </label>
   )
-}
-
-function copy(text: string, done: string) {
-  const ok = () => toast({ message: done, tone: 'ok' })
-  if (navigator.clipboard) void navigator.clipboard.writeText(text).then(ok, () => toast({ message: text }))
-  else toast({ message: text })
 }
 
 function General({ pid, project }: { pid: string; project: Project }) {
@@ -156,7 +149,7 @@ function General({ pid, project }: { pid: string; project: Project }) {
         <span className="field-label">{t('psettings.fullLink')}</span>
         <div className="psettings-row">
           <code className="mono psettings-url">{project.share_url}</code>
-          <button type="button" className="btn btn-sm" onClick={() => copy(project.share_url, t('shell.shareLinkCopied'))}>{t('psettings.copy')}</button>
+          <button type="button" className="btn btn-sm" onClick={() => copyText(project.share_url, t('shell.shareLinkCopied'))}>{t('psettings.copy')}</button>
         </div>
         <span className="muted psettings-help">{t('psettings.fullLinkHelp')}</span>
       </div>
@@ -165,7 +158,7 @@ function General({ pid, project }: { pid: string; project: Project }) {
         {project.view_url ? (
           <div className="psettings-row">
             <code className="mono psettings-url">{project.view_url}</code>
-            <button type="button" className="btn btn-sm" onClick={() => copy(project.view_url ?? '', t('shell.shareLinkCopied'))}>{t('psettings.copy')}</button>
+            <button type="button" className="btn btn-sm" onClick={() => copyText(project.view_url ?? '', t('shell.shareLinkCopied'))}>{t('psettings.copy')}</button>
             <ConfirmInline question={t('psettings.rotateConfirm')} confirm={t('psettings.rotate')} keep={t('common.cancel')}
               onConfirm={() => view.create.mutate(undefined, { onSuccess: () => toast({ message: t('psettings.rotated'), tone: 'ok' }), onError: (e) => toastProblem(e) })}
               trigger={(ask) => <button type="button" className="btn btn-sm" onClick={ask}>{t('psettings.rotate')}</button>} />
@@ -459,7 +452,7 @@ function Plugins({ pid, project }: { pid: string; project: Project }) {
             <span className="muted num">{p.manifest.version}</span>
             <span className="badge">{t(`library.status.${p.status}`)}</span>
             {project.disabled_plugins.includes(p.manifest.id) ? <span className="badge" data-tone="warn">{t('psettings.switchedOff')}</span> : null}
-            {/* the switch and the plugin's settings are on its details tab (ADR-0071) */}
+            {/* the switch and the plugin's settings are on its details tab */}
             <button type="button" className="btn btn-sm ml-auto" onClick={() => openEditor('extension', { pluginId: p.manifest.id })} aria-label={t('library.detailsNamed', { name: p.manifest.title })}>
               {t('common.details')}
             </button>

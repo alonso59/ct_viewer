@@ -57,7 +57,7 @@ class SourceOperationControl(BaseModel):
 
 
 class SourceImportCommit(SourceOperationControl):
-    allow_incomplete: bool | None = None  # import a converter dataset that is not complete (DCM-34)
+    allow_incomplete: bool | None = None  # import a converter dataset that is not complete
 
 
 class SourceOperationEstimate(SourceOperationControl):
@@ -69,7 +69,7 @@ class SourceOperationEstimate(SourceOperationControl):
 class SourceOperationConvert(SourceOperationControl):
     inventory_generation: str = Field(min_length=1)
     # project datasets: add series converted by the current readers next to committed series
-    # from other reader versions (DCM-31)
+    # from other reader versions
     allow_mixed_versions: bool | None = None
     plan_attempt: int = Field(ge=1)
     name: str | None = Field(default=None, max_length=200)

@@ -1,5 +1,5 @@
 // The CTFlow console's pure parts: what a result prints and what Tab completes. The server owns
-// every command (CTF-01); nothing here interprets a line.
+// every command; nothing here interprets a line.
 import type { ConsoleCommand, ConsoleResult, WorkRef } from '../../api'
 import type { LogKind } from '../../api/surface'
 
@@ -32,7 +32,7 @@ export function resultLines(result: ConsoleResult): TranscriptLine[] {
   return out
 }
 
-/** The API-71 log of a work reference: a project task run reads as `project-run` */
+/** The log of a work reference: a project task run reads as `project-run` */
 export function logOf(work: WorkRef): { kind: LogKind; ref: string; project?: string } {
   if (work.kind === 'task-run') return { kind: 'project-run', ref: work.id, project: work.project_id ?? undefined }
   return { kind: work.kind, ref: work.id }

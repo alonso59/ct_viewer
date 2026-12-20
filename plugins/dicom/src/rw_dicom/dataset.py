@@ -1,4 +1,4 @@
-"""Dataset artifacts written identically by ct_viewer workspace runs and `rw-dicom` (DCM-14/28/34).
+"""Dataset artifacts written identically by ct_viewer workspace runs and `rw-dicom`.
 
 A dataset folder holds `metadata.jsonl` (paths relative to the folder), `nifti/`, `sidecars/`,
 `diagnostics.jsonl`, `summary.json`, `annotations.jsonl` and one manifest: `dataset.json` once

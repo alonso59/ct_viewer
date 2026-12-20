@@ -29,11 +29,11 @@ from app.core.errors import (
 from app.core.paths import PathGuard, is_within, realpath
 from app.imaging import npy_convert
 from app.imaging.fingerprint import quick_fingerprint
+from app.imaging.npy_convert import AxisOrder
 from app.jobs.manager import JobManager
 from app.sources import dicom_stage, formats, sample
 from app.sources import open as om
 
-AxisOrder = Literal["xyz", "zyx"]
 # (root, files, dst, expected fingerprint) → error text or None
 ConvertDicom = Callable[[str, list[str], Path, str | None], Awaitable[str | None]]
 RETRY = ["choose_another_path", "home"]
@@ -61,12 +61,11 @@ _converting: dict[str, asyncio.Future[str | None]] = {}
 
 
 async def convert_once(
-    jobs: JobManager,
     root: str,
     files: list[str],
     dst: Path,
     *,
-    convert: ConvertDicom | None = None,
+    convert: ConvertDicom,
     expected_fingerprint: str | None = None,
 ) -> str | None:
     key = str(dst)
@@ -76,10 +75,7 @@ async def convert_once(
     fut: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
     _converting[key] = fut
     try:
-        if convert is None:
-            err: str | None = await jobs.run_in_worker(dicom_stage.convert_series, root, files, key)
-        else:
-            err = await convert(root, files, dst, expected_fingerprint)
+        err = await convert(root, files, dst, expected_fingerprint)
         fut.set_result(err)
         return err
     except BaseException as exc:
@@ -133,8 +129,8 @@ class OpenService:
         workspace_root: Path,
         convert_dicom: ConvertDicom,
         on_cache_write: Callable[[], None],
-        restore_session: Callable[[str], om.OpenSession] | None = None,
-        persist_session: Callable[[om.OpenSession], None] = lambda _: None,
+        restore_session: Callable[[str], om.OpenSession],
+        persist_session: Callable[[om.OpenSession], None],
     ) -> None:
         self.guard = guard
         self.derived_guard = derived_guard
@@ -151,8 +147,6 @@ class OpenService:
         try:
             return self.sessions.get(sid)
         except NotFound as ended:
-            if self.restore_session is None:
-                raise
             try:
                 restored = self.restore_session(sid)
             except NotFound:
@@ -226,7 +220,6 @@ class OpenService:
             if not dst.is_file():
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 err = await convert_once(
-                    self.jobs,
                     s.root,
                     it.files or [it.rel],
                     dst,

@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+CPU_BUDGET = 12  # CPUs the API's job workers and DICOM threads share
+
 
 def _overlaps_source(pool: Path, root: Path) -> bool:
     """A dot folder below a source root is outside it: discovery and browsing never enter one."""
@@ -48,8 +50,8 @@ class Settings(BaseSettings):
     # Set by the scheduler-job launcher: every request then needs a session (`app.session`).
     session_credential_file: Path | None = None
     dicom_memory_mb: int | None = Field(default=None, ge=512, le=1048576)
-    dicom_cpu_threads: int = Field(default=4, ge=1, le=12)
-    dicom_workers: int = Field(default=1, ge=1, le=12)
+    dicom_cpu_threads: int = Field(default=4, ge=1, le=CPU_BUDGET)
+    dicom_workers: int = Field(default=1, ge=1, le=CPU_BUDGET)
     dicom_header_mb: int = Field(default=8, ge=1, le=64)
     dicom_inventory_mb: int = Field(default=512, ge=1, le=16384)
     dicom_inventory_total_mb: int = Field(default=2048, ge=1, le=1048576)
@@ -62,8 +64,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _dicom_limits(self) -> Settings:
-        if self.job_workers + self.dicom_cpu_threads > 12:
-            raise ValueError("JOB_WORKERS plus DICOM_CPU_THREADS must fit the 12 CPU budget")
+        if self.job_workers + self.dicom_cpu_threads > CPU_BUDGET:
+            raise ValueError(
+                f"JOB_WORKERS plus DICOM_CPU_THREADS must fit the {CPU_BUDGET} CPU budget"
+            )
         if self.dicom_workers > self.dicom_cpu_threads:
             raise ValueError("DICOM_WORKERS must not exceed DICOM_CPU_THREADS")
         pool = self.host_allocation_root

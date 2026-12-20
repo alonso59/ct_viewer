@@ -20,7 +20,7 @@ import {
   type Variable,
 } from '../../../api'
 import { fmtInt, fmtValue, itemName, knownPhase, saveBlob, toCsv, useRowKeys, type CsvRows } from '../../../lib'
-import { toast, useWorkbench } from '../../../shell'
+import { copyText, toast, useWorkbench } from '../../../shell'
 import { Icon, codicon, ct, token } from '../../../theme'
 import { openInContext, openItem } from '../../../features/explorer'
 import { chartImage, palette, type ChartImageKind, type ChartInstance } from '../Chart'
@@ -347,11 +347,7 @@ export function ItemMenu() {
       },
     )
   }
-  const copy = () => {
-    const done = () => toast({ message: t('dashboard.menu.copied', { id: target.item_id }), tone: 'ok' })
-    if (navigator.clipboard) navigator.clipboard.writeText(target.item_id).then(done, () => toast({ message: target.item_id }))
-    else toast({ message: target.item_id })
-  }
+  const copy = () => copyText(target.item_id, t('dashboard.menu.copied', { id: target.item_id }))
   return (
     <Menu.Root open onOpenChange={(o) => !o && close()} modal={false}>
       <Menu.Trigger asChild>

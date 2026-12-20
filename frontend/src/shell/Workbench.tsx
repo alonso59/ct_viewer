@@ -1,19 +1,19 @@
 import * as RTooltip from '@radix-ui/react-tooltip'
-import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Announcer } from '../lib/announce'
+import { announce, Announcer } from '../lib/announce'
 import { ErrorBoundary } from '../lib/ErrorBoundary'
 import { useLayout } from '../state'
 import { ActivityBar } from './ActivityBar'
 import { CommandPalette } from './CommandPalette'
-import { Inspector } from './Inspector'
+import { Inspector, sectionsFor } from './Inspector'
 import { Panel, PanelContentWatch } from './Panel'
 import { ReviewerPrompt } from './ReviewerPrompt'
 import { SideBar } from './SideBar'
 import { StatusBar } from './StatusBar'
 import { TitleBar } from './TitleBar'
-import { EDITOR_REGION_ID } from './regions'
+import { EDITOR_REGION_ID, rescueFocus } from './regions'
 import { registry } from './registry'
 import { Toasts } from './Toasts'
 import { ToolBar } from './ToolBar'
@@ -33,6 +33,7 @@ export function Workbench({ pid, brand, share }: { pid: string; brand: ReactNode
     // Leaving the project (e.g. browser Back to the home) leaves no stale project behind
     return () => useWorkbench.setState({ pid: null, active: null })
   }, [pid, load])
+  useFitToWindow(loadedPid === pid)
   // The bottom panel follows the active editor type
   const editorType = useWorkbench((s) => s.active?.type ?? null)
   useEffect(() => {
@@ -74,6 +75,45 @@ export function Workbench({ pid, brand, share }: { pid: string; brand: ReactNode
       <ShellOverlays />
     </div>
   )
+}
+
+/** Side panes give way to the editor on a narrow window and come back when there is room: on load
+ *  (before the first paint), on a window resize, a pane resize or toggle, and an editor change */
+export function useFitToWindow(enabled: boolean) {
+  const { t } = useTranslation()
+  useLayoutEffect(() => {
+    if (!enabled) return
+    let frame = 0
+    const fit = () => {
+      frame = 0
+      const focused = document.activeElement
+      const bar = document.querySelector('.activitybar')?.getBoundingClientRect().width ?? 0
+      const hasInspector = sectionsFor(useWorkbench.getState().active?.type).length > 0
+      // the Inspector's rail is as wide as the activity bar
+      const { hidden, restored } = useLayout.getState().fitToWindow(window.innerWidth - bar, window.innerHeight, hasInspector, bar)
+      if (hidden.length) rescueFocus(focused)
+      const news = [...hidden.map((p) => t(`shell.autoHidden.${p}`)), ...restored.map((p) => t(`shell.autoRestored.${p}`))]
+      if (news.length) announce(news.join('. '))
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(fit)
+    }
+    fit()
+    window.addEventListener('resize', schedule)
+    const unsubscribe = [
+      useLayout.subscribe((s, p) => {
+        if (s.sidebarWidth !== p.sidebarWidth || s.inspectorWidth !== p.inspectorWidth || s.sidebarVisible !== p.sidebarVisible || s.inspectorVisible !== p.inspectorVisible) schedule()
+      }),
+      useWorkbench.subscribe((s, p) => {
+        if (s.active?.type !== p.active?.type) schedule()
+      }),
+    ]
+    return () => {
+      window.removeEventListener('resize', schedule)
+      unsubscribe.forEach((off) => off())
+      cancelAnimationFrame(frame)
+    }
+  }, [enabled, t])
 }
 
 /** Overlays shared by every page (also the workspace home and Open mode): the palette and its

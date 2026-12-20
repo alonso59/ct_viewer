@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 
 import { api, keys, ProblemError, useLabelCells, useLabelHistory, useLabelTables, useProject, type LabelCellIn, type LabelColumn, type LabelImportReport, type LabelTable } from '../../api'
 import { openInContext } from '../../features/explorer'
-import { Dialog, ProblemCard, toolbarKeyDown } from '../../lib'
+import { Dialog, ProblemCard, fmtDate, toolbarKeyDown } from '../../lib'
 import { registry, toast, useWorkbench, type EditorProps, toastProblem } from '../../shell'
 import { requireReviewer } from '../../state'
 import { Icon, codicon } from '../../theme'
@@ -52,7 +52,7 @@ function History({ pid, tid, target, col }: { pid: string; tid: string; target: 
           {h.map((e) => (
             <li key={e.event_id}>
               <span className="mono">{display(col, e.value) || t('lbl.cleared')}</span>
-              <span className="muted lbl-small">{t('lbl.by', { reviewer: e.reviewer, at: new Date(e.at).toLocaleString() })}</span>
+              <span className="muted lbl-small">{t('lbl.by', { reviewer: e.reviewer, at: fmtDate(e.at) })}</span>
             </li>
           ))}
         </ol>

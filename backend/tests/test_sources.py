@@ -30,6 +30,7 @@ from app.sources.nifti_files import NiftiOptions, plan
 from tests.test_api_ingest import ctx_of, pages, wait
 from tests.test_contract import assert_problem
 from tests.test_source_operations_api import wait_operation
+from tools.make_fixtures import tree_hashes
 
 API = "/api/v1"
 
@@ -81,14 +82,6 @@ def project(c: TestClient) -> str:
     return str(
         c.post(f"{API}/projects", json={"name": "s", "packs": ["ccrcc"]}).json()["project_id"]
     )
-
-
-def tree(root: Path) -> dict[str, str]:
-    return {
-        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(root.rglob("*"))
-        if p.is_file()
-    }
 
 
 def test_classify(tmp_path: Path) -> None:
@@ -298,7 +291,7 @@ def import_nifti(
 
 
 def test_nifti_folder_import(sclient: TestClient, src: Path) -> None:
-    before = tree(src)
+    before = tree_hashes(src)
     pid = project(sclient)
     pv = import_nifti(sclient, pid, src)
     assert pv["adapter"] == "nifti-files" and pv["files"][0]["source"] == "generated"
@@ -316,7 +309,7 @@ def test_nifti_folder_import(sclient: TestClient, src: Path) -> None:
     pdir = ctx_of(sclient).workspace.project_dir(pid)
     source = json.loads((pdir / "sources" / pv["import_id"] / "source.json").read_text())
     assert source["adapter"] == "nifti-files" and source["options"]["modality"] == "CT"
-    assert tree(src) == before  # R1
+    assert tree_hashes(src) == before  # R1
 
 
 def test_incremental_import_keeps_identity(sclient: TestClient, src: Path) -> None:
@@ -418,7 +411,7 @@ def test_open_nifti_file_is_always_an_image(sclient: TestClient, src: Path) -> N
     assert_problem(sclient.get(f"{API}/open/{s['sid']}"), "not-found")
 
 
-def test_open_folder_and_attach(sclient: TestClient, src: Path, tmp_path: Path) -> None:
+def test_open_folder_and_attach(sclient: TestClient, src: Path) -> None:
     s = open_(sclient, src)
     names = {i["rel"]: i for i in s["items"]}
     assert "seg/alpha.nii.gz" in names and s["ignored"] == {".txt": 1, ".npz": 1}
@@ -574,7 +567,7 @@ def test_collisions_are_refused_with_the_folder_pattern(
 
 
 def test_mask_set_imports_and_reads_as_one_label_map(sclient: TestClient, per_case: Path) -> None:
-    before = tree(per_case)
+    before = tree_hashes(per_case)
     pid = str(sclient.post(f"{API}/projects", json={"name": "p", "packs": []}).json()["project_id"])
     opts = {
         "pattern": r"^ImageTr/(?P<case_id>[^/]+)/ct$",
@@ -601,7 +594,7 @@ def test_mask_set_imports_and_reads_as_one_label_map(sclient: TestClient, per_ca
     out.unlink()
     m = sclient.get(f"{API}/projects/{pid}/items/P_001.01.complete.-/mesh/2")
     assert m.status_code in (200, 202), m.text  # built from the composed label map
-    assert tree(per_case) == before  # R1
+    assert tree_hashes(per_case) == before  # R1
 
 
 def test_mask_set_cache_tracks_member_changes(sclient: TestClient, per_case: Path) -> None:
@@ -627,7 +620,7 @@ def test_mask_set_cache_tracks_member_changes(sclient: TestClient, per_case: Pat
     assert mesh_before.status_code == 200
     # Simulate an external source edit; the app must not mutate or reuse old bytes.
     nii(per_case / "LabelTr/P_001/segmentations/liver.nii.gz", one_hot((8, 9, 5), 3))
-    before = tree(per_case)
+    before = tree_hashes(per_case)
     changed = sclient.get(f"{url}/mask", headers={"If-None-Match": first.headers["etag"]})
     assert changed.status_code == 200, changed.text
     assert changed.headers["etag"] != first.headers["etag"]
@@ -639,7 +632,7 @@ def test_mask_set_cache_tracks_member_changes(sclient: TestClient, per_case: Pat
         mesh_after = sclient.get(f"{url}/mesh/1")
     assert mesh_after.status_code == 200
     assert mesh_after.headers["etag"] != mesh_before.headers["etag"]
-    assert tree(per_case) == before
+    assert tree_hashes(per_case) == before
 
 
 def test_mask_set_radiomics_uses_the_imported_structure_values(
@@ -656,7 +649,7 @@ def test_mask_set_radiomics_uses_the_imported_structure_values(
             "mask_template": "LabelTr/{case_id}/segmentations",
         },
     )
-    before = tree(per_case)
+    before = tree_hashes(per_case)
     started = sclient.post(
         f"{API}/projects/{pid}/task-runs",
         headers={"X-Reviewer": "mask-set regression"},
@@ -679,7 +672,7 @@ def test_mask_set_radiomics_uses_the_imported_structure_values(
         assert row["feature"] == "Mean"
         x = expected[(row["case_id"], row["label"])]
         assert np.isclose(row["value"], ct()[one_hot((8, 9, 5), x) > 0].mean(), rtol=1e-6)
-    assert tree(per_case) == before
+    assert tree_hashes(per_case) == before
 
 
 def test_mask_set_refuses_a_member_replaced_with_a_symbolic_link(

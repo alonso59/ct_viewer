@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { LogLine } from '../../api'
-import { ProblemCard, saveBlob } from '../../lib'
+import { ProblemCard, Skeleton, saveBlob } from '../../lib'
 import { toast } from '../../shell'
 import { Icon, codicon } from '../../theme'
 
@@ -128,8 +128,10 @@ export function LogView({ lines, first = 0, name, empty, loading = false, error,
               )
             })}
           </div>
+        ) : loading ? (
+          <Skeleton variant="lines" />
         ) : (
-          <div className="muted">{loading ? t('common.loading') : lines.length ? t('output.noMatch') : (empty ?? t('output.noLines'))}</div>
+          <div className="muted">{lines.length ? t('output.noMatch') : (empty ?? t('output.noLines'))}</div>
         )}
         {ended ? <div className="muted">{t('output.ended')}</div> : null}
       </div>

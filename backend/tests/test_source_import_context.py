@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
 from app.main import create_app
 from app.tasks.source_models import SourceOperationStart
+from tests.conftest import make_settings
 from tests.test_source_operations_api import wait_operation
 from tests.test_sources import ct, nii
 
@@ -19,9 +19,7 @@ API = "/api/v1/source-operations"
 def test_import_discovery_context_survives_api_restart(tmp_path: Path) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     context = {
         "alias": "IMAGES",
         "adapter": "nifti-files",
@@ -66,9 +64,7 @@ def test_import_context_cannot_start_unrelated_work(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         response = client.post(
             API,
@@ -91,9 +87,7 @@ def test_legacy_discovery_receipt_keeps_its_hash_when_no_context_is_requested(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     body = {"path": str(source), "purpose": "discover", "idempotency_key": "legacy-context-123"}
     payload = SourceOperationStart.model_validate(body).model_dump(mode="json")
     payload.pop("import_context", None)
@@ -155,9 +149,7 @@ def test_preview_and_committed_import_restore_without_duplicate_snapshots(tmp_pa
     source = tmp_path / "source"
     image = nii(source / "image.nii.gz", ct())
     before = hashlib.sha256(image.read_bytes()).hexdigest()
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         pid, oid = import_source(client, source)
         import_command(client, oid, "import-preview")
@@ -204,9 +196,7 @@ def test_import_preview_cancel_drains_then_resumes_its_saved_draft(
 
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     entered, release = threading.Event(), threading.Event()
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         _, oid = import_source(client, source)
@@ -242,9 +232,7 @@ def test_polling_preview_never_reloads_its_input_blobs(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         _, oid = import_source(client, source)
         import_command(client, oid, "import-preview")
@@ -270,9 +258,7 @@ def test_damaged_preview_preserves_draft_and_offers_preparation_again(
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         pid, oid = import_source(client, source)
         import_command(client, oid, "import-preview")
@@ -309,9 +295,7 @@ def test_terminal_job_handoff_refetches_the_durable_preview_before_reporting_com
 
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         _, oid = import_source(client, source)
         import_command(client, oid, "import-preview")
@@ -356,9 +340,7 @@ def test_cancel_during_commit_to_index_handoff_is_durable_and_resume_does_not_du
 
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     entered, release = threading.Event(), threading.Event()
     index_entered, index_release = threading.Event(), threading.Event()
     with TestClient(create_app(settings, inline_jobs=True)) as client:
@@ -418,9 +400,7 @@ def test_nifti_preview_uses_one_scan_for_items_and_ignored_counts(
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
     (source / "readme.txt").write_text("synthetic ignored input")
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         pid = client.post("/api/v1/projects", json={"name": "Single scan"}).json()["project_id"]
         original, scans = formats.scan, []
@@ -452,9 +432,7 @@ def test_running_preview_parser_keeps_health_and_cancel_responsive(
 
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     entered, release = threading.Event(), threading.Event()
     original = ingest_module.parse_inputs
 

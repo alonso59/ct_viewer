@@ -1,4 +1,4 @@
-"""Request and result shapes of the console (API-72)."""
+"""Request and result shapes of the console."""
 
 from __future__ import annotations
 
@@ -30,11 +30,11 @@ class CommandInfo(BaseModel):
 
 class EvalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # one command, or a script: commands, variables, procedures and control flow (CTF-07)
+    # one command, or a script: commands, variables, procedures and control flow
     line: str = Field(min_length=1, max_length=100_000)
-    session: str | None = None  # omitted: a new session (CTF-08)
+    session: str | None = None  # omitted: a new session
     project_id: str | None = None  # omitted: the session's current project
-    plan: bool = False  # resolve, validate and preflight without starting anything (CTF-09)
+    plan: bool = False  # resolve, validate and preflight without starting anything
     client: Literal["console", "terminal", "agent"] = "console"
 
 
@@ -55,7 +55,7 @@ class EvalPlan(BaseModel):
 
 
 class WorkRef(BaseModel):
-    """A run or source operation the client can follow (status, API-71 logs)."""
+    """A run or source operation the client can follow (status, logs)."""
 
     kind: Literal["task-run", "source-operation", "workspace-run", "script-run"]
     id: str

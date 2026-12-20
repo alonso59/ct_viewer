@@ -30,17 +30,15 @@ REL-03 counts audit findings whose Decision is not `fixed`, `defer` or `reject` 
 | REL-04 | NFR-07 initial JS within budget, enforced by a gate | `make bundle-size` (in `make check`) | pass: 227.0 KiB of 400, +0.0 against the baseline |
 | REL-05 | NFR-10 image size | `make image`, `docker image ls` | pass (arm64 947 MB, amd64 935 MB) |
 | REL-06 | NFR-11, NFR-12, NFR-16, NFR-17 verified | TST-07, network allowlist spec, About | pass: TST-07 hook; `e2e/network-allowlist.spec.ts` green in Chromium + Firefox (FB7, AUD-A4-02); About with "Research use only" (FB3, AUD-A4-05) |
-| REL-07 | TST-10 under Docker in CI, and the native release on the server (OPS-22): ROADMAP P7 remaining items (Dataset820 import check) | `make container-smoke`, `scripts/rw-native.py` | Docker pass; native deployed on `john` 2026-11-04; udocker dropped by ADR-0051 |
+| REL-07 | TST-10 under Docker in CI, and the native release on the server (OPS-22): ROADMAP §Open after P7 (Dataset820 import check) | `make container-smoke`, `scripts/rw-native.py` | Docker pass; native deployed on `john` 2026-11-04; udocker dropped by ADR-0051 |
 | REL-08 | Docs site builds with no warnings; requirement check has no errors | `make docs`, `make docs-srs` | pass |
-| REL-09 | Version set in `backend/pyproject.toml`, git tag `v3.0.0`, one release note line in ROADMAP | manual | open |
+| REL-09 | Version set in `backend/pyproject.toml`, git tag `v3.0.0`, one release note line in ROADMAP | manual | superseded by the 3.x release tags (no `v3.0.0` tag; ROADMAP §Progress) |
 
 ## After v3.0
 
 | Item | Refs |
 |---|---|
 | `S` and `C` requirements not done by the cut | SRS §3 (Pri column) |
-| Targeted at v3.1: side-by-side compare, paired comparison, voxel-based feature maps | VW-18, ANA-10, RAD-14 |
-| Later: per-project plugin enable/disable, updates, management | PLG-10 |
-| Pending plugin: VOI extractor | PLG-09, ROADMAP §Pending plugin after P7g |
+| Targeted at v3.1: side-by-side compare, voxel-based feature maps | VW-18, RAD-14 |
+| Pending plugin: VOI extractor (owner review and release) | PLG-09, ROADMAP §Open after P7 |
 | Electron desktop build | P8, ADR-0001 |
-| CTFlow console and `ctflow` client | CTF-*, ROADMAP P7h, ADR-0041 |

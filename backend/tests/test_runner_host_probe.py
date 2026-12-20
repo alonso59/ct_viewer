@@ -8,8 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from tools import runner_host_probe as probe
+from plugins.runner import probe
 
 CHECKS = {
     "memory_limit": True,

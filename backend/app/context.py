@@ -10,6 +10,7 @@ from app.core.errors import Problem
 from app.core.locks import FileLock, ProjectLocks
 from app.core.paths import PathGuard
 from app.ctflow.runs import ScriptRuns
+from app.ctflow.service import Console
 from app.ctflow.sessions import Sessions
 from app.events.bus import EventBus
 from app.ingest.service import IndexHook
@@ -46,6 +47,8 @@ class AppContext:
     # CACHE_MAX_GB: one LRU budget over Open scratch and every project `cache/`
     cache_budget: CacheBudget
     ctflow_runs: ScriptRuns
+    # script runs execute through it: building it wires `ctflow_runs.console`
+    console: Console
     open_sessions: OpenSessions = field(default_factory=OpenSessions)
     ctflow_sessions: Sessions = field(default_factory=Sessions)
     # Called with project_id after a successful index rebuild (e.g. thumbnails).
@@ -82,6 +85,8 @@ def build_context(settings: Settings, *, inline_jobs: bool = False) -> AppContex
             settings, registry, guard, jobs, plugins.task_owner(), tasks.phase_runs, locks
         ),
     )
+    source_batches = SourceBatches(settings, guard, jobs, locks, source_operations)
+    ctflow_runs = ScriptRuns(settings, jobs, locks)
     return AppContext(
         settings=settings,
         guard=guard,
@@ -96,8 +101,9 @@ def build_context(settings: Settings, *, inline_jobs: bool = False) -> AppContex
         registry=registry,
         plugins=plugins,
         source_operations=source_operations,
-        source_batches=SourceBatches(settings, guard, jobs, locks, source_operations),
-        ctflow_runs=ScriptRuns(settings, jobs, locks),
+        source_batches=source_batches,
+        ctflow_runs=ctflow_runs,
+        console=Console(source_operations, ctflow_runs, source_batches),
         cache_budget=CacheBudget(
             lambda: [
                 *workspace_pools(settings.workspace_root, workspace.projects_dir),

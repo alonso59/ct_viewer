@@ -1,5 +1,5 @@
 # ADR-0002 Project-folder storage; no database server
-Status: Accepted · Date: 2026-09-23
+Status: Accepted (partially superseded by ADR-0030 and ADR-0044) · Date: 2026-09-23
 
 **Context.** PostgreSQL was considered. Deployment must be trivial under udocker (a single container, no services). Projects should be portable like QuPath projects. Voxel data must never go into a DB.
 

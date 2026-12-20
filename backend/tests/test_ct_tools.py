@@ -51,5 +51,5 @@ def test_converter_rows_carry_the_header_window(
     assert (p3["window_center"], p3["window_width"]) == ("40", "400")
 
 
-def test_open_tags_refused_for_nifti(dc: TestClient, tmp_path: Path) -> None:
+def test_open_tags_refused_for_nifti(dc: TestClient) -> None:
     assert_problem(dc.get(f"{API}/open/01JAAAAAAAAAAAAAAAAAAAAAAA/items/0/dicom-tags"), "not-found")

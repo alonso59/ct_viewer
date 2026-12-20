@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
 from app.main import create_app
 from app.sources import formats
+from tests.conftest import make_settings
 from tests.test_source_operations_api import wait_operation
 from tests.test_sources import ct, nii
 from tools.dicom_fixtures import write_series
@@ -45,9 +45,7 @@ def test_durable_detection_survives_restart_without_rescanning(
         "npy": source / "array.npy",
         "dicom": next((source / "deep/nested/series").iterdir()),
     }.get(target, source)
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         created = client.post(
             API, json={"path": str(path), "purpose": "discover", "idempotency_key": "detection-123"}
@@ -83,9 +81,7 @@ def test_durable_detection_refuses_missing_inventory_without_creating_a_replacem
 ) -> None:
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         created = client.post(
             API,
@@ -111,9 +107,7 @@ def test_unfinished_and_cancelled_discovery_offer_no_complete_detection(tmp_path
 
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     lock = settings.workspace_root / "plugins/dicom/execution.lock"
     lock.parent.mkdir(parents=True)
     with lock.open("a+") as stream:
@@ -158,9 +152,7 @@ def test_a_waiting_operation_keeps_its_revision_so_a_cancel_applies_at_once(
 
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     lock = settings.workspace_root / "plugins/dicom/execution.lock"
     lock.parent.mkdir(parents=True)
     with lock.open("a+") as stream:
@@ -211,9 +203,7 @@ def test_durable_detection_refuses_an_incompatible_inventory_reader(
 
     source = tmp_path / "source"
     nii(source / "image.nii.gz", ct())
-    settings = Settings(
-        workspace_root=tmp_path / "workspace", allowed_data_roots=str(source), _env_file=None
-    )  # type: ignore[call-arg]
+    settings = make_settings(tmp_path, [source])
     with TestClient(create_app(settings, inline_jobs=True)) as client:
         created = client.post(
             API,

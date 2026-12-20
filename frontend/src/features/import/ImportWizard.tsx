@@ -190,7 +190,7 @@ export default function Wizard({ pid, prefill }: { pid: string; prefill: WizardP
   }
 
   const i = STEPS.indexOf(step)
-  // DCM-34: an incomplete converter dataset imports only once the user acknowledges it
+  // An incomplete converter dataset imports only once the user acknowledges it
   const incompleteBlocker = step === 'preview' && p?.incomplete && !ackIncomplete ? 'import.incompleteBlocker' : null
   const blocker = incompleteBlocker ?? nextBlocker({ step, path, aliasOk: aliasError === null, upload, hasUploadedMetadata: files.metadata != null, adapter, previewPending: preview.isPending || handoff.isPending || work.isPending || (!upload && step === 'detect' && !detection), preview: p, commitPending: commit.isPending || work.isPending })
   const enabled = blocker === null

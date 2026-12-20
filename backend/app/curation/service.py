@@ -27,6 +27,7 @@ from app.ingest import phase_state
 from app.ingest.models import Item, VolumeRef
 from app.ingest.store import IndexStore
 from app.phase.service import PhaseService
+from app.projects.models import ProjectConfig
 from app.projects.service import Workspace
 from app.review.curation import state as st
 from app.review.curation.models import (
@@ -113,7 +114,10 @@ class CurationService:
             and (case_id is None or e.case_id == case_id)
         ]
 
-    def _validate(self, project_id: str, body: EventIn) -> tuple[str, Item | None]:
+    def _validate(
+        self, project_id: str, body: EventIn
+    ) -> tuple[str, Item | None, str | None, ProjectConfig]:
+        """The event's case, item, segmentation set (mask targets only) and project config."""
         cfg = self.workspace.get(project_id)
         idx = self.store.load(project_id)
         item: Item | None = None
@@ -144,7 +148,7 @@ class CurationService:
             mask_target and cfg.segmentation(seg_id) is None
         ):
             raise _invalid("seg_id", "seg_id must name a segmentation set, on mask targets only")
-        return case_id, item
+        return case_id, item, seg_id if mask_target else None, cfg
 
     async def append(
         self,
@@ -157,12 +161,9 @@ class CurationService:
     ) -> CurationEvent:
         name = require_reviewer(reviewer)
         pdir = self.workspace.project_dir(project_id)
-        case_id, item = self._validate(project_id, body)
+        case_id, item, seg_id, cfg = self._validate(project_id, body)
         context = {k: v for k, v in body.context.items() if k not in binding.SERVER_KEYS}
         context["actor"] = actor
-        mask_target = body.target in ("seg", "voi_mask") or body.target.startswith("label:")
-        cfg = self.workspace.get(project_id)
-        seg_id = (body.seg_id or cfg.default_seg) if mask_target else None
         if item is not None:
             seg = cfg.segmentation(seg_id) if seg_id else None
             resolver = self.workspace.resolver(project_id)

@@ -1,6 +1,14 @@
 export { useReviewer, requireReviewer, changeReviewer, resolveReviewerPrompt } from './reviewer'
 export { useSettings } from './settings'
-export { panelAutoHeight, useLayout } from './layout'
+export {
+  panelAutoHeight,
+  panelMaxHeight,
+  useLayout,
+  sidebarShown,
+  inspectorShown,
+  sidePaneMax,
+  PANE_LIMITS,
+} from './layout'
 export {
   useViewerSync,
   resolveSeg,
@@ -14,4 +22,5 @@ export {
   type ViewportId,
   type CursorReadout,
 } from './viewerSync'
+export { perProject } from './perProject'
 export { useNavContext, navPosition, uniqueEntries, type NavEntry } from './navContext'

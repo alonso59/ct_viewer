@@ -40,3 +40,22 @@ test('one Tab stop on the checked option; arrows move the choice and the focus (
   expect(screen.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true')
   expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'List' }))
 })
+
+test('a disabled option stays in the group but is skipped by the arrows', () => {
+  const onChange = vi.fn()
+  render(
+    <RadioSeg
+      label="Scope"
+      value="a"
+      options={[
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B', disabled: true },
+        { value: 'c', label: 'C' },
+      ]}
+      onChange={onChange}
+    />,
+  )
+  expect(screen.getByRole('radio', { name: 'B' })).toBeDisabled()
+  fireEvent.keyDown(screen.getByRole('radio', { name: 'A' }), { key: 'ArrowRight' })
+  expect(onChange).toHaveBeenCalledWith('c')
+})

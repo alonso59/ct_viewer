@@ -1,11 +1,11 @@
 # Metadata analyzers
 
 Scope: metadata-only tasks (phase, organ focus, readiness): interface, annotations, activation, presets.
-Read when: working on `plugins/analyzers/`, phase guessing, series selection, or annotation proposals.
+Read when: working on `rw_dicom.analyzers` or `plugins/analyzers/`, phase guessing, series selection, or annotation proposals.
 Depends: ADR-0017, ADR-0020, ADR-0026, TASKS.md, INPUT_METADATA.md §Phase resolution, PHASE.md (native selection, accepting a guess), PROJECT_FORMAT.md (PRJ-16 packs).
 
 Analyzers read metadata rows only (no pixels, no files besides the rows) and **propose** values; they never overwrite data.
-Code and term lists: `plugins/analyzers/` (ported from `legacy/convert/policy.py` and `legacy/convert/metadata.py`, reference only, R9). The term lists live in code, not in this doc.
+Rules and term lists: `rw_dicom.analyzers` (`plugins/dicom/src/rw_dicom/analyzers/`); task entries: `plugins/analyzers/`. The term lists live in code, not in this doc.
 
 ## Requirements
 

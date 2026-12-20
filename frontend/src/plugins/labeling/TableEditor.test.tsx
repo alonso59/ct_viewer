@@ -162,7 +162,10 @@ test('LBL-02/10: edit and delete a column, delete a table, restore one', async (
   // The view lists the recorded deleted table; Restore brings it back
   const scratch = await table('Scratch')
   wrap(<LabelingView />)
-  fireEvent.click(await screen.findByRole('button', { name: /Deleted tables \(1\)/ }))
+  const deletedToggle = await screen.findByRole('button', { name: /^Deleted tables/ })
+  expect(deletedToggle).toHaveTextContent(/1$/)
+  expect(deletedToggle).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(deletedToggle)
   fireEvent.click(await screen.findByRole('button', { name: 'Restore' }))
   await waitFor(() => expect(patch).toHaveBeenLastCalledWith(DEMO_PID, scratch.table_id, expect.objectContaining({ hidden: false })))
 })

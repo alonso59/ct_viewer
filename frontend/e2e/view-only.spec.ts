@@ -29,8 +29,12 @@ test('a view-only link cannot write and hides every editing control', async ({ p
   await expect(page.locator('.vp').first()).toBeVisible()
   await page.locator('.vp').first().click()
   await page.keyboard.press('a')
-  await expect(page.locator('.inspector')).toBeVisible()
-  await expect(page.locator('.inspector .section-title', { hasText: 'Curation' })).toHaveCount(0)
+  const inspector = page.locator('.inspector')
+  await expect(inspector).toBeVisible()
+  // the rail lists the read-only sections, the first one open; the review sections are gone
+  await expect(inspector.getByRole('tab', { name: 'Layers', exact: true })).toBeVisible()
+  for (const name of ['Curation', 'Comments']) await expect(inspector.getByRole('tab', { name, exact: true })).toHaveCount(0)
+  await expect(inspector.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true')
 
   // Nothing read through the token carries the project id or an absolute server path; the
   // project's jobs come through the mirror too (`/view/{token}/jobs`)

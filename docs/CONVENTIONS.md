@@ -13,5 +13,5 @@ Depends: INDEX.md (§Ownership), product/SRS.md §1.5.
 - `Open questions` section at the end of a file only while something is undecided; move answers to `Decisions`.
 - Area maps (`backend/`, `frontend/`, `plugins/` `AGENTS.md`): only owns, entry points, boundaries, tests, change-together, read more. Concepts, not file inventories. Each has a `CLAUDE.md` containing only `@AGENTS.md`.
 - Change history belongs in git or `archive/`, not in reference docs.
-- `archive/` is frozen history (v2, finished v3 runbook steps and ROADMAP phases, the closed v3 quality audit, retired test-history notes). Do not read or update it unless the task says so.
+- `archive/` is frozen history (v2, finished v3 runbook steps and ROADMAP phases, done plan steps and closed evidence, the closed v3 quality audit, retired test-history notes, the platform wave plans and reports). Do not read or update it unless the task says so.
 - `SITE.md` and `_sphinx/` build the published site (`make docs`); agents skip them. Agent-only docs (`INDEX.md`, this file) are excluded from the site in `_sphinx/conf.py`.

@@ -23,14 +23,14 @@ from app.tasks.models import Requires, TaskManifest, TaskRunOutput
 from app.tasks.records import Live
 from app.tasks.registry import manifest_hash, parse_manifest
 from app.tasks.schema import normalize
+from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tests.test_contract import assert_problem
-from tests.test_format_v2 import derived_settings
 from tests.test_projects_api import patch_project
 from tests.test_source_operation_conversion import native_run, prepared_operation
 from tests.test_source_operations_api import API as OPERATIONS
 from tests.test_source_operations_api import control, wait_operation
-from tools.make_fixtures import DATASET
+from tools.make_fixtures import DATASET, tree_hashes
 
 API = "/api/v1"
 REPO = Path(__file__).resolve().parents[2]
@@ -68,7 +68,7 @@ def plugins_root(tmp_path: Path) -> Path:
 def env(tmp_path: Path, fixtures_copy: Path, plugins_root: Path) -> Iterator[TestClient]:
     derived = tmp_path / "derived"
     derived.mkdir()
-    s = derived_settings(tmp_path, fixtures_copy / DATASET, derived)
+    s = make_settings(tmp_path, [fixtures_copy / DATASET], derived)
     s.plugins_root = plugins_root
     with TestClient(create_app(s, inline_jobs=True)) as c:
         reg = ctx_of(c).registry
@@ -79,7 +79,7 @@ def env(tmp_path: Path, fixtures_copy: Path, plugins_root: Path) -> Iterator[Tes
 
 
 @pytest.fixture
-def proj(env: TestClient, data_root: Path, tmp_path: Path) -> str:
+def proj(env: TestClient, data_root: Path) -> str:
     pid = str(
         env.post(f"{API}/projects", json={"name": "t", "packs": ["ccrcc"]}).json()["project_id"]
     )
@@ -107,14 +107,6 @@ def finish(c: TestClient, pid: str, started: dict[str, Any]) -> dict[str, Any]:
     return dict(c.get(f"{API}/projects/{pid}/task-runs/{started['run_id']}").json())
 
 
-def tree_hashes(root: Path) -> dict[str, str]:
-    return {
-        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(root.rglob("*"))
-        if p.is_file()
-    }
-
-
 def test_list_tasks_with_invalid_manifests(env: TestClient) -> None:
     body = env.get(f"{API}/tasks").json()
     ids = {t["manifest"]["id"]: t for t in body["tasks"]}
@@ -129,7 +121,7 @@ def test_list_tasks_with_invalid_manifests(env: TestClient) -> None:
 
 
 def test_external_manifest_from_plugins_root(tmp_path: Path, plugins_root: Path) -> None:
-    s = derived_settings(tmp_path, tmp_path / "data", None)
+    s = make_settings(tmp_path, [tmp_path / "data"])
     s.plugins_root = plugins_root
     with TestClient(create_app(s, inline_jobs=True)) as c:
         t = c.get(f"{API}/tasks/segment.threshold").json()

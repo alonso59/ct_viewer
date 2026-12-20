@@ -7,7 +7,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | ADR | Title | Status |
 |---|---|---|
 | 0001 | Web app first; Electron as a thin shell later | Accepted (amended by 0054) |
-| 0002 | Project-folder storage; no database server | Accepted (amended by 0014) |
+| 0002 | Project-folder storage; no database server | Accepted (amended by 0014; partially superseded by 0030 and 0044) |
 | 0003 | Client-side rendering with NiiVue | Accepted |
 | 0004 | No accounts; link sharing; reviewer name stamp | Accepted (amended by 0019, 0070) |
 | 0005 | Register data in place with path aliases | Accepted (amended by 0014) |
@@ -19,7 +19,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0011 | Study-agnostic variable catalog | Accepted (extended by 0019; external table superseded by 0046) |
 | 0012 | Simple guided statistics in-app (supersedes QC-only dashboard) | Accepted |
 | 0013 | Source adapters with one internal contract; Open mode; identity policy | Accepted (§3 attach location superseded by 0027) |
-| 0014 | Source and derived roots (amends R1) | Accepted (amended by 0021; partially superseded by 0029) |
+| 0014 | Source and derived roots (amends R1) | Accepted (amended by 0021; partially superseded by 0029, 0030 and 0044) |
 | 0015 | Segmentation sets per item | Accepted |
 | 0016 | Tasks and plugins: one contract, builtin and external runtimes | Accepted (amended by 0018; DICOM execution in §3 partially superseded by 0035) |
 | 0017 | DICOM converter as a task; metadata analyzers as separate, composable tasks | Accepted (amended by 0020, 0026) |
@@ -31,8 +31,8 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0023 | Decouple literal VS Code/GitHub signals from the shell's visual identity | Accepted (scope clause on title-bar toggles and the active indicator superseded by 0028, and for shell surfaces by 0078) |
 | 0024 | Open mode shows images only (segmentations by attach); nnU-Net naming moves to the nnU-Net plugin | Accepted (amended by 0027) |
 | 0025 | A JSONL whole-project export; reconstructed sidecars for `metadata-v1` imports | Accepted (amended by 0026) |
-| 0026 | Phase selection is native to the app, not a curation decision | Accepted (Explorer editing clause superseded by 0031) |
-| 0027 | Open mode: attach a segmentation from anywhere under the shared folders; it travels into the import | Accepted |
+| 0026 | Phase selection is native to the app, not a curation decision | Accepted (Explorer editing clause superseded by 0031; §1 header control superseded by 0055) |
+| 0027 | Open mode: attach a segmentation from anywhere under the shared folders; it travels into the import | Accepted (§3 partially superseded by 0036) |
 | 0028 | One "Layout" menu in the title bar; a neutral active indicator | Accepted (§2–3 superseded by 0078) |
 | 0029 | Explicit scan recycling with full audit metadata | Accepted (partially supersedes 0014 and 0021 for CUR-16; restore and permanent delete superseded by 0058; scope extended by 0062) |
 | 0030 | Dataset-local projects with a lightweight global workspace | Accepted (partially supersedes 0002 and 0014) |
@@ -40,15 +40,15 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0032 | nnU-Net v2 inference as a partitioned external segmentation task | Superseded by 0033 |
 | 0033 | Supervised segmentation jobs and approved GPU allocation | Superseded by 0034 |
 | 0034 | Capability-based segmentation runtimes without administrator access | Accepted (§5 admission criterion superseded by 0039) |
-| 0035 | Durable DICOM source operations and verified resume | Accepted (§5 whole-run input pin superseded by 0042; §8 partially superseded by 0077) |
+| 0035 | Durable DICOM source operations and verified resume | Accepted (§5 whole-run input pin superseded by 0042; host admission superseded by 0047 for the pool lease; §8 partially superseded by 0077) |
 | 0036 | Folder-per-case import, mask path templates and mask sets | Accepted (partially supersedes 0027 §3) |
 | 0037 | Manual segmentation import and soft removal | Accepted (§5 management location superseded by 0038) |
-| 0038 | Individual segmentation label removal and management panel | Accepted (extends 0015/0036; supersedes 0037 §5 management location) |
+| 0038 | Individual segmentation label removal and management panel | Accepted (extends 0015/0036; supersedes 0037 §5 management location; §5 superseded by 0080) |
 | 0039 | GPU admission by available memory | Accepted (partially supersedes 0034) |
 | 0040 | Batched DICOM source operations | Accepted (extends 0035) |
 | 0041 | CTFlow: a domain command console over the existing task services | Accepted |
 | 0042 | Standalone DICOM converter package with per-unit input pinning | Accepted (supersedes 0035 §5 whole-run input pin) |
-| 0043 | Three deployment options: native, container, HPC | Accepted (supersedes 0007's rejection of native installs) |
+| 0043 | Three deployment options: native, container, HPC | Accepted (supersedes 0007's rejection of native installs; superseded in part by 0051) |
 | 0044 | Projectless conversions write to a destination folder the user chooses | Accepted (partially supersedes 0002/0014 for that folder) |
 | 0045 | Cohort dashboard: read-only imaging metadata by category; editable data in separate sections | Accepted (amended by 0046) |
 | 0046 | Clinical data and label tables are edited in Cohort, on the labeling engine | Accepted (partially supersedes 0011 for external tables) |
@@ -68,7 +68,7 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0060 | The dashboard and analyses read analysis tables, not radiomics runs | Accepted (extends 0009, 0012, 0016; §5 run-view paths superseded by 0077) |
 | 0061 | The VOI extractor measures lesions and writes the training contract | Accepted (extends 0050, 0060) |
 | 0062 | Recycle an individual VOI | Accepted (extends 0029 and 0058) |
-| 0063 | Running Radiology Workbench as a SLURM job with validated compute profiles | Accepted (amends 0004 for the app job, 0034, 0043, 0051; transport of §5 open) |
+| 0063 | Running Radiology Workbench as a SLURM job with validated compute profiles | Accepted (amends 0004 for the app job, 0034, 0043, 0051; §2 and §4 superseded in part by 0065; §7 and §9 amended by 0066, proposed; transport of §5 open) |
 | 0064 | Storage locations: one registry for local directories and managed HPC workspaces | Accepted (extends 0005, 0014, 0030) |
 | 0065 | One settings file and a per-installation session code for the app job | Accepted (supersedes 0063 §2 settings and §4 code lifetime; amends R2) |
 | 0066 | CPU-heavy builtin tasks as their own scheduler jobs | Proposed (amends 0063 §7, §9) |
@@ -85,4 +85,5 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0077 | Retire endpoints without a caller | Accepted (partially supersedes 0035 §8 and 0060 §5) |
 | 0078 | Islands identity | Accepted (supersedes 0028 §2–3 and the 0023 scope clause for shell surfaces) |
 | 0079 | Own icons for navigation and viewer tools | Accepted (amends the icon choice of 0008 and 0010; takes up the icon redraw 0023 deferred) |
+| 0080 | Side pane anatomy and the Inspector section rail | Accepted (refines 0010 and 0078; supersedes 0038 §5) |
 

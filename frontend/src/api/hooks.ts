@@ -77,7 +77,8 @@ export const useProject = (pid: string) =>
 export const useRoots = (pid: string | null) =>
   useQuery({ queryKey: keys.roots(pid ?? ''), queryFn: () => api.listRoots(pid ?? ''), enabled: enabled(pid) })
 export const useCases = (pid: string, f: CaseFilter = {}) =>
-  useQuery({ queryKey: keys.cases(pid, f), queryFn: () => api.listCases(pid, f), enabled: enabled(pid), placeholderData: (p) => p })
+  // a filter change keeps the rows shown; another project's rows never stand in
+  useQuery({ queryKey: keys.cases(pid, f), queryFn: () => api.listCases(pid, f), enabled: enabled(pid), placeholderData: (p, q) => (q?.queryKey[1] === pid ? p : undefined) })
 export const useCase = (pid: string, cid: string | null) =>
   useQuery({ queryKey: keys.case(pid, cid ?? ''), queryFn: () => api.getCase(pid, cid ?? ''), enabled: enabled(pid, cid) })
 export const useItem = (pid: string, iid: string | null) =>

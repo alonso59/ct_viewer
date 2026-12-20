@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useVariables, type Variable } from '../../api'
-import { ProblemCard } from '../../lib'
+import { PaneSection, ProblemCard, Skeleton } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 import { CATEGORIES, ORIGINS, useCohort, type GroupSelection } from './store'
@@ -42,16 +42,13 @@ function VarRow({ v, pinned, onPick }: { v: Variable; pinned: string[]; onPick?:
   )
 }
 
-function GroupRow({ label, count, open, onToggle, children }: { label: string; count: number; open: boolean; onToggle: () => void; children?: ReactNode }) {
+function GroupRow({ label, count, open, onToggle, children }: { label: string; count: number; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <section role="listitem" aria-label={label}>
-      <button type="button" className="cohort-group" aria-expanded={open} onClick={onToggle}>
-        <Icon spec={codicon(open ? 'chevron-down' : 'chevron-right')} />
-        {label}
-        <span className="count">{count}</span>
-      </button>
-      {open ? children : null}
-    </section>
+    <div role="listitem" aria-label={label}>
+      <PaneSection title={label} count={count} open={open} onOpenChange={onToggle}>
+        {children}
+      </PaneSection>
+    </div>
   )
 }
 
@@ -63,9 +60,11 @@ export function CohortView() {
   const group = useCohort((s) => s.group)
   const setGroup = useCohort((s) => s.setGroup)
   const pinned = useCohort((s) => s.pinned)
-  const [q, setQ] = useState('')
+  const q = useCohort((s) => s.search)
+  const setQ = useCohort((s) => s.setSearch)
   const all = vars.data ?? []
-  const matches = q.trim() ? all.filter((v) => v.name.toLowerCase().includes(q.trim().toLowerCase())) : null
+  // a search remembered across reloads waits for the variables, so no "no match" shows while they load
+  const matches = q.trim() && vars.data ? all.filter((v) => v.name.toLowerCase().includes(q.trim().toLowerCase())) : null
   // A search hit selects its group or category, so the field shows as a column
   const pick = (v: Variable) => {
     setGroup({ origin: v.origin, category: v.origin === 'metadata' ? v.category : null })
@@ -74,10 +73,10 @@ export function CohortView() {
   if (vars.isError) return <ProblemCard error={vars.error} onRetry={() => void vars.refetch()} />
   return (
     <div className="fill">
-      <div style={{ padding: '0 8px 6px' }}>
-        <input className="input input-sm" style={{ width: '100%' }} value={q} placeholder={t('cohort.nav.search')} aria-label={t('cohort.nav.search')} onChange={(e) => setQ(e.target.value)} />
+      <div className="pane-search">
+        <input className="input input-sm" value={q} placeholder={t('cohort.nav.search')} aria-label={t('cohort.nav.search')} onChange={(e) => setQ(e.target.value)} />
       </div>
-      {vars.isLoading ? <div className="empty">{t('common.loading')}</div> : null}
+      {vars.isLoading ? <Skeleton /> : null}
       <div className="cohort-list" role="list">
         {matches
           ? (

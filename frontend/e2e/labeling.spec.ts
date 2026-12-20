@@ -4,18 +4,16 @@
 
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
-import { api, importedProject, showView } from './helpers'
+import { api, cell, importedProject, reviewerName, showView } from './helpers'
 
 async function reviewer(browser: Browser, name: string, url: string): Promise<Page> {
   const ctx = await browser.newContext()
-  await ctx.addInitScript((n) => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: n }, version: 0 })), name)
+  await reviewerName(ctx, name)
   const page = await ctx.newPage()
   await page.goto(url)
   await expect(page.getByRole('contentinfo', { name: 'Status bar' }).getByText('live', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
   return page
 }
-
-const cell = (page: Page, row: number, col: number) => page.getByRole('row').filter({ has: page.getByRole('rowheader') }).nth(row).getByRole('gridcell').nth(col)
 
 test('two reviewers label a patient table live; columns become variables', async ({ browser }) => {
   test.setTimeout(120_000)
@@ -59,8 +57,12 @@ test('two reviewers label a patient table live; columns become variables', async
   // tab shows the edit live
   const target = ((await b.getByRole('rowheader').first().textContent()) ?? '').trim()
   await a.goto(`/p/${pid}/case/${target}`)
-  await expect(a.locator('.inspector')).toBeVisible()
-  const section = a.locator('.inspector').getByRole('group', { name: 'Review' })
+  const inspector = a.locator('.inspector')
+  await expect(inspector).toBeVisible()
+  const labelsTab = inspector.getByRole('tab', { name: 'Labels · this case / scan', exact: true })
+  await labelsTab.click()
+  await expect(labelsTab).toHaveAttribute('aria-selected', 'true')
+  const section = inspector.getByRole('group', { name: 'Review' })
   await section.getByRole('button', { name: 'Edit Grade' }).click()
   await section.getByRole('combobox', { name: 'Grade' }).selectOption('G3')
   await expect(section.getByRole('button', { name: 'Edit Grade' })).toHaveText('G3')

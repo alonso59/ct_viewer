@@ -23,10 +23,8 @@ backend/app/
 ├── main.py          # app factory, router mount, SPA static serving, lifespan (locks, job manager, cache budget)
 ├── context.py       # service container built in the lifespan (routers get it via api/v1/deps)
 ├── config.py        # env settings (OPS-03)
-├── api/v1/          # thin routers only: validation + call service + map errors; paging helper (limits)
-│   └── health, projects, fs, imports, cases, items, volumes, segmentations, sources, curation,
-│       phase, labeling, annotations, variables, exports, radiomics, dashboard, tasks, plugins,
-│       jobs, logs, ctflow, events, view (API-60)
+├── session.py       # sign-in gate, on only with SESSION_CREDENTIAL_FILE (ADR-0063, ADR-0065)
+├── api/v1/          # thin routers only, one per service area: validation + call service + map errors; paging helper (limits); view (API-60)
 ├── core/            # errors (problem+json, settings issues → errors), ids, fsio (atomic json, jsonl append), paths (alias + guards), locks, logs, redact (paths → alias refs, NFR-17), cache_budget (CACHE_MAX_GB LRU), reviewer (the `X-Reviewer` stamp rule)
 ├── projects/        # workspace.json + project.json service, migrations (PRJ-11), bundles (PRJ-08/09), shared case and item counting
 ├── ingest/          # parsers (metadata.jsonl, phase.json, voi_catalog), normalizer, indexer, validator, manual segmentation imports/manifests (SRC-20), sidecars (IMP-15), full-hash job (IMP-09), read-time phase join (phase_state), root relink check
@@ -46,19 +44,21 @@ backend/app/
 ├── radiomics/       # engine protocol, pyradiomics adapter, schema builder, ibsi_map.json; runs as builtin task (RAD-13)
 ├── variables/       # profiling, type inference, catalog overrides, derived + external variables (VAR-*)
 ├── analytics/       # DuckDB queries for dashboard views (DB-*) + guided statistics and recommendations (ANA-*)
+├── tables/          # analysis tables read in place: radiomics runs and task tables
+├── cohort/          # cohort read service: case → scan rows, column summaries, balance (COH-*)
 ├── jobs/            # job manager, process pool, progress relay; runs (the shared run lifecycle: `run.json` I/O, status, reconcile, cancel, resume guard, submit) for task and radiomics runs
 └── events/          # in-process pub/sub → SSE fan-out
 ```
 
 Outside `backend/`: first-party plugins and the host runner, mapped in `plugins/AGENTS.md`.
 
-**Layering:** `api → services (projects|sources|ingest|layers|variables|imaging|eventstore|review|curation|labeling|phase|selection|tasks|ctflow|plugins|radiomics|analytics) → core`. Builtin plugins are called only through `tasks/`, except `voi/`, which imports `plugins.voi.engine` and runs it in job workers. `tests/test_layering.py` checks that no service imports `api` or the service container (`context`), and that the package import graph has no cycle except `ingest ↔ sources` (reading a source needs the index models, indexing needs the adapters). Services that need a higher service receive it from the caller: the index import gets the variable catalog (`ingest.service.Variables`), Open mode gets the DICOM converter.
+**Layering:** `api → services (projects|sources|ingest|layers|variables|imaging|eventstore|review|curation|labeling|phase|selection|tasks|ctflow|plugins|radiomics|analytics|tables|cohort) → core`. Builtin plugins are called only through `tasks/`, except `voi/`, which imports `plugins.voi.engine` and runs it in job workers. `tests/test_layering.py` checks that no service imports `api` or the service container (`context`), and that the package import graph has no cycle except `ingest ↔ sources` (reading a source needs the index models, indexing needs the adapters). Services that need a higher service receive it from the caller: the index import gets the variable catalog (`ingest.service.Variables`), Open mode gets the DICOM converter.
 
 ## Requirements
 
 | ID | Requirement | Pri |
 |---|---|---|
-| BE-01 | Run as a single Uvicorn process (`--workers 1`). CPU-heavy work runs in job worker processes (BE-06). Exceptions run in API-process threads (`asyncio.to_thread`): the analytics views over DuckDB (ADR-0009), variable profiling, bundle zips and the dataset-table export; moving analytics to workers is the open P7 item for BE-12. | M |
+| BE-01 | Run as a single Uvicorn process (`--workers 1`). CPU-heavy work runs in job worker processes (BE-06). Exceptions run in API-process threads (`asyncio.to_thread`): the analytics views over DuckDB (ADR-0009), variable profiling, bundle zips and the dataset-table export; the analytics stay in threads after the 3,000-case measurement (owner, 2026-11-11). | M |
 | BE-02 | Every path access goes through `core.paths.resolve(ref)`, which enforces alias root containment and `ALLOWED_DATA_ROOTS` and rejects symlink escapes. | M |
 | BE-03 | Files under `source` roots are only ever opened `rb`. A test fails if any module opens a resolved `source` path for writing. Writes to a `derived` root happen only in task code, inside the run's `output_dir` or the task's `dataset/` (ADR-0014). | M |
 | BE-04 | Volumes are streamed as the original file bytes (`FileResponse`, HTTP Range, `ETag` = quick fingerprint). The server does not decode volumes for viewing, except npy→NIfTI (IMP-10) and composed/filtered segmentation caches (SRC-04/20). | M |
@@ -73,7 +73,7 @@ Outside `backend/`: first-party plugins and the host runner, mapped in `plugins/
 | BE-13 | Graceful shutdown: stop accepting jobs, mark running jobs `interrupted`, flush logs. | S |
 | BE-14 | External tasks: the API process writes `queue/{job_id}/job.json` and `cancel`, tails `progress.jsonl` and relays it as job events; it never starts external processes (TSK-11). A job with no fresh runner heartbeat is `waiting_for_runner`. | M |
 | BE-15 | Startup refuses overlapping `ALLOWED_DATA_ROOTS` / `ALLOWED_DERIVED_ROOTS` (`roots-overlap`, OPS-12). | M |
-| BE-16 | DICOM source work runs in bounded owned processes inside the same OCI image, supervised by the existing job driver (ADR-0035 exception to BE-06 shared-pool execution). Cleanup evidence fences resume/replacement. DICOM runs on its own CPU/thread/memory budget and does not wait for the host allocation pool (ADR-0047); missing memory configuration blocks pixel conversion actionably. It never kills shared-pool or unrelated work. | M |
+| BE-16 | DICOM source work runs in bounded owned processes inside the app's environment, supervised by the existing job driver (ADR-0035 exception to BE-06 shared-pool execution). Cleanup evidence fences resume/replacement. DICOM runs on its own CPU/thread/memory budget and does not wait for the host allocation pool (ADR-0047); missing memory configuration blocks pixel conversion actionably. It never kills shared-pool or unrelated work. | M |
 
 ## Concurrency model
 

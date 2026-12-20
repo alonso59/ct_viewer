@@ -434,12 +434,26 @@
   font-style: italic;
 }
 
-/* Image properties section (left pane, QuPath Image tab) */
+/* Inspector Layers: one label's visibility, colour, name, opacity and value */
+.layer-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr 80px 4ch;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.wl-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-2);
+}
+
+/* Property list (Inspector Info, extension details) */
 .props {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 2px var(--sp-3);
-  padding: var(--sp-1) var(--sp-3) var(--sp-2) var(--sp-4);
+  margin: 0;
+  padding: var(--sp-1) var(--pad-pane-x) var(--sp-2);
   font-size: var(--fs-panel);
 }
 .props dt {
@@ -456,6 +470,9 @@
 .props dd.props-wide {
   grid-column: 1 / -1;
   white-space: normal;
+}
+.dicom-partial {
+  margin-bottom: var(--sp-1);
 }
 .vp-notice {
   position: absolute;

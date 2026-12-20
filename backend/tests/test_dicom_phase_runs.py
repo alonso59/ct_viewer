@@ -1,9 +1,9 @@
 """D29/ANZ-02/04: conversion and its optional phase analyzer have distinct run records."""
 
-import hashlib
 import time
 from contextlib import nullcontext
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,14 +15,19 @@ from app.tasks.workspace_runs import WorkspaceRun
 from tests.test_api_ingest import ctx_of, wait
 from tests.test_source_operation_conversion import prepared_operation
 from tests.test_source_operations_api import API, wait_operation
+from tools.make_fixtures import tree_hashes
 
 
-def digests(root: Path) -> dict[str, str]:
-    return {
-        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in root.rglob("*")
-        if p.is_file()
-    }
+def wait_status(
+    client: TestClient, url: str, statuses: set[str], timeout: float = 10
+) -> dict[str, Any]:
+    """The run at `url` once its status is in `statuses`, or the last one seen at the timeout."""
+    deadline = time.monotonic() + timeout
+    while True:
+        run: dict[str, Any] = client.get(url).json()
+        if run["status"] in statuses or time.monotonic() >= deadline:
+            return run
+        time.sleep(0.02)
 
 
 @pytest.mark.parametrize("in_project", [False, True])
@@ -84,7 +89,7 @@ def test_failed_analyzer_retries_metadata_without_reconverting_or_rewriting_the_
         ready,
         request,
     ):
-        before_source = digests(source)
+        before_source = tree_hashes(source)
         oid = ready["operation_id"]
         if fail_inputs:
             refreshed = client.post(
@@ -144,7 +149,7 @@ def test_failed_analyzer_retries_metadata_without_reconverting_or_rewriting_the_
         assert state is not None
         assert (state / "inputs.json").is_file() is not fail_inputs
         (state / fault_name).rmdir()
-        before_outputs = digests(derived)
+        before_outputs = tree_hashes(derived)
         phase_id = analyzer["run_id"]
         url = (
             f"/api/v1/projects/{ready['project_id']}/task-runs/{phase_id}"
@@ -159,15 +164,10 @@ def test_failed_analyzer_retries_metadata_without_reconverting_or_rewriting_the_
             inputs.write_text("{}")
             rejected = client.post(f"{url}/resume", json={"expected_attempt": analyzer["attempts"]})
             assert rejected.status_code == 202, rejected.text
-            deadline = time.monotonic() + 10
-            while time.monotonic() < deadline:
-                rejected_run = client.get(url).json()
-                if rejected_run["status"] == "failed":
-                    break
-                time.sleep(0.02)
+            rejected_run = wait_status(client, url, {"failed"})
             assert rejected_run["status"] == "failed", rejected_run
             assert rejected_run["error"] and rejected_run["counts"]["items"] == 1
-            assert digests(derived) == before_outputs
+            assert tree_hashes(derived) == before_outputs
             inputs.write_bytes(original_inputs)
             analyzer = rejected_run
         with Pool(settings.allocation_root).locked() if cancel_retry else nullcontext():
@@ -188,32 +188,24 @@ def test_failed_analyzer_retries_metadata_without_reconverting_or_rewriting_the_
                 )
                 cancelled = client.post(f"{url}/cancel", json={"expected_attempt": attempt})
                 assert cancelled.status_code == 200, cancelled.text
-                deadline = time.monotonic() + 10
-                while time.monotonic() < deadline:
-                    paused = client.get(url).json()
-                    if paused["status"] == "cancelled":
-                        break
-                    time.sleep(0.02)
+                paused = wait_status(client, url, {"cancelled"})
                 assert paused["status"] == "cancelled", paused
-                assert digests(derived) == before_outputs
+                assert tree_hashes(derived) == before_outputs
         if cancel_retry:
             analyzer = paused
             resumed = client.post(f"{url}/resume", json={"expected_attempt": analyzer["attempts"]})
             assert resumed.status_code == 202, resumed.text
-        deadline = time.monotonic() + 15
-        while time.monotonic() < deadline:
-            current = client.get(url).json()
-            if current["status"] in {"completed", "failed", "cancelled", "cleanup_pending"}:
-                break
-            time.sleep(0.02)
+        current = wait_status(
+            client, url, {"completed", "failed", "cancelled", "cleanup_pending"}, 15
+        )
         assert current["status"] == "completed", current
         assert current["run_id"] == phase_id and current["attempts"] == analyzer["attempts"] + 1
         assert current["counts"]["ok"] == 1
         unchanged = client.get(f"{API}/{oid}").json()["conversion_run"]
         assert unchanged["run_id"] == completed["conversion_run"]["run_id"]
         assert unchanged["attempts"] == completed["conversion_run"]["attempts"]
-        assert digests(derived) == before_outputs
-        assert digests(source) == before_source
+        assert tree_hashes(derived) == before_outputs
+        assert tree_hashes(source) == before_source
         if manual_item is not None:
             item = client.get(
                 f"/api/v1/projects/{ready['project_id']}/items/{manual_item['item_id']}"
@@ -237,7 +229,7 @@ def test_failed_analyzer_retries_metadata_without_reconverting_or_rewriting_the_
             source_run = item["phase"]["source"].removeprefix("analyzer:")
             layer = client.get(f"/api/v1/projects/{pid}/task-runs/{source_run}").json()
             assert layer["task"]["id"] == "analyzer.phase", layer
-            assert digests(derived) == before_outputs
+            assert tree_hashes(derived) == before_outputs
 
 
 @pytest.mark.parametrize("in_project", [False, True])
@@ -267,7 +259,7 @@ def test_phase_restart_requires_cleanup_proof_before_enabling_retry(
         record.update(status="running", attempts=2, job_id=job_id, finished_at=None)
         record["execution"].update(shared_conversion_job=False, cleanup_verified=False)
         atomic_write_json(directory / "run.json", record)
-        before = digests(derived)
+        before = tree_hashes(derived)
     with TestClient(create_app(settings, inline_jobs=True)) as restarted:
         url = (
             f"/api/v1/projects/{ready['project_id']}/task-runs/{rid}"
@@ -281,15 +273,10 @@ def test_phase_restart_requires_cleanup_proof_before_enabling_retry(
             refused = restarted.post(f"{url}/resume", json={"expected_attempt": 2})
             assert refused.status_code == 409, refused.text
             assert not list((directory / "attempts").glob("*/job.json"))
-            assert digests(derived) == before
+            assert tree_hashes(derived) == before
             return
         accepted = restarted.post(f"{url}/resume", json={"expected_attempt": 2})
         assert accepted.status_code == 202, accepted.text
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            current = restarted.get(url).json()
-            if current["status"] == "completed":
-                break
-            time.sleep(0.02)
+        current = wait_status(restarted, url, {"completed"})
         assert current["status"] == "completed", current
-        assert digests(derived) == before
+        assert tree_hashes(derived) == before

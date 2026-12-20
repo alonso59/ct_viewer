@@ -14,6 +14,7 @@ from app.tasks import protocol
 from app.tasks.models import TERMINAL_TASK_RUN
 from app.tasks.records import Live
 from app.tasks.registry import manifest_hash, parse_manifest
+from tests.conftest import poll
 from tests.test_api_ingest import ctx_of, wait
 from tests.test_tasks import THRESHOLD, finish, run_body, with_derived
 from tests.test_tasks import env as env
@@ -90,8 +91,6 @@ def test_external_job_is_published_only_after_its_run_owns_the_attempt(
     response = env.post(f"/api/v1/projects/{proj}/task-runs", json=run_body())
     assert response.status_code == 202, response.text
     started = response.json()
-    from tests.test_runner import poll
-
     poll(lambda: bool(observed))
     assert observed == [True]
     job = ctx.settings.workspace_root / "queue" / started["job_id"]

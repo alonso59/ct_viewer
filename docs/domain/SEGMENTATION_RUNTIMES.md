@@ -49,11 +49,10 @@ All participating runners on one host/Unix identity must use the same pool state
 
 PRJ-19 datasets may be listed in optional `managed_datasets`, with each exact dataset present in `source_roots` and its exact `derived/` folder in `derived_roots`. Runtime paths must be canonical and the dataset must contain `.workbench/projects/`. Only the current output subfolder becomes writable; generated/state files cannot be submitted as source inputs. Model/workspace/pool overlap stays forbidden. This exception never grants write access to the whole source dataset.
 
-Run the backend's GPU-free acceptance before inference:
+Run the GPU-free host acceptance before inference:
 
 ```bash
-cd backend
-.venv/bin/python -m tools.runner_host_probe --run --unprivileged
+backend/.venv/bin/python -m plugins.runner.probe --run --unprivileged   # from the repo root
 ```
 
 Then start `scripts/rw-runner.py` with `--deployment /absolute/deployment.json`, the matching `--workspace`, trusted `--plugins`, `--tasks segment.nnunet` and `--concurrency 1`. Admission without a verified configured backend stays closed. While GPU jobs wait, the runner tries one of them per poll (queue order) and refreshes its heartbeat after it; a waiting job's admission script runs once until its `job.json` changes, and the task verifies its model and inputs again at launch.

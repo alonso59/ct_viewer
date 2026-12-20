@@ -8,9 +8,9 @@ from app.api.v1.imports import ingest_service
 from app.core.errors import NotFound, ValidationProblem
 from app.core.fsio import iter_jsonl
 from app.core.ids import is_ulid
+from app.jobs.runs import ANNOTATIONS
 
 router = APIRouter(tags=["annotations"])
-ANNOTATIONS = "annotations.jsonl"
 
 
 class SourceBody(BaseModel):

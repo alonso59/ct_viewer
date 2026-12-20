@@ -42,14 +42,14 @@ Read the imaging metadata of every case and scan in order, next to the clinical 
 
 | ID | Requirement | Pri |
 |---|---|---|
-| COH-01 | A **Cohort** editor tab per project (`/p/{pid}/cohort`), opened from a Cohort activity-bar view, from the Explorer case menu ("Show in Cohort", which focuses that case) and from the Image view. It is available on view-only links (UI-26) without the actions flagged `writes`. | M |
+| COH-01 | A **Cohort** editor tab per project (`/p/{pid}/cohort`), opened from a Cohort activity-bar view, from the Explorer case menu ("Show in Cohort", which focuses that case) and from the Inspector's Info section. It is available on view-only links (UI-26) without the actions flagged `writes`. | M |
 | COH-02 | Navigator: the origin groups of VAR-14 in fixed order, Metadata split into its categories, each with its variable count (the catalog's `visible` flag only affects other views), and a search over variable names. Metadata variables with no category (a NIfTI import has no DICOM fields to classify) list under Other. The grid always shows the cases with the fixed columns (case, scan, phase, modality); choosing a group or category adds its variables as columns after them; a variable can be pinned so it stays visible. Constant variables are listed as "Same for all: value" instead of a column. | M |
 | COH-03 | Case → scans grid: one row per case with its case-level values, expanding to one row per scan with its scan-level values. A scan-level variable in a case row shows the value when all its scans agree, else "n values" with a "differs" icon. Server-side filter, sort (any column) and paging; the grid is virtualized. | M |
 | COH-04 | Only Clinical & labels cells are editable (COH-12); every other cell is read-only and nothing writes to `metadata.jsonl`, sidecars, the index or catalog values. A cell's menu offers Copy value, Filter by this value, Open scan in viewer and Add to correction queue (a curation event, CUR-*, flagged `writes`). | M |
 | COH-05 | Filters use the `var.{name}` model of VAR-10 (API-20), plus phase and text on case / patient ID, shown as removable chips with Clear filters. Send to Explorer and Open in dashboard (a radiomics run, DB-02) apply the same filter there. Filters, open group, pinned and expanded rows persist per project (UI-13). | M |
 | COH-06 | Column summary for the focused column over the filtered rows at the variable's level: bars for categorical values (top 20 + Other), a histogram for continuous and date values, and the missing count. Clicking a bar or bin adds the filter. Show as table gives the same rows (DB-11). | S |
 | COH-07 | Compare scans (from a case row): variables as rows and the case's scans as columns (header: scan, phase, modality), grouped as the navigator; "Differences only" hides rows equal across scans. | M |
-| COH-08 | DICOM tags of one scan on demand (API-22), grouped by category where a tag maps to one, with a search; same PHI rule as DCM-05 and the partial-sidecar badge of the Image view. | S |
+| COH-08 | DICOM tags of one scan on demand (API-22), grouped by category where a tag maps to one, with a search; same PHI rule as DCM-05 and the partial-sidecar badge of the Inspector's Info section. | S |
 | COH-09 | Export the current grid (visible columns, filtered rows, one row per scan) as CSV. `sensitive` variables are left out unless chosen; absolute paths, UIDs and raw blobs never appear (VAR-09). Charts export as PNG (theme or light background) and SVG. | S |
 | COH-10 | Keyboard and screen readers: the grid follows the table row keys of DB-03 (one Tab stop, arrows, Enter opens, Shift+F10 menu), expandable rows report `aria-expanded`, cells report their column name; the "differs" marker has a text label. | M |
 | COH-11 | Promote a DICOM tag to a variable from COH-08: the tag is read from every scan's sidecar into a project-level variable of source `raw` (extends the VAR-08 allowlist per project; same PHI and exclusion rules). | C |
@@ -57,20 +57,9 @@ Read the imaging metadata of every case and scan in order, next to the clinical 
 | COH-13 | Balance check without a radiomics run: a contingency heat map of two categorical variables with χ²/Fisher (the DB Balance check view over variables only), e.g. a clinical group × manufacturer. | S |
 | COH-14 | Timeline (ADR-0049) of one case from its cell menu: its scans and events on one day axis (days from the earliest dated scan, no calendar date), a table alternative (DB-11), PNG and SVG export, and a form that adds an event to an event table (kind, day) or removes one. View-only links see it without the form. | S |
 
-## Implementation plan
-
-| Step | Work | Verify |
-|---|---|---|
-| C1 | VAR-14: `category` on `Variable` and `VariableOverride`, origin group computed from source and layer; the field map in `backend/app/variables/schema.py`; API-16 additive | Unit: every converter field has a category; override round trip; OpenAPI snapshot |
-| C2 | Read endpoints (next free API IDs, added through `rw-api-change`): `POST …/cohort/rows` `{columns, filters, q, phase, sort, offset, limit ≤ 500}` → `{n_cases, n_scans, rows: [{case_id, values, differs[], scans: [{scan_idx, item_id, phase, modality, values}]}]}`; `POST …/cohort/summary` `{column, filters}` → counts or bins | API tests on `.fixtures/synthetic`: paging, sort, differs, filters equal to API-20 |
-| C3 | `frontend/src/features/cohort/`: view, editor tab, navigator, grid, filters (the Explorer's filter model), Send to Explorer, Open in dashboard | Component tests; mock mode |
-| C4 | Compare scans, column summary (ECharts, DB-11 rules), DICOM tags panel | Component tests |
-| C5 | Export (CSV, PNG light/theme, SVG; the same chart export in the radiomics dashboard, DB-06), keyboard/ARIA pass, view-only check, e2e journey (open Cohort → filter by a bar → compare scans → open in viewer) | `rw-verify`, e2e |
-
-C2 reads `index/variables.parquet` with column projection (scan unit = the scan's `complete` item) and reuses `table.matching_ids`; backend code lives in `app/cohort/` (read-only service + router) and never imports the labeling or curation writers.
-
 ## Implementation notes (K1)
 
+- The cohort reads `index/variables.parquet` with column projection (scan unit = the scan's `complete` item) and reuses `table.matching_ids`; backend code lives in `app/cohort/` (read-only service + router) and never imports the labeling or curation writers.
 - Cohort requests name variables plainly (`filters: {manufacturer: [...]}`); only the Explorer's query string uses the `var.` prefix.
 - A bar of the column summary adds the filter value; a histogram bin adds `lo..hi` (inclusive range, VAR-06).
 - The grid export pages through the API (500 cases a request) so it holds every filtered case, not the open page. The compare, summary and tags panels are session state; only group, pins, expansion and filters persist per project.

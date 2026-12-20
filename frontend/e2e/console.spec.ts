@@ -2,13 +2,13 @@
 // the project's cases, a refusal with its cause — and keeps one session between lines.
 import { expect, test } from '@playwright/test'
 
-import { importedProject } from './helpers'
+import { importedProject, reviewerName } from './helpers'
 
 test('the console runs commands in one session and shows refusals', async ({ page }) => {
   test.setTimeout(120_000)
   const pid = await importedProject(`Console ${Date.now()}`)
   // a line that is not a plain read is stamped with the reviewer name, as other writes are
-  await page.addInitScript(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'E2E' }, version: 0 })))
+  await reviewerName(page, 'E2E')
   await page.goto(`/p/${pid}`)
   await expect(page.getByRole('tree', { name: 'Explorer' })).toBeVisible({ timeout: 30_000 })
   const tab = page.getByRole('tab', { name: 'Console', exact: true })

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test, type Page } from '@playwright/test'
 
-import { api, importedProject, showView } from './helpers'
+import { api, importedProject, reviewerName, showView } from './helpers'
 
 /** A project on the fixtures with a derived grouping variable (VAR-06), set up through the API */
 async function project(name: string): Promise<string> {
@@ -47,8 +47,7 @@ test('G4: radiomics run, failures in plain words, outliers, viewer, group compar
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const pid = await project(`G4 ${browserName} ${Date.now()}`)
-  await page.goto('/')
-  await page.evaluate(() => localStorage.setItem('rw.reviewer', JSON.stringify({ state: { name: 'Dr. G4' }, version: 0 })))
+  await reviewerName(page, 'Dr. G4')
 
   // Radiomics settings (RAD-01): the form tab; the bottom panel stays closed on it (AUD-A1-18)
   await page.goto(`/p/${pid}/radiomics`)

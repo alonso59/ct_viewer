@@ -48,7 +48,6 @@ RUNS: Final = "runs"
 ITEMS: Final = "items.jsonl"  # per-item outcomes of every attempt (last line per item wins)
 LOGS: Final = "log.jsonl"
 LEDGER: Final = Path("derived") / "runs.jsonl"
-ANNOTATIONS: Final = "annotations.jsonl"
 CANCEL_GRACE_S: Final = 30.0
 
 

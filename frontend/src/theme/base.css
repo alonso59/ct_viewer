@@ -467,7 +467,8 @@ button.badge[aria-pressed='true'] {
 }
 
 .card {
-  border: var(--border-width) solid var(--border);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border-width) solid var(--border-muted);
   border-radius: var(--radius);
   background: var(--bg-editor);
 }
@@ -480,6 +481,57 @@ button.badge[aria-pressed='true'] {
   font-size: var(--fs-badge);
   font-weight: var(--fw-semibold);
   color: var(--fg-muted);
+}
+/* A view or section root that holds free content (forms, text, buttons); lists pad their own rows */
+.pane-content {
+  padding: 0 var(--pad-pane-x) var(--sp-3);
+}
+/* a side pane's filter box above its list */
+.pane-search {
+  padding: 0 var(--pad-pane-x) var(--sp-2);
+}
+.pane-search .input {
+  width: 100%;
+}
+/* lib PaneSection: a disclosure or static header over its body */
+.pane-section-header {
+  display: flex;
+  align-items: center;
+  height: var(--h-row-compact);
+  font-size: var(--fs-badge);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.pane-section-toggle,
+.pane-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--pad-pane-x);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.pane-section-toggle {
+  cursor: pointer;
+}
+.pane-section-toggle:hover {
+  color: var(--fg);
+}
+.pane-section-header .count {
+  margin-left: auto;
+}
+.pane-section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-right: var(--pad-pane-x);
 }
 .table {
   width: 100%;
@@ -495,7 +547,7 @@ button.badge[aria-pressed='true'] {
   font-weight: var(--fw-semibold);
   color: var(--fg-muted);
   border-bottom: var(--border-width) solid var(--border);
-  padding: 4px var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
   white-space: nowrap;
 }
 /* A sortable column: the header's text is a button; the th carries aria-sort */
@@ -560,6 +612,91 @@ td.truncate {
   padding: var(--sp-5) var(--sp-4);
   color: var(--fg-muted);
   text-align: center;
+}
+/* lib Skeleton: each item has the height of the row it stands in for, so nothing shifts when the
+   data arrives; it shows only after 150 ms, so a fast load never flashes it, but at once when it
+   replaces another skeleton, so the placeholder does not blink */
+.skeleton {
+  animation: fade-in var(--dur-base) var(--ease) 150ms both;
+}
+.skeleton[data-instant] {
+  animation: none;
+}
+.skeleton-item,
+.skeleton-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--h-row-compact);
+  padding: 0 var(--pad-pane-x);
+}
+.skeleton[data-row='thumb'] .skeleton-item {
+  height: var(--h-row-thumb);
+}
+/* .list-row-2 is content-sized: its padding, a title line and a meta line, at least its min height */
+.skeleton[data-row='row2'] .skeleton-item {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--row2-gap);
+  height: max(var(--row2-min-h), calc(2 * var(--row2-pad-y) + var(--row2-gap) + (var(--fs-ui) + var(--fs-badge)) * var(--lh-ui)));
+}
+.skeleton[data-row='action'] .skeleton-item {
+  height: var(--h-icon-btn);
+}
+/* .table: a th is its padding and one line, a td row its padding and a line or a badge; each row
+   also holds one collapsed border, which the head shares with the first row */
+.skeleton[data-row^='table'] .skeleton-head {
+  height: calc(2 * var(--sp-1) + var(--fs-panel) * var(--lh-ui) + var(--border-width) / 2);
+}
+.skeleton[data-row='table'] .skeleton-item {
+  height: calc(2 * 3px + var(--fs-panel) * var(--lh-ui) + var(--border-width));
+}
+.skeleton[data-row='table-badge'] .skeleton-item {
+  height: calc(2 * 3px + var(--h-badge) + var(--border-width));
+}
+.skeleton[data-variant='lines'] .skeleton-item,
+.skeleton[data-variant='props'] .skeleton-item {
+  height: calc(var(--fs-panel) * var(--lh-ui));
+  padding: 0;
+}
+/* the pitch and padding of a .props list */
+.skeleton[data-variant='props'] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-1) var(--pad-pane-x) var(--sp-2);
+}
+/* about one card of a card list: a head, two text lines and a row of buttons */
+.skeleton[data-variant='block'] .skeleton-item {
+  height: calc(6 * var(--h-row-compact));
+  padding: 0;
+}
+.skeleton-bar {
+  display: block;
+  flex: none;
+  height: calc(var(--fs-panel) * 0.7);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+.skeleton-meta {
+  width: 50%;
+  height: calc(var(--fs-badge) * 0.7);
+}
+.skeleton-thumb {
+  width: var(--thumb-row);
+  height: var(--thumb-row);
+}
+.skeleton-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.skeleton[data-variant='block'] .skeleton-bar {
+  width: 100%;
+  height: 100%;
 }
 .error-card {
   margin: var(--sp-3);

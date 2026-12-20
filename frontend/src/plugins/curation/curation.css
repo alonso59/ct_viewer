@@ -1,0 +1,65 @@
+/* Curation view, decision form, History and the case discussion */
+.curation-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.curation-tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.curation-quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-1);
+}
+.curation-quick .btn {
+  justify-content: flex-start;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-panel);
+}
+.history-bar {
+  padding: 0 var(--pad-pane-x) var(--sp-2);
+}
+.history[data-dense] .history-bar {
+  padding: var(--sp-1) var(--sp-2);
+}
+.history-list,
+.comment-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-list > li {
+  border-bottom: var(--border-width) solid var(--border-muted);
+}
+.history-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-1) var(--pad-pane-x);
+}
+.history-more {
+  align-self: flex-start;
+  padding: var(--sp-1) var(--pad-pane-x);
+}
+.comment-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}

@@ -7,12 +7,8 @@ for writing (BE-03).
 
 from __future__ import annotations
 
-import builtins
-import hashlib
 import json
-import os
 import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,18 +16,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from tests.conftest import SYNTHETIC, make_settings
-from tools.make_fixtures import DATASET, generate
+from tests.conftest import SYNTHETIC, forbid_source_writes, make_settings
+from tools.make_fixtures import DATASET, generate, tree_hashes
 
 API = "/api/v1"
-
-
-def sha_tree(root: Path) -> dict[str, str]:
-    return {
-        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(root.rglob("*"))
-        if p.is_file()
-    }
 
 
 @pytest.fixture(scope="module")
@@ -43,32 +31,11 @@ def synthetic() -> Path:
 
 
 @pytest.fixture
-def write_guard(synthetic: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+def write_guard(synthetic: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record any write-mode open of a path under the fixture tree (BE-03)."""
-    root = str(synthetic.resolve())
     violations: list[str] = []
-    real_open, real_os_open = builtins.open, os.open
-
-    def under(p: Any) -> bool:
-        try:
-            return os.path.realpath(os.fspath(p)).startswith(root)
-        except TypeError:
-            return False
-
-    def guarded_open(file: Any, mode: str = "r", *a: Any, **k: Any) -> Any:
-        if under(file) and any(c in mode for c in "wax+"):
-            violations.append(f"open({file}, {mode})")
-        return real_open(file, mode, *a, **k)
-
-    def guarded_os_open(path: Any, flags: int, *a: Any, **k: Any) -> int:
-        wr = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
-        if under(path) and flags & wr:
-            violations.append(f"os.open({path}, {flags})")
-        return real_os_open(path, flags, *a, **k)
-
-    monkeypatch.setattr(builtins, "open", guarded_open)
-    monkeypatch.setattr(os, "open", guarded_os_open)
-    yield violations
+    forbid_source_writes(monkeypatch, synthetic, violations)
+    return violations
 
 
 def wait_job(c: TestClient, job_id: str, timeout: float = 60) -> dict[str, Any]:
@@ -119,7 +86,7 @@ def all_pages(c: TestClient, url: str) -> list[dict[str, Any]]:
 def test_import_synthetic_matches_expected(
     synthetic: Path, tmp_path: Path, write_guard: list[str]
 ) -> None:
-    before = sha_tree(synthetic)
+    before = tree_hashes(synthetic)
     expected = json.loads((synthetic / "expected.json").read_text())
     root = synthetic / DATASET
     app = create_app(make_settings(tmp_path, [root]), inline_jobs=True)
@@ -188,7 +155,7 @@ def test_import_synthetic_matches_expected(
         assert c.get(f"{API}/projects/{pid}/items/{iid}").status_code == 200
 
     assert write_guard == []
-    assert sha_tree(synthetic) == before
+    assert tree_hashes(synthetic) == before
 
 
 def test_fingerprint_changed_after_mutation(

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -34,10 +35,11 @@ class PhaseRules:
     def normalize(self, raw: str | None) -> str:
         return normalize_phase_value(raw, list(self.vocabulary), self.mapping)
 
-    def order(self, phases: set[str]) -> list[str]:
-        """Vocabulary order first, then any other (open-vocabulary) values sorted."""
-        known = [p for p in self.vocabulary if p in phases]
-        return known + sorted(phases - set(known))
+
+def order_phases(phases: set[str], vocabulary: Sequence[str]) -> list[str]:
+    """Vocabulary order first, then any other (open-vocabulary) values sorted."""
+    known = [p for p in vocabulary if p in phases]
+    return known + sorted(phases - set(known))
 
 
 PHASE_FIELDS: tuple[PhaseSource, ...] = ("curated_phase", "canonical_phase", "phase", "phase_guess")
@@ -140,7 +142,6 @@ class Annotation:
 
     value: str
     run_id: str
-    confidence: str = "unknown"
 
 
 # field → item_id → annotation

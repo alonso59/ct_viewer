@@ -6,8 +6,6 @@ import { useLayout } from '../state'
 
 interface PluginContext {
   registry: Registry
-  /** Show an activity-bar view (never toggles it closed) */
-  revealView: (viewId: string) => void
 }
 
 export interface FrontendPlugin {
@@ -20,9 +18,10 @@ export interface FrontendPlugin {
 
 const active = new Map<string, FrontendPlugin>()
 
+/** Show an activity-bar view (never toggles it closed) */
 export const revealView = (viewId: string) => useLayout.getState().set({ activeView: viewId, sidebarVisible: true })
 
-const context: PluginContext = { registry, revealView }
+const context: PluginContext = { registry }
 
 /** Activates each plugin once. */
 export function activatePlugins(plugins: FrontendPlugin[]) {

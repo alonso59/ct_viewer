@@ -21,7 +21,6 @@ from app.core.fsio import (
     append_jsonl,
     atomic_write_bytes,
     atomic_write_json,
-    iter_jsonl,
     read_json,
     read_jsonl,
 )
@@ -57,9 +56,10 @@ from app.ingest.segsets import apply_registered_masks
 from app.ingest.store import IndexStore
 from app.ingest.validator import finalize, probes_for
 from app.jobs.manager import JobManager
+from app.jobs.runs import annotation_rows
 from app.jobs.types import JobInfo, JobSpec, WorkUnit
 from app.projects.counting import split_items, visible_cases
-from app.projects.models import LabelEntry, PathRoot, ProjectPatch
+from app.projects.models import IMPORTED_SEG, LabelEntry, PathRoot, ProjectPatch
 from app.projects.presets import AUTO_LABEL_COLORS, auto_label_name
 from app.projects.service import Workspace
 from app.review.curation.state import CaseReview, case_reviews
@@ -83,7 +83,6 @@ class Variables(Protocol):
 PREVIEWS = Path("cache") / "previews"
 SOURCES = "sources"
 IMPORTS = "imports.jsonl"
-ANNOTATIONS = "annotations.jsonl"
 SAMPLE_NAMES = 200
 SIDECAR_BATCH = 200  # files per worker unit
 
@@ -389,13 +388,10 @@ class IngestService:
         for field_name, run_id in self.workspace.get(project_id).annotation_sources.items():
             if not run_id:
                 continue
-            by_item: dict[str, Annotation] = {}
-            for row in iter_jsonl(pdir / "tasks" / "runs" / run_id / ANNOTATIONS):
-                if row.get("field") == field_name and row.get("item_id"):
-                    by_item[str(row["item_id"])] = Annotation(
-                        str(row.get("value") or ""), run_id, str(row.get("confidence") or "")
-                    )
-            out[field_name] = by_item
+            rows = annotation_rows(pdir / "tasks" / "runs" / run_id, field_name)
+            out[field_name] = {
+                iid: Annotation(str(row.get("value") or ""), run_id) for iid, row in rows.items()
+            }
         return out
 
     async def reindex(self, project_id: str) -> str | None:
@@ -578,7 +574,7 @@ class IngestService:
             cfg = self.workspace.get(project_id)
             items = [i.model_copy(deep=True) for i in idx.items]
             for it in items:
-                it.masks = {k: v for k, v in it.masks.items() if k == "imported"}
+                it.masks = {k: v for k, v in it.masks.items() if k == IMPORTED_SEG}
             apply_registered_masks(items, self.workspace.project_dir(project_id), cfg)
             rules = self.phase_rules(project_id)
             warnings = list(idx.warnings)

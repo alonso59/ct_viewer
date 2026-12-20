@@ -1,5 +1,5 @@
 # ADR-0038 Individual segmentation label removal and management panel
-Status: Accepted (owner 2026-10-27) · Date: 2026-10-27
+Status: Accepted (§5 superseded by ADR-0080; owner 2026-10-27) · Date: 2026-10-27
 Supersedes: ADR-0037 §5 management location; extends ADR-0015 and ADR-0036.
 
 **Context.** Removing a whole segmentation set cannot retire one unwanted structure across

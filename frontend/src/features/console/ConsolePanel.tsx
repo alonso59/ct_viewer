@@ -20,7 +20,7 @@ function problemLines(e: unknown): TranscriptLine[] {
   ]
 }
 
-/** The CTFlow console (CTF-19): lines go to the server's interpreter in one session; started
+/** The CTFlow console: lines go to the server's interpreter in one session; started
  *  work is followed in the Output tab, from the same records and logs as everywhere else. */
 export function ConsolePanel() {
   const { t } = useTranslation()

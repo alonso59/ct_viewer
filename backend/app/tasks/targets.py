@@ -1,7 +1,7 @@
 """Deterministic targets: a typed item id, case id or path becomes a TaskSelection.
 
 Exact matches only; identity is never inferred from file names. A target that cannot be resolved
-safely is a problem with next actions, never a guess. Paths stay out of problem texts (NFR-17).
+safely is a problem with next actions, never a guess. Paths stay out of problem texts.
 """
 
 from __future__ import annotations

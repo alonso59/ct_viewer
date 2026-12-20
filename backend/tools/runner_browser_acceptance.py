@@ -19,8 +19,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from tools.make_fixtures import DATASET, generate
-from tools.nnunet_acceptance import sha_tree
+from tools.make_fixtures import DATASET, generate, tree_hashes
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURE = """from pathlib import Path
@@ -129,7 +128,7 @@ def main() -> int:
     root = Path(tempfile.mkdtemp(prefix="rw-browser-host-"))
     fixture = setup(root)
     (root / "fixture.json").write_text(json.dumps(fixture))
-    before = sha_tree(Path(fixture["source"]))
+    before = tree_hashes(Path(fixture["source"]))
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -214,7 +213,7 @@ def main() -> int:
                     request.unlink()
                 time.sleep(0.1)
             assert browser.returncode == 0, f"browser failed; retained evidence: {root}"
-            assert before == sha_tree(Path(fixture["source"])), "source content changed"
+            assert before == tree_hashes(Path(fixture["source"])), "source content changed"
             assert not (root / "state/lease.json").exists(), "test lease was not released"
             print(json.dumps({"passed": True, "gpu_compute": False, "workspace": str(root)}))
             return 0

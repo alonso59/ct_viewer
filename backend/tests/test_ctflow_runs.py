@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from app.ctflow import runs as script_runs
 from app.main import create_app
 from app.tasks.registry import manifest_hash
+from tests.conftest import make_settings
 from tests.test_api_ingest import ctx_of
 from tests.test_tasks import ITEMS, builtin_threshold, with_derived
 from tests.test_tasks import env as env
@@ -137,17 +138,16 @@ def test_pause_then_resume_replays_without_repeating(
 
 
 def test_restart_interrupts_and_resume_finds_a_half_journaled_start(
-    tmp_path: Path, fixtures_copy: Path, plugins_root: Path
+    tmp_path: Path, fixtures_copy: Path
 ) -> None:
     """CTF-12: no duplicate child even when the server stopped between a start and its
     journal line; the started run is found by its origin."""
     from tests.test_api_ingest import do_import
-    from tests.test_format_v2 import derived_settings
     from tools.make_fixtures import DATASET
 
     derived = tmp_path / "derived"
     derived.mkdir()
-    settings = derived_settings(tmp_path, fixtures_copy / DATASET, derived)
+    settings = make_settings(tmp_path, [fixtures_copy / DATASET], derived)
 
     def app() -> TestClient:
         c = TestClient(create_app(settings, inline_jobs=True))

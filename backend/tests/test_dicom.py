@@ -27,16 +27,9 @@ from app.main import create_app
 from tests.test_api_ingest import ctx_of, wait
 from tests.test_contract import assert_problem
 from tools.dicom_fixtures import MARKER, write_series
+from tools.make_fixtures import tree_hashes
 
 API = "/api/v1"
-
-
-def tree(root: Path) -> dict[str, str]:
-    return {
-        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(root.rglob("*"))
-        if p.is_file()
-    }
 
 
 @pytest.fixture
@@ -105,7 +98,7 @@ def test_converter_task_end_to_end(
     dc: TestClient, src: tuple[Path, dict[str, Any]], tmp_path: Path
 ) -> None:
     root, info = src
-    before = tree(root)
+    before = tree_hashes(root)
     pid = project(dc, tmp_path)
     run = convert(dc, pid, root)
     assert run["status"] == "completed", run
@@ -122,7 +115,7 @@ def test_converter_task_end_to_end(
     assert {
         f"runs/{run['run_id']}/{f}" for f in ("metadata.jsonl", "diagnostics.jsonl", "summary.json")
     } <= written
-    assert tree(root) == before
+    assert tree_hashes(root) == before
     # imported rows (DCM-07 → IMP-06), alias DERIVED, cases from the identity registry (SRC-07)
     its = items(dc, pid)
     assert set(its) == {"case_00000.01.complete.-", "case_00001.01.complete.-"}
@@ -394,13 +387,13 @@ def test_open_cache_changes_when_a_nonfirst_dicom_slice_changes(
     ds = pydicom.dcmread(changed)
     ds.PixelData = (ds.pixel_array + 37).astype(np.int16).tobytes()
     ds.save_as(changed, enforce_file_format=True)
-    before = tree(root)
+    before = tree_hashes(root)
     response = dc.get(url, headers={"If-None-Match": original.headers["etag"]})
     assert response.status_code == 200, response.text
     assert response.headers["etag"] != original.headers["etag"]
     assert response.content != original.content
     assert first.read_bytes() == first_bytes
-    assert tree(root) == before
+    assert tree_hashes(root) == before
 
 
 @pytest.mark.parametrize("change", ["missing", "symbolic-link"])
@@ -426,7 +419,7 @@ def test_open_cache_never_hides_an_unavailable_nonfirst_dicom_member(
 
 def test_save_as_nifti(dc: TestClient, src: tuple[Path, dict[str, Any]], tmp_path: Path) -> None:
     root, _ = src
-    before = tree(root)
+    before = tree_hashes(root)
     s = dc.post(f"{API}/open", json={"path": str(root / "P001" / "ct")}).json()
     r = dc.post(f"{API}/open/{s['sid']}/items/0/save", json={"anonymize": "basic"})
     assert r.status_code == 201, r.text
@@ -445,7 +438,7 @@ def test_save_as_nifti(dc: TestClient, src: tuple[Path, dict[str, Any]], tmp_pat
     assert again["path"].endswith(f"{stem}-1.nii.gz")  # never overwrites
     plain = dc.post(f"{API}/open/{s['sid']}/items/0/save", json={}).json()
     assert plain["path"].endswith("/ct.nii.gz")  # without anonymize: the series folder name
-    assert tree(root) == before  # R1
+    assert tree_hashes(root) == before  # R1
     assert_problem(
         dc.post(f"{API}/open/{s['sid']}/items/0/save", json={"dest_dir": str(root)}),
         "path-outside-root",

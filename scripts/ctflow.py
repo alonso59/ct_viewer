@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""ctflow: the CTFlow console in a terminal (CTF-18).
+"""ctflow: the CTFlow console in a terminal.
 
 Standard library only, nothing to install. It sends each line to a running Radiology Workbench
-(API-72) and follows the work it starts through the same records and logs the web app reads; the
+and follows the work it starts through the same records and logs the web app reads; the
 server owns every run, so closing the terminal never stops one.
 
   ctflow                                   interactive console
@@ -52,7 +52,7 @@ CREDENTIAL = Path(
     os.environ.get("RW_CREDENTIAL_FILE") or Path.home() / ".local/state/radiology-workbench/app-job.credential"
 )
 LOCAL = {"exit", "quit", "attach", "logs", "plan"}
-# Absolute paths stay out of the saved history: folder names are often patient names (NFR-17).
+# Absolute paths stay out of the saved history: folder names are often patient names.
 _PATH = re.compile(r"(^|\s|\")/[^\s\"]")
 
 
@@ -95,7 +95,7 @@ class Client:
     def __init__(self, url: str, reviewer: str | None, project: str | None) -> None:
         self.url, self.reviewer, self.project = url, reviewer, project
         self._catalog: list[dict[str, Any]] | None = None
-        self.session: str | None = None  # the server keeps variables and procedures (CTF-08)
+        self.session: str | None = None  # the server keeps variables and procedures
         self.origin = "terminal"  # `rw-mcp` sets "agent"
 
     def call(self, method: str, path: str, body: Any = None, **query: Any) -> Any:
@@ -280,7 +280,7 @@ def run_script(
     *,
     detach: bool,
 ) -> int:
-    """A durable script run (CTF-10): it goes on when this terminal closes."""
+    """A durable script run: it goes on when this terminal closes."""
     body = {
         "script": script, "library": library, "params": params,
         "project_id": client.project, "client": "terminal",

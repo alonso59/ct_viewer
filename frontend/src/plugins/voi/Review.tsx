@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, useProject, useSegmentations, useVoiRegions, voiCandidatesQuery, type VoiCandidates } from '../../api'
-import { Button, Progress, RadioSeg } from '../../lib'
+import { Button, Progress, RadioSeg, fmtInt } from '../../lib'
 import type { TaskReviewProps } from '../../shell'
 import { activeLabels, chosenLabels, detectionKey, dropOverrides, flagsOf, flaggedScan, orphanOverrides, requestOf, reviewCounts, type CandFlags } from './model'
 import { ScanCard } from './ScanCard'
@@ -217,7 +217,7 @@ export default function VoiReview({ pid, values, onChange, segId, itemIds }: Tas
           </div>
           {list.length > PAGE ? (
             <div className="row">
-              <span className="muted">{t('voi.res.range', { from: (start + 1).toLocaleString(), to: to.toLocaleString(), total: list.length.toLocaleString() })}</span>
+              <span className="muted">{t('voi.res.range', { from: fmtInt(start + 1), to: fmtInt(to), total: fmtInt(list.length) })}</span>
               <Button className="btn btn-sm" disabled={start === 0} onClick={() => setOffset(Math.max(0, start - PAGE))}>
                 {t('voi.prev')}
               </Button>

@@ -140,20 +140,11 @@ def enforce(pools: Iterable[Pool], max_bytes: int, *, min_age_s: float = MIN_AGE
 
 
 class CacheBudget:
-    """Runs `enforce` in a thread: after writes (debounced) and every `interval_s`."""
+    """Runs `enforce` in a thread: after writes (debounced) and every `SWEEP_INTERVAL_S`."""
 
-    def __init__(
-        self,
-        pools: Callable[[], list[Pool]],
-        max_gb: float,
-        *,
-        interval_s: float = SWEEP_INTERVAL_S,
-        min_age_s: float = MIN_AGE_S,
-    ) -> None:
+    def __init__(self, pools: Callable[[], list[Pool]], max_gb: float) -> None:
         self.pools = pools
         self.max_bytes = int(max_gb * GB)
-        self.interval_s = interval_s
-        self.min_age_s = min_age_s
         self._task: asyncio.Task[None] | None = None
         self._again = False
         self._loop_task: asyncio.Task[None] | None = None
@@ -173,9 +164,7 @@ class CacheBudget:
         while True:
             self._again = False
             try:
-                await asyncio.to_thread(
-                    lambda: enforce(self.pools(), self.max_bytes, min_age_s=self.min_age_s)
-                )
+                await asyncio.to_thread(lambda: enforce(self.pools(), self.max_bytes))
             except Exception:
                 log.exception("cache budget sweep failed")
             if not self._again:
@@ -185,7 +174,7 @@ class CacheBudget:
         async def periodic() -> None:
             while True:
                 self.request()
-                await asyncio.sleep(self.interval_s)
+                await asyncio.sleep(SWEEP_INTERVAL_S)
 
         self._loop_task = asyncio.get_running_loop().create_task(periodic())
 

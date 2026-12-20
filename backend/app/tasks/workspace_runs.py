@@ -34,6 +34,7 @@ from app.core.paths import MANAGED_DIRS, PathGuard, is_within, realpath
 from app.core.reviewer import Origin
 from app.jobs import provenance
 from app.jobs.manager import JobManager
+from app.jobs.runs import ANNOTATIONS
 from app.jobs.types import JobHandle, JobInfo, JobSpec
 from app.tasks import dry_run, protocol
 from app.tasks.builtin import run_entry
@@ -70,7 +71,6 @@ WORKSPACE_JOBS: Final = "_workspace"  # JobManager project key of workspace task
 DATASETS: Final = "_datasets"
 DATASET_JSON: Final = "dataset.json"
 INCOMPLETE_JSON: Final = "dataset.incomplete.json"
-ANNOTATIONS: Final = "annotations.jsonl"
 POLL_S: Final = 0.2
 _NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 

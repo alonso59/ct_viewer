@@ -30,7 +30,7 @@ export function ExportButton({ columns }: { columns: Variable[] }) {
     }
   }
   return (
-    <span className="cohort-export">
+    <span>
       {hasSensitive ? (
         <label className="cohort-toggle">
           <input type="checkbox" checked={withSensitive} onChange={(e) => setWithSensitive(e.target.checked)} />

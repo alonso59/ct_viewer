@@ -109,6 +109,7 @@
     "dismiss": "Dismiss",
     "goToCase": "Go to case…",
     "inspector": "Inspector",
+    "inspectorSections": "Inspector sections",
     "viewTabs": "Views of this group",
     "maximizePanel": "Maximize panel",
     "menus": "Application menu",
@@ -138,7 +139,16 @@
     "tabsLost": "The saved tabs of this project could not be restored, so it opened without them.",
     "resizeSidebar": "Resize the side bar",
     "resizeInspector": "Resize the inspector",
-    "resizePanel": "Resize the panel"
+    "resizePanel": "Resize the panel",
+    "sashValue": "{{px}} px",
+    "autoHidden": {
+      "inspector": "Inspector collapsed to its rail to make room for the editor",
+      "sidebar": "Side bar hidden to make room for the editor"
+    },
+    "autoRestored": {
+      "inspector": "Inspector opened again",
+      "sidebar": "Side bar shown again"
+    }
   },
   "palette": {
     "cases": "Cases",
@@ -522,7 +532,6 @@
     "tagsPartial": "Partial tags, reconstructed from the imported metadata",
     "tagsPartialHelp": "Built from the DICOM fields already in the imported metadata. Tags it did not carry are missing.",
     "absolute": "Absolute",
-    "hidePaths": "Hide paths",
     "imageRef": "Image",
     "item": "Item",
     "labels": "labels {{labels}}",
@@ -533,13 +542,12 @@
     "none": "Open a case to see image properties.",
     "phase": "Phase",
     "phaseRaw": "raw {{raw}} · {{source}}",
-    "showPaths": "Show paths (advanced)",
+    "paths": "Paths (advanced)",
     "showInCohort": "Show in Cohort",
     "size": "Size",
     "spacing": "Spacing",
     "type": "Type",
-    "showTags": "Show DICOM tags (may contain patient data)",
-    "hideTags": "Hide DICOM tags"
+    "tags": "DICOM tags (may contain patient data)"
   },
   "viewer": {
     "segMissing": "Not in set {{set}} · showing {{shown}}",

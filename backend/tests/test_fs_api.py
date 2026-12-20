@@ -9,14 +9,9 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.api.v1 import fs
+from tests.test_contract import assert_problem
 
 API = "/api/v1/fs/list"
-
-
-def assert_problem(res: Any, status: int, slug: str) -> None:
-    assert res.status_code == status, res.text
-    assert res.headers["content-type"].startswith("application/problem+json")
-    assert res.json()["type"] == f"/problems/{slug}"
 
 
 def test_roots_listing(client: TestClient, data_root: Path) -> None:
@@ -51,14 +46,14 @@ def test_list_dir(client: TestClient, data_root: Path) -> None:
 
 
 def test_errors(client: TestClient, data_root: Path, fixtures_copy: Path) -> None:
-    assert_problem(client.post(API, json={"path": "relative"}), 422, "validation")
+    assert_problem(client.post(API, json={"path": "relative"}), "validation")
     outside = str(fixtures_copy / "outside")
-    assert_problem(client.post(API, json={"path": outside}), 403, "path-outside-root")
+    assert_problem(client.post(API, json={"path": outside}), "path-outside-root")
     escape = str(data_root / ".." / "outside")
-    assert_problem(client.post(API, json={"path": escape}), 403, "path-outside-root")
-    assert_problem(client.post(API, json={"path": str(data_root / "nope")}), 404, "not-found")
+    assert_problem(client.post(API, json={"path": escape}), "path-outside-root")
+    assert_problem(client.post(API, json={"path": str(data_root / "nope")}), "not-found")
     meta = str(data_root / "metadata.jsonl")
-    assert_problem(client.post(API, json={"path": meta}), 404, "not-found")
+    assert_problem(client.post(API, json={"path": meta}), "not-found")
 
 
 def test_symlink_escape_omitted(client: TestClient, data_root: Path, fixtures_copy: Path) -> None:
@@ -67,7 +62,7 @@ def test_symlink_escape_omitted(client: TestClient, data_root: Path, fixtures_co
     names = [e["name"] for e in client.post(API, json={"path": str(data_root)}).json()["entries"]]
     assert "link_out" not in names and "link_in" in names
     res = client.post(API, json={"path": str(data_root / "link_out")})
-    assert_problem(res, 403, "path-outside-root")
+    assert_problem(res, "path-outside-root")
 
 
 def test_truncated(client: TestClient, data_root: Path, monkeypatch: Any) -> None:

@@ -1,4 +1,4 @@
-"""`rw-dicom`: convert a DICOM folder into a dataset ct_viewer imports directly (DCM-09, DCM-26).
+"""`rw-dicom`: convert a DICOM folder into a dataset ct_viewer imports directly.
 
     rw-dicom convert SOURCE OUTPUT [--workers auto|N] [--set anonymize=basic] [--config run.yaml]
     rw-dicom convert SOURCE OUTPUT --batch-size 40      # one dataset per 40 patient folders

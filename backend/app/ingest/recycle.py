@@ -24,12 +24,14 @@ from app.events.bus import EventBus
 from app.ingest.cases import build_cases
 from app.ingest.models import Item, QcWarning
 from app.ingest.normalize import PhaseRules, parse_side
-from app.ingest.store import IndexStore, item_rows
+from app.ingest.service import IMPORTS, SOURCES
+from app.ingest.store import CASES, ITEMS, STATUS, WARNINGS, IndexStore, item_rows
 from app.jobs.manager import JobManager
 from app.jobs.provenance import AMENDMENTS
 from app.jobs.types import TERMINAL
 from app.projects.counting import split_items
 from app.projects.service import Workspace
+from app.review.curation.state import EVENTS
 
 RECYCLE = "recycle_bin"
 JOURNAL = "logs/recycle.jsonl"
@@ -203,7 +205,7 @@ class RecycleService:
         if selected.image is None:
             raise ValidationProblem("The scan has no image reference")
         image = resolver.resolve(selected.image.ref)
-        imports = list(iter_jsonl(self.workspace.project_dir(pid) / "sources/imports.jsonl"))
+        imports = list(iter_jsonl(self.workspace.project_dir(pid) / SOURCES / IMPORTS))
         rec = next((r for r in imports if r["import_id"] == selected.import_id), None)
         if rec is None:
             raise ValidationProblem("The scan has no dataset import record")
@@ -327,7 +329,7 @@ class RecycleService:
                 row.get("image")
                 and PurePosixPath(row["image"]["ref"]).name in image_names
                 and archived_resolver.resolve(row["image"]["ref"]) in images
-                for row in iter_jsonl(pdir / "index/items.jsonl")
+                for row in iter_jsonl(pdir / "index" / ITEMS)
             ):
                 raise ValidationProblem(
                     "An archived project uses this scan; restore that project first"
@@ -433,7 +435,7 @@ class RecycleService:
                 self._prune_parquet(plan, path, ids)
         # Events remain append-only history. Capture the relevant layer values in the audit.
         scan_targets = {selected.case_id, f"{selected.case_id}.{selected.scan_idx}"}
-        for path in [pdir / "curation/events.jsonl", *(pdir / "events").glob("*.jsonl")]:
+        for path in [pdir / EVENTS, *(pdir / "events").glob("*.jsonl")]:
             rows = [
                 row
                 for row in iter_jsonl(path)
@@ -508,15 +510,16 @@ class RecycleService:
         table = pq.read_table(path, columns=["item_id"] if plan.dry else None)
         mask = pc.is_in(table["item_id"], value_set=pa.array(sorted(ids)))
         removed = table.filter(mask)
-        if removed.num_rows and plan.dry:
+        if not removed.num_rows:
+            return
+        if plan.dry:
             plan.writes[path] = b""
-            plan.removed[str(path)] = [{"rows": removed.num_rows, "backup": "original parquet"}]
-        elif removed.num_rows:
+        else:
             sink = pa.BufferOutputStream()
             pq.write_table(table.filter(pc.invert(mask)), sink)
             plan.writes[path] = sink.getvalue().to_pybytes()
-            # Preserve Arrow types and complete metadata in the backup, no lossy JSON cast.
-            plan.removed[str(path)] = [{"rows": removed.num_rows, "backup": "original parquet"}]
+        # Preserve Arrow types and complete metadata in the backup, no lossy JSON cast.
+        plan.removed[str(path)] = [{"rows": removed.num_rows, "backup": "original parquet"}]
 
     def _rollback(self, destination: Path, manifest: dict[str, Any], name: str = MANIFEST) -> None:
         for record in reversed(manifest["backups"]):
@@ -570,15 +573,13 @@ class RecycleService:
             PhaseRules(tuple(cfg.phase_vocabulary), cfg.phase_mapping),
             cfg.phase_priority,
         )
-        writes[pdir / "index/items.jsonl"] = _jsonl(item_rows(items))
-        writes[pdir / "index/cases.jsonl"] = _jsonl([c.model_dump(mode="json") for c in cases])
-        writes[pdir / "index/qc_warnings.jsonl"] = _jsonl(
-            [w.model_dump(mode="json") for w in warnings]
-        )
+        writes[pdir / "index" / ITEMS] = _jsonl(item_rows(items))
+        writes[pdir / "index" / CASES] = _jsonl([c.model_dump(mode="json") for c in cases])
+        writes[pdir / "index" / WARNINGS] = _jsonl([w.model_dump(mode="json") for w in warnings])
         status = self.index.status(pid).model_dump(mode="json")
         n_items, n_excluded = split_items(i.status for i in items)
         status.update(n_items=n_items, n_excluded_upstream=n_excluded, n_warnings=len(warnings))
-        writes[pdir / "index/status.json"] = json.dumps(status).encode()
+        writes[pdir / "index" / STATUS] = json.dumps(status).encode()
 
     def _commit(
         self,
@@ -608,7 +609,6 @@ class RecycleService:
         atomic_write_json(pending, {"manifest": str(destination / name)})
         try:
             for source, target in moves.items():
-                target.parent.mkdir(parents=True, exist_ok=True)
                 _move_file(source, target)
             for path, content in writes.items():
                 atomic_write_bytes(path, content)
@@ -656,7 +656,6 @@ class RecycleService:
             pids = sorted(p.project_id for p in self.workspace.list(strict=True))
             for other in pids:
                 await locks.enter_async_context(self.workspace.locks(other))
-            self.index.get_item(pid, iid)
             plan = self._plan(pid, iid, scope)
             if self._busy(plan.items):
                 raise JobConflict("Wait for running jobs before recycling a CT scan")

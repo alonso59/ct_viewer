@@ -106,7 +106,7 @@ export interface Api {
   /** Download of a backup, restored with the bundle import; `#` in the mock */
   backupUrl(pid: string, name: string): string
   importPreview(pid: string, req: PreviewRequest): Promise<ImportPreview>
-  /** `allowIncomplete`: acknowledge a converter dataset with failed or pending series (DCM-34) */
+  /** `allowIncomplete`: acknowledge a converter dataset with failed or pending series */
   commitImport(pid: string, previewId: string, allowIncomplete?: boolean): Promise<CommitResult>
   importHistory(pid: string): Promise<ImportHistory>
   listWarnings(pid: string): Promise<QCWarning[]>
@@ -172,7 +172,7 @@ export interface Api {
   readLogs(kind: LogKind, ref: string, cursor?: string, project?: string): Promise<LogPage>
   /** The CTFlow command catalog: core commands and one per listed task */
   consoleCommands(): Promise<ConsoleCommand[]>
-  /** One console line or script, in a server session (CTF-08); writes are stamped with `reviewer` */
+  /** One console line or script, in a server session; writes are stamped with `reviewer` */
   consoleEval(body: { line: string; session?: string | null; project_id?: string | null; plan?: boolean }, reviewer?: string): Promise<ConsoleResult>
   createSourceBatchPlan(body: BatchPlanCreate): Promise<SourceBatchPlan>
   listSourceBatchPlans(): Promise<SourceBatchPlan[]>
@@ -224,7 +224,7 @@ export interface Api {
   /** Hide an inactive supervised run; its records and masks stay */
   archiveTaskRun(pid: string, rid: string): Promise<TaskRunDetail>
   resumeTaskRun(pid: string, rid: string, body?: Partial<RunResume>): Promise<TaskRunStarted>
-  /** DCM-34: import the converted series of a DICOM run that ended `completed_with_errors` */
+  /** Import the converted series of a DICOM run that ended `completed_with_errors` */
   registerConvertedRun(pid: string, rid: string): Promise<TaskRunDetail>
   retryFailedTaskRun(pid: string, rid: string, body: RunAttemptControl): Promise<TaskRunStarted>
   taskRunOutputs(pid: string, rid: string): Promise<TaskRunOutput[]>

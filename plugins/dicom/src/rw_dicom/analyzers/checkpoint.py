@@ -5,14 +5,13 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
-import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from rw_dicom import text
 from rw_dicom.analyzers import phase, row_key
-from rw_dicom.durable import utc_now, write_json_atomic
+from rw_dicom.durable import sync_dir, utc_now, write_json_atomic
 
 BATCH_SIZE = 64
 
@@ -23,15 +22,6 @@ class AnalysisConflict(ValueError):
 
 def _digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-
-
-def _write(path: Path, value: Any) -> None:
-    write_json_atomic(path, value)
-    fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
 
 
 def _read(path: Path) -> Any:
@@ -108,12 +98,8 @@ def write_seed(directory: Path, rows: list[dict[str, Any]], config: dict[str, An
         if _read(path) != payload:
             raise AnalysisConflict("Analyzer recovery seed changed")
     else:
-        _write(path, payload)
-    fd = os.open(directory.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+        write_json_atomic(path, payload)
+    sync_dir(directory.parent)
     return {"sha256": _digest(payload)}
 
 
@@ -164,11 +150,11 @@ def _analyze(
         ):
             raise AnalysisConflict("Analyzer checkpoint is corrupt")
         if recover_inputs and not (state / "inputs.json").exists():
-            _write(state / "inputs.json", inputs)
+            write_json_atomic(state / "inputs.json", inputs)
         if _digest(_read(state / "inputs.json")) != identity["inputs"]:
             raise AnalysisConflict("Pinned analyzer metadata changed")
     else:
-        _write(state / "inputs.json", inputs)
+        write_json_atomic(state / "inputs.json", inputs)
         record = {"version": 1, "identity": identity, "attempt": 0, "batches": {}, "created_at": utc_now()}
     cached: dict[str, list[dict[str, Any]]] = {}
     expected = {str(n) for n in range(0, len(rows), BATCH_SIZE)}
@@ -187,7 +173,7 @@ def _analyze(
         )
     annotations: list[dict[str, Any]] = []
     record.update(status="running", error=None, updated_at=utc_now(), attempt=record["attempt"] + 1)
-    _write(path, record)
+    write_json_atomic(path, record)
     try:
         for offset in range(0, len(rows), BATCH_SIZE):
             if cancelled():
@@ -199,9 +185,9 @@ def _analyze(
                 batch = cached[key]
             else:
                 batch = [{**a, "item_id": a["key"]} for a in phase.analyze(rows[offset : offset + BATCH_SIZE], config)]
-                _write(batch_path, batch)
+                write_json_atomic(batch_path, batch)
                 record["batches"][key] = _digest(batch)
-                _write(path, record)
+                write_json_atomic(path, record)
             annotations.extend(batch)
             on_progress(min(offset + BATCH_SIZE, len(rows)), len(rows))
         else:
@@ -209,7 +195,7 @@ def _analyze(
     except Exception as exc:  # noqa: BLE001 - analyzer failure cannot invalidate committed conversion
         record.update(status="failed", error=f"{type(exc).__name__}: phase analyzer failed; retry analysis")
     record["updated_at"] = utc_now()
-    _write(path, record)
+    write_json_atomic(path, record)
     return _result(record, annotations, len(rows))
 
 

@@ -18,6 +18,7 @@ export function registerCohort() {
     icon: ct('cohort'),
     order: 15,
     component: CohortView,
+    scroll: 'self',
   })
   registry.editor({
     type: 'cohort',

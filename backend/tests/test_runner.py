@@ -8,11 +8,9 @@ import importlib.util
 import json
 import subprocess
 import sys
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,6 +19,7 @@ from app.config import Settings
 from app.main import create_app
 from app.tasks import driver as task_service
 from app.tasks.registry import parse_manifest
+from tests.conftest import poll
 from tests.test_api_ingest import ctx_of, do_import, wait
 from tools.make_fixtures import DATASET
 
@@ -120,13 +119,6 @@ def start_runner(ws: Path, plugins: Path, *extra: str) -> subprocess.Popen[bytes
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
-
-
-def poll(pred: Any, timeout: float = 30.0) -> None:
-    end = time.monotonic() + timeout
-    while not pred():
-        assert time.monotonic() < end, "timed out"
-        time.sleep(0.05)
 
 
 def run_status(c: TestClient, pid: str, rid: str) -> str:

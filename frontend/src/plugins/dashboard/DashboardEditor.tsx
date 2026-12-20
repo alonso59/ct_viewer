@@ -192,7 +192,7 @@ export function DashboardEditor({ params, panelId }: EditorProps<TableParams>) {
         {r?.engine ? (
           <span className="muted mono db-meta">{t('dashboard.meta', { engine: `${r.engine.name} ${r.engine.version}`, hash: r.profile_hash.replace(/^sha256:/, '').slice(0, 12) })}</span>
         ) : tb.grain === 'instance' ? (
-          <span className="muted db-meta">{t('dashboard.instanceMeta', { count: tb.counts?.observations ?? 0, items: tb.counts?.items ?? 0, name: tb.instance_name ?? '' })}</span>
+          <span className="muted db-meta">{t('dashboard.editorInstanceMeta', { count: tb.counts?.observations ?? 0, items: tb.counts?.items ?? 0, name: tb.instance_name ?? '' })}</span>
         ) : null}
         <span style={{ flex: 1 }} />
         <a className="btn btn-sm" href={api.tableExportUrl(pid, tableId, 'csv', 'wide')} download title={t('dashboard.downloadHint')}>

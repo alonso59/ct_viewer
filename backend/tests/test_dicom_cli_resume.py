@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import signal
@@ -18,14 +17,7 @@ import pytest
 from rw_dicom import api, cli, convert
 
 from tools.dicom_fixtures import MARKER, write_series
-
-
-def contents(root: Path) -> dict[str, str]:
-    return {
-        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in root.rglob("*")
-        if p.is_file()
-    }
+from tools.make_fixtures import tree_hashes
 
 
 def configured(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -42,7 +34,7 @@ def test_cli_failure_only_retry_after_sigkill_leaves_unattempted_series_pending(
 ) -> None:
     source, out, config = configured(tmp_path)
     write_series(source / "P003", patient_id="P003", shape=(5, 4, 12), marker=(2, 1, 3))
-    before_source = contents(source)
+    before_source = tree_hashes(source)
     code = """
 import os, signal, sys
 from rw_dicom import api, cli, convert
@@ -84,13 +76,13 @@ raise SystemExit(cli.main([sys.argv[1]]))
     assert len(list((out / "nifti").glob("*.nii.gz"))) == 2
     assert (saved.read_bytes(), saved.stat().st_mtime_ns) == before
     dispatched.clear()
-    unchanged = contents(out)
+    unchanged = tree_hashes(out)
     assert cli.main([str(config)]) == 1  # No recorded failures remain to retry.
-    assert contents(out) == unchanged and not dispatched
+    assert tree_hashes(out) == unchanged and not dispatched
     config.write_text(config.read_text().replace("mode: retry_failed\n", ""))
     assert cli.main([str(config)]) == 0
     assert dispatched == ["P003"] and len(list((out / "nifti").glob("*.nii.gz"))) == 3
-    assert contents(source) == before_source
+    assert tree_hashes(source) == before_source
 
 
 @pytest.mark.parametrize("existing", [False, True])
@@ -101,9 +93,9 @@ def test_cli_failure_only_retry_requires_an_unfinished_recorded_run(
     if existing:
         assert cli.main([str(config)]) == 0
     config.write_text(config.read_text() + "mode: retry_failed\n")
-    before = contents(out)
+    before = tree_hashes(out)
     assert cli.main([str(config)]) == 1
-    assert contents(out) == before
+    assert tree_hashes(out) == before
 
 
 @pytest.mark.parametrize("damage", ["torn", "corrupt_complete", "missing", "legacy"])
@@ -133,10 +125,10 @@ def test_cli_failure_only_retry_recovers_only_complete_recorded_outcomes(
         record.pop("outcomes_version", None)
         record_path.write_text(json.dumps(record))
     config.write_text(config.read_text() + "mode: retry_failed\n")
-    before = contents(out)
+    before = tree_hashes(out)
     if damage != "torn":
         assert cli.main([str(config)]) == 1
-        assert contents(out) == before
+        assert tree_hashes(out) == before
         return
     assert cli.main([str(config)]) == 0
     saved = list(history.parent.glob("torn-*.json"))
@@ -210,11 +202,11 @@ def test_cli_after_sigkill_preserves_commits_and_refuses_an_added_series(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change_source: str
 ) -> None:
     source, out, config = configured(tmp_path)
-    before_source = contents(source)
+    before_source = tree_hashes(source)
     crashed = interrupted_cli(config, tmp_path / "committed")
     _, error = crashed.communicate(timeout=15)
     assert crashed.returncode == -signal.SIGKILL, error
-    committed = contents(out / "nifti")
+    committed = tree_hashes(out / "nifti")
     images = sorted((out / "nifti").glob("*.nii.gz"))
     assert len(images) == 1
     original_image = images[0]
@@ -241,7 +233,7 @@ def test_cli_after_sigkill_preserves_commits_and_refuses_an_added_series(
         assert cli.main([str(config)]) == 1
         assert not written
         # A refusal may update its control journal, but cannot publish or alter an image.
-        assert contents(out / "nifti") == committed
+        assert tree_hashes(out / "nifti") == committed
         return
     assert cli.main([str(config)]) == 0
     assert len(written) == 1
@@ -260,20 +252,20 @@ def test_cli_after_sigkill_preserves_commits_and_refuses_an_added_series(
         np.testing.assert_allclose(
             volume.affine @ [*marker[0], 1], [18.6, 29.1, 107.5, 1], atol=1e-4
         )
-    assert contents(source) == before_source
+    assert tree_hashes(source) == before_source
 
 
 def test_cli_completed_run_can_add_cases_without_reassigning_prior_ids(tmp_path: Path) -> None:
     source, out, config = configured(tmp_path)
     assert cli.main([str(config)]) == 0
-    saved = contents(out / "nifti")
+    saved = tree_hashes(out / "nifti")
     registry = json.loads((out / ".rw_identity.json").read_text())
     write_series(source / "new", patient_id="P000", shape=(5, 4, 12), marker=(2, 1, 3))
     assert cli.main([str(config)]) == 0
     current = json.loads((out / ".rw_identity.json").read_text())
     assert all(current["cases"][key] == value for key, value in registry["cases"].items())
     assert current["cases"]["P000"] not in set(registry["cases"].values())
-    assert all(contents(out / "nifti")[key] == value for key, value in saved.items())
+    assert all(tree_hashes(out / "nifti")[key] == value for key, value in saved.items())
     assert len(list((out / "nifti").glob("*.nii.gz"))) == 3
 
 
@@ -284,7 +276,7 @@ def test_cli_dry_run_never_writes_output_or_decodes_pixels(
     _source, out, config = configured(tmp_path)
     if existing_output:
         assert cli.main([str(config)]) == 0
-    before = contents(out)
+    before = tree_hashes(out)
     config.write_text(config.read_text() + "mode: dry_run\n")
 
     def forbidden(*args: Any, **kwargs: Any) -> Any:
@@ -292,7 +284,7 @@ def test_cli_dry_run_never_writes_output_or_decodes_pixels(
 
     monkeypatch.setattr(convert, "write_nifti", forbidden)
     assert cli.main([str(config)]) == 0
-    assert contents(out) == before
+    assert tree_hashes(out) == before
     assert out.exists() is existing_output
 
 
@@ -303,7 +295,7 @@ def test_cli_preserves_committed_artifacts_when_recovery_evidence_is_unusable(
     tmp_path: Path, defect: str
 ) -> None:
     source, out, config = configured(tmp_path)
-    before_source = contents(source)
+    before_source = tree_hashes(source)
     crashed = interrupted_cli(config, tmp_path / "committed")
     _, error = crashed.communicate(timeout=15)
     assert crashed.returncode == -signal.SIGKILL, error
@@ -321,10 +313,10 @@ def test_cli_preserves_committed_artifacts_when_recovery_evidence_is_unusable(
         pin.write_text(json.dumps(frozen))
     else:
         pin.write_text("{}")
-    before = contents(out / "nifti"), contents(out / "sidecars")
+    before = tree_hashes(out / "nifti"), tree_hashes(out / "sidecars")
     assert cli.main([str(config)]) == 1
-    assert (contents(out / "nifti"), contents(out / "sidecars")) == before
-    assert contents(source) == before_source
+    assert (tree_hashes(out / "nifti"), tree_hashes(out / "sidecars")) == before
+    assert tree_hashes(source) == before_source
 
 
 def test_cli_keeps_custom_yaml_output_names_and_clean_contract_rows(tmp_path: Path) -> None:
@@ -357,7 +349,7 @@ def test_cli_configuration_errors_do_not_log_patient_paths_or_yaml_values(
 
 def test_two_cli_processes_cannot_write_the_same_output_root(tmp_path: Path) -> None:
     source, out, config = configured(tmp_path)
-    before_source = contents(source)
+    before_source = tree_hashes(source)
     marker = tmp_path / "first-commit"
     first = interrupted_cli(config, marker, stop=True)
     try:
@@ -365,21 +357,21 @@ def test_two_cli_processes_cannot_write_the_same_output_root(tmp_path: Path) -> 
         while not marker.exists() and time.monotonic() < deadline and first.poll() is None:
             time.sleep(0.02)
         assert marker.exists()
-        before = contents(out)
+        before = tree_hashes(out)
         assert cli.main([str(config)]) == 1
-        assert contents(out) == before
+        assert tree_hashes(out) == before
     finally:
         if first.poll() is None:
             first.kill()
         first.communicate(timeout=5)
-    assert contents(source) == before_source
+    assert tree_hashes(source) == before_source
 
 
 def test_cli_reports_failed_series_and_can_retry_them_without_overwriting_commits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source, out, config = configured(tmp_path)
-    before_source = contents(source)
+    before_source = tree_hashes(source)
     original = convert.write_nifti
     calls = 0
 
@@ -398,7 +390,7 @@ def test_cli_reports_failed_series_and_can_retry_them_without_overwriting_commit
     assert cli.main([str(config)]) == 0
     assert (committed.read_bytes(), committed.stat().st_mtime_ns) == saved
     assert len(list((out / "nifti").glob("*.nii.gz"))) == 2
-    assert contents(source) == before_source
+    assert tree_hashes(source) == before_source
 
 
 def test_cli_recovers_when_plan_digest_read_fails_before_the_first_pixel(
@@ -434,12 +426,12 @@ def test_cli_rejects_source_and_output_escape_before_entering_the_pipeline(
         config.write_text(
             f"dataset_root: {source}\noutput_root: {out}\noutputs:\n  {key}: {value}\n"
         )
-    before = contents(source)
+    before = tree_hashes(source)
 
     def forbidden(*args: Any, **kwargs: Any) -> Any:
         pytest.fail("Invalid CLI destinations must be refused before discovery or output writes")
 
     monkeypatch.setattr(api.pipeline, "run", forbidden)
     assert cli.main([str(config)]) == 1
-    assert contents(source) == before
+    assert tree_hashes(source) == before
     assert not out.exists()

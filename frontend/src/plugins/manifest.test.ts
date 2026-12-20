@@ -6,7 +6,6 @@ import { join } from 'node:path'
 
 import '../i18n'
 import { registry } from '../shell/registry'
-import { revealView } from './host'
 import { FIRST_PARTY } from '.'
 
 const POINTS = ['views', 'editors', 'panels', 'commands', 'overlays'] as const
@@ -22,7 +21,7 @@ const snapshot = (): Record<Point, Set<string>> => ({
 
 test.each(FIRST_PARTY.map((p) => [p.id, p] as const))('%s registers what its plugin.json contributes', (id, plugin) => {
   const before = snapshot()
-  plugin.activate({ registry, revealView })
+  plugin.activate({ registry })
   const after = snapshot()
   const added = Object.fromEntries(POINTS.map((k) => [k, [...after[k]].filter((x) => !before[k].has(x)).sort()]))
   const manifest = JSON.parse(readFileSync(join(__dirname, '../../../plugins', id, 'plugin.json'), 'utf8')) as { contributes?: Partial<Record<Point, string[]>> }

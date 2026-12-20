@@ -1,4 +1,4 @@
-"""The CTFlow script language (CTF-07): a deliberately small, Tcl-like subset.
+"""The CTFlow script language: a deliberately small, Tcl-like subset.
 
 Words, `"…"` (substituted), `{…}` (literal), `$var`, `[cmd]`, `;`/newline separated commands and
 `#` comments. Built-ins: set, unset, incr, puts, if/elseif/else, while, foreach, proc, return,
@@ -8,7 +8,7 @@ Everything else is a CTFlow command, run by the caller's `call`.
 There is no eval of arbitrary strings, no file, environment, process or network access: the only
 way out of the interpreter is `call` (registered commands) and `source` (the script library).
 Limits bound steps, nesting, values, lists and child starts; every step yields to the event loop
-so one script never blocks the API process (BE-01).
+so one script never blocks the API process.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Host runner for external tasks. Standard library only.
 
-Runs on the host, inside the plugin's own environment (e.g. an activated conda env; R4), and
+Runs on the host, inside the plugin's own environment (e.g. an activated conda env), and
 talks to the app only through files under `WORKSPACE_ROOT/queue/`:
 
     python scripts/rw-runner.py --workspace <WORKSPACE_HOST> --plugins <PLUGINS_ROOT> \

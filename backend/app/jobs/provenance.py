@@ -45,7 +45,7 @@ def code_digest(folder: Path) -> str:
 
 
 def _sha256_file(path: Path) -> str | None:
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    return file_digest(path) if path.is_file() else None
 
 
 @cache

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import type { CohortSort, Variable, VariableCategory, VariableOrigin } from '../../api'
+import { perProject } from '../../state'
 
 /** The navigator's open selection: an origin group, or one of Metadata's categories */
 export interface GroupSelection {
@@ -34,12 +35,14 @@ interface ProjectState {
   /** Case rows the grid shows expanded */
   expanded: Record<string, boolean>
   filters: CohortFilters
+  /** The navigator's field search */
+  search: string
 }
 
 interface CohortState extends ProjectState {
-  /** The project whose group, pins, expansion and filters these are */
+  /** The project whose group, pins, expansion, filters and search these are */
   pid: string | null
-  /** Each project's open group, pins, expansion and filters, kept across reloads */
+  /** Each project's open group, pins, expansion, filters and search, kept across reloads */
   byProject: Record<string, ProjectState>
   /** A case the grid should reveal (an external entry point); not kept across reloads */
   focusCase: string | null
@@ -72,7 +75,13 @@ interface CohortState extends ProjectState {
   setPhase: (phase: string) => void
   setQ: (q: string) => void
   clearFilters: () => void
+  setSearch: (search: string) => void
 }
+
+const kept = perProject<ProjectState>(
+  { group: null, pinned: [], expanded: {}, filters: EMPTY_FILTERS, search: '' },
+  { focusCase: null, compareCase: null, summaryColumn: null, tagsItem: null, sort: null, editing: null, balance: null, timelineCase: null },
+)
 
 export const useCohort = create<CohortState>()(persist((set) => ({
   pid: null,
@@ -96,22 +105,9 @@ export const useCohort = create<CohortState>()(persist((set) => ({
   pinned: [],
   expanded: {},
   filters: EMPTY_FILTERS,
+  search: '',
   focus: (caseId) => set({ focusCase: caseId }),
-  openProject: (pid) => set((s) => ({
-    pid,
-    focusCase: null,
-    compareCase: null,
-    summaryColumn: null,
-    tagsItem: null,
-    sort: null,
-    editing: null,
-    balance: null,
-    timelineCase: null,
-    group: s.byProject[pid]?.group ?? null,
-    pinned: s.byProject[pid]?.pinned ?? [],
-    expanded: s.byProject[pid]?.expanded ?? {},
-    filters: s.byProject[pid]?.filters ?? EMPTY_FILTERS,
-  })),
+  openProject: (pid) => set((s) => kept.open(s.byProject, pid)),
   setGroup: (group) => set({ group }),
   togglePin: (name) => set((s) => ({ pinned: s.pinned.includes(name) ? s.pinned.filter((p) => p !== name) : [...s.pinned, name] })),
   // a collapsed case drops its key, so the kept state holds only open cases
@@ -141,10 +137,7 @@ export const useCohort = create<CohortState>()(persist((set) => ({
   setPhase: (phase) => set((s) => ({ filters: { ...s.filters, phase } })),
   setQ: (q) => set((s) => ({ filters: { ...s.filters, q } })),
   clearFilters: () => set({ filters: EMPTY_FILTERS }),
+  setSearch: (search) => set({ search }),
 }), { name: 'rw.cohort.state', partialize: ({ byProject }) => ({ byProject }) }))
 
-// Every change of the open project's state is that project's to keep
-useCohort.subscribe((s, prev) => {
-  if (s.pid && (s.group !== prev.group || s.pinned !== prev.pinned || s.expanded !== prev.expanded || s.filters !== prev.filters))
-    useCohort.setState({ byProject: { ...s.byProject, [s.pid]: { group: s.group, pinned: s.pinned, expanded: s.expanded, filters: s.filters } } })
-})
+kept.keep(useCohort)

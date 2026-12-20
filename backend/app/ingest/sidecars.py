@@ -104,7 +104,7 @@ def json_model(fields: dict[str, Any], generated_at: str) -> dict[str, Any] | No
     model["_provenance"] = {"source": SOURCE, "fidelity": "partial", "generated_at": generated_at}
     model["_omitted"] = [
         "Reconstructed from an already-flattened metadata.jsonl row, not a DICOM header: only "
-        "the fields that row carried are here (ADR-0025)."
+        "the fields that row carried are here."
     ]
     return model
 

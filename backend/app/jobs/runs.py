@@ -14,13 +14,23 @@ from typing import Any, Final, Protocol
 from pydantic import BaseModel
 
 from app.core.errors import JobConflict, NotFound, Problem
-from app.core.fsio import atomic_write_json, read_json
+from app.core.fsio import atomic_write_json, iter_jsonl, read_json
 from app.core.ids import is_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.jobs.manager import JobManager
 from app.jobs.types import JobInfo, JobSpec
 
 RUN_JSON: Final = "run.json"
+ANNOTATIONS: Final = "annotations.jsonl"
+
+
+def annotation_rows(run_dir: Path, field: str) -> dict[str, dict[str, Any]]:
+    """A run's annotation rows for `field`, by item id (the last row of an item wins)."""
+    return {
+        str(r["item_id"]): r
+        for r in iter_jsonl(run_dir / ANNOTATIONS)
+        if r.get("field") == field and r.get("item_id")
+    }
 
 
 class _Run(Protocol):

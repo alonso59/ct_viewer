@@ -76,3 +76,23 @@ test('a running task job is cancellable by name, a queued one only from its run,
   fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel' }))
   await waitFor(() => expect(useWorkbench.getState().toasts).toHaveLength(1))
 })
+
+// UI-13: a skeleton only on the first load; a refetch keeps the rows on screen
+test('the first load shows a skeleton, the jobs replace it and a refetch keeps them', async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+  qc.setQueryData(keys.tasks(), { tasks: [] })
+  useWorkbench.setState({ pid: 'P1' })
+  let resolve!: (jobs: Job[]) => void
+  const list = vi.spyOn(api, 'listJobs').mockReturnValue(new Promise((r) => { resolve = r }))
+  render(<QueryClientProvider client={qc}><JobsPanel /></QueryClientProvider>)
+  expect(screen.getByRole('status', { name: 'Loading…' })).toHaveAttribute('data-row', 'table-badge')
+  resolve([{ job_id: 'j1', kind: 'hash', status: 'running', done: 1, total: 4, eta_s: null, error: null } as unknown as Job])
+  expect(await screen.findByRole('table')).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
+  const calls = list.mock.calls.length
+  list.mockReturnValue(new Promise(() => {}))
+  void qc.invalidateQueries({ queryKey: keys.jobs('P1') })
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(calls + 1))
+  expect(screen.getByRole('table')).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
+})

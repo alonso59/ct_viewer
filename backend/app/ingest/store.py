@@ -23,6 +23,7 @@ from app.ingest import phase_state
 from app.ingest.codes import QcCode
 from app.ingest.hashing import load_hashes
 from app.ingest.models import CaseSummary, IndexStatus, Item, QcWarning
+from app.projects.models import IMPORTED_SEG
 from app.projects.presets import UNKNOWN_PHASE
 
 ITEMS, CASES, WARNINGS, STATUS = "items.jsonl", "cases.jsonl", "qc_warnings.jsonl", "status.json"
@@ -135,7 +136,7 @@ class IndexStore:
                     )
                     or (
                         warning.code == QcCode.MISSING_SEG
-                        and warning.seg_id == "imported"
+                        and warning.seg_id == IMPORTED_SEG
                         and bool(item.masks)
                     )
                 )

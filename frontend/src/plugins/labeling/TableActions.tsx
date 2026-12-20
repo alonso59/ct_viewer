@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, keys, useLabelTables, useVariables, type LabelColumn, type LabelColumnIn, type LabelTable, type LabelTablePatch } from '../../api'
-import { Dialog, ProblemCard } from '../../lib'
+import { Dialog, PaneSection, ProblemCard } from '../../lib'
 import { useWorkbench } from '../../shell'
 import { Icon, codicon } from '../../theme'
 
@@ -256,7 +256,6 @@ export function ColumnMenu({ pid, tid, col }: { pid: string; tid: string; col: L
 export function DeletedTables({ pid, tables }: { pid: string; tables: Table[] }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const [open, setOpen] = useState(false)
   const [error, setError] = useState<unknown>(null)
   if (!tables.length) return null
   const restore = async (tid: string) => {
@@ -269,12 +268,8 @@ export function DeletedTables({ pid, tables }: { pid: string; tables: Table[] })
     }
   }
   return (
-    <div className="lbl-deleted">
-      <button type="button" className="sidebar-section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon spec={codicon(open ? 'chevron-down' : 'chevron-right')} />
-        {t('lbl.deletedTables', { n: tables.length })}
-      </button>
-      {open ? (
+    <PaneSection title={t('lbl.deletedTables')} count={tables.length} defaultOpen={false}>
+      <div className="pane-content lbl-deleted">
         <ul className="lbl-restore-list">
           {tables.map((x) => (
             <li key={x.table_id}>
@@ -283,8 +278,8 @@ export function DeletedTables({ pid, tables }: { pid: string; tables: Table[] })
             </li>
           ))}
         </ul>
-      ) : null}
-      {error ? <ProblemCard error={error} /> : null}
-    </div>
+        {error ? <ProblemCard error={error} /> : null}
+      </div>
+    </PaneSection>
   )
 }

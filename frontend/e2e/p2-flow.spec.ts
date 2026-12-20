@@ -2,7 +2,7 @@
 // second browser. Real backend on the synthetic fixtures (TST-11).
 import { expect, test, type Page } from '@playwright/test'
 
-import { continueImportInspection, continueImportPreview, finishImportIndex } from './importMode'
+import { continueImportInspection, finishImportIndex } from './importMode'
 
 import { managedDataset } from './helpers'
 
@@ -47,7 +47,7 @@ test('new project → import → browse → share link', async ({ page, browser,
   await expect(wizard.getByRole('radio', { name: /Metadata table/ })).toBeChecked()
   await expect(wizard.getByRole('radio', { name: /NIfTI files/ })).toBeVisible()
   await wizard.getByRole('button', { name: 'Next' }).click()
-  await continueImportPreview(page)
+  await continueImportInspection(page)
 
   // Preview: the three input files and the counts from the fixtures
   for (const f of ['metadata.jsonl', 'phase.json', 'voi_catalog.jsonl']) await expect(wizard.getByRole('cell', { name: f, exact: true })).toBeVisible()

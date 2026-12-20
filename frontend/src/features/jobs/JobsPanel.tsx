@@ -3,7 +3,7 @@ import { create } from 'zustand'
 
 import i18n from '../../i18n'
 import { useCancelJob, useJobs, useStaleLive, useTaskRuns, useTasks, type Job, type LogLine, type ServerEvent } from '../../api'
-import { ConfirmInline, ProblemCard, Progress, RunStatusBadge, SchedulerLine, fmtDuration, runStatusKey, schedulerOf } from '../../lib'
+import { ConfirmInline, ProblemCard, Progress, RunStatusBadge, SchedulerLine, Skeleton, fmtDuration, runStatusKey, schedulerOf } from '../../lib'
 import { toastProblem, useWorkbench } from '../../shell'
 import { useLayout } from '../../state'
 import { Icon, codicon } from '../../theme'
@@ -65,12 +65,12 @@ export function JobsPanel() {
     return status ? <SchedulerLine status={status} /> : null
   }
   const nameOf = (j: Job) => (j.kind === 'task' ? tasks?.find((x) => x.manifest.id === j.key)?.manifest.title : undefined) ?? t(JOB_KIND[j.kind])
-  if (isLoading) return <div className="empty">{t('common.loading')}</div>
+  if (isLoading) return <Skeleton row="table-badge" />
   if (error && !jobs.length) return <ProblemCard error={error} onRetry={() => void refetch()} />
   if (!jobs.length) return <div className="empty">{t('jobs.none')}</div>
   return (
     <>
-    {stale ? <p className="muted jobs-stale" role="status">{t('jobs.stale')}</p> : null}
+    {stale ? <p className="muted" role="status">{t('jobs.stale')}</p> : null}
     <table className="table">
       <thead>
         <tr>

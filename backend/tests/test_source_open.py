@@ -17,6 +17,7 @@ from app.tasks.source_inventory import SourceInventory
 from app.tasks.source_open import prepare_open
 from tests.test_sources import ct, nii
 from tools.dicom_fixtures import write_series
+from tools.make_fixtures import tree_hashes
 
 
 def test_interrupted_open_reuses_completed_headers_and_keeps_complete_series(
@@ -157,9 +158,7 @@ def test_sigkill_during_series_headers_preserves_only_whole_committed_units(
     source = tmp_path / "source"
     nii(source / "a.nii.gz", ct())
     write_series(source / "series", shape=(3, 3, 6), marker=(1, 1, 5))
-    before = {
-        p: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.rglob("*") if p.is_file()
-    }
+    before = tree_hashes(source)
     database = tmp_path / "state" / "inventory.sqlite"
     backend = Path(__file__).resolve().parents[1]
     code = """
@@ -215,9 +214,7 @@ with SourceInventory(Path(sys.argv[1]), Path(sys.argv[2])) as inventory:
         assert series.format == "dicom" and len(series.files) == series.n_slices == 6
         assert series.geometry is not None and series.geometry.shape == [3, 3, 6]
         assert inventory.db.execute("SELECT COUNT(*) FROM open_headers").fetchone()[0] == 2
-    assert before == {
-        p: hashlib.sha256(p.read_bytes()).hexdigest() for p in source.rglob("*") if p.is_file()
-    }
+    assert before == tree_hashes(source)
 
 
 def test_changed_reader_invalidates_cached_open_geometry(

@@ -1,12 +1,12 @@
 // Applying a modality's window to the shared W/L store.
-import { useViewerSync } from '../../state'
+import { useViewerSync, WL_PRESETS } from '../../state'
 import type { ViewerHandle } from './model/types'
 
 /** The project's CT window (a preset name when it is soft tissue) */
 export function applyCtWindow() {
   const s = useViewerSync.getState()
   const [ww, wl] = s.ctWindow
-  if (ww === 400 && wl === 50) s.setPreset('soft_tissue')
+  if (ww === WL_PRESETS.soft_tissue[0] && wl === WL_PRESETS.soft_tissue[1]) s.setPreset('soft_tissue')
   else s.setWindow(ww, wl)
 }
 

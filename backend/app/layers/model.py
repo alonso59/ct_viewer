@@ -7,7 +7,8 @@ from dataclasses import field as dc_field
 from pathlib import Path
 from typing import Any, Literal
 
-from app.core.fsio import iter_jsonl, read_json
+from app.core.fsio import read_json
+from app.jobs.runs import annotation_rows
 from app.review.curation import state as curation_state
 from app.review.labeling import state as labeling_state
 
@@ -52,11 +53,7 @@ def annotation_layers(ctx: LayerContext) -> list[Layer]:
         except (OSError, ValueError):
             task = {}
         task_id, version = str(task.get("id") or "task"), str(task.get("version") or "")
-        values = {
-            str(r["item_id"]): r.get("value")
-            for r in iter_jsonl(run_dir / "annotations.jsonl")
-            if r.get("field") == fld and r.get("item_id")
-        }
+        values = {iid: r.get("value") for iid, r in annotation_rows(run_dir, fld).items()}
         out.append(
             Layer(
                 id=f"{task_id}:{run_id}",

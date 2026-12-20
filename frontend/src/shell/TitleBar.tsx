@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
-import { useLayout } from '../state'
+import { inspectorShown, sidebarShown, useLayout } from '../state'
 import { Icon, codicon, ct } from '../theme'
 import { bindingOf, commandTitle, formatChord, runCommand } from './keybindings'
 import { MENUS, menuSections } from './menus'
@@ -63,7 +63,7 @@ const LAYOUT_ITEMS = [
 /** One "Layout" menu with the side bar, panel and inspector as check items */
 function LayoutMenu() {
   const { t } = useTranslation()
-  const shown = useLayout(useShallow((s) => ({ sidebarVisible: s.sidebarVisible, panelVisible: s.panelVisible, inspectorVisible: s.inspectorVisible })))
+  const shown = useLayout(useShallow((s) => ({ sidebarVisible: sidebarShown(s), panelVisible: s.panelVisible, inspectorVisible: inspectorShown(s) })))
   return (
     <Menu.Root>
       <Menu.Trigger className="titlebar-menu titlebar-layout" aria-label={t('shell.layout.menu')}>

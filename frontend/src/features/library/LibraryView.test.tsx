@@ -48,3 +48,15 @@ test('a card shows the status reason and what the plugin adds', () => {
   expect(screen.getByText('Adds: 1 task · 1 command')).toBeInTheDocument()
   expect(screen.getByText(/ALLOWED_DERIVED_ROOTS/)).toBeInTheDocument()
 })
+
+test('the plugins load behind a skeleton that the cards replace', async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={qc}>
+      <LibraryView />
+    </QueryClientProvider>,
+  )
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument()
+  await screen.findByText('Curation & QC')
+  expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
+})

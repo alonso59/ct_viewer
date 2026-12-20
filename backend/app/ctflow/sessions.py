@@ -1,4 +1,4 @@
-"""Interactive console sessions (CTF-08): variables, procedures and the current project, kept in
+"""Interactive console sessions: variables, procedures and the current project, kept in
 server memory with an idle timeout. A server restart clears them; durable work is never here."""
 
 from __future__ import annotations
@@ -26,18 +26,17 @@ class Session:
 
 
 class Sessions:
-    def __init__(self, idle_s: float = IDLE_S, limit: int = MAX_SESSIONS) -> None:
-        self.idle_s, self.limit = idle_s, limit
+    def __init__(self) -> None:
         self._all: dict[str, Session] = {}
 
     def get(self, sid: str | None) -> Session:
         """The session named, or a new one when none is named; an unknown or expired one is a
         problem, so the client can say its variables and procedures are gone."""
         now = time.monotonic()
-        for key in [k for k, s in self._all.items() if now - s.used > self.idle_s]:
+        for key in [k for k, s in self._all.items() if now - s.used > IDLE_S]:
             del self._all[key]
         if sid is None:
-            while len(self._all) >= self.limit:
+            while len(self._all) >= MAX_SESSIONS:
                 del self._all[min(self._all, key=lambda k: self._all[k].used)]
             session = Session(new_ulid())
             self._all[session.id] = session

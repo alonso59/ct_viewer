@@ -22,6 +22,7 @@ from app.ingest.models import IndexStatus, QcWarning
 from app.ingest.service import IngestService
 from app.ingest.store import WarningRows
 from app.jobs.types import JobInfo
+from tests.test_contract import assert_problem
 
 API = "/api/v1"
 
@@ -150,25 +151,23 @@ def test_preview_multipart_and_errors(client: TestClient, pid: str, data_root: P
 
 
 @pytest.mark.parametrize(
-    ("body", "status", "slug"),
+    ("body", "slug"),
     [
-        ({"root": "/"}, 403, "path-outside-root"),
-        ({"root": "relative/path"}, 422, "validation"),
-        ({"root": "__FILE__"}, 415, "unsupported-format"),  # a file root must be NIfTI (SRC-05)
-        ({"root": "__ROOT__", "detect": False}, 422, "validation"),
-        ({"root": "__ROOT__", "alias": "bad alias"}, 422, "validation"),
-        ({}, 422, "validation"),
+        ({"root": "/"}, "path-outside-root"),
+        ({"root": "relative/path"}, "validation"),
+        ({"root": "__FILE__"}, "unsupported-format"),  # a file root must be NIfTI (SRC-05)
+        ({"root": "__ROOT__", "detect": False}, "validation"),
+        ({"root": "__ROOT__", "alias": "bad alias"}, "validation"),
+        ({}, "validation"),
     ],
 )
 def test_preview_rejects(
-    client: TestClient, pid: str, data_root: Path, body: dict[str, Any], status: int, slug: str
+    client: TestClient, pid: str, data_root: Path, body: dict[str, Any], slug: str
 ) -> None:
     subs = {"__FILE__": str(data_root / "metadata.jsonl"), "__ROOT__": str(data_root)}
     body = {k: subs.get(v, v) if isinstance(v, str) else v for k, v in body.items()}
     r = client.post(f"{API}/projects/{pid}/imports/preview", json=body)
-    assert r.status_code == status, r.text
-    assert r.headers["content-type"].startswith("application/problem+json")
-    assert r.json()["type"] == f"/problems/{slug}"
+    assert_problem(r, slug)
 
 
 def test_preview_missing_metadata(client: TestClient, pid: str, data_root: Path) -> None:

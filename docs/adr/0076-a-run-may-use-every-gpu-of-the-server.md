@@ -1,6 +1,6 @@
 # ADR-0076 A run may use every GPU of the server
 Status: Accepted (owner decision, 2026-12-05) · Date: 2026-12-05
-Amends: the GPU maximum of ADR-0033 §3 (initially 4, kept under ADR-0034) and the fixed cap of two GPUs per run added in Wave 5 (PLATFORM.md §Wave 5 plan, step 10).
+Amends: the GPU maximum of ADR-0033 §3 (initially 4, kept under ADR-0034) and the fixed cap of two GPUs per run added in Wave 5 (`../archive/platform/WAVE-PLANS.md` §Wave 5 plan, step 10).
 
 ## Context
 
