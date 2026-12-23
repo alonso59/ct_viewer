@@ -33,7 +33,7 @@ Order: **P7b → P7c → quality audit (all done) → P7d nnU-Net planning → P
 | P7k | Cohort dashboard: K1 read-only grid, K2 clinical & labels, K3 Timeline (ADR-0045/0046, COHORT.md) | ✅ K1–K3 2026-11-05, exit accepted by the owner (ADR-0049 for K3); COH-11 not built. Accepted 2026-11-04; independent of P7g–P7j (owner decision) |
 | P7l | Agent interface: agent origin, CTFlow commands, batch reassign, `rw-mcp` (ADR-0048) | ✅ 2026-11-05 (owner accepted the exit); independent of P7k |
 | P7m | Analysis tables for the dashboard; VOI lesion measurement and training profile (ADR-0060, ADR-0061) | 🟨 T0–T4 done; 3.7.0 deployed 2026-11-20 (`native-20261120-7fa7d6f`); research loader done; owner walkthrough (T5.1) pending |
-| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | ✅ Waves 0–5 closed 2026-12-01 (pull requests 10–49, CI green; reports in `docs/archive/platform/`); Wave 5 closed with its real SLURM acceptance open (owner decision W5-SLURM); M1 accepted by the owner 2026-12-02; latest release 3.9.2 (tag `v3.9.2`); the next wave is not planned yet (PLATFORM.md §Next-wave backlog) |
+| PX | Platform programme: waves 0–5 toward milestones M1–M3 (ADR-0067..0070, PLATFORM.md) | ✅ Waves 0–5 closed 2026-12-01 (pull requests 10–49, CI green; reports in `docs/archive/platform/`); Wave 5 closed with its real SLURM acceptance open (owner decision W5-SLURM); M1 accepted by the owner 2026-12-02; latest release 3.10.0 (tag `v3.10.0`); the next wave is not planned yet (PLATFORM.md §Next-wave backlog) |
 | P8 | Electron shell | ⬜ Pending start (P7 closed 2026-11-11, R6) |
 
 Runbook steps 0–3 (bootstrap and parallel lanes) integrated 2026-09-23..24.
@@ -81,7 +81,8 @@ Owner-approved direction and sequencing 2026-11-29; milestones, principles and t
 - [x] Release 3.9.0: cleanup Waves 0–8 (routes without a caller retired, ADR-0077) and the Islands identity (ADR-0078); tag `v3.9.0`, format corpus `v3.9.0`; v3.8.1 opened a project 3.9.0 wrote and its rollback copy (reverse check, 2026-12-14)
 - [x] Release 3.9.1: a resume that accepts a changed task manifest also re-pins the nnU-Net identity (SEG-14), so runs paused before 3.8.1 resume; tag `v3.9.1`
 - [x] Release 3.9.2: own icons for navigation and viewer tools (UI-15, ADR-0079); tag `v3.9.2`
-- [ ] Deploy 3.9.2 on the GPU server; HPC test by the owner
+- [x] Release 3.10.0: side panes UX (UI-13, ADR-0080) and a repo-wide cleanup; tag `v3.10.0`, format corpus `v3.10.0`; v3.9.2 opened a project 3.10.0 wrote and its rollback copy (reverse check, 2026-12-23)
+- [ ] Deploy 3.10.0 on the GPU server; HPC test by the owner
 **Exit (Wave 0):** the 13 criteria of the owner's Wave 0 brief evaluated with evidence as PASS, FAIL, BLOCKED or NOT RUN.
 
 ### Open after P7
