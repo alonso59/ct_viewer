@@ -98,20 +98,25 @@ class Client:
         self.session: str | None = None  # the server keeps variables and procedures
         self.origin = "terminal"  # `rw-mcp` sets "agent"
 
+    def headers(self) -> dict[str, str]:
+        """Sent with every request: the reviewer's name and the session code, when there is one."""
+        headers = {"X-Reviewer": self.reviewer} if self.reviewer else {}
+        try:
+            code = CREDENTIAL.read_text(encoding="utf-8").strip()
+        except OSError:
+            return headers
+        if not (code.isascii() and code.isprintable()):  # http.client would quote it in its error
+            raise Refused(422, {"detail": f"{CREDENTIAL} does not hold a session code"})
+        return {**headers, "Authorization": f"Bearer {code}"}
+
     def call(self, method: str, path: str, body: Any = None, **query: Any) -> Any:
         params = {k: v for k, v in query.items() if v is not None}
         url = f"{self.url}/api/v1{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
-        headers = {"Accept": "application/json"}
+        headers = {"Accept": "application/json", **self.headers()}
         data = None
         if body is not None:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
-        if self.reviewer:
-            headers["X-Reviewer"] = self.reviewer
-        try:
-            headers["Authorization"] = "Bearer " + CREDENTIAL.read_text(encoding="utf-8").strip()
-        except OSError:
-            pass
         request = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(request, timeout=120) as response:

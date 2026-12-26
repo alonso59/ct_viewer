@@ -1,5 +1,5 @@
 # ADR-0048 Agent interface over CTFlow
-Status: Accepted · Date: 2026-11-05
+Status: Accepted (§2 amended by ADR-0081) · Date: 2026-11-05
 Extends: ADR-0041 (CTFlow), ADR-0004 (reviewer stamp).
 
 **Context.** Driving the app through raw HTTP costs most tokens on guessing contracts: fences (409), hidden step order, no way to reassign a batch's operation short of editing `plan.json`. The long-term goal is an agent that builds an analysis workspace from a prompt, which the user then edits in the GUI.

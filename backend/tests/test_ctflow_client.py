@@ -31,11 +31,22 @@ def _job_done(c: httpx.Client, job_id: str) -> None:
 
 
 @pytest.fixture
-def live(tmp_path: Path, fixtures_copy: Path) -> Iterator[tuple[str, str]]:
-    """A running app with an imported project and the builtin threshold task: (url, pid)."""
+def live(
+    request: pytest.FixtureRequest, tmp_path: Path, fixtures_copy: Path
+) -> Iterator[tuple[str, str]]:
+    """A running app with an imported project and the builtin threshold task: (url, pid).
+
+    An indirect parameter is a session code: the app requires it, `tmp_path/credential` holds it.
+    """
     derived = tmp_path / "derived"
     derived.mkdir()
-    app = create_app(make_settings(tmp_path, [fixtures_copy / DATASET], derived), inline_jobs=True)
+    settings, headers = make_settings(tmp_path, [fixtures_copy / DATASET], derived), {}
+    if code := getattr(request, "param", None):
+        secret = tmp_path / "credential"
+        secret.write_text(code)
+        settings = settings.model_copy(update={"session_credential_file": secret})
+        headers = {"Authorization": f"Bearer {code}"}
+    app = create_app(settings, inline_jobs=True)
     with serve_app(app) as (_, port, _):
         reg = app.state.ctx.registry
         # the external CI manifest, when PLUGINS_ROOT has it
@@ -43,7 +54,7 @@ def live(tmp_path: Path, fixtures_copy: Path) -> Iterator[tuple[str, str]]:
         m = builtin_threshold()
         reg.add(m, manifest_hash(m.model_dump_json().encode()), "builtin")
         url = f"http://127.0.0.1:{port}"
-        with httpx.Client(base_url=url, timeout=60) as c:
+        with httpx.Client(base_url=url, headers=headers, timeout=60) as c:
             pid = c.post(f"{API}/projects", json={"name": "cli", "packs": ["ccrcc"]}).json()[
                 "project_id"
             ]
