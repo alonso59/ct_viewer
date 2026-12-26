@@ -35,6 +35,7 @@ Status: ROADMAP P7h; C1 (attribution, project-run logs), C2 (catalog, targets, o
 | CTF-22 | `resume <run or operation> [-failed]` and `retry <ref>` (= `resume -failed`) also work on source operations, with the fences read fresh as for `cancel`. Both refuse in plan mode. | S |
 | CTF-23 | `diagnose <run or operation>` is read-only: counts (ok, failed, skipped, pending) and the three most frequent failure messages with one example item each, redacted (NFR-17). `batches` lists batch plans and `batch <plan> [start\|continue\|cancel\|reassign <index> <operation>]` shows or controls one (API-70); acting forms refuse in plan mode. | S |
 | CTF-24 | `scripts/rw-mcp.py` is a standard-library stdio MCP server and a thin client of CTFlow (ADR-0048), with tools `ctflow_commands`, `ctflow_query` (always plan mode), `ctflow_run` (executes; needs a reviewer, CTF-15) and `ctflow_logs` (API-71 tail). It keeps no state but its CTFlow session and returns compact, redacted output. | S |
+| CTF-25 | `rw-mcp --images PROJECT[,PROJECT]` adds two read-only tools for the named projects only (ADR-0081): `ctflow_slices` (CT montages, paired with the mask overlay when there is one) and `ctflow_mask_qc` (components, enclosed cavities and volume-edge contact of a mask, with montages at the findings). Without the option neither tool is listed, and a call for a project that was not named is refused before any image is read. | S |
 
 ## Concepts
 
@@ -85,6 +86,7 @@ Status: ROADMAP P7h; C1 (attribution, project-run logs), C2 (catalog, targets, o
 
 - Shipped command names: `dicom2nii` (`dicom.convert`), `radiomics`, `segment` (`segment.nnunet`; its `-gpus` option was removed when the GPU cap became fixed at two). Adding the key changed the nnU-Net manifest hash, which its resume pins: nnU-Net runs paused or interrupted before that release start again instead of resuming, and the host runner's `PLUGINS_ROOT` copy must be updated with the image.
 - `dicom2nii` starts a durable source operation with its analysis (API-69); `convert <operation>` then converts it, as the converter window does.
+- Visual tools (CTF-25): montages sample the volume and decide nothing; an uncertain finding needs the contiguous slices around it (`plane`, `start`, `count`). Slice numbers are the viewer's.
 - `ctflow` (C3, `scripts/ctflow.py`, OPS-21): interactive console, one command (`-c` or the words after the options) followed to its end, `--detach`, `--plan`, `--json`, `attach`, `logs [-f]`, `status`, `cancel`, `runs`. Exit codes: 0 completed, 1 failed/with errors/interrupted, 2 refused, 3 cancelled/paused, 130 stopped following. `ctflow file.ctf` sends a local script as one request (its runs go on; the script itself is not durable until C5).
 - Test-only tasks are callable by id and not listed. Numbers that look like integers stay integers, so settings hash as the GUI's do.
 
