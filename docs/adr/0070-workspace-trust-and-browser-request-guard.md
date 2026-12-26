@@ -1,6 +1,6 @@
 # ADR-0070 Workspace trust profiles and a browser request guard
 
-Status: Accepted (direction and the Wave 0 controls, owner 2026-11-29) · Date: 2026-11-29
+Status: Accepted (direction and the Wave 0 controls, owner 2026-11-29; §6 amended by ADR-0081) · Date: 2026-11-29
 Amends: ADR-0004 (its accepted risk did not cover browser attacks; R2 unchanged). Reconciles assessment candidate C5.
 
 **Context.** Verified in the assessment: any Host header was accepted, and a cross-origin page imported a project bundle through a simple POST (RB2); a native install started with unrestricted path access because the refusal ran only in container mode (RB3); a GPU-sandboxed process escaped through the user D-Bus and `systemd-run --user` (RB9); unsupervised tasks inherited the runner's full environment (S6). Loopback binding is not a boundary against other local users or against pages in the user's own browser.
