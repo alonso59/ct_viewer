@@ -206,19 +206,7 @@ export function TimelinePanel({ caseId }: { caseId: string }) {
   return (
     <section className="cohort-panel" aria-label={title}>
       <PanelHead title={title} onClose={() => setTimeline(null)} />
-      {timeline.data ? <Widget<TimelineProps> slot={COHORT_WIDGETS.timeline} props={{ timeline: timeline.data }} /> : <div className="empty">{timeline.isError ? t('cohort.timeline.failed') : t('common.loading')}</div>}
-      <ul className="cohort-events" aria-label={t('cohort.timeline.events')}>
-        {(timeline.data?.events ?? []).map((e) => (
-          <li key={e.target}>
-            <span>{t('cohort.timeline.eventLine', { kind: e.kind ?? '—', day: e.day ?? '—', table: e.table })}</span>
-            {readOnly ? null : (
-              <button type="button" className="icon-btn" aria-label={t('cohort.timeline.remove', { kind: e.kind ?? '—', day: e.day ?? '—' })} onClick={() => void remove(e.table_id, e.target)}>
-                <Icon spec={codicon('trash')} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {/* Above the chart: what loads later must not move the form while it is used */}
       {readOnly ? null : table && kindCol && dayCol ? (
         <div className="cohort-event-form">
           {tables.length > 1 ? (
@@ -235,6 +223,19 @@ export function TimelinePanel({ caseId }: { caseId: string }) {
       ) : (
         <p className="muted">{t('cohort.timeline.noTable')}</p>
       )}
+      {timeline.data ? <Widget<TimelineProps> slot={COHORT_WIDGETS.timeline} props={{ timeline: timeline.data }} /> : <div className="empty">{timeline.isError ? t('cohort.timeline.failed') : t('common.loading')}</div>}
+      <ul className="cohort-events" aria-label={t('cohort.timeline.events')}>
+        {(timeline.data?.events ?? []).map((e) => (
+          <li key={e.target}>
+            <span>{t('cohort.timeline.eventLine', { kind: e.kind ?? '—', day: e.day ?? '—', table: e.table })}</span>
+            {readOnly ? null : (
+              <button type="button" className="icon-btn" aria-label={t('cohort.timeline.remove', { kind: e.kind ?? '—', day: e.day ?? '—' })} onClick={() => void remove(e.table_id, e.target)}>
+                <Icon spec={codicon('trash')} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

@@ -55,7 +55,7 @@ Read the imaging metadata of every case and scan in order, next to the clinical 
 | COH-11 | Promote a DICOM tag to a variable from COH-08: the tag is read from every scan's sidecar into a project-level variable of source `raw` (extends the VAR-08 allowlist per project; same PHI and exclusion rules). | C |
 | COH-12 | Clinical & labels editing (ADR-0046): cells of label columns are edited in the grid at their table's level with the LBL-03 editors, bulk fill and paste, written as LBL-04 events with history, undo and live sync (LBL-05). A patient-level table edits the case row; scan and item tables edit scan rows. | M |
 | COH-13 | Balance check without a radiomics run: a contingency heat map of two categorical variables with χ²/Fisher (the DB Balance check view over variables only), e.g. a clinical group × manufacturer. | S |
-| COH-14 | Timeline (ADR-0049) of one case from its cell menu: its scans and events on one day axis (days from the earliest dated scan, no calendar date), a table alternative (DB-11), PNG and SVG export, and a form that adds an event to an event table (kind, day) or removes one. View-only links see it without the form. | S |
+| COH-14 | Timeline (ADR-0049) of one case from its cell menu: its scans and events on one day axis (days from the earliest dated scan, no calendar date), a table alternative (DB-11), PNG and SVG export, and a form that adds an event to an event table (kind, day) or removes one. The form sits above the axis, so nothing that loads moves it. View-only links see it without the form. | S |
 
 ## Implementation notes (K1)
 
