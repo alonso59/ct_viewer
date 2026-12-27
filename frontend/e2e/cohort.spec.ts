@@ -71,13 +71,21 @@ test('cohort clinical editing, balance check and timeline events', async ({ page
   await expect(page.getByRole('region', { name: 'Balance check' })).toBeVisible()
   await page.getByRole('button', { name: 'Close Balance check' }).click()
 
-  // Timeline: add an event to the first case
+  // Timeline: add an event to the first case. The timeline arrives in the middle of the click: the
+  // form must stay under the pointer, or the browser drops the click and the event is lost
+  let arrive = () => {}
+  const held = new Promise<void>((resolve) => { arrive = resolve })
+  await page.route('**/cohort/timeline/**', async (route) => { await held; await route.continue() }, { times: 1 })
   await cell.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Timeline of this case' }).click()
   const timeline = page.getByRole('region', { name: /^Timeline of / })
   await expect(timeline).toBeVisible()
   await timeline.getByRole('combobox', { name: 'Kind' }).selectOption('Death')
   await timeline.getByRole('textbox', { name: /^Day/ }).fill('120')
-  await timeline.getByRole('button', { name: 'Add event' }).click()
+  await timeline.getByRole('button', { name: 'Add event' }).hover()
+  await page.mouse.down()
+  arrive()
+  await expect(timeline.getByRole('img', { name: /Scatter plot/ })).toBeVisible({ timeout: 15_000 })
+  await page.mouse.up()
   await expect(timeline.getByText('Death, day 120 (Events)')).toBeVisible({ timeout: 15_000 })
 })
