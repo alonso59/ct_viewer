@@ -22,8 +22,8 @@ export function AssignmentsBlock({ pid }: { pid: string }) {
   return (
     <section className="assignments" aria-label={t('observers.assignments')}>
       {mine.length ? <p className="muted">{t('observers.mine', { done: data?.decided[me] ?? 0, total: mine.length })}</p> : null}
-      <div className="row">
-        <input className="input" value={who} placeholder={t('observers.reviewer')} aria-label={t('observers.reviewer')} onChange={(e) => setWho(e.target.value)} />
+      <div className="row wrap">
+        <input className="input input-sm" value={who} placeholder={t('observers.reviewer')} aria-label={t('observers.reviewer')} onChange={(e) => setWho(e.target.value)} />
         <button
           type="button"
           className="btn btn-sm"

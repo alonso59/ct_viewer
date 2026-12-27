@@ -568,10 +568,7 @@ class RecycleService:
         pdir = self.workspace.project_dir(pid)
         cfg = self.workspace.get(pid)
         cases = build_cases(
-            items,
-            warnings,
-            PhaseRules(tuple(cfg.phase_vocabulary), cfg.phase_mapping),
-            cfg.phase_priority,
+            items, warnings, PhaseRules(tuple(cfg.phase_vocabulary), cfg.phase_mapping)
         )
         writes[pdir / "index" / ITEMS] = _jsonl(item_rows(items))
         writes[pdir / "index" / CASES] = _jsonl([c.model_dump(mode="json") for c in cases])

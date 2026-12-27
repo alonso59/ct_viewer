@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { CurationStateRow } from '../../api'
 import i18n from '../../i18n'
-import { decisionsFor, statusOf, targetName, targetsFor } from './model'
+import { decisionsFor, isDecided, statusOf, targetName, targetsFor } from './model'
 
 const row = (p: Partial<CurationStateRow>): CurationStateRow => ({
   item_id: 'c1.01.complete.-', case_id: 'c1', target: 'seg', status: 'accepted', priority: 'medium', comment: '',
@@ -34,6 +34,18 @@ describe('curation model', () => {
     const d = decisionsFor(rows, 'c1.01.complete.-', 'c1', 'imported')
     expect(d.map((r) => `${r.item_id ?? 'case'}|${r.target}`)).toEqual(['case|case', 'c1.01.complete.-|seg'])
     expect(decisionsFor(rows, null, null, 'imported')).toEqual([])
+  })
+
+  test('CUR-08: an item is decided by itself or its whole scan, not by its case or another item', () => {
+    const decided = (...rows: CurationStateRow[]) => isDecided(rows, 'c1.01.voi.L', 'c1')
+    expect(decided(row({ item_id: 'c1.01.voi.L', target: 'side', seg_id: null }))).toBe(true)
+    expect(decided(row({ item_id: null, target: 'scan', scan_idx: '01', seg_id: null }))).toBe(true)
+    expect(decided(
+      row({ item_id: 'c1.01.voi.L', status: 'not_reviewed' }),
+      row({ item_id: 'c1.01.complete.-' }),
+      row({ item_id: null, target: 'scan', scan_idx: '02', seg_id: null }),
+      row({ item_id: null, target: 'case', seg_id: null }),
+    )).toBe(false)
   })
 
   test('status of one (item, target); case target ignores the item', () => {

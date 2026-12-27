@@ -1,11 +1,12 @@
 // NiiVue lives only in ./engine.
 import i18n from '../../i18n'
-import { keys, queryClient, type Project, type SegmentationSet } from '../../api'
+import { keys, queryClient, type CaseDetail, type Project, type SegmentationSet } from '../../api'
 import { announce, lazyWithStrings } from '../../lib'
-import { openEditor, refreshUrl, registry, toast, useWorkbench } from '../../shell'
+import { openEditor, pinEditor, refreshUrl, registry, toast, updateActiveParams, useWorkbench } from '../../shell'
 import { segChoiceFor, shownSegId, useViewerSync, type ViewerTool, type ViewportId } from '../../state'
 import { codicon, ct } from '../../theme'
 import { CaseEditor, type CaseParams } from './CaseEditor'
+import { neighborScan } from './ItemSwitcher'
 import { ImageSection } from './ImageSection'
 import { LayersSection, WindowSection } from './Inspector'
 import { CursorStatus, WindowStatus } from './StatusItems'
@@ -90,6 +91,32 @@ export function registerViewer() {
       return { caseId: m[1], itemId: sp.get('item') }
     },
   })
+
+  const atScan = (d: 1 | -1) => {
+    const { pid, active } = useWorkbench.getState()
+    const { activeCaseId, activeItemId } = useViewerSync.getState()
+    if (!pid || !activeCaseId || active?.type !== 'case') return
+    const items = (queryClient.getQueryData<CaseDetail>(keys.case(pid, activeCaseId))?.items ?? []).filter((i) => i.status !== 'excluded_upstream')
+    const current = items.find((i) => i.item_id === activeItemId)
+    return current && neighborScan(items, current, d)
+  }
+  for (const [id, d, keybinding] of [['viewer.nextScan', 1, 'alt+pagedown'], ['viewer.prevScan', -1, 'alt+pageup']] as const)
+    registry.command({
+      id,
+      title: d > 0 ? 'viewer.scanNext' : 'viewer.scanPrev',
+      category: 'cat.navigate',
+      keybinding,
+      when: 'viewer',
+      menuGroup: 1,
+      enabled: () => !!atScan(d),
+      run: () => {
+        const to = atScan(d)
+        const tab = useWorkbench.getState().dock?.activePanel?.id
+        if (!to || !tab) return
+        updateActiveParams(tab, { itemId: to.item_id })
+        pinEditor(tab)
+      },
+    })
 
   registry.tool({ id: 'viewer.tools', order: 10, component: ToolGroup })
   registry.tool({ id: 'viewer.measure', order: 15, component: lazyTool((m) => m.MeasureTools) })

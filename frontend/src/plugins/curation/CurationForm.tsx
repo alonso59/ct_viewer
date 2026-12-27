@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useCurationBinding, useCurationState, useItem, useProject, useSegmentations, type CurationStatus, type Priority } from '../../api'
+import { PhaseTask } from '../../features/phase'
 import { ItemName, PaneSection, ProblemCard, RadioSeg, StatusBadge, StatusIcon, fmtAgo } from '../../lib'
 import { bindingOf, formatChord, registry, useWorkbench } from '../../shell'
 import { useViewerSync } from '../../state'
 import { Icon, codicon, ct } from '../../theme'
 import { dropHeld, keepHeld, submitDecision, useConflict, useDraft } from './decision'
-import { decisionsFor, targetName, targetsFor } from './model'
+import { decisionsFor, isDecided, targetName, targetsFor } from './model'
 import { HistoryList } from './History'
 import '../../i18n/lazy'
 import './curation.css'
@@ -46,6 +47,7 @@ export function CurationForm() {
 
   const seg = shownSeg ?? project?.default_seg ?? 'imported'
   const segName = (id: string) => sets?.find((x) => x.seg_id === id)?.name || id
+  const decided = stateQ.data && iid ? isDecided(stateQ.data, iid, cid) : null
   const mine = decisionsFor(stateQ.data ?? [], iid, cid, seg)
   const go = async (s: CurationStatus) => {
     setBusy(true)
@@ -69,69 +71,74 @@ export function CurationForm() {
           </div>
         </div>
       ) : null}
-      <label className="field">
-        <span className="field-label">{t('curation.target.label')}</span>
-        <select className="select input-sm" value={d.target} onChange={(e) => d.set({ target: e.target.value })}>
-          {targetsFor(item, labels).map((target) => (
-            <option key={target} value={target} disabled={target !== 'case' && !iid}>
-              {targetName(target, labels, t)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="curation-quick">
-        {QUICK.map((q) => (
-          <button key={q.status} type="button" className="btn btn-sm" disabled={busy} onClick={() => void go(q.status)}>
-            <StatusIcon status={q.status} />
-            {t(`statusShort.${q.status}`)}
-            <span className="kbd ml-auto">{chord(q.cmd)}</span>
-          </button>
-        ))}
-      </div>
-      <Menu.Root>
-        <Menu.Trigger className="btn btn-sm" disabled={busy}>
-          {t('curation.more')}
-          <Icon spec={codicon('chevron-down')} />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Content className="overlay menu" sideOffset={4} align="start">
-            {MORE.map((s) => (
-              <Menu.Item key={s} className="menu-item" onSelect={() => void go(s)}>
-                <StatusIcon status={s} />
-                {t(`status.${s}`)}
-              </Menu.Item>
+      <PhaseTask pid={pid} itemId={iid} />
+      <PaneSection title={t('curation.decision')} collapsible={false} task={decided === null ? null : { done: decided, label: t(decided ? 'curation.decided' : 'curation.undecided') }}>
+        <div className="stack">
+          <label className="field">
+            <span className="field-label">{t('curation.target.label')}</span>
+            <select className="select input-sm" value={d.target} onChange={(e) => d.set({ target: e.target.value })}>
+              {targetsFor(item, labels).map((target) => (
+                <option key={target} value={target} disabled={target !== 'case' && !iid}>
+                  {targetName(target, labels, t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="curation-quick">
+            {QUICK.map((q) => (
+              <button key={q.status} type="button" className="btn btn-sm" disabled={busy} onClick={() => void go(q.status)}>
+                <StatusIcon status={q.status} />
+                {t(`statusShort.${q.status}`)}
+                <span className="kbd ml-auto">{chord(q.cmd)}</span>
+              </button>
             ))}
-          </Menu.Content>
-        </Menu.Portal>
-      </Menu.Root>
-      {d.target === 'side' ? (
-        <label className="field">
-          <span className="field-label">{t('curation.proposedSide')}</span>
-          <select className="select input-sm" value={d.proposedSide} onChange={(e) => d.set({ proposedSide: e.target.value as 'L' | 'R' | '' })}>
-            <option value="">{t('common.none')}</option>
-            <option value="L">{t('curation.sideL')}</option>
-            <option value="R">{t('curation.sideR')}</option>
-          </select>
-        </label>
-      ) : null}
-      <div className="field">
-        <span className="field-label">{t('curation.priority')}</span>
-        <RadioSeg
-          label={t('curation.priority')}
-          value={d.priority}
-          options={PRIORITIES.map((p) => ({ value: p, label: t(`priority.${p}`) }))}
-          onChange={(p) => d.set({ priority: p })}
-        />
-      </div>
-      <label className="field">
-        <span className="field-label">{t('curation.comment')}</span>
-        <textarea className="input" rows={3} value={d.comment} placeholder={t('curation.commentPlaceholder')} onChange={(e) => d.set({ comment: e.target.value })} />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={d.addToQueue} onChange={(e) => d.set({ addToQueue: e.target.checked })} />
-        {t('curation.addToQueue')}
-        <span className="kbd ml-auto">{chord('curation.queue')}</span>
-      </label>
+          </div>
+          <Menu.Root>
+            <Menu.Trigger className="btn btn-sm" disabled={busy}>
+              {t('curation.more')}
+              <Icon spec={codicon('chevron-down')} />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content className="overlay menu" sideOffset={4} align="start">
+                {MORE.map((s) => (
+                  <Menu.Item key={s} className="menu-item" onSelect={() => void go(s)}>
+                    <StatusIcon status={s} />
+                    {t(`status.${s}`)}
+                  </Menu.Item>
+                ))}
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu.Root>
+          {d.target === 'side' ? (
+            <label className="field">
+              <span className="field-label">{t('curation.proposedSide')}</span>
+              <select className="select input-sm" value={d.proposedSide} onChange={(e) => d.set({ proposedSide: e.target.value as 'L' | 'R' | '' })}>
+                <option value="">{t('common.none')}</option>
+                <option value="L">{t('curation.sideL')}</option>
+                <option value="R">{t('curation.sideR')}</option>
+              </select>
+            </label>
+          ) : null}
+          <div className="field">
+            <span className="field-label">{t('curation.priority')}</span>
+            <RadioSeg
+              label={t('curation.priority')}
+              value={d.priority}
+              options={PRIORITIES.map((p) => ({ value: p, label: t(`priority.${p}`) }))}
+              onChange={(p) => d.set({ priority: p })}
+            />
+          </div>
+          <label className="field">
+            <span className="field-label">{t('curation.comment')}</span>
+            <textarea className="input" rows={3} value={d.comment} placeholder={t('curation.commentPlaceholder')} onChange={(e) => d.set({ comment: e.target.value })} />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={d.addToQueue} onChange={(e) => d.set({ addToQueue: e.target.checked })} />
+            {t('curation.addToQueue')}
+            <span className="kbd ml-auto">{chord('curation.queue')}</span>
+          </label>
+        </div>
+      </PaneSection>
       {stateQ.isError ? <ProblemCard error={stateQ.error} onRetry={() => void stateQ.refetch()} /> : null}
       {mine.length ? (
         <PaneSection title={t('curation.current')} collapsible={false}>

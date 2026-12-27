@@ -1,5 +1,5 @@
 // Axial thumbnail: the served WebP, or a placeholder when there is none (the mock serves none)
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api, useConnection } from '../api'
@@ -16,25 +16,35 @@ function Placeholder() {
   )
 }
 
-export function SliceThumb({ pid, itemId, size = 40 }: { pid: string; itemId: string | null; size?: number | string }) {
+/** `fallbackId`: shown while `itemId` has no thumbnail */
+export function SliceThumb({ pid, itemId, fallbackId, size = 40 }: { pid: string; itemId: string | null; fallbackId?: string | null; size?: number | string }) {
   const url = itemId ? api.thumbnailUrl(pid, itemId) : null
+  const fallback = fallbackId && fallbackId !== itemId ? api.thumbnailUrl(pid, fallbackId) : null
   const [empty, setEmpty] = useState(false)
   return (
     <span className="thumb" data-empty={!url || empty || undefined} style={{ width: size, height: size }}>
-      {url ? <ServedThumb url={url} onEmpty={setEmpty} /> : <Placeholder />}
+      {url ? (
+        <ServedThumb key={url} url={url} onEmpty={setEmpty}>
+          {fallback ? <ServedThumb key={fallback} url={fallback} onEmpty={setEmpty} /> : null}
+        </ServedThumb>
+      ) : (
+        <Placeholder />
+      )}
     </span>
   )
 }
 
-/** Thumbnails 404 until the background job made them; a finished thumbnail job retries (epoch) */
-function ServedThumb({ url, onEmpty }: { url: string; onEmpty: (empty: boolean) => void }) {
+/** Thumbnails 404 until the background job made them; a finished thumbnail job retries (epoch).
+ *  `children` stand in for a missing one and then report `onEmpty` themselves */
+function ServedThumb({ url, onEmpty, children }: { url: string; onEmpty: (empty: boolean) => void; children?: ReactNode }) {
   const epoch = useConnection((s) => s.thumbEpoch)
   const [failed, setFailed] = useState<number | null>(null)
   const isEmpty = failed === epoch
+  const replaced = isEmpty && !!children
   useEffect(() => {
-    onEmpty(isEmpty)
-  }, [isEmpty, onEmpty])
-  if (isEmpty) return <Placeholder />
+    if (!replaced) onEmpty(isEmpty)
+  }, [isEmpty, replaced, onEmpty])
+  if (isEmpty) return children ?? <Placeholder />
   return (
     <img
       key={epoch}

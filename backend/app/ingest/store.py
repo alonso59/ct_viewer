@@ -20,6 +20,7 @@ from typing import Any, Literal, overload
 from app.core.errors import NotFound
 from app.core.fsio import atomic_write_json, iter_jsonl_lines, read_json, write_jsonl_atomic
 from app.ingest import phase_state
+from app.ingest.cases import first_scans
 from app.ingest.codes import QcCode
 from app.ingest.hashing import load_hashes
 from app.ingest.models import CaseSummary, IndexStatus, Item, QcWarning
@@ -185,6 +186,9 @@ class IndexStore:
                 h = hashes.get(vol.ref)
                 vol.sha256 = h.sha256 if h is not None and h.fp == vol.fp else None
         cases = [CaseSummary.model_validate_json(r) for r in iter_jsonl_lines(d / CASES)]
+        first = first_scans(items)
+        for c in cases:
+            c.thumb_item_id = first.get(c.case_id)
         rows = list(iter_jsonl_lines(d / WARNINGS))
         for row in rows:
             QcWarning.model_validate_json(row)

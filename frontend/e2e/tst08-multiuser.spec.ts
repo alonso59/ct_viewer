@@ -49,7 +49,7 @@ test('live sync and last-writer-wins between two reviewers', async ({ browser })
   const b = await reviewer(browser, 'Dr. B')
 
   // CUR-11: A accepts the segmentation; B gets the toast and the new state without reloading
-  await quick(a, /^Accept/).click()
+  await quick(a, /^Accept(?! guess)/).click()
   await expect(segRow(a)).toContainText('Accepted')
   // CI Firefox renders WebGL in software ("WebGL context was lost"): the two viewers keep the main
   // thread busy and the event is handled late, so the toast gets the same 15 s as the row below
@@ -101,7 +101,7 @@ test('partial rollup, Explorer status filter and queue CSV with seg_id', async (
   await page.goto(`/p/${pid}/case/${caseId}`)
   await showView(page, 'Curation')
   await expect(form(page).locator(`[title^="${caseId}."]`).first()).toBeVisible() // the item on screen (AUD-A1-13)
-  await quick(page, /^Accept/).click()
+  await quick(page, /^Accept(?! guess)/).click()
   await expect(segRow(page)).toContainText('Accepted')
   // AUD-A5-15: one item of several decided → partial, and not counted as reviewed
   const header = page.locator('.case-header')

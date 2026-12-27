@@ -18,7 +18,7 @@ import pytest
 
 from app.core.paths import PathGuard, PathResolver
 from app.ingest import indexer
-from app.ingest.cases import build_cases
+from app.ingest.cases import build_cases, first_scans, order_scans
 from app.ingest.models import Item, QcWarning
 from app.ingest.normalize import Draft, build_drafts
 from app.ingest.parsers import ParsedInputs, parse_inputs
@@ -203,6 +203,77 @@ def test_cases_summary(indexed: tuple[dict[str, Item], list[QcWarning]]) -> None
     assert cases["case_00022"].n_items == 0
     assert cases["case_00013"].has_seg is False
     assert cases["case_00010"].n_warnings >= 1
+
+
+def _scan(idx: str, *, scope: str = "complete", status: str = "active", **extra: str) -> Item:
+    return Item.model_validate({
+        "item_id": f"c.{idx}.{scope}.-", "case_id": "c", "scan_idx": idx, "scope": scope,
+        "side": "-", "status": status, "phase": {"canonical": "UNK", "source": "none"},
+        "image": {"ref": f"DATA:{idx}.nii.gz", "fp": "x"}, "import_id": "i", "extra": extra,
+    })  # fmt: skip
+
+
+DYN: dict[str, str] = {"study_uid": "S", "days_from_first_scan": "0", "series_number": "7"}
+
+
+@pytest.mark.parametrize(
+    ("scans", "order"),
+    [
+        # no exam facts: by scan number, as a number; names by code point
+        ([_scan("10"), _scan("2"), _scan("adc"), _scan("T2")], ["2", "10", "T2", "adc"]),
+        # exams by day, then by lowest scan; a series by its number; no exam or day goes last
+        (
+            [
+                _scan("01"),
+                _scan("05", study_uid="B", days_from_first_scan="84", series_uid="x5"),
+                _scan("02", study_uid="D"),
+                _scan("03", study_uid="A", days_from_first_scan="9", series_number="10"),
+                _scan("04", study_uid="A", days_from_first_scan="0", series_number="9"),
+                _scan("09", study_uid="C", days_from_first_scan="84"),
+            ],
+            ["04", "03", "05", "09", "02", "01"],
+        ),
+        # the parts of one series stay together, the whole series first; no number goes last
+        (
+            [
+                _scan("205", **DYN, series_uid="D#t4"),
+                _scan("300", **DYN, series_uid="D"),
+                _scan("203", **DYN, series_uid="D#t2"),
+                _scan("144", **{**DYN, "series_number": "10"}, series_uid="A"),
+                _scan("100", study_uid="S", series_uid="N"),
+            ],
+            ["300", "203", "205", "144", "100"],
+        ),
+        # a VOI takes its full scan's place, also when it is listed first
+        (
+            [_scan("2", scope="voi"), _scan("1"), _scan("2", study_uid="A")],
+            ["2", "1"],
+        ),
+        # a negative number is a number; free text and absurd values count as missing
+        (
+            [
+                _scan("1", **{**DYN, "series_number": "7²"}, series_uid="A"),
+                _scan("2", **{**DYN, "days_from_first_scan": "nan"}, series_uid="B"),
+                _scan("3", **{**DYN, "series_number": "9" * 5000}, series_uid="C"),
+                _scan("4", **{**DYN, "series_number": "-1"}, series_uid="D"),
+                _scan("5", study_uid="Z", days_from_first_scan="soon", series_number="S-1"),
+            ],
+            ["4", "2", "1", "3", "5"],
+        ),
+    ],
+)
+def test_scans_are_listed_in_reading_order(scans: list[Item], order: list[str]) -> None:
+    """ADR-0057 §2; every scan list keeps this order."""
+    assert order_scans(scans) == order
+
+
+def test_a_case_opens_on_its_first_full_scan() -> None:
+    """VW-15: active, with an image, in reading order; scans that are left out keep their place."""
+    left_out = _scan("01", status="excluded_upstream", study_uid="A")
+    scans = [left_out, _scan("02", study_uid="B"), _scan("05", study_uid="A")]
+    assert order_scans(scans) == ["01", "05", "02"]
+    assert first_scans(scans) == {"c": "c.05.complete.-"}
+    assert first_scans([_scan("01", scope="voi"), _scan("02", status="missing")]) == {}
 
 
 def test_probe_batch_is_picklable(data_root: Path) -> None:

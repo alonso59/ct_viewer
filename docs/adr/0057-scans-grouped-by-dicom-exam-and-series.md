@@ -1,5 +1,5 @@
 # ADR-0057 Scans are grouped by DICOM exam and series, for display only
-Status: Accepted · Date: 2026-11-17
+Status: Accepted (§6 amended by ADR-0082: the server applies the order) · Date: 2026-11-17
 Extends: ADR-0011 (a display grouping from converter facts, not a core entity). Amends: VW-11, UI-08, UI-13.
 
 **Context.** The Explorer and the scan switcher list a case's scans flat by `scan_idx`, which breaks down on real cohorts:

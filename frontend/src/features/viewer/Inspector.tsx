@@ -82,7 +82,7 @@ function Layers() {
           <div key={l.value} className="layer-row">
             <input type="checkbox" aria-label={l.name} checked={visible} onChange={() => v.toggleLabel(l.value, l.visible)} />
             <span className="dot" style={{ background: l.color }} />
-            <span>
+            <span className="layer-name">
               {l.name} {i < 9 ? <kbd className="key">{i + 1}</kbd> : null}
             </span>
             <input

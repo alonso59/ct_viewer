@@ -164,7 +164,7 @@ function BrokenRow({ pid, b }: { pid: string; b: BrokenDerived }) {
         <span className="var-name">
           <span className="mono" title={b.name}>{b.name}</span>
           <span className="badge" data-tone="error">{t('variables.broken')}</span>
-          <span className="muted var-meta">{b.reason}</span>
+          <span className="muted var-reason">{b.reason}</span>
         </span>
         <ConfirmInline
           question={t('variables.deleteConfirm', { name: b.name })}

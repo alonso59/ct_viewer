@@ -18,7 +18,7 @@ Read the imaging metadata of every case and scan in order, next to the clinical 
 |---|---|---|
 | Metadata | `metadata.jsonl` fields and promoted tags, by category (VARIABLES §Categories) | Read-only |
 | Automatic results | Analyzer and task annotation layers (`phase.analyzer`, readiness, target match, …) | Read-only |
-| Review | Effective phase (`phase.effective`), curation status (CUR-08) | Read-only; changed in Curation and the viewer |
+| Review | Effective phase (`phase.effective`), curation status (CUR-08) | Read-only; changed in the Inspector's Curation section |
 | Clinical & labels | Label table columns (`lbl.*`) at patient, scan or item level; external tables until retired | Editable from K2 (ADR-0046) |
 | Derived | Derived variables (VAR-06) | Read-only; defined in Variables |
 

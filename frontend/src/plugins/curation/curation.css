@@ -11,11 +11,19 @@
 }
 .curation-quick {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* two columns while a label and its key fit side by side */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
   gap: var(--sp-1);
 }
 .curation-quick .btn {
   justify-content: flex-start;
+}
+.assignments .input {
+  flex: 1 1 8em;
+  min-width: 8em;
+}
+.assignments .btn {
+  flex: 1 1 auto;
 }
 
 .history {
@@ -43,6 +51,17 @@
   flex-direction: column;
   gap: 2px;
   padding: var(--sp-1) var(--pad-pane-x);
+}
+/* a narrow pane wraps the one-line entry instead of cutting its target */
+.history-system .pane-section-header {
+  height: auto;
+  min-height: var(--h-row-compact);
+}
+.history-system .pane-section-toggle .truncate {
+  white-space: normal;
+}
+.history-system .row-1 {
+  flex-wrap: wrap;
 }
 .history-more {
   align-self: flex-start;

@@ -43,8 +43,8 @@ export function formatChord(chord: string | undefined): string {
   if (!chord) return ''
   const parts = chord.split('+')
   const map: Record<string, string> = isMac
-    ? { mod: '⌘', shift: '⇧', alt: '⌥', ctrl: '⌃', down: '↓', up: '↑', left: '←', right: '→', esc: 'Esc', space: 'Space' }
-    : { mod: 'Ctrl', shift: 'Shift', alt: 'Alt', down: '↓', up: '↑', left: '←', right: '→', esc: 'Esc', space: 'Space' }
+    ? { mod: '⌘', shift: '⇧', alt: '⌥', ctrl: '⌃', down: '↓', up: '↑', left: '←', right: '→', esc: 'Esc', space: 'Space', pagedown: 'PgDn', pageup: 'PgUp' }
+    : { mod: 'Ctrl', shift: 'Shift', alt: 'Alt', down: '↓', up: '↑', left: '←', right: '→', esc: 'Esc', space: 'Space', pagedown: 'PgDn', pageup: 'PgUp' }
   const out = parts.map((p) => map[p] ?? p.toUpperCase())
   return isMac ? out.join('') : out.join('+')
 }
@@ -84,7 +84,7 @@ export function dispatchKey(e: KeyboardEvent): boolean {
   const scope = routeScope()
   for (const c of registry.commands.values()) {
     if (bindingOf(c) !== chord || !registry.available(c, scope)) continue
-    if (c.when === 'viewer' && (typing || !registry.inContext('viewer') || (/(up|down|left|right)$/.test(chord) && ownsArrows(target)))) continue
+    if (c.when === 'viewer' && (typing || !registry.inContext('viewer') || (/(^|\+)(up|down|left|right)$/.test(chord) && ownsArrows(target)))) continue
     if (typing && !/mod|alt|ctrl|^f\d/.test(chord)) continue
     if (c.enabled && !c.enabled()) continue
     e.preventDefault()

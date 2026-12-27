@@ -1,5 +1,5 @@
 // Settings view (activity bar, bottom): theme, interface size, reviewer, storage and compute, list density, keybindings
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { API_MODE } from '../api'
@@ -108,46 +108,52 @@ export function SettingsView() {
         <table className="table">
           <tbody>
             {cmds.map((c) => (
-              <tr key={c.id}>
-                <td className="wrap-cell">{commandTitle(c, t)}</td>
-                <td className="num">
-                  {editing === c.id ? (
-                    <input
-                      className="input input-sm mono key-input"
-                      data-keyrecorder="true"
-                      autoFocus
-                      aria-label={t('settings.pressKeysFor', { command: commandTitle(c, t) })}
-                      placeholder={t('settings.pressKeys')}
-                      onBlur={() => setEditing(null)}
-                      onKeyDown={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return
-                        if (e.key === 'Escape') return setEditing(null)
-                        record(c.id, chordOf(e.nativeEvent))
-                      }}
-                    />
-                  ) : (
-                    <button type="button" className="link mono" title={t('settings.editKey')} aria-label={t('settings.keyOf', { command: commandTitle(c, t), keys: formatChord(bindingOf(c)) || t('settings.noKey') })} onClick={() => { setPending(null); setEditing(c.id) }}>
-                      {formatChord(bindingOf(c)) || t('settings.noKey')}
-                    </button>
-                  )}
-                  {c.id in s.keybindings ? (
-                    <button type="button" className="link reset-key" title={t('settings.resetKey')} onClick={() => s.setKeybinding(c.id, null)}>
-                      {t('settings.reset')}
-                    </button>
-                  ) : null}
-                  {pending?.id === c.id ? (
-                    <div className="error-card key-conflict" role="alert">
-                      {t('settings.keyConflict', { keys: formatChord(pending.chord), command: pending.others.map((id) => { const o = registry.commands.get(id); return o ? commandTitle(o, t) : id }).join(', ') })}
-                      <div className="row mt-2">
-                        <button type="button" className="btn btn-sm" onClick={() => replace(pending)}>{t('settings.replaceKey')}</button>
-                        <button type="button" className="btn btn-sm" onClick={() => setPending(null)}>{t('common.cancel')}</button>
+              <Fragment key={c.id}>
+                <tr>
+                  <td>{commandTitle(c, t)}</td>
+                  <td className="num">
+                    {editing === c.id ? (
+                      <input
+                        className="input input-sm mono key-input"
+                        data-keyrecorder="true"
+                        autoFocus
+                        aria-label={t('settings.pressKeysFor', { command: commandTitle(c, t) })}
+                        placeholder={t('settings.pressKeys')}
+                        onBlur={() => setEditing(null)}
+                        onKeyDown={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return
+                          if (e.key === 'Escape') return setEditing(null)
+                          record(c.id, chordOf(e.nativeEvent))
+                        }}
+                      />
+                    ) : (
+                      <button type="button" className="link mono" title={t('settings.editKey')} aria-label={t('settings.keyOf', { command: commandTitle(c, t), keys: formatChord(bindingOf(c)) || t('settings.noKey') })} onClick={() => { setPending(null); setEditing(c.id) }}>
+                        {formatChord(bindingOf(c)) || t('settings.noKey')}
+                      </button>
+                    )}
+                    {c.id in s.keybindings ? (
+                      <button type="button" className="link reset-key" title={t('settings.resetKey')} onClick={() => s.setKeybinding(c.id, null)}>
+                        {t('settings.reset')}
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+                {pending?.id === c.id ? (
+                  <tr>
+                    <td colSpan={2}>
+                      <div className="error-card key-conflict" role="alert">
+                        {t('settings.keyConflict', { keys: formatChord(pending.chord), command: pending.others.map((id) => { const o = registry.commands.get(id); return o ? commandTitle(o, t) : id }).join(', ') })}
+                        <div className="row mt-2">
+                          <button type="button" className="btn btn-sm" onClick={() => replace(pending)}>{t('settings.replaceKey')}</button>
+                          <button type="button" className="btn btn-sm" onClick={() => setPending(null)}>{t('common.cancel')}</button>
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
-                </td>
-              </tr>
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
             ))}
           </tbody>
         </table>

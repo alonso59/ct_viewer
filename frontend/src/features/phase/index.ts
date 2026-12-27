@@ -7,7 +7,7 @@ import { phaseOptions, useProjectPhases } from '../../lib'
 import { registry, toast, useWorkbench, toastProblem } from '../../shell'
 import { useViewerSync } from '../../state'
 
-export { PhaseHistoryButton, PhaseSelect } from './PhaseSelect'
+export { PhaseTask } from './PhaseSelect'
 
 /** "Updated by" toasts for other browsers' selections and the palette's "Set phase" commands for
  *  the project's vocabulary; mount once per project */
@@ -48,7 +48,7 @@ function activeScan() {
   return item ? { pid, item } : null
 }
 
-/** "Phase: Set NP" etc. for the active scan; the same event as the header drop-down */
+/** "Phase: Set NP" etc. for the active scan; the same event as the drop-down */
 function setPhase(value: string) {
   const at = activeScan()
   if (!at) return
@@ -63,7 +63,7 @@ function setPhase(value: string) {
       toast({
         message: i18n.t('phaseSel.setTo', { scan, phase: value }),
         tone: 'ok',
-        // the previous phase again as a new event, as from the header chips
+        // the previous phase again as a new event, as from the drop-down
         action: before !== value ? { label: i18n.t('common.undo'), run: () => void write(before).then(() => toast({ message: i18n.t('phaseSel.setTo', { scan, phase: before }), tone: 'ok' }), failed) } : undefined,
       }),
     failed,

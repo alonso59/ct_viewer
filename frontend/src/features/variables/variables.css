@@ -19,8 +19,9 @@
   align-items: center;
   gap: 6px;
   flex: 1;
+  flex-wrap: wrap;
   min-width: 0;
-  height: 100%;
+  min-height: 100%;
   padding: 0 4px;
   border: 0;
   background: transparent;
@@ -31,8 +32,8 @@
   cursor: pointer;
 }
 .var-name .mono {
-  flex: 0 1 auto;
-  min-width: 4ch;
+  flex: 1 1 8ch;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -43,6 +44,11 @@
   gap: 6px;
   margin-left: auto;
   flex: none;
+  font-size: var(--fs-badge);
+}
+.var-reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--fs-badge);
 }
 .var-item[data-open='true'] {

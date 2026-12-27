@@ -239,9 +239,7 @@
 .activitybar-item {
   isolation: isolate;
 }
-.activitybar-item:hover,
-.activitybar-item[aria-current='true'],
-.inspector[data-state='open'] .activitybar-item[aria-selected='true'] {
+.activitybar-item:hover {
   color: var(--fg);
 }
 .activitybar-item:hover::before {
@@ -250,6 +248,34 @@
 .activitybar-item[aria-current='true']::before,
 .inspector[data-state='open'] .activitybar-item[aria-selected='true']::before {
   background: var(--bg-selected);
+}
+/* the pane that is open: its icon and a brace in the gutter, its point at the icon and its arms
+   towards the pane, both in the accent */
+.activitybar-item[aria-current='true'],
+.inspector[data-state='open'] .activitybar-item[aria-selected='true'] {
+  color: var(--accent);
+}
+.activitybar-item[aria-current='true']::after,
+.inspector[data-state='open'] .activitybar-item[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset-block: var(--gap-region);
+  right: 0;
+  width: 10px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 36' preserveAspectRatio='none'%3E%3Cpath d='M8.5 2Q5.5 2 5.5 5.5V14Q5.5 18 1.5 18Q5.5 18 5.5 22V30.5Q5.5 34 8.5 34' fill='none' stroke='%23000' stroke-width='3.5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+.inspector-rail .activitybar-item::after {
+  right: auto;
+  left: 0;
+  transform: scaleX(-1);
+}
+/* forced colours repaint backgrounds with the page's own, which would hide the brace */
+@media (forced-colors: active) {
+  .activitybar-item[aria-current='true']::after,
+  .inspector[data-state='open'] .activitybar-item[aria-selected='true']::after {
+    background: Highlight;
+  }
 }
 .activitybar-badge {
   position: absolute;
@@ -284,7 +310,7 @@
 .inspector-header {
   display: flex;
   align-items: center;
-  height: var(--h-tab);
+  min-height: var(--h-tab);
   padding: 0 var(--sp-2) 0 var(--pad-pane-x);
   font-size: var(--fs-badge);
   font-weight: var(--fw-semibold);
@@ -299,9 +325,10 @@
 /* A grouped view: its group's views as tabs in the header */
 .sidebar-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-1);
   min-width: 0;
-  overflow-x: auto;
+  padding-block: var(--sp-1);
 }
 .sidebar-header-actions {
   display: flex;
@@ -311,6 +338,24 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+/* A side pane can be narrower than its controls: they wrap inside it, never cut or scrolled sideways */
+:is(.sidebar, .inspector-pane) .btn {
+  height: auto;
+  min-height: var(--h-control);
+  max-width: 100%;
+  padding-block: 2px;
+  white-space: normal;
+  text-align: left;
+}
+:is(.sidebar, .inspector-pane) .btn-sm {
+  min-height: var(--h-control-sm);
+}
+:is(.sidebar, .inspector-pane) .btn > :is(.codicon, svg, .count, .kbd) {
+  flex: none;
+}
+:is(.sidebar, .inspector-pane) .seg {
+  flex-wrap: wrap;
 }
 /* a view that owns its scrolling (a long or virtualized list): one scroll container, not two */
 .sidebar-body[data-scroll='self'] {
@@ -686,8 +731,13 @@ button.list-row-2 {
   padding: 0 var(--pad-pane-x) var(--sp-4);
   font-size: var(--fs-panel);
 }
-.settings-view td.wrap-cell {
+.settings-view .table td {
   white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* key chords stay whole; the command's name takes the wrapping */
+.settings-view .table td.num {
+  overflow-wrap: normal;
 }
 .settings-view .key-input {
   width: 90px;

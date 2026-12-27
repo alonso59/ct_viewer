@@ -101,7 +101,7 @@ beforeEach(() => {
   useCohort.setState({ pid: null, byProject: {}, group: null, pinned: [], expanded: {}, filters: EMPTY_FILTERS })
   useCohort.getState().openProject(DEMO_PID)
   useCohort.getState().setGroup({ origin: 'metadata', category: 'equipment' })
-  useExplorer.setState({ pid: null, byProject: {}, filter: {}, expanded: {}, order: [] })
+  useExplorer.setState({ pid: null, byProject: {}, filter: {}, expanded: {} })
   useLayout.setState({ activeView: 'cohort' })
 })
 

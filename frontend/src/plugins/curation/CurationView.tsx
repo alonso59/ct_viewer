@@ -22,7 +22,7 @@ export function CurationView() {
         <Skeleton variant="lines" count={2} />
       ) : (
         <div className="curation-tight">
-          <div className="row panel-size">
+          <div className="row wrap panel-size">
             <span>{t('curation.progress')}</span>
             <span className="muted num ml-auto">{t('curation.progressCount', { done: reviewed, total: cases.length })}</span>
           </div>

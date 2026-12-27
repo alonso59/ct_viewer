@@ -127,7 +127,7 @@ class CaseSummary(BaseModel):
     n_items_reviewed: int = 0  # active items with a decision
     n_items_active: int = 0
     last_reviewed_at: str | None = None
-    # Best item for the case thumbnail: active `complete` item, by phase priority.
+    # The scan a case opens on until another is viewed, and its thumbnail; set on index load
     thumb_item_id: str | None = None
     # Case-level visible variables for explorer columns and colour; query-time join.
     variables: dict[str, float | str | None] = Field(default_factory=dict)

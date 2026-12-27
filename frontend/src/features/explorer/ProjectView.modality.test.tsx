@@ -28,12 +28,12 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 afterEach(() => {
   useWorkbench.setState({ pid: null })
-  useExplorer.setState({ filter: {}, expanded: {}, order: [] })
+  useExplorer.setState({ filter: {}, expanded: {} })
 })
 
 test('every scan row shows its modality badge', async () => {
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ filter: { q: 'case_00061' }, expanded: { case_00061: true }, order: [] })
+  useExplorer.setState({ filter: { q: 'case_00061' }, expanded: { case_00061: true } })
   const { items } = await api.getCase(DEMO_PID, 'case_00061')
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -57,7 +57,7 @@ test('every scan row shows its modality badge', async () => {
 
 test('scans left out upstream stay hidden until "show excluded" is on', async () => {
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ filter: { q: 'case_00061' }, expanded: { case_00061: true }, order: [] })
+  useExplorer.setState({ filter: { q: 'case_00061' }, expanded: { case_00061: true } })
   const real = await api.getCase(DEMO_PID, 'case_00061')
   const skipped = { ...real.items[0]!, item_id: 'case_00061.99.complete.-', scan_idx: '99', status: 'excluded_upstream' as const }
   vi.spyOn(api, 'getCase').mockResolvedValue({ ...real, items: [...real.items, skipped] })

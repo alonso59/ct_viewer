@@ -8,39 +8,43 @@ import { useTranslation } from 'react-i18next'
 import {
   api,
   keys,
-  useCases,
   useGlossary,
   useImportHistory,
   useProject,
-  useThumbItemId,
   useVariables,
   type CaseDetail,
   type CaseSummary,
   type ItemRecord,
   type Variable,
 } from '../../api'
-import { effectiveModality, groupScans, itemLabel, ModalityTag, modalityKey, modalityText, namedComponent, PhaseChip, rollupTitle, scanGroupLabel, SliceThumb, Skeleton, StatusIcon, ProblemCard, problemMessage, useAnnounce, type ScanGroup } from '../../lib'
+import { effectiveModality, groupScans, itemLabel, ModalityTag, modalityKey, modalityText, namedComponent, parseItemId, PhaseChip, rollupTitle, scanGroupLabel, SliceThumb, Skeleton, StatusIcon, ProblemCard, problemMessage, useAnnounce, type ScanGroup } from '../../lib'
 import { registry, runCommand, useWorkbench } from '../../shell'
-import { useSettings, useViewerSync } from '../../state'
+import { useLastItem, useSettings, useViewerSync } from '../../state'
 import { Icon, codicon, tokenPx } from '../../theme'
 import { CaseMenu, useCaseMenu } from './CaseMenu'
 import { ActiveFilterChips, FilterFields, PhaseFilter } from './FilterControls'
 import { openFromExplorer } from './navigate'
-import { activeFilterCount, caseMatches, useExplorer, useExplorerPrefs, usePrefs } from './store'
+import { useExplorerCases } from './cases'
+import { activeFilterCount, useExplorer, useExplorerPrefs, usePrefs } from './store'
 import { colorable, columnable, formatValue, levelColor, levelColors } from './vars'
 import './explorer.css'
 
+/** The scan the case opens on: the one last viewed in it, else its first */
 function CaseThumb({ pid, c }: { pid: string; c: CaseSummary }) {
-  const itemId = useThumbItemId(pid, c)
-  return <SliceThumb pid={pid} itemId={itemId} size="var(--thumb-row)" />
+  const last = parseItemId(useLastItem((s) => s.byCase[`${pid}|${c.case_id}`]) ?? '')
+  // only full scans have thumbnails; a scan that is gone or has none gives way to the first
+  const itemId = last && `${last.case_id}.${last.scan_idx}.complete.-`
+  return <SliceThumb pid={pid} itemId={itemId ?? c.thumb_item_id} fallbackId={c.thumb_item_id} size="var(--thumb-row)" />
 }
+
+const varText = (c: CaseSummary, v: Variable) => `${v.name} ${formatValue(v, c.variables[v.name] ?? null)}`
 
 /** `name value` chips for the chosen variable columns */
 function VarColumns({ c, columns }: { c: CaseSummary; columns: Variable[] }) {
   return (
     <>
       {columns.map((v) => (
-        <span key={v.name} className="var-chip" title={v.name}>
+        <span key={v.name} className="var-chip" title={varText(c, v)}>
           <span className="muted">{v.name}</span>
           <span className="num">{formatValue(v, c.variables[v.name] ?? null)}</span>
         </span>
@@ -77,18 +81,16 @@ export function ProjectView() {
   const filter = useExplorer((s) => s.filter)
   const expanded = useExplorer((s) => s.expanded)
   const collapsed = useExplorer((s) => s.collapsed)
-  const { setFilter, toggle, toggleGroup, setOrder } = useExplorer.getState()
+  const { setFilter, toggle, toggleGroup } = useExplorer.getState()
   const density = useSettings((s) => s.rowDensity)
   const activeItemId = useViewerSync((s) => s.activeItemId)
   const activeCaseId = useViewerSync((s) => s.activeCaseId)
   const project = useProject(pid)
   const glossary = useGlossary()
   const index = useImportHistory(pid).data?.index
-  const { q, ...conditions } = filter
-  const cases = useCases(pid, conditions)
-  const visibleCases = useMemo(() => cases.data?.filter((c) => caseMatches(c, q)), [cases.data, q])
+  const { query: cases, visible: visibleCases } = useExplorerCases(pid)
   // a filter's result count is a milestone for screen readers
-  const filtered = activeFilterCount(filter) > 0 || !!q?.trim()
+  const filtered = activeFilterCount(filter) > 0 || !!filter.q?.trim()
   useAnnounce(filtered && visibleCases ? t('explorer.caseCount', { count: visibleCases.length }) : null)
   const variables = useVariables(pid).data ?? []
   const prefs = usePrefs(pid)
@@ -105,10 +107,6 @@ export function ProjectView() {
   const [cursor, setCursor] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (visibleCases) setOrder(visibleCases.map((c) => c.case_id))
-  }, [visibleCases, setOrder])
 
   const { itemIds, phase, showExcluded } = filter
   const rows: Row[] = useMemo(() => {
@@ -394,8 +392,8 @@ export function ProjectView() {
                 {density === 'thumbnails' ? <CaseThumb pid={pid} c={c} /> : null}
                 <span className="pv-case-body">
                   <span className="pv-case-line">
-                    <span className="mono panel-size">{c.case_id}</span>
-                    {density === 'compact' ? <VarColumns c={c} columns={columns} /> : null}
+                    <span className="mono panel-size" title={c.case_id}>{c.case_id}</span>
+                    {density === 'compact' && columns.length ? <span className="pv-case-vars" title={columns.map((v) => varText(c, v)).join(' · ')}><VarColumns c={c} columns={columns} /></span> : null}
                     <span className="row-1 pv-end">
                       {c.n_warnings ? (
                         <span className="pv-warn small" title={t('explorer.warnings', { count: c.n_warnings })}>
@@ -409,7 +407,7 @@ export function ProjectView() {
                     </span>
                   </span>
                   {density === 'thumbnails' ? (
-                    <span className="muted pv-case-meta">
+                    <span className="muted pv-case-meta" title={[...columns.map((v) => varText(c, v)), ...c.phases, ...(c.has_voi_L || c.has_voi_R ? [t('explorer.voi')] : []), ...(c.excluded ? [t('explorer.excluded')] : [])].join(' · ') || undefined}>
                       <VarColumns c={c} columns={columns} />
                       {c.phases.map((p) => (
                         <PhaseChip key={p} phase={p} active />

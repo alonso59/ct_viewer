@@ -7,8 +7,12 @@ export function guessRun(phase: Pick<ItemRecord['phase'], 'source'>, activeRun: 
   return m?.[1] && m[1] === activeRun ? m[1] : null
 }
 
-/** How "Accept guess" records the scan's effective phase, when that phase is a guess: the active
- *  `analyzer.phase` run's, or the imported metadata's `phase_guess` */
+/** Nobody has confirmed the phase: an analyzer run or the imported metadata guessed it */
+export const isGuess = (phase: Pick<ItemRecord['phase'], 'source'>) => phase.source === 'phase_guess' || phase.source.startsWith('analyzer:')
+
+/** How "Accept guess" records the scan's effective phase: as the active `analyzer.phase` run's guess
+ *  or the imported metadata's `phase_guess`; null for a run no longer active, whose guess is
+ *  accepted as a plain selection */
 export function guessAccept(
   phase: Pick<ItemRecord['phase'], 'source'>,
   activeRun: string | null | undefined,

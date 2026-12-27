@@ -241,8 +241,9 @@ def test_case_summaries_carry_variables_and_thumbnail_item(client: TestClient, p
     c30 = next(c for c in cases if c["case_id"] == "case_00030")
     assert set(c30["variables"]) >= {"marker_a", "marker_b", "score", "patient_sex"}
     assert "manufacturer" not in c30["variables"]  # acquisition: hidden by default
-    assert c30["thumb_item_id"] == "case_00030.01.complete.-"  # NP first (ccrcc priority)
+    # VW-15: the first full scan, although the ccRCC pack's phase priority ranks another one higher
     c1 = next(c for c in cases if c["case_id"] == "case_00001")
-    assert c1["thumb_item_id"] == "case_00001.03.complete.-"  # VEN -> NP
+    assert c1["thumb_item_id"] == "case_00001.01.complete.-"
     detail = client.get(f"{API}/projects/{pid}/cases/case_00030").json()["case"]
     assert detail["variables"] == c30["variables"]
+    assert detail["thumb_item_id"] == c30["thumb_item_id"] == "case_00030.01.complete.-"

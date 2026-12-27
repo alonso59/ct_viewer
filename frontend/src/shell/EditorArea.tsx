@@ -108,11 +108,13 @@ function pathFor(pid: string, p: EditorParams | null): string {
   return contrib?.path?.(pid, p) ?? `/p/${pid}`
 }
 
-/** A different path or item is a new history entry; other query changes (layout) are not */
-export function isNewEntry(from: string, to: string): boolean {
+/** A different path or item is a new history entry; other query changes (layout) are not, nor is a
+ *  tab that fills in or corrects its item (Back would return to the open link and correct it again) */
+export function isNewEntry(from: string, to: string, corrects = false): boolean {
   const a = new URL(from, 'http://x')
   const b = new URL(to, 'http://x')
-  return a.pathname !== b.pathname || a.searchParams.get('item') !== b.searchParams.get('item')
+  const [was, now] = [a.searchParams.get('item'), b.searchParams.get('item')]
+  return a.pathname !== b.pathname || (!corrects && was !== null && now !== null && was !== now)
 }
 
 function matchLocation(pid: string, pathname: string, search: string): EditorParams | null {
@@ -205,7 +207,7 @@ export function EditorArea({ pid }: { pid: string }) {
     if (!ready.current || active !== useWorkbench.getState().active) return
     const path = pathFor(pid, active)
     if (path !== lastPath.current) {
-      const replace = !lastPath.current || !isNewEntry(lastPath.current, path)
+      const replace = !lastPath.current || !isNewEntry(lastPath.current, path, useWorkbench.getState().correctsUrl)
       lastPath.current = path
       nav.current(path, { replace })
     }

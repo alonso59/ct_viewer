@@ -21,8 +21,16 @@
   border-bottom: var(--border-width) solid var(--border);
   flex: none;
 }
-.case-header-end {
-  flex: 1;
+.case-header > .switcher-sep {
+  margin: 0;
+}
+/* on a narrow editor it takes the next row as one group */
+.case-header-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-left: auto;
 }
 /* The danger fill of .btn-danger on an icon button */
 .icon-btn.recycle-scan-button {
@@ -35,7 +43,6 @@
 }
 .case-id {
   font-weight: var(--fw-semibold);
-  margin-right: var(--sp-2);
 }
 .case-loading .progress {
   border-radius: 0;
@@ -44,19 +51,16 @@
 
 .switcher {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0; /* lets a long name in it shrink */
   align-items: center;
   gap: var(--sp-1);
 }
-.switcher-label {
-  font-size: var(--fs-badge);
-  color: var(--fg-muted);
-  margin-right: 2px;
-}
-/* The scan drop-down of the case header */
-.scan-select {
+/* The case and scan pickers of the case header */
+.header-select {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: 6px;
   height: var(--h-icon-btn);
   padding: 0 var(--sp-2);
   border: var(--border-width) solid var(--border);
@@ -66,7 +70,7 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.scan-select:hover {
+.header-select:hover {
   background: var(--bg-hover);
 }
 .scan-menu {
@@ -92,6 +96,7 @@
   white-space: nowrap;
 }
 .scan-meta {
+  flex: 1;
   min-width: 0;
   max-width: 280px;
   overflow: hidden;
@@ -437,9 +442,13 @@
 /* Inspector Layers: one label's visibility, colour, name, opacity and value */
 .layer-row {
   display: grid;
-  grid-template-columns: auto auto 1fr 80px 4ch;
+  grid-template-columns: auto auto minmax(3em, 1fr) minmax(24px, 80px) 4ch;
   align-items: center;
   gap: var(--sp-2);
+}
+.layer-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .wl-fields {
   display: grid;
@@ -513,8 +522,10 @@
 .ct-phi { font-size: var(--fs-badge); }
 
 /* Navigation context chip in the case header */
-.nav-context { display: inline-flex; align-items: center; gap: 2px; padding-right: 2px; }
-.nav-context .icon-btn { width: 16px; height: 16px; }
+/* a long list name takes its own line, then ends in an ellipsis; the position and × always show */
+.nav-context { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; max-width: 100%; padding-right: 2px; }
+.nav-place { flex: none; }
+.nav-context .icon-btn { flex: none; width: 16px; height: 16px; }
 .case-editor-error { padding: var(--sp-3); max-width: 640px; }
 
 /* A draggable portal escapes viewport clipping and keeps the viewer interactive. */

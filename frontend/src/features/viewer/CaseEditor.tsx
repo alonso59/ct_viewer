@@ -1,14 +1,14 @@
-// Case editor tab: header (case, scan drop-down, scope, phase, review status) + the NiiVue viewer.
+// Case editor tab: header (case and scan navigation, scope, review status) + the NiiVue viewer.
 import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { api, ProblemError, useCase, useProject, useSegmentations, viewPath, type ItemRecord } from '../../api'
+import { api, ProblemError, useCase, useProject, useSegmentations, viewPath, type CaseDetail, type ItemRecord } from '../../api'
 import { CaseRollupBadge, ProblemCard } from '../../lib'
 import { bindingOf, formatChord, pinEditor, registry, runCommand, updateActiveParams, useWorkbench, type EditorProps } from '../../shell'
-import { PhaseHistoryButton, PhaseSelect } from '../phase'
-import { navPosition, resolveSeg, segChoiceFor, useNavContext, useViewerSync } from '../../state'
+import { resolveSeg, segChoiceFor, useLastItem, useViewerSync } from '../../state'
 import { Icon, codicon } from '../../theme'
 import { useLoadBudget } from './budget'
+import { CaseNav } from './CaseNav'
 import { ItemSwitcher } from './ItemSwitcher'
 import { RecycleScan } from './RecycleScan'
 import { ViewerSurface, viewerFocusProps } from './ViewerSurface'
@@ -17,7 +17,8 @@ import './viewer.css'
 
 export interface CaseParams {
   caseId: string
-  itemId: string | null
+  /** none: the scan last viewed */
+  itemId?: string | null
   preview?: boolean
 }
 
@@ -28,47 +29,30 @@ const itemUrl = (pid: string, iid: string, what: 'image' | 'mask') => viewPath(`
 /** Warning codes that mean the image cannot be opened at all */
 const FATAL_CODES = ['missing_path', 'unreadable_file', 'outside_root']
 
-/** The scan a case opens on: the first active full scan in the project's phase priority */
-export function defaultItem(items: ItemRecord[], priority: readonly string[] = []): ItemRecord | undefined {
-  const complete = items.filter((i) => i.scope === 'complete' && i.status !== 'excluded_upstream')
-  const rank = (i: ItemRecord) => {
-    const k = priority.indexOf(i.phase.canonical)
-    return k < 0 ? priority.length : k
-  }
-  const active = complete.filter((i) => i.status === 'active')
-  return [...active].sort((a, b) => rank(a) - rank(b))[0] ?? items[0]
-}
-
-/** "Outliers 3/22 ›" while the case came from a list; × falls back to Explorer order */
-function NavContextChip({ caseId, itemId }: { caseId: string; itemId: string | null }) {
-  const { t } = useTranslation()
-  const nav = useNavContext()
-  const pos = navPosition(nav, caseId, itemId)
-  if (pos === null || !nav.label) return null
-  const next = registry.commands.get('explorer.nextCase')
+/** What a case opens on: the item last viewed in it, else its first scan (which the server names) */
+export function defaultItem({ items, summary }: Pick<CaseDetail, 'items' | 'summary'>, last?: string): ItemRecord | undefined {
   return (
-    <span className="badge nav-context" data-tone="accent" role="group" aria-label={t('nav.context', { list: nav.label })}>
-      <span>{t('nav.position', { list: nav.label, n: pos + 1, total: nav.entries.length })}</span>
-      <button type="button" className="icon-btn" disabled={pos + 1 >= nav.entries.length} aria-label={t('nav.next', { list: nav.label })} title={`${t('nav.next', { list: nav.label })} ${next ? formatChord(bindingOf(next)) : ''}`} onClick={() => runCommand('explorer.nextCase')}>
-        <Icon spec={codicon('chevron-right')} />
-      </button>
-      <button type="button" className="icon-btn" aria-label={t('nav.clear')} title={t('nav.clear')} onClick={() => nav.clear()}>
-        <Icon spec={codicon('close')} />
-      </button>
-    </span>
+    items.find((i) => i.item_id === last && i.status !== 'excluded_upstream') ??
+    items.find((i) => i.item_id === summary.thumb_item_id) ??
+    items.find((i) => i.status !== 'excluded_upstream') ??
+    items[0]
   )
 }
 
 export function CaseEditor({ params, panelId, active }: EditorProps<CaseParams>) {
   const { t } = useTranslation()
   const pid = useWorkbench((s) => s.pid) ?? ''
-  const { data, isLoading, isError, error, refetch } = useCase(pid, params.caseId)
+  const { data, isLoading, isSuccess, fetchStatus, isError, error, refetch } = useCase(pid, params.caseId)
   const project = useProject(pid)
   const set = useViewerSync((s) => s.set)
   const loaded = useLoadBudget(panelId, active)
 
-  const items = useMemo(() => data?.items ?? [], [data])
-  const current = items.find((i) => i.item_id === params.itemId) ?? defaultItem(items, project.data?.phase_priority)
+  const caseKey = `${pid}|${params.caseId}`
+  // read, not subscribed: a tab beside this one that moves to another scan must not move this one
+  const current = useMemo(
+    () => data && (data.items.find((i) => i.item_id === params.itemId) ?? defaultItem(data, useLastItem.getState().byCase[caseKey])),
+    [data, params.itemId, caseKey],
+  )
   const iid = current?.item_id ?? ''
   const scope = current?.scope ?? 'complete'
   const storedChoice = useViewerSync((s) => segChoiceFor(s.segChoice, pid, scope, !!current?.masks.imported))
@@ -99,6 +83,18 @@ export function CaseEditor({ params, panelId, active }: EditorProps<CaseParams>)
     else if (active && useViewerSync.getState().activeCaseId !== params.caseId) set({ activeCaseId: params.caseId, activeItemId: null, shownSeg: null })
   }, [active, current, params.caseId, set, shownSeg])
 
+  useEffect(() => {
+    if (active && iid) useLastItem.getState().viewed(caseKey, iid)
+  }, [active, iid, caseKey])
+  // Each browser remembers its own last item, so the tab names the one it shows: a copied link then
+  // shows everyone the same scan. An item the tab names but the case lacks is replaced too (recycled,
+  // or gone after a new import), once the case is up to date: a refetch that failed or waits for the
+  // network leaves an old list, which may lack a scan that exists.
+  const upToDate = isSuccess && fetchStatus === 'idle'
+  useEffect(() => {
+    if (active && iid && (!params.itemId || (params.itemId !== iid && upToDate))) updateActiveParams(panelId, { itemId: iid }, true)
+  }, [active, iid, params.itemId, upToDate, panelId])
+
   // After Alt+↓ the focus may be left on nothing (the old tab's viewer is gone); keep
   // it in the case editor so Tab / screen readers continue here. A focused Explorer tree keeps it.
   const root = useRef<HTMLDivElement>(null)
@@ -117,7 +113,7 @@ export function CaseEditor({ params, panelId, active }: EditorProps<CaseParams>)
       // the tab's frame while the case loads, so nothing jumps when it arrives
       <div className="case-editor" aria-busy="true">
         <div className="case-header">
-          <span className="mono case-id">{params.caseId}</span>
+          <CaseNav caseId={params.caseId} itemId={params.itemId ?? null} />
           <span className="muted">{t('common.loading')}</span>
         </div>
         <div className="case-skeleton" />
@@ -132,13 +128,18 @@ export function CaseEditor({ params, panelId, active }: EditorProps<CaseParams>)
       : new ProblemError(404, 'not-found', t(empty ? 'viewer.caseEmpty' : 'viewer.caseNotFound'), t(empty ? 'viewer.caseEmptyHelp' : 'viewer.caseNotFoundHelp', { id: params.caseId }), ['quick_open', 'close_tab'])
     const quick = registry.commands.get('workbench.quickOpen')
     return (
-      <div className="case-editor-error">
-        <ProblemCard
-          error={problem}
-          onRetry={failed ? () => void refetch() : undefined}
-          labels={{ quick_open: `${t('problemAction.quick_open')}${quick ? ` (${formatChord(bindingOf(quick))})` : ''}` }}
-          onAction={{ quick_open: () => runCommand('workbench.quickOpen'), close_tab: () => runCommand('workbench.closeTab') }}
-        />
+      <div className="case-editor">
+        <div className="case-header">
+          <CaseNav caseId={params.caseId} itemId={params.itemId ?? null} />
+        </div>
+        <div className="case-editor-error">
+          <ProblemCard
+            error={problem}
+            onRetry={failed ? () => void refetch() : undefined}
+            labels={{ quick_open: `${t('problemAction.quick_open')}${quick ? ` (${formatChord(bindingOf(quick))})` : ''}` }}
+            onAction={{ quick_open: () => runCommand('workbench.quickOpen'), close_tab: () => runCommand('workbench.closeTab') }}
+          />
+        </div>
       </div>
     )
   }
@@ -149,37 +150,31 @@ export function CaseEditor({ params, panelId, active }: EditorProps<CaseParams>)
   return (
     <div className="case-editor" ref={root} {...viewerFocusProps}>
       <div className="case-header">
-        <span className="mono case-id">{params.caseId}</span>
-        <NavContextChip caseId={params.caseId} itemId={current.item_id} />
-        <ItemSwitcher items={items.filter((i) => i.status !== 'excluded_upstream')} current={current} onPick={pick} />
-        <span className="switcher">
-          <span className="switcher-sep" />
-          {/* a write, not a view toggle: a drop-down under "Set phase", apart from the segmented view controls */}
-          <span className="switcher-label">{t('phaseSel.setPhase')}</span>
-          <PhaseSelect pid={pid} scan={current} />
-          <PhaseHistoryButton pid={pid} caseId={current.case_id} scanIdx={current.scan_idx} />
-        </span>
-        <span className="case-header-end" />
-        {current.warning_codes.length ? (
-          <span className="badge" data-tone="warn" role="img" aria-label={t('viewer.warningCodes', { count: current.warning_codes.length, codes: current.warning_codes.join(', ') })} title={current.warning_codes.join(', ')}>
-            <Icon spec={codicon('warning')} />
-            {current.warning_codes.length}
-          </span>
-        ) : null}
-        {missing ? (
-          <span className="badge" data-tone="warn" role="note">
-            {shownSeg ? t('viewer.segMissing', { set: setName(missing), shown: setName(shownSeg) }) : t('viewer.segMissingNone', { set: setName(missing) })}
-          </span>
-        ) : null}
-        <RecycleScan pid={pid} item={current} onRecycled={(itemIds) => {
-          const remaining = items.filter((i) => !itemIds.includes(i.item_id) && i.status !== 'excluded_upstream')
-          const next = remaining.find((i) => i.scan_idx === current.scan_idx && i.scope === current.scope)
-            ?? remaining.find((i) => i.scan_idx === current.scan_idx)
-            ?? remaining[0]
-          if (next) pick(next.item_id)
-          else runCommand('workbench.closeTab')
-        }} />
-        <CaseRollupBadge summary={data.summary} />
+        <CaseNav caseId={params.caseId} itemId={current.item_id} />
+        <span className="switcher-sep" />
+        <ItemSwitcher items={data.items.filter((i) => i.status !== 'excluded_upstream')} current={current} onPick={pick} />
+        <div className="case-header-status">
+          {current.warning_codes.length ? (
+            <span className="badge" data-tone="warn" role="img" aria-label={t('viewer.warningCodes', { count: current.warning_codes.length, codes: current.warning_codes.join(', ') })} title={current.warning_codes.join(', ')}>
+              <Icon spec={codicon('warning')} />
+              {current.warning_codes.length}
+            </span>
+          ) : null}
+          {missing ? (
+            <span className="badge" data-tone="warn" role="note">
+              {shownSeg ? t('viewer.segMissing', { set: setName(missing), shown: setName(shownSeg) }) : t('viewer.segMissingNone', { set: setName(missing) })}
+            </span>
+          ) : null}
+          <RecycleScan pid={pid} item={current} onRecycled={(itemIds) => {
+            const remaining = data.items.filter((i) => !itemIds.includes(i.item_id) && i.status !== 'excluded_upstream')
+            const next = remaining.find((i) => i.scan_idx === current.scan_idx && i.scope === current.scope)
+              ?? remaining.find((i) => i.scan_idx === current.scan_idx)
+              ?? remaining[0]
+            if (next) pick(next.item_id)
+            else runCommand('workbench.closeTab')
+          }} />
+          <CaseRollupBadge summary={data.summary} />
+        </div>
       </div>
       {fatal || current.status === 'missing' ? (
         <div className="case-editor-error">
