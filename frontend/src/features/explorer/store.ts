@@ -16,8 +16,6 @@ interface ExplorerState extends ProjectState {
   pid: string | null
   /** Each project's filter and expanded cases, kept across reloads */
   byProject: Record<string, ProjectState>
-  /** Case ids in the current filtered order, for Alt+↓ / Alt+↑ */
-  order: string[]
   /** Show a project's own filter and expanded cases (none the first time) */
   openProject: (pid: string) => void
   setFilter: (patch: Partial<CaseFilter>) => void
@@ -28,10 +26,9 @@ interface ExplorerState extends ProjectState {
   setItemIds: (ids: string[] | null) => void
   toggle: (cid: string, open?: boolean) => void
   toggleGroup: (path: string, open?: boolean) => void
-  setOrder: (ids: string[]) => void
 }
 
-const kept = perProject<ProjectState, Pick<ExplorerState, 'order'>>({ filter: {}, expanded: {}, collapsed: {} }, { order: [] })
+const kept = perProject<ProjectState>({ filter: {}, expanded: {}, collapsed: {} })
 
 export const useExplorer = create<ExplorerState>()(persist((set) => ({
   pid: null,
@@ -39,7 +36,6 @@ export const useExplorer = create<ExplorerState>()(persist((set) => ({
   filter: {},
   expanded: {},
   collapsed: {},
-  order: [],
   openProject: (pid) => set((s) => kept.open(s.byProject, pid)),
   setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
   setVarFilter: (name, value) =>
@@ -67,7 +63,6 @@ export const useExplorer = create<ExplorerState>()(persist((set) => ({
       const { [path]: was, ...rest } = s.collapsed
       return { collapsed: (open ?? !!was) ? rest : { ...rest, [path]: true } }
     }),
-  setOrder: (order) => set({ order }),
 }), { name: 'rw.explorer.state', partialize: ({ byProject }) => ({ byProject }) }))
 
 kept.keep(useExplorer)

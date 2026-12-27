@@ -35,8 +35,10 @@ interface WorkbenchState {
   toasts: Toast[]
   /** Bumped when the active editor's URL inputs change outside its params (e.g. viewer layout) */
   urlToken: number
+  /** The active params correct what the tab already named: no history entry of their own */
+  correctsUrl: boolean
   setDock: (dock: DockviewApi | null) => void
-  setActive: (p: EditorParams | null) => void
+  setActive: (p: EditorParams | null, correctsUrl?: boolean) => void
   openPalette: (mode: 'commands' | 'quickopen' | null) => void
   toast: (t: Omit<Toast, 'id' | 'count'>) => void
   dismissToast: (id: number) => void
@@ -51,8 +53,9 @@ export const useWorkbench = create<WorkbenchState>()((set) => ({
   palette: null,
   toasts: [],
   urlToken: 0,
+  correctsUrl: false,
   setDock: (dock) => set({ dock }),
-  setActive: (active) => set({ active }),
+  setActive: (active, correctsUrl = false) => set({ active, correctsUrl }),
   openPalette: (palette) => set({ palette }),
   // Timing (auto-dismiss, pause on hover or focus) lives in the Toasts component
   toast: (t) =>
@@ -102,10 +105,8 @@ export function openEditor(type: string, params: Record<string, unknown> = {}, o
   const id = contrib.id(params)
   const existing = dock.getPanel(id)
   if (existing) {
-    if (!opts.preview && (existing.params as EditorParams | undefined)?.preview)
-      existing.api.updateParameters({ ...existing.params, preview: false })
-    else if (JSON.stringify({ ...existing.params, preview: undefined }) !== JSON.stringify({ type, ...params, preview: undefined }))
-      existing.api.updateParameters({ ...existing.params, ...params })
+    const patch = opts.preview ? params : { ...params, preview: false }
+    if (JSON.stringify({ ...existing.params, ...patch }) !== JSON.stringify(existing.params)) updateActiveParams(id, patch)
     existing.api.setActive()
     return
   }
@@ -160,14 +161,15 @@ export function splitActiveEditor() {
   })
 }
 
-/** Update the active tab's params (and so the URL), e.g. after switching items in a case tab */
-export function updateActiveParams(panelId: string, patch: Record<string, unknown>) {
+/** Update the active tab's params (and so the URL), e.g. after switching items in a case tab;
+ *  `corrects` when the tab only puts right what it named (no step for browser Back) */
+export function updateActiveParams(panelId: string, patch: Record<string, unknown>, corrects = false) {
   const { dock, setActive } = useWorkbench.getState()
   const panel = dock?.getPanel(panelId)
   if (!panel) return
   const next = { ...(panel.params as EditorParams), ...patch }
   panel.api.updateParameters(next)
-  if (dock?.activePanel?.id === panelId) setActive(next)
+  if (dock?.activePanel?.id === panelId) setActive(next, corrects)
 }
 
 export const refreshUrl = () => useWorkbench.setState((s) => ({ urlToken: s.urlToken + 1 }))

@@ -1,5 +1,5 @@
 # ADR-0078 Islands identity
-Status: Accepted (owner 2026-12-12) · Date: 2026-12-14
+Status: Accepted (owner 2026-12-12; §2 amended by ADR-0083) · Date: 2026-12-14
 Supersedes: ADR-0028 §2–3 (the active indicator and the frozen tab and activity-bar geometry); ADR-0023's scope clause, for the shell surfaces, tabs, activity bar and type face only
 Refines: ADR-0010
 

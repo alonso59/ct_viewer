@@ -132,15 +132,33 @@
   align-items: center;
   gap: 6px;
 }
-.pv-case-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
+.pv-case-line > .mono {
+  min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the rows have one height: the chips that do not fit end in an ellipsis, all of them are in the title */
+.pv-case-vars,
+.pv-case-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* the columns give way before the case id does */
+.pv-case-vars {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pv-case-meta {
   font-size: var(--fs-badge);
 }
+.pv-case-vars > *,
+.pv-case-meta > * {
+  margin-right: var(--sp-1);
+  vertical-align: middle;
+}
 .pv-end {
+  flex: none;
   margin-left: auto;
 }
 .pv-warn {

@@ -38,7 +38,7 @@ Depends: domain/DATA_MODEL.md, backend/ARCHITECTURE.md.
 | API-18 | `POST /projects/{pid}/variables/external` | **Deprecated** (VAR-07 retired): CSV/TSV keyed by case_id or patient_id → match report; kept for existing projects and scripts, the app no longer calls it. New clinical data: API-58 | VAR-07 |
 | API-19 | `DetectResult` (its route `POST /sources/detect` retired, ADR-0077) | Returned by API-69 `GET …/detection` for a discovered folder or file: `{path, kind, root, candidates: [{adapter, reason, counts, confidence, options, available, unavailable_reason, sample}], counts, ignored}`; adapters `metadata-v1`, `nifti-files`, `dicom.convert`, `open`; `sample` (nifti-files): up to 50 relative NIfTI paths spread over the folder (SRC-17); nothing accepted → `unsupported-format` | SRC-01..06 |
 | API-20 | `GET /projects/{pid}/cases` | Case summaries with the CUR-08 rollup (`curation_status`, `review_state`, `n_items_reviewed`, `n_items_active`); filters `q`, `phase`, `status` (item status), `curation_status` (the case rollup), `warning`, `has_voi`, `var.{name}` | DATA_MODEL, CUR-08 |
-| API-21 | `GET /projects/{pid}/cases/{cid}` | Case + items tree + warnings | |
+| API-21 | `GET /projects/{pid}/cases/{cid}` | Case + items tree (scans in reading order, ADR-0057 §2) + warnings | |
 | API-22 | `GET /projects/{pid}/items/{iid}` · `GET …/items/{iid}/dicom-tags` | Item record (+ `advanced` with absolute paths) / its DICOM JSON sidecar, on demand (`not-found` without one) | DCM-04/05 |
 | API-23 | `GET /projects/{pid}/items/{iid}/image` | Image bytes (Range, ETag) | BE-04 |
 | API-24 | `GET /projects/{pid}/items/{iid}/mask?seg=` | Mask bytes of one segmentation set (default `default_seg`; Range, ETag) | BE-04, ADR-0015 |

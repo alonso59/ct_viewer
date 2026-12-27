@@ -9,7 +9,7 @@ import '../../i18n'
 import { api } from '../../api'
 import { DEMO_PID } from '../../api/mock/server'
 import { useReviewer } from '../../state'
-import { PhaseHistoryButton, PhaseSelect } from './PhaseSelect'
+import { PhaseHistoryButton, PhaseSelect, PhaseTask } from './PhaseSelect'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -49,9 +49,19 @@ test('the history dialog says it is loading and offers Try again when the load f
   expect(events).toHaveBeenCalledTimes(2)
 })
 
-// PHS-01 (AUD-A1-12): the case header's phase is a write, so it is one drop-down with the
-// effective value chosen, never the segmented style of the view toggles beside it
-test('the case header writes the phase with one drop-down, the effective value chosen', async () => {
+test('PHS-04: a guess of a run that is no longer active is accepted as a plain selection', async () => {
+  useReviewer.setState({ name: 'Dr. P' })
+  const append = vi.spyOn(api, 'appendPhase')
+  const real = (await api.getCase(DEMO_PID, 'case_00002')).items.find((i) => i.scope === 'complete')!
+  const scan = { ...real, phase: { ...real.phase, canonical: 'EP', source: 'analyzer:OLD', resolved: null } }
+  render(<QueryClientProvider client={new QueryClient()}><PhaseSelect pid={DEMO_PID} scan={scan} /></QueryClientProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept guess' }))
+  await waitFor(() => expect(append).toHaveBeenCalledWith(DEMO_PID, { case_id: scan.case_id, scan_idx: scan.scan_idx, value: 'EP', source: 'manual' }, 'Dr. P'))
+})
+
+// PHS-01 (AUD-A1-12): the phase is a write, so it is one drop-down with the effective value chosen,
+// never the segmented style of a view toggle
+test('the phase is written with one drop-down, the effective value chosen', async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const scan = (await api.getCase(DEMO_PID, 'case_00001')).items.find((i) => i.scope === 'complete')!
   const { container } = render(
@@ -64,4 +74,12 @@ test('the case header writes the phase with one drop-down, the effective value c
   expect(container.querySelector('.seg')).toBeNull()
   expect(container.querySelectorAll('select')).toHaveLength(1)
   expect(select).toHaveValue(scan.phase.canonical)
+})
+
+test('a scan that fails to load says so and offers Try again, not an empty section', async () => {
+  vi.spyOn(api, 'getItem').mockRejectedValueOnce(new Error('boom'))
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={qc}><PhaseTask pid={DEMO_PID} itemId="case_00002.02.complete.-" /></QueryClientProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('combobox', { name: 'Phase of case_00002 · 02' })).toBeInTheDocument()
 })

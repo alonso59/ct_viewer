@@ -2,8 +2,9 @@ import { openEditor } from '../../shell'
 import { uniqueEntries, useLayout, useNavContext, type NavEntry } from '../../state'
 import { useExplorer } from './store'
 
+/** Without an item, a tab already open on the case keeps the scan it shows */
 export function openItem(caseId: string, itemId: string | null, preview = true) {
-  openEditor('case', { caseId, itemId }, { preview })
+  openEditor('case', itemId ? { caseId, itemId } : { caseId }, { preview })
 }
 
 /**

@@ -30,7 +30,7 @@ test('the case row menu shows the case in the Cohort grid', async () => {
   // the command is scoped to a project route
   window.history.pushState({}, '', `/p/${DEMO_PID}`)
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ pid: null, byProject: {}, filter: {}, expanded: {}, order: [] })
+  useExplorer.setState({ pid: null, byProject: {}, filter: {}, expanded: {} })
   useCohort.setState({ pid: null, byProject: {}, focusCase: null, group: null, pinned: [], expanded: {}, filters: EMPTY_FILTERS })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(

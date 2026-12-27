@@ -5,7 +5,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { FIXTURES, importedProject } from './helpers'
+import { api, FIXTURES, importedProject, showView } from './helpers'
 import { gotoOpen } from './openMode'
 
 /** Rule id → why it is still accepted. Only ever remove entries. */
@@ -133,6 +133,60 @@ test('Open mode: each toolbar is one Tab stop, so the viewer is within 8 Tab pre
   await bar.getByRole('button').first().focus()
   await page.keyboard.press('ArrowRight')
   await expect(bar.getByRole('button').nth(1)).toBeFocused()
+})
+
+test('at their narrowest and the largest text, no side pane scrolls sideways or cuts a control (UI-13)', async ({ page }) => {
+  test.setTimeout(120_000)
+  const pid = await importedProject(`narrow panes ${Date.now()}`)
+  // a label name with no place to break, as models write them
+  const project = await api<{ etag: string; label_map: { name: string }[] }>('GET', `/projects/${pid}`)
+  await api('PATCH', `/projects/${pid}`, { label_map: project.label_map.map((l, i) => (i ? l : { ...l, name: 'renal_vein_thrombus' })) }, { 'If-Match': project.etag })
+  await page.addInitScript(() => localStorage.setItem('rw.layout.sizes', JSON.stringify({ sidebarWidth: 200, inspectorWidth: 240, panelHeight: null })))
+  const open = async () => {
+    await page.goto(`/p/${pid}/case/case_00001`)
+    await expect(page.locator('.case-header').getByRole('toolbar', { name: 'Item' })).toBeVisible({ timeout: 30_000 })
+    await page.evaluate("document.documentElement.dataset.size = 'large'")
+  }
+  await open()
+  /** What sticks out of the pane, or out of its own box over what stands beside it; a text that ends
+   *  in an ellipsis does neither */
+  const cut = (pane: string) => page.locator(pane).evaluate((root) => {
+    const right = root.getBoundingClientRect().right
+    const style = (el: typeof root) => root.ownerDocument.defaultView!.getComputedStyle(el)
+    const ellipsis = (el: typeof root | null): boolean => !!el && el !== root && (style(el).textOverflow === 'ellipsis' || ellipsis(el.parentElement))
+    const spills = (el: typeof root) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && style(el).overflowX === 'visible'
+    return [...root.querySelectorAll('*')]
+      .filter((el) => el.checkVisibility() && !el.closest('.visually-hidden, svg, select') && !ellipsis(el) && (el.getBoundingClientRect().right > right + 1 || spills(el as typeof root)))
+      .map((el) => `${el.tagName}.${el.getAttribute('class')} ${el.textContent.slice(0, 40)}`)
+  })
+  for (const view of ['Explorer', 'Curation', 'History', 'Cohort', 'Labeling', 'Labels', 'Variables', 'Tasks', 'Radiomics', 'Dashboards', 'Plugin Library', 'Settings']) {
+    await showView(page, view)
+    await expect(page.locator('.sidebar .skeleton:visible')).toHaveCount(0)
+    await expect.poll(() => cut('.sidebar'), { message: view }).toEqual([])
+  }
+  for (const tab of await page.locator('.inspector-rail').getByRole('tab').all()) {
+    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+    const name = (await tab.getAttribute('aria-label')) ?? ''
+    await expect(page.locator('.inspector-pane').getByRole('tabpanel'), name).toBeVisible()
+    await expect(page.locator('.inspector-pane .skeleton:visible'), name).toHaveCount(0)
+    await expect.poll(() => cut('.inspector-pane'), { message: name }).toEqual([])
+  }
+
+  // Explorer rows with variable columns: the columns give way, never the case id
+  const shown = async () => (await api<{ variables: { name: string; visible: boolean }[] }>('GET', `/projects/${pid}/variables`)).variables.filter((v) => v.visible).map((v) => v.name)
+  await expect.poll(async () => (await shown()).length, { timeout: 30_000 }).toBeGreaterThan(2)
+  const columns = (await shown()).slice(0, 3)
+  for (const rowDensity of ['compact', 'thumbnails']) {
+    await page.evaluate(`localStorage.setItem('rw.settings', ${JSON.stringify(JSON.stringify({ state: { rowDensity }, version: 0 }))}); localStorage.setItem('rw.explorer', ${JSON.stringify(JSON.stringify({ state: { byProject: { [pid]: { columns, colorBy: null } } }, version: 0 }))})`)
+    await open()
+    await showView(page, 'Explorer')
+    await expect(page.locator('.pv-case .var-chip').first(), rowDensity).toBeAttached()
+    await expect.poll(() => cut('.sidebar'), { message: rowDensity }).toEqual([])
+    const ids = page.locator('.pv-case').locator('.pv-case-line > .mono')
+    // the large text leaves a thumbnail row a few characters short; the tooltip has the whole id
+    if (rowDensity === 'compact') expect(await ids.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).length), rowDensity).toBe(0)
+    else await expect(ids.first()).toHaveAttribute('title', 'case_00001')
+  }
 })
 
 test('the allow-list names only rules that still occur', () => {

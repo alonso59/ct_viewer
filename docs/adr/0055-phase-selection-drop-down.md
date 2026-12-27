@@ -1,5 +1,5 @@
 # ADR-0055 Phase selection is one drop-down, not one button per phase
-Status: Accepted · Date: 2026-11-16
+Status: Accepted (the control's place in the header superseded by ADR-0082) · Date: 2026-11-16
 Supersedes: ADR-0026 §1 only for the shape of the header control (one button per `phase_vocabulary` value).
 
 **Context.** ADR-0026 put one button per phase in the case/scan header. That fits a four-phase

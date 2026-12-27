@@ -24,12 +24,12 @@ from app.core.fsio import (
     read_json,
     read_jsonl,
 )
-from app.core.ids import is_ulid, new_ulid, scan_order, utc_now
+from app.core.ids import is_ulid, new_ulid, utc_now
 from app.core.locks import ProjectLocks
 from app.core.paths import PathResolver, validate_alias
 from app.events.bus import EventBus
 from app.ingest import indexer, preview, sidecars
-from app.ingest.cases import build_cases
+from app.ingest.cases import build_cases, order_scans
 from app.ingest.indexer import ItemProbeResult
 from app.ingest.models import CaseSummary, IndexState, IndexStatus, Item, QcWarning
 from app.ingest.normalize import (
@@ -497,7 +497,7 @@ class IngestService:
                     items, warnings = finalize(drafts, results, previous, import_id)
                     cfg = self.workspace.get(project_id)
                     apply_registered_masks(items, self.workspace.project_dir(project_id), cfg)
-                    cases = build_cases(items, warnings, rules, cfg.phase_priority)
+                    cases = build_cases(items, warnings, rules)
                     self.store.replace(project_id, items, cases, warnings)
                     n_items, n_excluded = split_items(i.status for i in items)
                     n_warnings = len(warnings)
@@ -578,7 +578,7 @@ class IngestService:
             apply_registered_masks(items, self.workspace.project_dir(project_id), cfg)
             rules = self.phase_rules(project_id)
             warnings = list(idx.warnings)
-            cases = build_cases(items, warnings, rules, cfg.phase_priority)
+            cases = build_cases(items, warnings, rules)
             self.store.replace(project_id, items, cases, warnings)
         self.bus.publish(
             project_id,
@@ -733,7 +733,7 @@ class IngestService:
             if it.case_id == case_id:
                 scans.setdefault(it.scan_idx, []).append(it)
         groups = []
-        for scan_idx in sorted(scans, key=scan_order):
+        for scan_idx in order_scans(it for its in scans.values() for it in its):
             its = sorted(scans[scan_idx], key=lambda i: (i.scope != "complete", i.side))
             groups.append(ScanGroup(scan_idx=scan_idx, phase=its[0].phase, items=its))
         warnings = idx.warnings.matching("case_id", case_id)

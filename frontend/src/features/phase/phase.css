@@ -1,7 +1,15 @@
 .phase-select {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1) var(--sp-2);
+  min-height: var(--h-control-sm);
+}
+/* the drop-down gives way to "Accept guess" or "was …", so one row holds both down to the
+   narrowest pane and the buttons below do not move */
+.phase-select .select {
+  flex: 1 1 56px;
+  min-width: 0;
 }
 .phase-select .badge:disabled {
   opacity: 0.5;
@@ -11,7 +19,6 @@
 }
 .phase-was {
   font-size: var(--fs-badge);
-  margin-left: 4px;
 }
 .phase-history {
   list-style: none;

@@ -263,8 +263,14 @@ textarea.input {
   font-size: var(--fs-panel);
   cursor: pointer;
 }
-.seg button + button {
-  border-left: var(--border-width) solid var(--border);
+/* separators on the top and left: they also part the lines of a control that wraps (the edge ones are clipped) */
+.seg button {
+  border: 0 solid var(--border);
+  border-width: var(--border-width) 0 0 var(--border-width);
+  margin: calc(-1 * var(--border-width)) 0 0 calc(-1 * var(--border-width));
+}
+.seg button:focus-visible {
+  outline-offset: calc(-2px - var(--border-width)); /* clear of the clipped edge and the next separator */
 }
 .seg button:hover:not(:disabled, [aria-pressed='true'], [aria-checked='true']) {
   background: var(--bg-hover);
@@ -526,6 +532,20 @@ button.badge[aria-pressed='true'] {
 }
 .pane-section-header .count {
   margin-left: auto;
+}
+/* a review task: its mark stands where a chevron would, and its controls line up with its title */
+.pane-section[data-task] > .pane-section-body {
+  padding-left: calc(16px + var(--sp-1));
+}
+.task-mark {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  margin-right: var(--sp-1);
+  color: var(--fg-muted);
+}
+.task-mark[data-done='true'] {
+  color: var(--ok);
 }
 .pane-section-actions {
   display: flex;

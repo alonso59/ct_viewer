@@ -1,10 +1,11 @@
-// The scan's phase is set by the Phase control next to the switcher.
+// A scan is named by its number and series; its phase is a review task, shown in the list only as a note.
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ItemRecord, Phase } from '../../api'
 import { groupScans, modalityText, namedComponent, PhaseChip, scanGroupLabel, toolbarKeyDown, type ScanGroup } from '../../lib'
+import { bindingOf, formatChord, registry } from '../../shell'
 import { Icon, codicon } from '../../theme'
 
 interface ScanInfo {
@@ -44,34 +45,52 @@ function newHeadings(s: ScanInfo, prev: ScanInfo | undefined): ScanGroup[] {
   return i < 0 ? [] : s.groups.slice(i)
 }
 
+/** The item matching `f` that keeps the current scope and side, else the first that matches */
+const keeping = (items: ItemRecord[], current: ItemRecord, f: (i: ItemRecord) => boolean) =>
+  items.find((i) => f(i) && i.scope === current.scope && i.side === current.side) ?? items.find(f)
+
+/** The item to show in the next (1) or previous (-1) scan of the case */
+export function neighborScan(items: ItemRecord[], current: ItemRecord, d: 1 | -1): ItemRecord | undefined {
+  const scans = scansOf(items)
+  const to = scans[scans.findIndex((s) => s.idx === current.scan_idx) + d]
+  return to && keeping(items, current, (i) => i.scan_idx === to.idx)
+}
+
+function ScanStep({ items, current, onPick, d, command, icon }: { items: ItemRecord[]; current: ItemRecord; onPick: (id: string) => void; d: 1 | -1; command: string; icon: string }) {
+  const { t } = useTranslation()
+  const to = neighborScan(items, current, d)
+  const c = registry.commands.get(command)
+  const label = t(d > 0 ? 'viewer.scanNext' : 'viewer.scanPrev')
+  return (
+    <button type="button" className="icon-btn" aria-label={label} title={c ? `${label} ${formatChord(bindingOf(c))}` : label} disabled={!to} onClick={() => to && onPick(to.item_id)}>
+      <Icon spec={codicon(icon)} />
+    </button>
+  )
+}
+
 export function ItemSwitcher({ items, current, onPick }: { items: ItemRecord[]; current: ItemRecord; onPick: (id: string) => void }) {
   const { t } = useTranslation()
   const scanMeta = (s: ScanInfo) => [s.part, s.modality ? modalityText(t, s.modality, s.component) : null, s.slices != null ? t('viewer.scanSlices', { n: s.slices }) : null, s.description].filter(Boolean).join(' · ')
   const scans = scansOf(items)
   const at = scans.findIndex((s) => s.idx === current.scan_idx)
+  const place = scans.length > 1 ? { n: at + 1, total: scans.length } : null
   const inScan = items.filter((i) => i.scan_idx === current.scan_idx)
   const hasVoi = inScan.some((i) => i.scope === 'voi')
   const sides = inScan.filter((i) => i.scope === 'voi').map((i) => i.side)
   const pick = (f: (i: ItemRecord) => boolean) => {
-    const target = items.find((i) => f(i) && i.scope === current.scope && i.side === current.side) ?? items.find(f)
+    const target = keeping(items, current, f)
     if (target) onPick(target.item_id)
   }
   const goScan = (idx: string) => pick((i) => i.scan_idx === idx)
-  const step = (d: number) => {
-    const s = scans[at + d]
-    if (s) goScan(s.idx)
-  }
   const inCurrentScan = (scope: ItemRecord['scope']) => (i: ItemRecord) => i.scan_idx === current.scan_idx && i.scope === scope
   return (
     <div className="switcher" role="toolbar" aria-label={t('viewer.itemSwitcher')} onKeyDown={toolbarKeyDown}>
-      <span className="switcher-label">{t('viewer.scan')}</span>
-      <button type="button" className="icon-btn" aria-label={t('viewer.scanPrev')} title={t('viewer.scanPrev')} disabled={at <= 0} onClick={() => step(-1)}>
-        <Icon spec={codicon('chevron-left')} />
-      </button>
+      <ScanStep items={items} current={current} onPick={onPick} d={-1} command="viewer.prevScan" icon="chevron-left" />
+      <ScanStep items={items} current={current} onPick={onPick} d={1} command="viewer.nextScan" icon="chevron-right" />
       <Menu.Root>
         {/* names hold what the trigger and items show (WCAG 2.5.3) */}
-        <Menu.Trigger className="scan-select" aria-label={[t('viewer.scanIndex', { scan: current.scan_idx }), current.phase.canonical, scans.length > 1 ? t('viewer.scanPosition', { n: at + 1, total: scans.length }) : null].filter(Boolean).join(' ')} title={t('viewer.scanPick')}>
-          <span className="mono">{current.scan_idx}</span> <PhaseChip phase={current.phase.canonical} /> {scans.length > 1 ? <span className="muted">{t('viewer.scanPosition', { n: at + 1, total: scans.length })}</span> : null}
+        <Menu.Trigger className="header-select" aria-label={[t('viewer.scanIndex', { scan: current.scan_idx }), scans[at]?.part, place && t('nav.place', place)].filter(Boolean).join(' ')} title={[place && t('viewer.scanPlace', place), t('viewer.scanPick')].filter(Boolean).join(' · ')}>
+          <span className="mono">{current.scan_idx}</span> {scans[at]?.part ? <span>{scans[at].part}</span> : null} {place ? <span className="muted">{t('nav.place', place)}</span> : null}
           <Icon spec={codicon('chevron-down')} />
         </Menu.Trigger>
         <Menu.Portal>
@@ -83,20 +102,17 @@ export function ItemSwitcher({ items, current, onPick }: { items: ItemRecord[]; 
                     {scanGroupLabel(t, g)}
                   </Menu.Label>
                 ))}
-                <Menu.Item className="menu-item" data-depth={s.groups.length} aria-label={[t('viewer.scanIndex', { scan: s.idx }), s.phase, scanMeta(s)].filter(Boolean).join(' ')} onSelect={() => goScan(s.idx)}>
+                <Menu.Item className="menu-item" data-depth={s.groups.length} aria-label={[t('viewer.scanIndex', { scan: s.idx }), scanMeta(s), s.phase === 'UNK' ? null : s.phase].filter(Boolean).join(' ')} onSelect={() => goScan(s.idx)}>
                   <Icon spec={codicon(s.idx === current.scan_idx ? 'check' : 'blank')} />
-                  <span className="mono">{s.idx}</span> <PhaseChip phase={s.phase} /> <span className="scan-meta">{scanMeta(s)}</span>
+                  <span className="mono">{s.idx}</span> <span className="scan-meta">{scanMeta(s)}</span>
+                  {s.phase === 'UNK' ? null : <PhaseChip phase={s.phase} />}
                 </Menu.Item>
               </Fragment>
             ))}
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
-      <button type="button" className="icon-btn" aria-label={t('viewer.scanNext')} title={t('viewer.scanNext')} disabled={at < 0 || at + 1 >= scans.length} onClick={() => step(1)}>
-        <Icon spec={codicon('chevron-right')} />
-      </button>
       <span className="switcher-sep" />
-      <span className="switcher-label">{t('viewer.scope')}</span>
       <div className="seg" role="group" aria-label={t('viewer.scope')}>
         <button type="button" data-scope="complete" aria-pressed={current.scope === 'complete'} title={t('viewer.scopeFullHelp')} onClick={() => pick(inCurrentScan('complete'))}>
           {t('item.full')}

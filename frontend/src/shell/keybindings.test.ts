@@ -73,8 +73,9 @@ describe('dispatch', () => {
     expect(press('KeyA')).toBe(false)
   })
 
-  test('viewer arrow chords leave a focused grid, tree or tab list alone', () => {
+  test('viewer arrow chords leave a focused grid, tree or tab list alone; Page Up / Down are not arrows', () => {
     add({ id: 't.pan', title: 't', keybinding: 'shift+left', when: 'viewer' })
+    add({ id: 't.scan', title: 't', keybinding: 'alt+pagedown', when: 'viewer' })
     try {
       const grid = document.createElement('div')
       grid.setAttribute('role', 'grid')
@@ -84,9 +85,11 @@ describe('dispatch', () => {
       expect(press('ArrowLeft', { shiftKey: true }, cell)).toBe(false)
       expect(press('ArrowLeft', { shiftKey: true })).toBe(true)
       expect(press('KeyA', {}, cell)).toBe(true)
-      expect(ran).toEqual(['t.pan', 't.accept'])
+      expect(press('PageDown', { altKey: true }, cell)).toBe(true)
+      expect(ran).toEqual(['t.pan', 't.accept', 't.scan'])
     } finally {
       registry.commands.delete('t.pan')
+      registry.commands.delete('t.scan')
     }
   })
 

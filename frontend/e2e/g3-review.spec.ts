@@ -3,7 +3,7 @@
 // open from the correction queue and follow its navigation context (AUD-A1-04, CUR-09) → browser
 // Back returns to the previous case (AUD-A1-02, FE-04) → the Explorer shows the active case
 // (AUD-A1-03, UI-08) → the queue exports as CSV with the segmentation set (CUR-09/10) → set the
-// phase in the case header (PHS-01) → a decision with a comment on the set on screen (CUR-05,
+// phase in the Curation section (PHS-01) → a decision with a comment on the set on screen (CUR-05,
 // VW-19; AUD-A6-16). Title-bar entry points (menus, quick open, share, About) are used too,
 // because browsers may reserve Ctrl/Cmd+P and Ctrl/Cmd+W (UI-05, AUD-A1-09/11, NFR-16).
 // Real backend on the synthetic fixtures; setup goes through the API.
@@ -103,15 +103,26 @@ test('G3: review loop with the keyboard, review order and history', async ({ pag
   await expect(active).toBeVisible()
   await expect(active).toHaveAttribute('aria-selected', 'true')
 
+  // The header steps through the same list with the mouse, and stops at its ends (VW-11)
+  const header = page.locator('.case-header:visible')
+  await expect(header.getByRole('button', { name: 'Previous case' })).toBeDisabled()
+  await header.getByRole('button', { name: 'Next case' }).click()
+  await onCase(page, pid, secondQ)
+  await expect(header.getByRole('button', { name: 'Next case' })).toBeDisabled()
+  await header.getByRole('button', { name: 'Previous case' }).click()
+  await onCase(page, pid, firstQ)
+  await expect(header.getByRole('combobox')).toHaveCount(0) // navigation only: no phase
+
   // × falls back to Explorer order
   await chip.getByRole('button', { name: 'Back to Explorer order' }).click()
   await expect(chip).toHaveCount(0)
 
-  // Set the scan's phase in the case header (PHS-01)
+  // Set the scan's phase in the Inspector's Curation section (PHS-01)
+  await showView(page, 'Curation')
   const scan = (await api<{ scans: { scan_idx: string; items: { scope: string; phase: { canonical: string } }[] }[] }>('GET', `/projects/${pid}/cases/${firstQ}`)).scans[0]!
   const now = scan.items.find((x) => x.scope === 'complete')!.phase.canonical
   const pick = now === 'EP' ? 'NC' : 'EP'
-  const phase = page.locator('.case-header').getByRole('combobox', { name: `Phase of ${firstQ} · ${scan.scan_idx}` })
+  const phase = page.getByRole('complementary', { name: 'Inspector' }).getByRole('combobox', { name: `Phase of ${firstQ} · ${scan.scan_idx}` })
   await phase.selectOption(pick)
   await expect.poll(async () => {
     const { items } = await api<{ items: { value: string; reviewer: string }[] }>('GET', `/projects/${pid}/phase/events?case_id=${firstQ}&scan_idx=${scan.scan_idx}`)
@@ -120,7 +131,6 @@ test('G3: review loop with the keyboard, review order and history', async ({ pag
   await expect(phase).toHaveValue(pick)
 
   // A decision with a comment (CUR-05), recorded on the segmentation set on screen (VW-19)
-  await showView(page, 'Curation')
   const form = page.getByRole('complementary', { name: 'Inspector' })
   await form.getByPlaceholder('What is wrong, and where (slices)?').fill('Leak at the upper pole, slices 20-24')
   await form.getByRole('button', { name: /^Minor/ }).click()
@@ -144,6 +154,108 @@ test('G3: review loop with the keyboard, review order and history', async ({ pag
   await expect(page.getByRole('dialog', { name: 'About' })).toHaveCount(0)
 
   expect(errors).toEqual([])
+})
+
+// VW-15 (ADR-0082): phase plays no part in which scan opens
+test('a case reopens on the scan last viewed, its link names that scan, and the decision buttons stay put', async ({ page, browser }) => {
+  const pid = await importedProject(`G3 last scan ${Date.now()}`)
+  const header = page.locator('.case-header:visible')
+  const scan = (n: number) => header.getByRole('button', { name: new RegExp(`^Scan \\S+ (\\S+ )?${n}/\\d+$`) })
+  // a changed phase on the second scan only: its row also says what the phase was
+  await api('POST', `/projects/${pid}/phase/events`, { case_id: 'case_00002', scan_idx: '02', value: 'EP' })
+  // the Inspector at its narrowest, where the phase row has the least room
+  await page.goto(`/p/${pid}`)
+  await page.evaluate(`localStorage.setItem('rw.layout.sizes', '{"sidebarWidth":300,"inspectorWidth":240,"panelHeight":null}')`)
+  await page.goto(`/p/${pid}/case/case_00002`)
+  await expect(scan(1)).toBeVisible() // never opened before: the first scan
+  await expect(page).toHaveURL(/[?&]item=case_00002\./) // the link names the scan it opened on
+  await showView(page, 'Curation')
+  const form = page.getByRole('complementary', { name: 'Inspector' })
+  const accept = form.getByRole('button', { name: /^Accept(?! guess)/ })
+  const phase = form.getByRole('combobox', { name: /^Phase of case_00002/ })
+  await expect(phase).toBeVisible()
+  const y = (await accept.boundingBox())!.y
+
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route(/\/items\/case_00002\.02\.[^/?]*(\?.*)?$/, async (route) => { await held; await route.continue() })
+  await header.getByRole('button', { name: 'Next scan' }).click()
+  await expect(scan(2)).toBeVisible()
+  await expect(phase).toHaveCount(0) // the scan is still loading
+  expect((await accept.boundingBox())!.y).toBe(y)
+  release()
+  await expect(form.getByText('was ', { exact: false }).first()).toBeVisible()
+  await expect(phase).toBeVisible()
+  expect((await accept.boundingBox())!.y).toBe(y)
+  const second = new URL(page.url()).searchParams.get('item')!
+
+  await page.keyboard.press('Alt+ArrowDown')
+  await onCase(page, pid, 'case_00003')
+  await page.keyboard.press('Alt+ArrowUp')
+  await onCase(page, pid, 'case_00002')
+  await expect(scan(2)).toBeVisible()
+  // Back is one step per case: filling in the scan of a link is not a step of its own
+  await page.goBack()
+  await onCase(page, pid, 'case_00003')
+  await page.goBack()
+  await onCase(page, pid, 'case_00002')
+  await expect(page).toHaveURL(new RegExp(`[?&]item=${second.replaceAll('.', '\\.')}(&|$)`))
+
+  // a case opened without a scan, after a reload
+  await page.goto(`/p/${pid}/case/case_00002`)
+  await expect(scan(2)).toBeVisible()
+  // Alt+PgUp / PgDn step through the scans with the focus still in the Explorer
+  await showView(page, 'Explorer')
+  const row = page.getByRole('tree', { name: 'Explorer' }).getByRole('treeitem', { name: /case_00002/ })
+  await row.click()
+  // the case thumbnail is the scan the case opens on
+  const thumb = row.locator('.thumb img')
+  await expect(thumb).toHaveAttribute('src', /case_00002\.02\.complete\.-/, { timeout: 60_000 })
+  await page.keyboard.press('Alt+PageUp')
+  await expect(scan(1)).toBeVisible()
+  await expect(thumb).toHaveAttribute('src', /case_00002\.01\.complete\.-/)
+  await page.keyboard.press('Alt+PageDown')
+  await expect(scan(2)).toBeVisible()
+  // the link shows someone else the same scan, though this browser never saw the case
+  const link = page.url()
+  expect(new URL(link).searchParams.get('item')).toBe(second)
+  const other = await (await browser.newContext()).newPage()
+  await other.goto(link)
+  await expect(other.locator('.case-header:visible').getByRole('button', { name: /^Scan \S+ (\S+ )?2\/\d+$/ })).toBeVisible()
+  // a link to a scan the case no longer has is corrected, and Back still leaves the case in one step
+  await other.goto(`/p/${pid}/case/case_00001`)
+  await onCase(other, pid, 'case_00001')
+  await other.goto(`/p/${pid}/case/case_00002?item=case_00002.99.complete.-`)
+  await expect(other).toHaveURL(new RegExp(`[?&]item=${second.replaceAll('.', '\\.')}(&|$)`))
+  await other.goBack()
+  await onCase(other, pid, 'case_00001')
+  await other.context().close()
+})
+
+// VW-15: an old scan list (its refetch failed) must not talk a link out of a scan that exists
+test('a link to a scan the loaded case lacks waits for the case to load again', async ({ page }) => {
+  const pid = await importedProject(`G3 stale case ${Date.now()}`)
+  await reviewerName(page, 'Dr. G3')
+  const url = /\/cases\/case_00002(\?.*)?$/
+  let fails = false
+  await page.route(url, async (route) => {
+    if (fails) return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+    const response = await route.fetch()
+    const body = await response.json() as { scans: { scan_idx: string }[] }
+    return route.fulfill({ response, json: { ...body, scans: body.scans.filter((s) => s.scan_idx !== '02') } })
+  })
+  await page.goto(`/p/${pid}/case/case_00002`)
+  await expect(page).toHaveURL(/[?&]item=case_00002\.01\./)
+  fails = true
+  await showView(page, 'Curation')
+  // a new phase makes the case load again, and that fails
+  await page.getByRole('complementary', { name: 'Inspector' }).getByRole('combobox', { name: /^Phase of case_00002/ }).selectOption('EP')
+  await expect(page.getByRole('main').getByRole('button', { name: 'Try again' })).toBeVisible()
+  await page.evaluate(`history.pushState(null, '', '/p/${pid}/case/case_00002?item=case_00002.02.complete.-'); dispatchEvent(new PopStateEvent('popstate'))`)
+  await page.unroute(url)
+  await page.getByRole('main').getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('.case-header:visible').getByRole('button', { name: /^Scan \S+ (\S+ )?2\/\d+$/ })).toBeVisible()
+  await expect(page).toHaveURL(/[?&]item=case_00002\.02\./)
 })
 
 // CUR-14: an unsaved comment stays with its case; Undo appends the previous decision again

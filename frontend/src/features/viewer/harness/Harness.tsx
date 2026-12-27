@@ -84,7 +84,7 @@ export function Harness() {
   )
 
   const items = kase.data?.items ?? []
-  const item = reference ? REFERENCE : (items.find((i) => i.item_id === itemId) ?? defaultItem(items))
+  const item = reference ? REFERENCE : (items.find((i) => i.item_id === itemId) ?? (kase.data && defaultItem(kase.data)))
   const imageUrl = reference ? `${FILES}/${REFERENCE.image?.ref}` : item?.image ? toUrl(item.image.ref) : ''
   const maskUrl = reference ? `${FILES}/${REFERENCE.mask?.ref}` : item?.mask ? toUrl(item.mask.ref) : undefined
   const harnessLabels = useMemo(() => (reference ? labels.map((l) => ({ ...l, visible: true })) : labels), [labels, reference])

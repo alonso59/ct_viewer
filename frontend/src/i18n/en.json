@@ -272,7 +272,13 @@
     "updatedBy": "{{scan}}: phase set to {{phase}} by {{reviewer}}",
     "export": "Export phase selections",
     "setTo": "{{scan}}: phase set to {{phase}}",
-    "setPhase": "Set phase"
+    "task": "Phase · scan {{scan}}",
+    "title": "Phase",
+    "state": {
+      "done": "Phase set",
+      "guess": "The phase is a guess: accept it or choose another",
+      "unknown": "Phase not known yet"
+    }
   },
   "priority": {
     "low": "Low",
@@ -588,7 +594,6 @@
     },
     "reset": "Reset view",
     "restore": "Show all views",
-    "scan": "Scan",
     "scope": "Show",
     "screenshot": "Screenshot (PNG)",
     "side": "Side",
@@ -635,7 +640,7 @@
     "scanPrev": "Previous scan",
     "scanNext": "Next scan",
     "scanPick": "Choose a scan of this case",
-    "scanPosition": "{{n}} of {{total}}",
+    "scanPlace": "Scan {{n}} of {{total}}",
     "scanSlices": "{{n}} slices",
     "scopeFullHelp": "The whole scan",
     "scopeVoiHelp": "Only the cropped region around the organ",
@@ -1093,8 +1098,9 @@
     "allReviewed": "Every case is reviewed",
     "clear": "Back to Explorer order",
     "context": "Navigation list: {{list}}",
-    "position": "{{list}} {{n}}/{{total}}",
-    "next": "Next in {{list}}"
+    "place": "{{n}}/{{total}}",
+    "casePlace": "Case {{n}} of {{total}}",
+    "case": "Case"
   },
   "kw": {
     "review": "review",

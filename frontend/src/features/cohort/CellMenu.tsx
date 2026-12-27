@@ -157,7 +157,7 @@ export function CellMenu() {
             </Menu.Item>
           ) : null}
           {target.itemId ? (
-            <Menu.Item className="menu-item" onSelect={() => openItem(target.caseId, target.itemId, true)}>
+            <Menu.Item className="menu-item" onSelect={() => openItem(target.caseId, target.scanIdx ? target.itemId : null, true)}>
               <Icon spec={codicon('eye')} />
               {t('cohort.menu.open')}
             </Menu.Item>

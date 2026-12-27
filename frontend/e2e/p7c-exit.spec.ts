@@ -77,7 +77,7 @@ test('the P7c journey', async ({ page, browserName }) => {
   // 6 · Curate an item
   await page.goto(`/p/${pid}/case/case_00000`)
   await showView(page, 'Curation')
-  await page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: /^Accept/ }).click()
+  await page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: /^Accept(?! guess)/ }).click()
   await expect.poll(async () => (await json<{ n_events: number }>(await fetch(`${API}/projects/${pid}/curation/state`))).n_events).toBe(1)
 
   // 7 · Every plugin is reachable from the Library

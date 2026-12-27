@@ -23,4 +23,5 @@ export {
   type CursorReadout,
 } from './viewerSync'
 export { perProject } from './perProject'
+export { useLastItem } from './lastItem'
 export { useNavContext, navPosition, uniqueEntries, type NavEntry } from './navContext'

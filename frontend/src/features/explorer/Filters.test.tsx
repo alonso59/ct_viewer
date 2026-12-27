@@ -26,7 +26,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 beforeEach(() => {
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ filter: {}, expanded: {}, order: [] })
+  useExplorer.setState({ filter: {}, expanded: {} })
   useSettings.setState({ rowDensity: 'compact' })
 })
 
@@ -74,7 +74,7 @@ test('PHS-09: the phase filter offers the whole project vocabulary, not only the
   await waitFor(() => expect(offered()).toEqual(['NC', 'CM', 'NG', 'EX']))
 })
 
-test('UI-08 / NFR-03: text search updates rows, count and navigation without another cohort request', async () => {
+test('UI-08 / NFR-03: text search updates rows and count without another cohort request', async () => {
   const { summary } = await api.getCase(DEMO_PID, 'case_00001')
   const requests = vi.spyOn(api, 'listCases').mockResolvedValue([
     { ...summary, case_id: 'Alpha', patient_id: 'Study-42' },
@@ -88,10 +88,8 @@ test('UI-08 / NFR-03: text search updates rows, count and navigation without ano
   expect(screen.getAllByRole('treeitem')).toHaveLength(1)
   expect(screen.getByRole('treeitem')).toHaveTextContent('Alpha')
   expect(screen.getByText('1 case')).toBeInTheDocument()
-  await waitFor(() => expect(useExplorer.getState().order).toEqual(['Alpha']))
   fireEvent.change(search, { target: { value: 'BETA' } })
   expect(screen.getByRole('treeitem')).toHaveTextContent('Beta')
-  await waitFor(() => expect(useExplorer.getState().order).toEqual(['Beta']))
   fireEvent.change(search, { target: { value: ' ' } })
   expect(screen.getAllByRole('treeitem')).toHaveLength(2)
   expect(screen.getByText('2 cases')).toBeInTheDocument()

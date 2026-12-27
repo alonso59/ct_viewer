@@ -17,10 +17,8 @@ import type {
   FsScope,
   LocationBody,
   StorageState,
-  CaseSummary,
   DashboardView,
   DerivedDef,
-  ItemRecord,
   Job,
   LogLine,
   NewCurationEvent,
@@ -251,21 +249,6 @@ export function useAttachOpen(sid: string) {
       void qc.invalidateQueries({ queryKey: keys.openSelection(sid, n) })
     },
   })
-}
-
-/** Complete item that represents a case in lists: the summary's, else derived from the case detail */
-export function pickThumbItem(items: ItemRecord[], priority: readonly string[] = []): ItemRecord | null {
-  const ok = items.filter((i) => i.scope === 'complete' && i.status === 'active' && i.image)
-  const rank = (i: ItemRecord) => {
-    const k = priority.indexOf(i.phase.canonical)
-    return k < 0 ? priority.length : k
-  }
-  return [...ok].sort((a, b) => rank(a) - rank(b))[0] ?? null
-}
-export function useThumbItemId(pid: string, c: Pick<CaseSummary, 'case_id' | 'thumb_item_id'> | null): string | null {
-  const detail = useCase(pid, c && !c.thumb_item_id ? c.case_id : null)
-  if (!c) return null
-  return c.thumb_item_id ?? (detail.data ? (pickThumbItem(detail.data.items)?.item_id ?? null) : null)
 }
 
 export class ReviewerCancelled extends Error {}

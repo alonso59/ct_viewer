@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { pickThumbItem, useCase, useCases, useArchiveProject, useOpenSample, useProjects, useTasks, useWorkspaceRuns, type ProjectSummary } from '../../api'
+import { useCases, useArchiveProject, useOpenSample, useProjects, useTasks, useWorkspaceRuns, type ProjectSummary } from '../../api'
 import { IconButton, Progress, SliceThumb, fmtAgo, ProblemCard } from '../../lib'
 import { runCommand, toast, toastProblem } from '../../shell'
 import { BrandMark, Icon, codicon } from '../../theme'
@@ -19,10 +19,8 @@ import './projects.css'
 const BundleImport = lazy(() => import('./BundleImport'))
 
 function ProjectThumb({ p }: { p: ProjectSummary }) {
-  const first = useCases(p.n_cases > 0 ? p.project_id : '', { limit: 1 }).data?.[0] ?? null
-  const detail = useCase(p.project_id, first && !first.thumb_item_id ? first.case_id : null)
-  const itemId = first?.thumb_item_id ?? (detail.data ? (pickThumbItem(detail.data.items)?.item_id ?? null) : null)
-  return <SliceThumb pid={p.project_id} itemId={itemId} size={56} />
+  const first = useCases(p.n_cases > 0 ? p.project_id : '', { limit: 1 }).data?.[0]
+  return <SliceThumb pid={p.project_id} itemId={first?.thumb_item_id ?? null} size={56} />
 }
 
 function ProjectCard({ p, onRelink }: { p: ProjectSummary; onRelink: () => void }) {

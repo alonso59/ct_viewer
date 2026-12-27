@@ -8,11 +8,13 @@ import { nextProblem, ProblemsPanel, useProblemsBadge } from './ProblemsPanel'
 import { openItem } from './navigate'
 import { ProjectView, ProjectViewActions } from './ProjectView'
 import { QuickOpenCases } from './QuickOpen'
-import { caseMatches, useExplorer } from './store'
+import { explorerCases } from './cases'
+import { useExplorer } from './store'
 
 const DataBrowser = lazyWithStrings(async () => ({ default: (await import('./DataBrowser')).DataBrowser }))
 
 export { openItem, openInContext, openFromExplorer, showItemsInExplorer } from './navigate'
+export { useExplorerCases } from './cases'
 export { explorerSelection, type ExplorerSelection } from './selection'
 
 export const useExplorerFilter = (): Readonly<CaseFilter> => useExplorer((s) => s.filter)
@@ -29,7 +31,7 @@ function useProblemsContent() {
   return (useItem(pid, iid).data?.warning_codes.length ?? 0) > 0
 }
 
-function stepCase(delta: 1 | -1) {
+async function stepCase(delta: 1 | -1) {
   const { activeCaseId: cur, activeItemId } = useViewerSync.getState()
   const nav = useNavContext.getState()
   const pos = navPosition(nav, cur, activeItemId)
@@ -43,8 +45,9 @@ function stepCase(delta: 1 | -1) {
     openItem(next.caseId, next.itemId, true)
     return
   }
-  const order = useExplorer.getState().order
-  if (!order.length) return
+  const pid = useWorkbench.getState().pid
+  if (!pid) return
+  const order = (await explorerCases(pid)).map((c) => c.case_id)
   const i = cur ? order.indexOf(cur) : -1
   const next = order[Math.max(0, Math.min(order.length - 1, i + delta))]
   if (next && next !== cur) openItem(next, null, true)
@@ -54,10 +57,7 @@ function stepCase(delta: 1 | -1) {
 async function nextUnreviewed() {
   const pid = useWorkbench.getState().pid
   if (!pid) return
-  // the Explorer's list: the text filter applies to the cached cohort, as in the Project view
-  const { q, ...conditions } = useExplorer.getState().filter
-  const cohort = await fetchSettled(queryClient, keys.cases(pid, conditions), () => api.listCases(pid, conditions))
-  const cases = cohort.filter((c) => caseMatches(c, q))
+  const cases = await explorerCases(pid, { fresh: true })
   const cur = useViewerSync.getState().activeCaseId
   const next = pickNextUnreviewed(cases, cur)
   if (!next) {
@@ -107,8 +107,8 @@ export function registerExplorer() {
   })
   registry.panelTab({ id: 'problems', title: 'panel.problems', order: 20, component: ProblemsPanel, useBadge: useProblemsBadge, useHasContent: useProblemsContent })
   registry.quickOpenProvider({ id: 'cases', order: 10, component: QuickOpenCases })
-  registry.command({ id: 'explorer.nextCase', title: 'cmd.nextCase', category: 'cat.navigate', keybinding: 'alt+down', menuGroup: 1, run: () => stepCase(1) })
-  registry.command({ id: 'explorer.prevCase', title: 'cmd.prevCase', category: 'cat.navigate', keybinding: 'alt+up', menuGroup: 1, run: () => stepCase(-1) })
+  registry.command({ id: 'explorer.nextCase', title: 'cmd.nextCase', category: 'cat.navigate', keybinding: 'alt+down', menuGroup: 1, run: () => void stepCase(1) })
+  registry.command({ id: 'explorer.prevCase', title: 'cmd.prevCase', category: 'cat.navigate', keybinding: 'alt+up', menuGroup: 1, run: () => void stepCase(-1) })
   registry.command({ id: 'explorer.nextUnreviewed', title: 'cmd.nextUnreviewed', category: 'cat.navigate', keybinding: 'alt+shift+down', keywords: ['kw.review', 'kw.todo'], menuGroup: 1, run: () => void nextUnreviewed() })
   registry.command({
     id: 'explorer.nextProblem',

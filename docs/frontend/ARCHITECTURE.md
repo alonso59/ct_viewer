@@ -56,7 +56,7 @@ frontend/src/
 │   ├── analyzers/  # opens the analyzer task tabs
 │   └── packs/      # study packs: Library entry → Project settings › Plugins (PRJ-16)
 ├── api/          # generated schema.d.ts, client, query keys, useProjectEvents (SSE)
-├── state/        # cross-feature stores: settings, reviewer, layout, viewerSync, navContext
+├── state/        # cross-feature stores: settings, reviewer, layout, viewerSync, navContext, lastItem
 ├── i18n/         # en.json (all UI strings); other locales later
 ├── theme/        # tokens.css (dark/light, interface sizes), codicons, CT icon set, label palette
 └── lib/          # shared UI pieces (ProblemCard, NumberInput, SliceThumb), number format, item names

@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest'
 
 import { codicon } from '../theme'
 import { registry } from './registry'
-import { flushPendingOpen, openEditor, requeueOpen, useWorkbench } from './workbenchStore'
+import { flushPendingOpen, openEditor, requeueOpen, useWorkbench, type EditorParams } from './workbenchStore'
 
 registry.editor({ type: 'probe', component: () => null, id: (p: { n?: number }) => `probe-${p.n ?? 0}`, title: () => 'Probe', icon: () => codicon('file') })
 
@@ -35,4 +35,16 @@ test('an open before the dock is ready waits for it; the last one wins; another 
   flushPendingOpen('p1')
   expect(second.addPanel).toHaveBeenCalledTimes(1)
   useWorkbench.setState({ pid: null, dock: null })
+})
+
+// FE-04: browser Back to another scan of the case in front reopens its tab with that scan
+test('reopening the tab in front with other params tells the page title and the link; pinning keeps the params', () => {
+  const panel = { id: 'probe-1', params: { type: 'probe', n: 1, itemId: 'b', preview: true } as EditorParams, api: { updateParameters: (p: EditorParams) => { panel.params = p }, setActive: () => undefined } }
+  useWorkbench.setState({ pid: 'p1', active: panel.params, dock: { getPanel: () => panel, panels: [panel], activePanel: panel } as unknown as DockviewApi })
+  openEditor('probe', { n: 1, itemId: 'a' }, { preview: true })
+  expect(useWorkbench.getState().active).toEqual({ type: 'probe', n: 1, itemId: 'a', preview: true })
+  openEditor('probe', { n: 1, itemId: 'c' })
+  expect(panel.params).toEqual({ type: 'probe', n: 1, itemId: 'c', preview: false })
+  expect(useWorkbench.getState().active).toEqual(panel.params)
+  useWorkbench.setState({ pid: null, dock: null, active: null })
 })

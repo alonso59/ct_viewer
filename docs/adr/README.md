@@ -28,10 +28,10 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0020 | `metadata.jsonl` belongs to the converter; plugin data lives in layers | Accepted (amended by 0026) |
 | 0021 | CT tools without a project; workspace tasks; the converter overlay | Accepted (write-once clause partially superseded by 0029) |
 | 0022 | Shared event store; Curation & QC and Labeling table as plugins | Accepted (amended by 0026) |
-| 0023 | Decouple literal VS Code/GitHub signals from the shell's visual identity | Accepted (scope clause on title-bar toggles and the active indicator superseded by 0028, and for shell surfaces by 0078) |
+| 0023 | Decouple literal VS Code/GitHub signals from the shell's visual identity | Accepted (scope clause on title-bar toggles and the active indicator superseded by 0028, and for shell surfaces by 0078; blue-only-for-interaction amended by 0083) |
 | 0024 | Open mode shows images only (segmentations by attach); nnU-Net naming moves to the nnU-Net plugin | Accepted (amended by 0027) |
 | 0025 | A JSONL whole-project export; reconstructed sidecars for `metadata-v1` imports | Accepted (amended by 0026) |
-| 0026 | Phase selection is native to the app, not a curation decision | Accepted (Explorer editing clause superseded by 0031; §1 header control superseded by 0055) |
+| 0026 | Phase selection is native to the app, not a curation decision | Accepted (Explorer editing clause superseded by 0031; §1 header control superseded by 0055 and 0082) |
 | 0027 | Open mode: attach a segmentation from anywhere under the shared folders; it travels into the import | Accepted (§3 partially superseded by 0036) |
 | 0028 | One "Layout" menu in the title bar; a neutral active indicator | Accepted (§2–3 superseded by 0078) |
 | 0029 | Explicit scan recycling with full audit metadata | Accepted (partially supersedes 0014 and 0021 for CUR-16; restore and permanent delete superseded by 0058; scope extended by 0062) |
@@ -60,9 +60,9 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0052 | Source operations: one record owner, flows in their own modules | Accepted (extends 0035) |
 | 0053 | SLURM v2: several jobs at once, job arrays and a sandbox on compute nodes | Proposed (extends 0034) |
 | 0054 | Electron: which backend the desktop app starts on each operating system | Accepted (amends 0001) |
-| 0055 | Phase selection is one drop-down, not one button per phase | Accepted (partially supersedes 0026) |
+| 0055 | Phase selection is one drop-down, not one button per phase | Accepted (partially supersedes 0026; its place superseded by 0082) |
 | 0056 | "Accept guess" also accepts the imported phase_guess | Accepted (extends 0026) |
-| 0057 | Scans are grouped by DICOM exam and series, for display only | Accepted (extends 0011) |
+| 0057 | Scans are grouped by DICOM exam and series, for display only | Accepted (extends 0011; §6 amended by 0082) |
 | 0058 | Recycle bin panel: restore and permanent delete | Accepted (partially supersedes 0029) |
 | 0059 | Derived tumor regions as a task plugin; combined runs and label pairs for analysis | Accepted (extends 0006, 0015, 0016) |
 | 0060 | The dashboard and analyses read analysis tables, not radiomics runs | Accepted (extends 0009, 0012, 0016; §5 run-view paths superseded by 0077) |
@@ -83,8 +83,10 @@ Template: `Status · Date · Context · Decision · Consequences · Rejected alt
 | 0075 | Inline styles under the Content Security Policy | Accepted (amends 0073 §1) |
 | 0076 | A run may use every GPU of the server | Accepted (amends the GPU maximum of 0033 §3 and Wave 5 step 10) |
 | 0077 | Retire endpoints without a caller | Accepted (partially supersedes 0035 §8 and 0060 §5) |
-| 0078 | Islands identity | Accepted (supersedes 0028 §2–3 and the 0023 scope clause for shell surfaces) |
+| 0078 | Islands identity | Accepted (supersedes 0028 §2–3 and the 0023 scope clause for shell surfaces; §2 amended by 0083) |
 | 0079 | Own icons for navigation and viewer tools | Accepted (amends the icon choice of 0008 and 0010; takes up the icon redraw 0023 deferred) |
 | 0080 | Side pane anatomy and the Inspector section rail | Accepted (refines 0010 and 0078; supersedes 0038 §5) |
 | 0081 | Visual review tools for agents, for named projects only | Accepted (amends 0048 §2 and 0070 §6) |
+| 0082 | The case header navigates; phase is a review task in the Inspector | Accepted (supersedes the control's place in 0026 §1 and 0055; amends 0057 §6; retires PHS-10) |
+| 0083 | An accent mark on the open pane | Accepted (amends 0078 §2 and 0023) |
 

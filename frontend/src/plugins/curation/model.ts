@@ -48,6 +48,11 @@ export function decisionsFor(rows: CurationStateRow[], itemId: string | null, ca
     .sort((a, b) => b.at.localeCompare(a.at))
 }
 
+/** Whether the item counts as reviewed: decided itself or through its whole scan; a whole-case
+ *  decision is not enough */
+export const isDecided = (rows: CurationStateRow[], itemId: string, caseId: string) =>
+  rows.some((r) => r.target !== 'case' && r.status !== 'not_reviewed' && appliesTo(r, itemId, caseId))
+
 /** Derived status of one (item, target, seg); a case target has no item, only mask
  *  targets have a set */
 /** The current decision for an item (or the case) and target; mask targets per segmentation set */

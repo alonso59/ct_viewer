@@ -8,7 +8,7 @@ import { useMemo } from 'react'
 
 import '../../i18n'
 import { api, keys, type CaseDetail, type CaseSummary, type ItemRecord } from '../../api'
-import { useSettings } from '../../state'
+import { useLastItem, useSettings } from '../../state'
 import { DEMO_PID } from '../../api/mock/server'
 import { useWorkbench } from '../../shell'
 import { ProjectView } from './ProjectView'
@@ -27,7 +27,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 afterEach(() => {
   vi.restoreAllMocks()
   useWorkbench.setState({ pid: null })
-  useExplorer.setState({ filter: {}, expanded: {}, collapsed: {}, order: [] })
+  useExplorer.setState({ filter: {}, expanded: {}, collapsed: {} })
 })
 
 async function mountMr(withVois = false) {
@@ -37,20 +37,20 @@ async function mountMr(withVois = false) {
     ...base, item_id: `case_00001.${idx}.complete.-`, scan_idx: idx, extra, phase: { ...base.phase, canonical: phase },
   })
   const items = [
-    mk('203', { study_uid: 'S1', days_from_first_scan: '0', series_uid: 'D#t2', series_number: '7' }, 'LA'),
     mk('155', { study_uid: 'S1', days_from_first_scan: '0', series_uid: 'D', series_number: '7', series_description: 'dyn' }, 'NC'),
+    mk('203', { study_uid: 'S1', days_from_first_scan: '0', series_uid: 'D#t2', series_number: '7' }, 'LA'),
     mk('144', { study_uid: 'S1', days_from_first_scan: '0', series_uid: 'A', series_number: '10' }, 'NA'),
     mk('301', { study_uid: 'S2', days_from_first_scan: '84', series_uid: 'T', series_number: '3' }, 'NA'),
   ]
   if (withVois) {
     for (const side of ['L', 'R'] as const) {
-      items.push({ ...items[0]!, item_id: `case_00001.203.voi.${side}`, scope: 'voi', side, extra: {} })
+      items.push({ ...items[1]!, item_id: `case_00001.203.voi.${side}`, scope: 'voi', side, extra: {} })
     }
   }
   vi.spyOn(api, 'getCase').mockResolvedValue({ ...real, items })
   vi.spyOn(api, 'listCases').mockResolvedValue([real.summary])
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {}, order: [] })
+  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {} })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RTooltip.Provider>
@@ -67,7 +67,7 @@ test('a first load shows case-row placeholders, an opening case a one-row placeh
   const list = vi.spyOn(api, 'listCases').mockImplementation(() => new Promise((r) => { listed = r }))
   vi.spyOn(api, 'getCase').mockImplementation(() => new Promise((r) => { opened = r }))
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {}, order: [] })
+  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {} })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
@@ -105,7 +105,7 @@ test('switching project is a first load: the previous project\'s cases never sta
   const real = await api.getCase(DEMO_PID, 'case_00001')
   vi.spyOn(api, 'listCases').mockImplementation((pid) => (pid === DEMO_PID ? Promise.resolve([real.summary]) : new Promise(() => {})))
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ filter: {}, expanded: {}, collapsed: {}, order: [] })
+  useExplorer.setState({ filter: {}, expanded: {}, collapsed: {} })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RTooltip.Provider>
@@ -125,7 +125,7 @@ test('an expanded case that fails to load shows an error row that retries, not a
   vi.spyOn(api, 'listCases').mockResolvedValue([real.summary])
   const get = vi.spyOn(api, 'getCase').mockRejectedValueOnce(new Error('gone')).mockResolvedValue(real)
   useWorkbench.setState({ pid: DEMO_PID })
-  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {}, order: [] })
+  useExplorer.setState({ filter: {}, expanded: { case_00001: true }, collapsed: {} })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RTooltip.Provider>
@@ -191,4 +191,20 @@ test('UI-08 both VOIs are children of their own scan under the exam and series',
   expect(screen.queryByText('VOI L')).not.toBeInTheDocument()
   expect(screen.queryByText('VOI R')).not.toBeInTheDocument()
   expect(screen.getByText('Scan 155 · Full scan')).toBeInTheDocument()
+})
+
+test('VW-15: the case thumbnail shows the scan the case opens on: its first, then the one last viewed', async () => {
+  const real = await api.getCase(DEMO_PID, 'case_00001')
+  vi.spyOn(api, 'thumbnailUrl').mockImplementation((_, iid) => `/thumb/${iid}`) // the mock serves none
+  vi.spyOn(api, 'listCases').mockResolvedValue([{ ...real.summary, thumb_item_id: 'case_00001.01.complete.-' }])
+  useSettings.setState({ rowDensity: 'thumbnails' })
+  useLastItem.setState({ byCase: {} })
+  useWorkbench.setState({ pid: DEMO_PID })
+  render(<QueryClientProvider client={new QueryClient()}><RTooltip.Provider><ProjectView /></RTooltip.Provider></QueryClientProvider>)
+  const row = await screen.findByRole('treeitem', { name: /case_00001/ })
+  const src = () => row.querySelector('.thumb img')?.getAttribute('src')
+  expect(src()).toContain('case_00001.01.complete.-')
+  // a VOI has no thumbnail of its own: its scan stands for it
+  act(() => useLastItem.getState().viewed(`${DEMO_PID}|case_00001`, 'case_00001.03.voi.L'))
+  expect(src()).toContain('case_00001.03.complete.-')
 })
