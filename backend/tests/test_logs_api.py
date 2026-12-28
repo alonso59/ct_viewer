@@ -60,7 +60,7 @@ def append(path: Path, rows: list[dict[str, Any]]) -> None:
         fh.writelines(json.dumps(r) + "\n" for r in rows)
 
 
-def read(client: TestClient, kind: str, ref: str, cursor: str | None = None, **q: Any) -> Any:
+def read(client: TestClient, /, kind: str, ref: str, cursor: str | None = None, **q: Any) -> Any:
     params = {**q, **({"cursor": cursor} if cursor else {})}
     response = client.get(f"/api/v1/logs/{kind}/{ref}", params=params)
     assert response.status_code == 200, response.text
@@ -193,7 +193,9 @@ def test_workspace_run_output_is_redacted(
     assert page["done"] is True
 
 
-def project_run(client: TestClient, rid: str, *, radiomics: bool = False) -> tuple[str, Path]:
+def project_run(
+    client: TestClient, rid: str, *, radiomics: bool = False, item_ids: list[str] | None = None
+) -> tuple[str, Path]:
     """A completed project run record written as the driver leaves it; returns (pid, run dir)."""
     pid = str(client.post("/api/v1/projects", json={"name": "logs"}).json()["project_id"])
     project = client.app.state.ctx.workspace.project_dir(pid)  # type: ignore[attr-defined]
@@ -213,6 +215,7 @@ def project_run(client: TestClient, rid: str, *, radiomics: bool = False) -> tup
             "task": {"id": "segment.threshold", "version": "1", "manifest_hash": "x"},
             "status": "completed_with_errors", "created_at": now,
             "runtime": "builtin", "settings": {}, "settings_hash": "x", "selection": {},
+            "item_ids": item_ids or [],
         }  # fmt: skip
     run_dir.mkdir(parents=True)
     (run_dir / "run.json").write_text(json.dumps(record))
@@ -283,3 +286,39 @@ def test_project_run_output_is_redacted_and_needs_its_project(
         client.get(f"/api/v1/logs/project-run/{new_ulid()}", params={"project": pid}).status_code
         == 404
     )
+
+
+def test_an_agent_reads_causes_without_case_names(client: TestClient, settings: Settings) -> None:
+    """CTF-26: also for a case that has left the project, in the spelling of its folder."""
+    rid, derived = new_ulid(), settings.derived_roots[0]
+    items = ["Garcia.01.complete.-", "Garcia_Maria.01.complete.-", "O_Brien_Ana.01.voi.L"]
+    items.append("L_pez-Ruiz.01.complete.-")
+    pid, run_dir = project_run(client, rid, item_ids=items)
+    messages = {
+        f"cannot read {SOURCE}/O'Brien Ana/a.nii.gz": "cannot read DATA:",
+        f"{derived}/p/Garcia_Maria.01.complete.-.nii.gz is empty": "DERIVED:",
+        "'DATA:unlisted name/ct.nii.gz' is missing": "'DATA:' is missing",
+        "OSError: '/elsewhere/unlisted name/ct.nii.gz' is damaged": "OSError: '…' is damaged",
+        "duplicate output 01_garcia maria_0000.nii.gz": "duplicate output 01_<case>_0000.nii.gz",
+        "unreadable: López-Ruiz.nii.gz": "unreadable: <case>.nii.gz",
+        f"{items[2]}: touches the edge": "<case>: touches the edge",
+        "gone.01.complete.-: 3/4 slices": "<case>: 3/4 slices",
+        'File "/opt/lib/loadsave.py", line 3': 'File "…/loadsave.py", line 3',
+    }
+    append(run_dir / "log.jsonl", [{"message": message} for message in messages])
+
+    def texts(kind: str, ref: str, **q: Any) -> list[str]:
+        return [line["text"] for line in read(client, kind, ref, **q)["lines"]]
+
+    assert texts("project-run", rid, project=pid, client="agent") == list(messages.values())
+    everything = texts("project-run", rid, project=pid)
+    assert "Garcia_Maria.01.complete.-" in everything[1]
+    for ids, hidden in (([pid], False), (["other"], True)):
+        lines = texts("project-run", rid, project=pid, client="agent", ids=ids)
+        assert (lines != everything) is hidden
+
+    oid = new_ulid()  # an operation of no project
+    message = f"wrote {derived}/_datasets/d/nifti/Garcia_Maria.nii.gz"
+    append(operation(settings, oid) / "progress.jsonl", [{"t": "log", "message": message}])
+    assert texts("source-operation", oid, client="agent")[-1] == "wrote DERIVED:"
+    assert "Garcia_Maria" in texts("source-operation", oid)[-1]

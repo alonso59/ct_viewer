@@ -14,7 +14,7 @@ import base64
 import binascii
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -38,7 +38,10 @@ TEXT_MAX: Final = 2000
 LogKind = Literal["source-operation", "workspace-run", "project-run", "script-run"]
 Level = Literal["info", "warn", "error"]
 # Absolute paths outside every known root (library frames of a traceback, for example).
-_ABSOLUTE = re.compile(r"(?<![\w.\-~:/])/[^\s\"'`]+")
+_ABSOLUTE = re.compile(r"(?<![\w.\-~:/…])/[^\s\"'`]+")
+_ABSOLUTE_SPACED = re.compile(r"(?<![\w.\-~:/…])/(?=\S)[^\"'`\r\n\t]*")
+_WORD = re.compile(r"[a-z0-9]+")
+_ITEM = re.compile(r"[\w-]+\.[\w-]+\.(?:complete|voi)\.[LR-]")
 
 
 class LogLine(BaseModel):
@@ -159,25 +162,66 @@ def _attempt(
     )
 
 
+class _Nameless(Redactor):
+    """For an agent that may not see a project's names: a path is cut to its alias (any other to
+    `…`) and each name becomes `<case>`, also where it is spelled as the folder or file was."""
+
+    def __init__(
+        self, aliases: list[tuple[str, str]], opaque: list[tuple[str, str]], names: Iterable[str]
+    ) -> None:
+        super().__init__(aliases=aliases, opaque=opaque)
+        roots = "|".join(re.escape(alias) for alias, _ in [*aliases, *opaque])
+        self._refs = re.compile(rf"\b({roots}):(?=\S)[^\"'`\r\n\t]*")
+        # Longest first: `Garcia` must not break up `Garcia_Maria`.
+        self._names: list[tuple[set[str], str]] = []  # (its words, pattern)
+        for name in sorted(filter(None, names), key=len, reverse=True):
+            parts = re.findall(r"[a-z0-9-]+", name.lower()) or [name.lower()]
+            spelled = r"[^A-Za-z0-9-]+".join(map(re.escape, parts))
+            pattern = rf"(?<![A-Za-z0-9]){spelled}(?![A-Za-z0-9])"
+            self._names.append((set(_WORD.findall(name.lower())), pattern))
+
+    def text(self, s: str) -> str:
+        s = _ITEM.sub("<case>", s)
+        words = set(_WORD.findall(s.lower()))
+        for needed, pattern in self._names:
+            if needed <= words:  # a project may have thousands of names, a line holds few
+                s = re.sub(pattern, "<case>", s, flags=re.IGNORECASE)
+        return _ABSOLUTE_SPACED.sub(_elide, self._refs.sub(r"\1:", super().text(s)))
+
+
+def names_of(tasks: TaskService, pid: str | None, item_ids: Iterable[str] = ()) -> set[str]:
+    """What names a case of the project: its id and its file or folder. `item_ids` adds the items
+    of a run, which may have left the project since."""
+    items = tasks.store.load(pid).items if pid is not None else []
+    return {
+        *(i.case_id for i in items),
+        *(str(i.extra.get("source_name") or "") for i in items),
+        *(item_id.split(".")[0] for item_id in item_ids),
+    }
+
+
 def redactor(
     settings: Settings,
     source: str | None,
     aliases: list[tuple[str, str]] | None = None,
     opaque: list[tuple[str, str]] | None = None,
+    names: set[str] | None = None,
 ) -> Redactor:
-    """`aliases`/`opaque`: a project's own derived and source roots, named by their aliases."""
-    return Redactor(
-        aliases=[
-            ("WORKSPACE", str(settings.workspace_root)),
-            *(("DERIVED", str(d)) for d in settings.derived_roots),
-            *(aliases or []),
-        ],
-        opaque=[
-            *(opaque or []),
-            *(("DATA", str(r)) for r in settings.allowed_roots),
-            *([("DATA", source)] if source else []),
-        ],
-    )
+    """`aliases`/`opaque`: a project's own derived and source roots, named by their aliases;
+    `names`: hide these, and everything below a root."""
+    aliases = [
+        ("WORKSPACE", str(settings.workspace_root)),
+        *(("DERIVED", str(d)) for d in settings.derived_roots),
+        *(aliases or []),
+    ]
+    opaque = [
+        *(opaque or []),
+        *(("DATA", str(r)) for r in settings.allowed_roots),
+        *([("DATA", source)] if source else []),
+    ]
+    if names is not None:
+        return _Nameless(aliases, opaque, names)
+    return Redactor(aliases=aliases, opaque=opaque)
 
 
 def _clean(lines: list[LogLine], red: Redactor) -> None:
@@ -191,7 +235,9 @@ def read_logs(
     ref: str,
     cursor: str | None,
     limit: int = LIMIT,
+    shown: frozenset[str] | None = None,
 ) -> LogPage:
+    """`shown`: the projects whose case names the reader may see; None: every one."""
     key, offsets = _decode(cursor)
     current, number, job, source, ended = _attempt(operations, kind, ref)
     lines: list[LogLine] = []
@@ -228,7 +274,9 @@ def read_logs(
             text = raw.decode("utf-8", "replace").rstrip("\r\n")
             if text.strip():
                 lines.append(LogLine(level="error", stream="stderr", text=text))
-    _clean(lines, redactor(operations.settings, source))
+    pid = operations.get(ref).project_id if kind == "source-operation" else None
+    names = None if shown is None or pid in shown else names_of(operations.tasks, pid)
+    _clean(lines, redactor(operations.settings, source, names=names))
     done = ended and not any(
         _pending(job / name, offset)
         for name, offset in zip((protocol.PROGRESS, protocol.LOG), offsets, strict=True)
@@ -308,8 +356,14 @@ def read_files(
 
 
 async def read_project_run(
-    tasks: TaskService, pid: str, rid: str, cursor: str | None, limit: int = LIMIT
+    tasks: TaskService,
+    pid: str,
+    rid: str,
+    cursor: str | None,
+    limit: int = LIMIT,
+    shown: frozenset[str] | None = None,
 ) -> LogPage:
+    """`shown` as in `read_logs`."""
     run = await tasks.get_run(pid, rid)  # settles the status; unknown project or run: not found
     run_dir = tasks.run_dir(pid, rid)
     files: list[tuple[Path, Render]] = (
@@ -317,11 +371,15 @@ async def read_project_run(
         if run.radiomics is not None
         else [(run_dir / LOGS, run_log), (run_dir / ITEMS, _item_failure)]
     )
+    names = None
+    if shown is not None and pid not in shown:
+        names = names_of(tasks, pid, run.item_ids)
     roots = tasks.workspace.get(pid).path_roots
     red = redactor(
         tasks.settings,
         None,
         aliases=[(r.alias, r.path) for r in roots if r.role == "derived"],
         opaque=[(r.alias, r.path) for r in roots if r.role != "derived"],
+        names=names,
     )
     return read_files(files, rid, cursor, run.status in TERMINAL_TASK_RUN, red, limit)

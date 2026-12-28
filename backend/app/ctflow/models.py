@@ -36,6 +36,8 @@ class EvalRequest(BaseModel):
     project_id: str | None = None  # omitted: the session's current project
     plan: bool = False  # resolve, validate and preflight without starting anything
     client: Literal["console", "terminal", "agent"] = "console"
+    # Projects whose case and item ids an agent may be told; other clients are told them all
+    ids: list[str] = Field(default_factory=list)
 
 
 class ResolvedTarget(BaseModel):

@@ -1,4 +1,4 @@
-"""CTF-02..06, CTF-09, CTF-21..23 / API-72: console catalog, targets, plan mode, GUI parity."""
+"""CTF-02..06, CTF-09, CTF-21..23, CTF-26 / API-72: catalog, targets, plan mode, GUI parity."""
 
 from __future__ import annotations
 
@@ -287,6 +287,18 @@ def test_agent_requests_carry_the_agent_origin(env: TestClient, proj: str, tmp_p
     finish(env, proj, {"run_id": started["id"], "job_id": started["job_id"]})
     record = env.get(f"{API}/projects/{proj}/task-runs/{started['id']}").json()
     assert record["origin"]["client"] == "agent" and record["reviewer"] == "Console T"
+
+
+def test_only_an_agent_needs_a_project_named_to_get_its_case_ids(
+    env: TestClient, proj: str
+) -> None:
+    case = ITEMS[0].split(".")[0]
+    for body in ({}, {"client": "terminal"}, {"client": "agent", "ids": [proj]}):
+        assert case in run(env, "cases", proj, **body)["value"]
+    for ids in ([], ["other"]):
+        out = script(env, f"foreach c [cases] {{ {THR} $c }}", proj, client="agent", ids=ids)
+        assert [s["command"] for s in out["steps"]] == ["cases"]  # no count passes for a case id
+        assert out["steps"][0]["data"]["n_cases"] > 1 and case not in str(out)
 
 
 def test_diagnose_reports_counts_of_a_run(env: TestClient, proj: str, tmp_path: Path) -> None:
