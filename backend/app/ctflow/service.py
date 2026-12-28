@@ -31,7 +31,7 @@ from app.ctflow.parse import FLAG, Line, options_of
 from app.ctflow.runs import ACTIVE, ScriptRuns
 from app.ctflow.sessions import Session
 from app.tasks.dry_run import DICOM_CONVERT
-from app.tasks.logs import redactor
+from app.tasks.logs import names_of, redactor
 from app.tasks.models import (
     TERMINAL_TASK_RUN,
     PreflightRequest,
@@ -99,9 +99,13 @@ class Call:
     reviewer: str | None
     procs: dict[str, Proc] = field(default_factory=dict)  # the session's, for `save`
     allow_shadowing: bool = False  # `source` may read a project script hiding another
+    shown: frozenset[str] | None = None  # projects whose case ids may be named; None: every one
     starts: int = 0
     steps: list[CommandResult] = field(default_factory=list)
     text: list[str] = field(default_factory=list)
+
+    def names_cases(self, pid: str | None) -> bool:
+        return self.shown is None or pid in self.shown
 
 
 class _PlanStop(Exception):
@@ -240,6 +244,7 @@ class Console:
             origin=Origin(client=req.client),
             reviewer=reviewer,
             procs=session.procs,
+            shown=frozenset(req.ids) if req.client == "agent" else None,
         )
         by_name = self._by_name()
 
@@ -465,7 +470,7 @@ class Console:
             if line.name == "cancel":
                 return await self._cancel(result, arg, call.project)
             if line.name == "diagnose":
-                return await self._diagnose(result, arg, call.project)
+                return await self._diagnose(result, arg, call)
             if line.name in {"resume", "retry"}:
                 failed = line.name == "retry" or "failed" in line.options
                 return await self._resume(result, arg, call.project, failed)
@@ -507,6 +512,14 @@ class Console:
                 if i.status == "active" and (not phases or i.phase.canonical in phases)
             ]
             counts = Counter(i.case_id for i in items)
+            if not call.names_cases(pid):
+                # No value: a script could take the count for a case id.
+                result.data = {"n_cases": len(counts), "n_items": len(items)}
+                result.text = [
+                    f"{len(counts)} cases, {len(items)} items"
+                    " (ids are hidden: this project is not named in rw-mcp --ids)"
+                ]
+                return result
             result.data = [{"case_id": c, "n_items": n} for c, n in sorted(counts.items())]
             result.text = [f"{c}  {n} items" for c, n in sorted(counts.items())]
             result.value = format_list(sorted(counts))
@@ -611,7 +624,8 @@ class Console:
         result.value = work.status
         return result
 
-    async def _diagnose(self, result: CommandResult, ref: str, pid: str | None) -> CommandResult:
+    async def _diagnose(self, result: CommandResult, ref: str, call: Call) -> CommandResult:
+        pid = call.project
         work, record = await self.find_work(ref, pid)
         if work.kind == "script-run":
             raise ValidationProblem("diagnose takes a run or a source operation")
@@ -625,7 +639,11 @@ class Console:
             assert pid is not None
             errors = self.tasks.errors(pid, ref)
         counts = counts if isinstance(counts, dict) else counts.model_dump()
-        red = redactor(self.tasks.settings, None)
+        named, names = call.names_cases(work.project_id), None
+        if not named:
+            items = record.item_ids if work.kind == "task-run" else [e.item_id for e in errors]
+            names = names_of(self.tasks, work.project_id, items)
+        red = redactor(self.tasks.settings, None, names=names)
         by_message: dict[str, list[str]] = {}
         for e in errors:
             by_message.setdefault(red.text(e.message or e.status), []).append(e.item_id)
@@ -635,14 +653,17 @@ class Console:
             "status": work.status,
             "counts": counts,
             "error": red.text(error) if error else None,
-            "failures": [{"message": m, "n": len(ids), "example": ids[0]} for m, ids in top],
+            "failures": [
+                {"message": m, "n": len(ids), **({"example": ids[0]} if named else {})}
+                for m, ids in top
+            ],
         }
         result.value = work.status
         result.text = [
             f"{work.id}  {work.kind}  {work.status}",
             "  ".join(f"{k} {v}" for k, v in counts.items()),
             *([f"error: {red.text(error)}"] if error else []),
-            *(f"{len(ids)}x {m}  (e.g. {ids[0]})" for m, ids in top),
+            *(f"{len(ids)}x {m}" + (f"  (e.g. {ids[0]})" if named else "") for m, ids in top),
         ]
         return result
 

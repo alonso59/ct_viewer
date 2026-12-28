@@ -4798,6 +4798,13 @@
       "title": "Client",
       "type": "string"
      },
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
      "line": {
       "maxLength": 100000,
       "minLength": 1,
@@ -21117,6 +21124,46 @@
        ],
        "description": "The project of a project-run",
        "title": "Project"
+      }
+     },
+     {
+      "description": "`agent`: hide the case names of its projects",
+      "in": "query",
+      "name": "client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "const": "agent",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "`agent`: hide the case names of its projects",
+       "title": "Client"
+      }
+     },
+     {
+      "description": "Projects whose case names an agent may be told",
+      "in": "query",
+      "name": "ids",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Projects whose case names an agent may be told",
+       "title": "Ids"
       }
      }
     ],

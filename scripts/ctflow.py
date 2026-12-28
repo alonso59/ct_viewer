@@ -97,6 +97,7 @@ class Client:
         self._catalog: list[dict[str, Any]] | None = None
         self.session: str | None = None  # the server keeps variables and procedures
         self.origin = "terminal"  # `rw-mcp` sets "agent"
+        self.ids: list[str] = []  # projects whose case ids an agent may be told
 
     def headers(self) -> dict[str, str]:
         """Sent with every request: the reviewer's name and the session code, when there is one."""
@@ -111,7 +112,7 @@ class Client:
 
     def call(self, method: str, path: str, body: Any = None, **query: Any) -> Any:
         params = {k: v for k, v in query.items() if v is not None}
-        url = f"{self.url}/api/v1{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
+        url = f"{self.url}/api/v1{path}" + (f"?{urllib.parse.urlencode(params, doseq=True)}" if params else "")
         headers = {"Accept": "application/json", **self.headers()}
         data = None
         if body is not None:
@@ -132,10 +133,12 @@ class Client:
         return json.loads(raw) if raw else None
 
     def eval(self, line: str, *, plan: bool = False) -> dict[str, Any]:
-        body = {
+        body: dict[str, Any] = {
             "line": line, "session": self.session, "project_id": self.project,
             "plan": plan, "client": self.origin,
         }  # fmt: skip
+        if self.origin == "agent":
+            body["ids"] = self.ids  # sent even when empty: an app too old to hide ids refuses it
         try:
             result = dict(self.call("POST", "/ctflow/eval", body))
         except Refused as exc:
@@ -165,7 +168,8 @@ class Client:
     def logs(self, work: dict[str, Any], cursor: str | None) -> dict[str, Any]:
         kind = {"task-run": "project-run"}.get(work["kind"], work["kind"])
         project = work.get("project_id") if kind == "project-run" else None
-        return dict(self.call("GET", f"/logs/{kind}/{work['id']}", cursor=cursor, project=project))
+        agent = {"client": "agent", "ids": self.ids} if self.origin == "agent" else {}
+        return dict(self.call("GET", f"/logs/{kind}/{work['id']}", cursor=cursor, project=project, **agent))
 
 
 def show_problem(exc: Refused) -> None:

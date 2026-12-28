@@ -446,9 +446,26 @@ class ScriptRuns:
 
     # --- output --------------------------------------------------------------------------------
 
-    def logs(self, rid: str, cursor: str | None, limit: int) -> LogPage:
-        ended = self.get(rid).status not in ACTIVE
+    def logs(
+        self, rid: str, cursor: str | None, limit: int, shown: frozenset[str] | None = None
+    ) -> LogPage:
+        """`shown`: the projects whose case names the reader may see; None: every one. A script
+        prints what it likes, so its output is shown only when every project it chose is named."""
+        run = self.get(rid)
         red = redactor(self.settings, None)
-        return read_files(
-            [(self._dir(rid) / "output.jsonl", run_log)], rid, cursor, ended, red, limit
-        )
+        page = read_files(
+            [(self._dir(rid) / "output.jsonl", run_log)],
+            rid, cursor, run.status not in ACTIVE, red, limit,
+        )  # fmt: skip
+        if shown is not None:
+            # Read after the output: a running script journals a project before it prints from it.
+            chosen = {run.project_id}
+            for entry in self.journal(rid):
+                if entry.words[0].removeprefix("/") == "project":
+                    chosen.update(entry.words[1:])
+            if not chosen <= shown:
+                raise ValidationProblem(
+                    "The output of this script run is withheld: it may name cases, and rw-mcp --ids"
+                    " does not name every project it uses"
+                )
+        return page

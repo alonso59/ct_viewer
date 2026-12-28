@@ -16,7 +16,7 @@ Approved by the owner on 2026-11-29. These are decisions, not proposals.
 | 2 | Extensions: an open extension ecosystem is a long-term objective (milestone M3); first-party only until then (ADR-0018 §2, ADR-0067 §5). |
 | 3 | Deployment: local workstations, collaborative laboratory servers and HPC, one product (R3, ADR-0043, ADR-0051). |
 | 4 | Scientific scope: multimodal, longitudinal, multi-organ and multiple-lesion research. |
-| 5 | AI agents: native, optional and supervised (ADR-0048); never sent patient-level data outside the host (ADR-0070 §6), except images of a project whose data agreement allows it (ADR-0081 §1). |
+| 5 | AI agents: native, optional and supervised (ADR-0048); never sent patient-level data outside the host (ADR-0070 §6), except images (ADR-0081 §1) or case ids (ADR-0084 §2) of a project whose data agreement allows it. |
 | 6 | Publication: open-source technical preview, then arXiv, then JOSS. |
 
 Research use only. No claim of clinical diagnostic validation, medical-device certification or fitness for clinical decisions (NFR-16). The public name is not chosen; internal names and package identifiers stay. No licence is chosen yet (O-1).

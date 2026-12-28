@@ -24,7 +24,11 @@ RENDERER = Path(__file__).with_name("rw-mcp-render.py")
 LAYOUT = "Slice numbers are the viewer's, starting at 1; patient right is on image left."
 COMMON: dict[str, Any] = {
     "project": {"type": "string", "description": "Project id; omit to use the session's"},
-    "item": {"type": "string", "description": "Exact series item id, e.g. case_00009.01.complete.-"},
+    "item": {
+        "type": "string",
+        "description": "Exact series item id, e.g. case_00009.01.complete.-. Ids are shown only for projects "
+        "named in --ids; for any other, ask the person for one",
+    },
     "seg": {"type": "string", "description": "Segmentation set id; omit to use the project's default"},
 }
 VISUAL_TOOLS: list[dict[str, Any]] = [
@@ -109,7 +113,7 @@ def review(client: ctflow.Client, tool: str, args: dict[str, Any]) -> list[dict[
     """The MCP content blocks for one series of the session's project."""
     item, overlay, qc = args.get("item"), args.get("overlay", True), tool == "ctflow_mask_qc"
     if not client.project or not isinstance(item, str) or not item:
-        raise ValueError("Give a project id and an exact item id")
+        raise ValueError("Give a project id and an exact item id (shown only for projects named in rw-mcp --ids)")
     if not isinstance(overlay, bool):
         raise TypeError("overlay must be true or false")
     root = f"/projects/{urllib.parse.quote(client.project, safe='')}"

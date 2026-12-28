@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -9,10 +10,12 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 
+from app.config import Settings
 from app.main import create_app
 from app.tasks.registry import manifest_hash
 from tests.conftest import free_port, make_settings, serve_app
@@ -30,22 +33,9 @@ def _job_done(c: httpx.Client, job_id: str) -> None:
         time.sleep(0.05)
 
 
-@pytest.fixture
-def live(
-    request: pytest.FixtureRequest, tmp_path: Path, fixtures_copy: Path
-) -> Iterator[tuple[str, str]]:
-    """A running app with an imported project and the builtin threshold task: (url, pid).
-
-    An indirect parameter is a session code: the app requires it, `tmp_path/credential` holds it.
-    """
-    derived = tmp_path / "derived"
-    derived.mkdir()
-    settings, headers = make_settings(tmp_path, [fixtures_copy / DATASET], derived), {}
-    if code := getattr(request, "param", None):
-        secret = tmp_path / "credential"
-        secret.write_text(code)
-        settings = settings.model_copy(update={"session_credential_file": secret})
-        headers = {"Authorization": f"Bearer {code}"}
+@contextlib.contextmanager
+def workbench(settings: Settings, headers: dict[str, str]) -> Iterator[httpx.Client]:
+    """A client of a running app with the builtin threshold task."""
     app = create_app(settings, inline_jobs=True)
     with serve_app(app) as (_, port, _):
         reg = app.state.ctx.registry
@@ -55,18 +45,40 @@ def live(
         reg.add(m, manifest_hash(m.model_dump_json().encode()), "builtin")
         url = f"http://127.0.0.1:{port}"
         with httpx.Client(base_url=url, headers=headers, timeout=60) as c:
-            pid = c.post(f"{API}/projects", json={"name": "cli", "packs": ["ccrcc"]}).json()[
-                "project_id"
-            ]
-            root = str(fixtures_copy / DATASET)
-            preview = c.post(f"{API}/projects/{pid}/imports/preview", json={"root": root}).json()
-            commit = c.post(
-                f"{API}/projects/{pid}/imports", json={"preview_id": preview["preview_id"]}
-            )
-            _job_done(c, commit.json()["job_id"])
-            roots = f"{API}/projects/{pid}/roots/DERIVED"
-            assert c.put(roots, json={"path": str(derived), "role": "derived"}).is_success
-        yield url, pid
+            yield c
+
+
+def import_project(c: httpx.Client, root: Path, derived: Path, **source: Any) -> str:
+    """A project with `root` imported; its masks go to `derived`."""
+    body = {"name": "cli", "packs": ["ccrcc"]}
+    pid = str(c.post(f"{API}/projects", json=body).json()["project_id"])
+    imports = f"{API}/projects/{pid}/imports"
+    preview = c.post(f"{imports}/preview", json={"root": str(root), **source}).json()
+    commit = c.post(imports, json={"preview_id": preview["preview_id"]})
+    _job_done(c, commit.json()["job_id"])
+    roots = f"{API}/projects/{pid}/roots/DERIVED"
+    assert c.put(roots, json={"path": str(derived), "role": "derived"}).is_success
+    return pid
+
+
+@pytest.fixture
+def live(
+    request: pytest.FixtureRequest, tmp_path: Path, fixtures_copy: Path
+) -> Iterator[tuple[str, str]]:
+    """A running app with an imported project and the builtin threshold task: (url, pid).
+
+    An indirect parameter is a session code: the app requires it, `tmp_path/credential` holds it.
+    """
+    root, derived = fixtures_copy / DATASET, tmp_path / "derived"
+    derived.mkdir()
+    settings, headers = make_settings(tmp_path, [root], derived), {}
+    if code := getattr(request, "param", None):
+        secret = tmp_path / "credential"
+        secret.write_text(code)
+        settings = settings.model_copy(update={"session_credential_file": secret})
+        headers = {"Authorization": f"Bearer {code}"}
+    with workbench(settings, headers) as c:
+        yield str(c.base_url).rstrip("/"), import_project(c, root, derived)
 
 
 def ctflow(tmp_path: Path, url: str, *args: str) -> subprocess.CompletedProcess[str]:

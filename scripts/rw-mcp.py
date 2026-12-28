@@ -4,15 +4,21 @@
 Standard library only. It is a thin client of the CTFlow API: every action is a CTFlow line the
 server validates, fences and records with origin `agent`. It keeps only its CTFlow session.
 
-  python3 scripts/rw-mcp.py [--url URL] [--reviewer NAME] [--project ID] [--images PROJECT[,PROJECT]]
+  python3 scripts/rw-mcp.py [--url URL] [--reviewer NAME] [--project ID] [--ids PROJECT[,PROJECT]]
+                            [--images PROJECT[,PROJECT]]
   claude mcp add rw -- python3 scripts/rw-mcp.py
 
 Tools: ctflow_commands · ctflow_query (plan mode: reads, and previews of anything that acts) ·
 ctflow_run (executes; needs a reviewer) · ctflow_logs. URL and reviewer resolve as in ctflow.py.
 
+Case and item ids are often patient names. The agent is told them only for the projects named in
+--ids; for any other it gets counts, and failure messages and logs with the names hidden. Name a
+project only when the MCP client may receive them.
+
 --images adds ctflow_slices (CT montages with the mask overlay) and ctflow_mask_qc (mask
 measurements with montages at the findings), for the named projects only. Both send patient-level
-images to the MCP client: name a project only when that client may receive them. They are drawn by
+images to the MCP client: name a project only when that client may receive them. They need an item
+id, which --images does not reveal: name the project in --ids too, or give the id. They are drawn by
 a Python with the backend's imaging packages: RW_MCP_IMAGE_PYTHON, else backend/.venv, else this one.
 """
 
@@ -45,7 +51,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "ctflow_query",
         "description": "Run a CTFlow line in plan mode: read commands (runs, status, diagnose, "
-        "batches, cases) return results; commands that act are only checked, never executed.",
+        "batches, cases) return results; commands that act are only checked, never executed. "
+        "Case ids are hidden unless the person who runs rw-mcp named the project in --ids.",
         "inputSchema": {
             "type": "object",
             "properties": {"line": LINE, "project": PROJECT},
@@ -113,9 +120,9 @@ def problem_lines(body: dict[str, Any]) -> list[str]:
 
 
 class Server:
-    def __init__(self, client: ctflow.Client, image_projects: set[str]) -> None:
+    def __init__(self, client: ctflow.Client, id_projects: set[str], image_projects: set[str]) -> None:
         self.client = client
-        client.origin = "agent"
+        client.origin, client.ids = "agent", sorted(id_projects)
         self.image_projects = image_projects
 
     def call_tool(self, name: str, args: dict[str, Any]) -> str:
@@ -205,15 +212,15 @@ class Server:
 
 
 def main(argv: list[str]) -> int:
-    options: dict[str, str | None] = {"--url": None, "--reviewer": None, "--project": None, "--images": None}
+    options: dict[str, str | None] = dict.fromkeys(("--url", "--reviewer", "--project", "--ids", "--images"))
     for flag, value in zip(argv[::2], argv[1::2], strict=False):
         if flag not in options:
             print(f"rw-mcp: unknown option {flag}", file=sys.stderr)
             return 2
         options[flag] = value
     name = options["--reviewer"] or os.environ.get("CTFLOW_REVIEWER") or ctflow.load_config().get("reviewer")
-    images = {project.strip() for project in (options["--images"] or "").split(",")} - {""}
-    server = Server(ctflow.Client(ctflow.server_url(options["--url"]), name, options["--project"]), images)
+    ids, images = ({p.strip() for p in (options[flag] or "").split(",")} - {""} for flag in ("--ids", "--images"))
+    server = Server(ctflow.Client(ctflow.server_url(options["--url"]), name, options["--project"]), ids, images)
     stops = {signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGHUP", signal.SIGTERM)}  # Windows has no SIGHUP
 
     def stop(number: int, _: object) -> None:

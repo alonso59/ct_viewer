@@ -5304,6 +5304,8 @@ export interface components {
              * @enum {string}
              */
             client: "console" | "terminal" | "agent";
+            /** Ids */
+            ids?: string[];
         };
         /** EvalResult */
         EvalResult: {
@@ -16720,6 +16722,10 @@ export interface operations {
                 limit?: number;
                 /** @description The project of a project-run */
                 project?: string | null;
+                /** @description `agent`: hide the case names of its projects */
+                client?: "agent" | null;
+                /** @description Projects whose case names an agent may be told */
+                ids?: string[] | null;
             };
             header?: never;
             path: {
